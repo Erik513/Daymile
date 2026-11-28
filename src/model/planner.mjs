@@ -78,12 +78,16 @@ function fieldNumber(value, min, max, [english, german]) {
 
 function routineSchedule(routine, today) {
   const step = routine.every * (routine.unit === 'weeks' ? 7 : 1);
+  if (routine.end && today > routine.end) {
+    return { current: null, next: null, done: false, completedOn: null, ended: true };
+  }
   const daysSinceStart = dayNumber(today) - dayNumber(routine.start);
   if (daysSinceStart < 0) return { current: null, next: routine.start, done: false, completedOn: null };
   const current = addDays(routine.start, Math.floor(daysSinceStart / step) * step);
+  const next = addDays(current, step);
   const done = routine.lastDone === current;
   return {
-    current, next: addDays(current, step), done,
+    current, next: routine.end && next > routine.end ? null : next, done,
     completedOn: done ? (routine.completedOn ?? routine.lastDone) : null
   };
 }
@@ -147,9 +151,15 @@ function saveFields(kind, input, entry) {
       throw new PlannerError('Choose days or weeks for the interval.', 'Wähle Tage oder Wochen als Intervall.');
     }
     const start = fieldDate(input.start, ['The start date', 'Das Startdatum'], true);
+    const end = fieldDate(Object.hasOwn(input, 'end') ? input.end : (entry?.end ?? ''),
+      ['The end date', 'Das Enddatum']);
+    if (end && end < start) {
+      throw new PlannerError('The end date must be on or after the start date.',
+        'Das Enddatum muss am oder nach dem Startdatum liegen.');
+    }
     const sameSchedule = entry?.every === every && entry.unit === unit && entry.start === start;
     return {
-      ...common, every, unit, start,
+      ...common, every, unit, start, end,
       lastDone: sameSchedule ? entry.lastDone : null,
       completedOn: sameSchedule ? entry.completedOn : null
     };

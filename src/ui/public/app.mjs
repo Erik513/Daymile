@@ -240,13 +240,15 @@ function routineRow(entry, upcoming = false) {
   const routine = displayEntry(entry);
   const { schedule } = routine;
   let date = schedule.current === data.today ? t('Today', 'Heute') : '';
-  if (upcoming) date = fmtDate(schedule.next);
+  if (schedule.ended) date = t('Ended ', 'Beendet am ') + fmtDate(routine.end);
+  else if (upcoming) date = fmtDate(schedule.next);
   else if (schedule.done) {
     date = schedule.completedOn === data.today ? t('Done today', 'Heute erledigt') :
-      t('Next due ', 'Nächster Termin ') + fmtDate(schedule.next);
+      schedule.next ? t('Next due ', 'Nächster Termin ') + fmtDate(schedule.next) : t('Done', 'Erledigt');
   } else if (!date) date = t('Due since ', 'Fällig seit ') + fmtDate(schedule.current);
-  const description = interval(routine) + ' · ' + date;
-  return listRow(routine, 'routine', description, !upcoming && schedule.done, !upcoming);
+  const end = routine.end && !schedule.ended ? ' · ' + t('Ends ', 'Endet am ') + fmtDate(routine.end) : '';
+  const description = interval(routine) + ' · ' + date + end;
+  return listRow(routine, 'routine', description, !upcoming && schedule.done, !upcoming && !schedule.ended);
 }
 
 function sectionHeader(name, heading, action) {
@@ -279,8 +281,9 @@ function todayPage() {
   const todaysTasks = data.tasks.filter((task) => task.completedOn
     ? task.completedOn === data.today : task.date && task.date <= data.today);
   const dueRoutines = data.routines.filter(({ schedule }) => schedule.current);
-  const upcoming = data.routines.filter(({ schedule }) => !schedule.current ||
-    (schedule.done && schedule.completedOn < data.today)).sort((a, b) => a.schedule.next.localeCompare(b.schedule.next));
+  const upcoming = data.routines.filter(({ schedule }) => schedule.next &&
+    (!schedule.current || (schedule.done && schedule.completedOn < data.today)))
+    .sort((a, b) => a.schedule.next.localeCompare(b.schedule.next));
   const visibleRoutines = dueRoutines.filter(({ schedule }) => !schedule.done || schedule.completedOn === data.today);
   const total = todaysTasks.length + visibleRoutines.length;
   const done = todaysTasks.filter((task) => task.completedOn).length +
@@ -403,14 +406,17 @@ function fieldsFor(kind, entry) {
   const notes = '<label>' + t('Notes', 'Notiz') + ' <span class="optional">optional</span><textarea name="notes" maxlength="1000" rows="3">' +
     escapeHtml(entry?.notes) + '</textarea></label>';
   if (kind === 'routine') {
+    const start = entry?.start ?? data.today;
     return title + category + '<div class="form-grid"><label>' + t('Repeat every', 'Wiederholen alle') +
       '<input name="every" type="number" min="1" max="365" ' +
       'required value="' + (entry?.every ?? 1) + '"></label><div><label for="routine-unit">' + t('Interval', 'Intervall') + '</label>' +
       '<select id="routine-unit" name="unit">' +
       '<option value="days">' + t('Days', 'Tage') + '</option><option value="weeks"' +
       (entry?.unit === 'weeks' ? ' selected' : '') + '>' + t('Weeks', 'Wochen') +
-      '</option></select></div></div><label>' + t('Start date', 'Startdatum') + '<input name="start" type="date" required value="' +
-      (entry?.start ?? data.today) + '"></label>' + notes;
+      '</option></select></div></div><div class="form-grid"><label>' + t('Start date', 'Startdatum') +
+      '<input name="start" type="date" required value="' + start + '"></label><label>' + t('End date', 'Enddatum') +
+      ' <span class="optional">optional</span><input name="end" type="date" min="' + start + '" value="' +
+      (entry?.end ?? '') + '"></label></div>' + notes;
   }
   const date = '<label>' + (kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')) +
     ' <span class="optional">optional</span><input name="date" type="date" value="' +
@@ -544,6 +550,10 @@ categoryForm.addEventListener('submit', async (event) => {
 });
 
 editor.addEventListener('change', (event) => {
+  if (event.target.name === 'start') {
+    editor.querySelector('[name="end"]').min = event.target.value;
+    return;
+  }
   if (event.target.id !== 'editor-category') return;
   const reveal = event.target.value === 'new';
   const field = editor.querySelector('#new-category-field');

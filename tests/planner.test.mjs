@@ -55,6 +55,39 @@ test('daily routines roll over at midnight in the workspace time zone', async ()
   assert.equal(after.routines[0].schedule.done, false);
 });
 
+test('routine end dates include the final day and suppress later occurrences', async () => {
+  const { open, setDay } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Train', every: 2, unit: 'weeks', start: '2026-10-23' };
+  await assert.rejects(planner.change('me', {
+    action: 'save', kind: 'routine', fields: { ...fields, end: '2026-10-22' }
+  }), { status: 400 });
+  const { routines: [routine] } = await planner.change('me', {
+    action: 'save', kind: 'routine', fields: { ...fields, end: '2026-11-06' }
+  });
+  assert.equal(routine.schedule.next, '2026-11-06');
+  const command = { action: 'save', kind: 'routine', id: routine.id, fields };
+  assert.equal((await planner.change('me', command)).routines[0].end, '2026-11-06');
+
+  setDay('2026-11-06');
+  const final = (await planner.read('me')).routines[0];
+  assert.equal(final.schedule.current, '2026-11-06');
+  assert.equal(final.schedule.next, null);
+  const complete = { action: 'complete', kind: 'routine', id: routine.id, occurrence: '2026-11-06', done: true };
+  assert.equal((await planner.change('me', complete)).routines[0].schedule.done, true);
+
+  setDay('2026-11-07');
+  const ended = (await planner.read('me')).routines[0];
+  assert.equal(ended.schedule.ended, true);
+  assert.equal(ended.schedule.current, null);
+  assert.equal(ended.schedule.next, null);
+  await assert.rejects(planner.change('me', complete), { status: 409 });
+  const reopened = await planner.change('me', { ...command, fields: { ...fields, end: '' } });
+  assert.equal(reopened.routines[0].schedule.current, '2026-11-06');
+  assert.equal(reopened.routines[0].schedule.next, '2026-11-20');
+});
+
 test('a shared cutoff counts post-midnight completions toward the previous day', async () => {
   const { repository } = fixture();
   let time = new Date('2026-11-27T22:50:00Z');
@@ -84,6 +117,16 @@ test('a shared cutoff counts post-midnight completions toward the previous day',
   assert.equal(nextDay.today, '2026-11-28');
   assert.equal(nextDay.routines[0].schedule.done, false);
   assert.equal(nextDay.routines[0].schedule.current, '2026-11-28');
+
+  time = new Date('2026-11-27T23:30:00Z');
+  const limited = await desktop.change('me', {
+    action: 'save', kind: 'routine', id: routine.id,
+    fields: { title: 'Train', every: 1, unit: 'days', start: '2026-11-27', end: '2026-11-27' }
+  });
+  assert.equal(limited.routines[0].schedule.current, '2026-11-27');
+  assert.equal(limited.routines[0].schedule.done, true);
+  time = new Date('2026-11-28T03:00:00Z');
+  assert.equal((await phone.read('me')).routines[0].schedule.ended, true);
 
   await assert.rejects(phone.change('me', { action: 'saveDayStart', dayStart: '24:00' }), { status: 400 });
   assert.equal((await desktop.read('me')).dayStart, '04:00');

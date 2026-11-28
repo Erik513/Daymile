@@ -27,7 +27,7 @@ node scripts/build.mjs
 
 The UI calls the model, which uses the repository. Updates check the stored revision so simultaneous edits to different entries can both be saved.
 
-Routines repeat from their selected start date. An incomplete occurrence stays due until the next one begins. Each new interval opens the routine again. Use **My workspace** to remove the built-in examples.
+Routines repeat from their selected start date. An incomplete occurrence stays due until the next one begins. Each new interval opens the routine again. With an optional end date, a routine can be checked off through that planner day and remains in the routines list as ended afterward. Use **My workspace** to remove the built-in examples.
 
 The planner day starts at midnight by default. Change **My workspace → Day starts at** to keep late-night completions on the previous day. The setting applies across devices and follows the Europe/Berlin time zone. On clock-change days, an ambiguous cutoff uses the first occurrence. A cutoff in the spring gap moves forward by the length of the gap.
 
