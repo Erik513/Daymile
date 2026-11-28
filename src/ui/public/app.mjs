@@ -542,15 +542,17 @@ function fieldsFor(kind, entry) {
       t('Applies on the last day of each interval.', 'Gilt am letzten Tag jeder Wiederholung.') +
       '</p></div>' + measurementSettings(entry?.measurement) + notes;
   }
+  const start = entry ? entry.start ?? '' : data.today;
+  const date = entry?.date ?? (kind === 'task' ? data.today : '');
   const dates = '<div class="form-grid"><div class="date-fields"><label>' + t('Start date', 'Startdatum') +
-    ' <span class="optional">optional</span><input name="start" type="date" value="' + (entry ? entry.start ?? '' : data.today) +
+    ' <span class="optional">optional</span><input name="start" type="date" value="' + start +
     '"></label><label>' + t('Start time', 'Startzeit') + ' <span class="optional">optional</span><input name="startTime" type="time" value="' +
-    (entry?.startTime ?? '') + '"></label></div><div class="date-fields"><label>' +
+    (entry?.startTime ?? '') + '"' + (start ? '' : ' disabled') + '></label></div><div class="date-fields"><label>' +
     (kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')) +
     ' <span class="optional">optional</span><input name="date" type="date" value="' +
-    (entry?.date ?? (kind === 'task' ? data.today : '')) + '"></label><label>' + t('Deadline time', 'Fälligkeitszeit') +
+    date + '"></label><label>' + t('Deadline time', 'Fälligkeitszeit') +
     ' <span class="optional">optional</span><input name="dueTime" type="time" value="' + (entry?.dueTime ?? '') +
-    '"></label></div></div>';
+    '"' + (date ? '' : ' disabled') + '></label></div></div>';
   if (kind === 'task') return title + category + dates + notes;
   return title + category + '<div class="form-grid"><label>' + t('Target', 'Zielwert') +
     '<input type="number" name="target" required min="1" max="100000" ' +
@@ -690,7 +692,14 @@ editor.addEventListener('change', (event) => {
     return;
   }
   if (event.target.name === 'start') {
-    editor.querySelector('[name="end"]').min = event.target.value;
+    const end = editor.querySelector('[name="end"]');
+    const time = editor.querySelector('[name="startTime"]');
+    if (end) end.min = event.target.value;
+    if (time) time.disabled = !event.target.value;
+    return;
+  }
+  if (event.target.name === 'date') {
+    editor.querySelector('[name="dueTime"]').disabled = !event.target.value;
     return;
   }
   if (event.target.id !== 'editor-category') return;
