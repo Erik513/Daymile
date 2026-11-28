@@ -29,7 +29,7 @@ The UI calls the model, which uses the repository. Updates check the stored revi
 
 Routines repeat from their selected start date. An incomplete occurrence stays due until the next one begins. Each new interval opens the routine again. With an optional end date, a routine can be checked off through that planner day and remains in the routines list as ended afterward. Use **My workspace** to remove the built-in examples.
 
-Open an entry's three-dot menu to edit its settings. Select its title to expand its notes and progress controls. To log a routine in portions, enable **Track an amount** in its settings and enter a target, step size and optional unit. The expanded routine lets you add or subtract the preset step or a custom amount. It counts as done once the target is reached and starts at zero in the next interval.
+Open an entry's three-dot menu to edit its settings. Use the checkbox to complete a task or a simple routine. Select the title of a goal or an active measured routine to expand its progress controls and notes. To log a routine in portions, enable **Track an amount** in its settings and enter a target, step size and optional unit. The expanded routine lets you add or subtract the preset step or a custom amount. It counts as done once the target is reached and starts at zero in the next interval.
 
 The planner day starts at midnight by default. Change **My workspace → Day starts at** to keep late-night completions on the previous day. The setting applies across devices and follows the Europe/Berlin time zone. On clock-change days, an ambiguous cutoff uses the first occurrence. A cutoff in the spring gap moves forward by the length of the gap.
 

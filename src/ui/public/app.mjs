@@ -229,9 +229,11 @@ function expandedAttributes(kind, id) {
   return ' aria-expanded="' + open + '"' + (open ? ' aria-controls="details-' + escapeHtml(id) + '"' : '');
 }
 
-function entryTitle(entry, kind) {
+function entryTitle(entry, kind, expandable = true) {
+  const title = escapeHtml(entry.title);
+  if (!expandable) return '<span class="entry-name">' + title + '</span>';
   return '<button type="button" class="entry-title"' + entryAction('expand', kind, entry.id) +
-    expandedAttributes(kind, entry.id) + '><span>' + escapeHtml(entry.title) + '</span>' + icon('chevron') + '</button>';
+    expandedAttributes(kind, entry.id) + '><span>' + title + '</span>' + icon('chevron') + '</button>';
 }
 
 function editButton(entry, kind) {
@@ -279,20 +281,9 @@ function goalProgress(goal) {
     '"><button type="submit" class="button primary">' + t('Save progress', 'Fortschritt speichern') + '</button></div></form>';
 }
 
-function entryDetails(entry, kind, description = '', canComplete = false, done = false) {
+function entryDetails(entry, kind) {
   if (!isExpanded(kind, entry.id)) return '';
-  let body = '<p class="detail-status">' + escapeHtml(description) + '</p>';
-  if (kind === 'task') {
-    body += '<p class="detail-status">' + (entry.completedOn
-      ? t('Completed ', 'Erledigt am ') + fmtDate(entry.completedOn) : t('Open', 'Offen')) + '</p>';
-  }
-  if (kind === 'goal') body = goalProgress(entry);
-  else if (kind === 'routine' && entry.measurement && canComplete) body = routineProgress(entry);
-  else if (canComplete) {
-    const label = done ? t('Mark as open', 'Wieder öffnen') : t('Mark done', 'Abhaken');
-    body += '<button type="button" class="button secondary detail-toggle"' + entryAction('toggle', kind, entry.id) +
-      ' data-control="detail">' + label + '</button>';
-  }
+  const body = kind === 'goal' ? goalProgress(entry) : routineProgress(entry);
   const notes = entry.notes ? '<p class="entry-notes">' + escapeHtml(entry.notes) + '</p>' : '';
   return '<div class="entry-details" id="details-' + escapeHtml(entry.id) + '">' + body + notes + '</div>';
 }
@@ -308,14 +299,15 @@ function listRow(entry, kind, description, done, toggle = true) {
       '<span class="check-box">' + (done ? icon('check') : '') + '</span></button>'
     : '<span class="upcoming-icon">' + icon('calendar') + '</span>';
   return '<li class="list-row' + (done ? ' completed' : '') + '">' + checkbox + '<div class="list-copy">' +
-    entryTitle(entry, kind) + '<div class="entry-meta"><span class="entry-description">' + escapeHtml(description) +
+    entryTitle(entry, kind, Boolean(measured)) + '<div class="entry-meta"><span class="entry-description">' + escapeHtml(description) +
     '</span>' + categoryBadge(entry.categoryId) + '</div></div>' +
-    editButton(entry, kind) + entryDetails(entry, kind, description, toggle, done) + '</li>';
+    editButton(entry, kind) + (measured ? entryDetails(entry, kind) : '') + '</li>';
 }
 
 function taskRow(entry) {
   const task = displayEntry(entry);
-  return listRow(task, 'task', taskDate(task), Boolean(task.completedOn));
+  const description = task.notes ? taskDate(task) + ' · ' + task.notes : taskDate(task);
+  return listRow(task, 'task', description, Boolean(task.completedOn));
 }
 
 function routineRow(entry, upcoming = false) {
