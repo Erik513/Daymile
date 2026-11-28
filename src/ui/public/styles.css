@@ -348,8 +348,12 @@ dialog::backdrop { background: #13274963; }
 .dialog-head .icon-button { margin: -.22rem -.25rem 0 0; }
 dialog > p { color: var(--quiet); }
 .workspace-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
-.category-form-controls { display: flex; align-items: flex-end; gap: .4rem; }
-.category-form-controls input { flex: 1; width: auto; }
+.inline-form-controls { display: flex; align-items: flex-end; gap: .4rem; }
+.inline-form-controls input { flex: 1; width: auto; }
+#day-start-form { margin-top: 1rem; padding-block: .9rem; border-block: 1px solid var(--line); }
+#day-start-form input { max-width: 10rem; }
+.field-help, .form-note { margin-top: .45rem; color: var(--quiet); font-size: .85rem; }
+.form-note[data-error="true"] { color: #9c3d34; }
 #category-list { margin-top: .85rem; }
 #category-list .empty { padding-inline: 0; }
 #category-list li {

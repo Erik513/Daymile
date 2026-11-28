@@ -55,6 +55,57 @@ test('daily routines roll over at midnight in the workspace time zone', async ()
   assert.equal(after.routines[0].schedule.done, false);
 });
 
+test('a shared cutoff counts post-midnight completions toward the previous day', async () => {
+  const { repository } = fixture();
+  let time = new Date('2026-11-27T22:50:00Z');
+  const desktop = plannerService(repository, () => time);
+  const phone = plannerService(repository, () => time);
+  await desktop.change('me', { action: 'clearExamples' });
+  await desktop.change('me', { action: 'saveDayStart', dayStart: '04:00' });
+  const { routines: [routine] } = await desktop.change('me', {
+    action: 'save', kind: 'routine', fields: { title: 'Train', every: 1, unit: 'days', start: '2026-11-27' }
+  });
+  const { tasks: [task] } = await desktop.change('me', {
+    action: 'save', kind: 'task', fields: { title: 'Pack training bag', date: '2026-11-27' }
+  });
+  time = new Date('2026-11-27T23:30:00Z');
+  const afterMidnight = await phone.read('me');
+  assert.equal(afterMidnight.dayStart, '04:00');
+  assert.equal(afterMidnight.today, '2026-11-27');
+  await phone.change('me', { action: 'complete', kind: 'routine', id: routine.id, occurrence: afterMidnight.today, done: true });
+  await phone.change('me', { action: 'complete', kind: 'task', id: task.id, done: true });
+  const completed = await desktop.read('me');
+  assert.equal(completed.routines[0].schedule.completedOn, '2026-11-27');
+  assert.equal(completed.tasks[0].completedOn, '2026-11-27');
+  assert.equal((await phone.read('another account')).today, '2026-11-28');
+
+  time = new Date('2026-11-28T03:00:00Z');
+  const nextDay = await phone.read('me');
+  assert.equal(nextDay.today, '2026-11-28');
+  assert.equal(nextDay.routines[0].schedule.done, false);
+  assert.equal(nextDay.routines[0].schedule.current, '2026-11-28');
+
+  await assert.rejects(phone.change('me', { action: 'saveDayStart', dayStart: '24:00' }), { status: 400 });
+  assert.equal((await desktop.read('me')).dayStart, '04:00');
+});
+
+test('a cutoff within the Berlin clock change rolls over only once', async () => {
+  const { repository } = fixture();
+  let time = new Date('2026-03-29T01:29:59Z');
+  const planner = plannerService(repository, () => time);
+  const springBefore = await planner.change('me', { action: 'saveDayStart', dayStart: '02:30' });
+  assert.equal(springBefore.today, '2026-03-28');
+  time = new Date('2026-03-29T01:30:00Z');
+  assert.equal((await planner.read('me')).today, '2026-03-29');
+
+  time = new Date('2026-10-25T00:29:59Z');
+  assert.equal((await planner.read('me')).today, '2026-10-24');
+  time = new Date('2026-10-25T00:30:00Z');
+  assert.equal((await planner.read('me')).today, '2026-10-25');
+  time = new Date('2026-10-25T01:10:00Z');
+  assert.equal((await planner.read('me')).today, '2026-10-25');
+});
+
 test('two clients can save concurrently and share the result while other accounts stay separate', async () => {
   const { open } = fixture();
   const desktop = open();

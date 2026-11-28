@@ -62,6 +62,15 @@
       <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
     </div>
     <p data-de="Öffne Daymile am PC und am Handy mit demselben Konto. Änderungen erscheinen automatisch auf beiden Geräten.">Open Daymile on your computer and phone with the same account. Changes appear automatically on both devices.</p>
+    <form id="day-start-form" hidden>
+      <label for="day-start" data-de="Tageswechsel">Day starts at</label>
+      <div class="inline-form-controls">
+        <input type="time" id="day-start" name="dayStart" value="00:00" required aria-describedby="day-start-help">
+        <button type="submit" class="button primary" data-de="Speichern">Save</button>
+      </div>
+      <p class="field-help" id="day-start-help" data-de="Bis zu dieser Uhrzeit zählen erledigte Aufgaben und Routinen zum Vortag. Es gilt die Berliner Ortszeit.">Until this time, completed tasks and routines count toward the previous day. Uses Berlin time.</p>
+      <p id="day-start-feedback" class="form-note" role="status" hidden></p>
+    </form>
     <div class="workspace-actions">
       <button type="button" class="button secondary" id="manage-categories" data-de="Kategorien verwalten" disabled>Manage categories</button>
       <button type="button" class="button secondary" id="clear-examples" data-de="Beispiele entfernen">Remove examples</button>
@@ -74,7 +83,7 @@
     </div>
     <form id="category-form">
       <label for="category-name" data-de="Kategoriename">Category name</label>
-      <div class="category-form-controls">
+      <div class="inline-form-controls">
         <input id="category-name" name="name" required maxlength="48">
         <button type="button" class="button secondary" id="cancel-category-edit" data-de="Abbrechen" hidden>Cancel</button>
         <button type="submit" class="button primary" id="save-category">Add category</button>

@@ -39,6 +39,9 @@ const main = document.querySelector('main');
 const navigation = document.querySelector('#navigation');
 const editor = document.querySelector('#editor');
 const workspace = document.querySelector('#workspace');
+const dayStartForm = document.querySelector('#day-start-form');
+const dayStartInput = dayStartForm.elements.dayStart;
+const dayStartFeedback = document.querySelector('#day-start-feedback');
 const categoryManager = document.querySelector('#categories');
 const categoryForm = document.querySelector('#category-form');
 const confirmation = document.querySelector('#confirmation');
@@ -373,6 +376,10 @@ function render() {
   document.querySelector('#clear-examples').hidden = !Object.values(lists)
     .some((list) => data[list].some((entry) => entry.sample));
   document.querySelector('#manage-categories').disabled = false;
+  const dayStart = data.dayStart ?? '00:00';
+  if (!workspace.open || dayStartInput.value === dayStartInput.defaultValue) dayStartInput.value = dayStart;
+  dayStartInput.defaultValue = dayStart;
+  dayStartForm.hidden = false;
   renderCategoryList();
   if (hasCategoryFocus) document.querySelector('#category-filter')?.focus({ preventScroll: true });
   if (focus?.action) {
@@ -616,8 +623,32 @@ for (const dialog of [editor, workspace, categoryManager, confirmation]) {
   dialog.addEventListener('cancel', (event) => { if (pending) event.preventDefault(); });
 }
 for (const id of ['workspace-button', 'mobile-account']) {
-  document.querySelector('#' + id).addEventListener('click', () => workspace.showModal());
+  document.querySelector('#' + id).addEventListener('click', () => {
+    dayStartForm.reset();
+    dayStartFeedback.hidden = true;
+    workspace.showModal();
+  });
 }
+dayStartInput.addEventListener('input', () => { dayStartFeedback.hidden = true; });
+dayStartForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = dayStartForm.querySelector('[type="submit"]');
+  dayStartFeedback.hidden = true;
+  button.disabled = true;
+  try {
+    if (await change({ action: 'saveDayStart', dayStart: dayStartInput.value })) {
+      dayStartFeedback.textContent = t('Day start saved.', 'Tageswechsel gespeichert.');
+      dayStartFeedback.dataset.error = 'false';
+      dayStartFeedback.hidden = false;
+    }
+  } catch (error) {
+    dayStartFeedback.textContent = error.message;
+    dayStartFeedback.dataset.error = 'true';
+    dayStartFeedback.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action]');
   if (button) handleAction(button).catch((error) => {

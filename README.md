@@ -10,7 +10,7 @@ Use Node.js 24 or newer. The project uses JavaScript modules and has no external
 node scripts/dev.mjs
 ```
 
-Open `http://127.0.0.1:4321` for the local preview. It uses a local sample workspace in `.tagesplan/preview.sqlite`. Daily rollover follows the Europe/Berlin time zone.
+Open `http://127.0.0.1:4321` for the local preview. It uses a local sample workspace in `.tagesplan/preview.sqlite`.
 
 ```sh
 node --test
@@ -28,6 +28,8 @@ node scripts/build.mjs
 The UI calls the model, which uses the repository. Updates check the stored revision so simultaneous edits to different entries can both be saved.
 
 Routines repeat from their selected start date. An incomplete occurrence stays due until the next one begins. Each new interval opens the routine again. Use **My workspace** to remove the built-in examples.
+
+The planner day starts at midnight by default. Change **My workspace → Day starts at** to keep late-night completions on the previous day. The setting applies across devices and follows the Europe/Berlin time zone. On clock-change days, an ambiguous cutoff uses the first occurrence. A cutoff in the spring gap moves forward by the length of the gap.
 
 Assign a category when editing a task, routine or goal. Create one in the entry editor or open **My workspace → Manage categories** to add, rename or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the category filter in each list to find related entries.
 

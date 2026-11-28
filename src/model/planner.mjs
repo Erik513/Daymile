@@ -1,6 +1,8 @@
 const dayInMs = 86_400_000;
-const plannerDate = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit'
+const defaultDayStart = '00:00';
+const plannerClock = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
 const collections = { task: 'tasks', routine: 'routines', goal: 'goals' };
 
@@ -20,9 +22,32 @@ function addDays(date, days) {
   return new Date((dayNumber(date) + days) * dayInMs).toISOString().slice(0, 10);
 }
 
-function plannerToday(now) {
-  const parts = Object.fromEntries(plannerDate.formatToParts(now).map(({ type, value }) => [type, value]));
-  return [parts.year, parts.month, parts.day].join('-');
+function localClock(now) {
+  const parts = Object.fromEntries(plannerClock.formatToParts(now).map(({ type, value }) => [type, value]));
+  return { date: [parts.year, parts.month, parts.day].join('-'), time: parts.hour + ':' + parts.minute };
+}
+
+function wallMinute(instant) {
+  const { date, time } = localClock(new Date(instant));
+  return Date.parse(date + 'T' + time + ':00Z');
+}
+
+function plannerToday(now, dayStart = defaultDayStart) {
+  const { date } = localClock(now);
+  if (dayStart === defaultDayStart) return date;
+  const wallStart = Date.parse(date + 'T' + dayStart + ':00Z');
+  const before = wallStart - dayInMs / 2;
+  const after = wallStart + dayInMs / 2;
+  const beforeOffset = wallMinute(before) - before;
+  const afterOffset = wallMinute(after) - after;
+  let start = wallStart - beforeOffset;
+  // Use the first occurrence at a repeated time. During a gap, shift the
+  // cutoff forward by the size of the gap if neither offset maps to it.
+  if (beforeOffset !== afterOffset && wallMinute(start) !== wallStart) {
+    const other = wallStart - afterOffset;
+    if (wallMinute(other) === wallStart) start = other;
+  }
+  return now.getTime() < start ? addDays(date, -1) : date;
 }
 
 function fieldText(value, max, [english, german], required = false) {
@@ -91,11 +116,13 @@ function examples(today) {
   };
 }
 
-function snapshot(workspace, today) {
-  const { categories = [], tasks, routines, goals } = workspace.content;
+function snapshot(workspace, now) {
+  const { dayStart = defaultDayStart, categories = [], tasks, routines, goals } = workspace.content;
+  const today = plannerToday(now, dayStart);
   return {
     revision: workspace.revision,
     today,
+    dayStart,
     categories,
     tasks,
     routines: routines.map((routine) => ({ ...routine, schedule: routineSchedule(routine, today) })),
@@ -201,6 +228,13 @@ function applyCategoryChange(state, command) {
 
 function applyChange(state, command, today) {
   if (!command || typeof command !== 'object') throw new PlannerError('Invalid change.', 'Ungültige Änderung.');
+  if (command.action === 'saveDayStart') {
+    if (typeof command.dayStart !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(command.dayStart)) {
+      throw new PlannerError('Enter a valid time.', 'Gib eine gültige Uhrzeit ein.');
+    }
+    state.dayStart = command.dayStart;
+    return;
+  }
   state.categories ??= [];
   if (command.action === 'saveCategory' || command.action === 'deleteCategory') {
     applyCategoryChange(state, command);
@@ -265,25 +299,26 @@ function applyChange(state, command, today) {
 }
 
 export function plannerService(repository, now = () => new Date()) {
-  async function load(userId, today) {
+  async function load(userId, instant) {
     const workspace = await repository.find(userId);
     if (workspace) return workspace;
-    await repository.create(userId, examples(today));
+    await repository.create(userId, examples(plannerToday(instant)));
     return repository.find(userId);
   }
   return {
     async read(userId) {
-      const today = plannerToday(now());
-      return snapshot(await load(userId, today), today);
+      const instant = now();
+      return snapshot(await load(userId, instant), instant);
     },
     async change(userId, command) {
-      const today = plannerToday(now());
+      const instant = now();
       for (let attempt = 0; attempt < 5; attempt++) {
-        const workspace = await load(userId, today);
+        const workspace = await load(userId, instant);
+        const today = plannerToday(instant, workspace.content.dayStart);
         applyChange(workspace.content, command, today);
         if (await repository.update(userId, workspace.revision, workspace.content)) {
           workspace.revision++;
-          return snapshot(workspace, today);
+          return snapshot(workspace, instant);
         }
       }
       throw new PlannerError('Your workspace was updated at the same time. Please try again.',
