@@ -66,10 +66,20 @@
       <label for="day-start" data-de="Tageswechsel">Day starts at</label>
       <div class="inline-form-controls">
         <input type="time" id="day-start" name="dayStart" value="00:00" required aria-describedby="day-start-help">
-        <button type="submit" class="button primary" data-de="Speichern">Save</button>
+        <button type="submit" class="button primary" data-de="Speichern" aria-label="Save day start" data-de-aria="Tageswechsel speichern">Save</button>
       </div>
       <p class="field-help" id="day-start-help" data-de="Bis zu dieser Uhrzeit zählen erledigte Aufgaben und Routinen zum Vortag. Es gilt die Berliner Ortszeit.">Until this time, completed tasks and routines count toward the previous day. Uses Berlin time.</p>
       <p id="day-start-feedback" class="form-note" role="status" hidden></p>
+    </form>
+    <form id="due-soon-form" hidden>
+      <label for="due-soon" data-de="Restzeit für „Bald fällig“">Remaining time for “Due soon”</label>
+      <div class="inline-form-controls">
+        <input type="number" id="due-soon" name="dueSoon" min="1" max="99" step="1" value="25" required aria-describedby="due-soon-help">
+        <span class="threshold-unit" aria-hidden="true">%</span>
+        <button type="submit" class="button primary" data-de="Speichern" aria-label="Save due soon threshold" data-de-aria="Schwellenwert speichern">Save</button>
+      </div>
+      <p class="field-help" id="due-soon-help" data-de="Prozent der Zeit zwischen Start und Fälligkeit, die noch übrig sind.">Percentage of the time between start and deadline that is still left.</p>
+      <p class="form-note" role="status" hidden></p>
     </form>
     <div class="workspace-actions">
       <button type="button" class="button secondary" id="manage-categories" data-de="Kategorien verwalten" disabled>Manage categories</button>

@@ -1,5 +1,6 @@
 const dayInMs = 86_400_000;
 const defaultDayStart = '00:00';
+const defaultDueSoon = 25;
 const quantityScale = 1000;
 const maxQuantity = 100_000 * quantityScale;
 const plannerClock = new Intl.DateTimeFormat('en-CA', {
@@ -34,10 +35,8 @@ function wallMinute(instant) {
   return Date.parse(date + 'T' + time + ':00Z');
 }
 
-function plannerToday(now, dayStart = defaultDayStart) {
-  const { date } = localClock(now);
-  if (dayStart === defaultDayStart) return date;
-  const wallStart = Date.parse(date + 'T' + dayStart + ':00Z');
+function clockInstant(date, time) {
+  const wallStart = Date.parse(date + 'T' + time + ':00Z');
   const before = wallStart - dayInMs / 2;
   const after = wallStart + dayInMs / 2;
   const beforeOffset = wallMinute(before) - before;
@@ -49,7 +48,44 @@ function plannerToday(now, dayStart = defaultDayStart) {
     const other = wallStart - afterOffset;
     if (wallMinute(other) === wallStart) start = other;
   }
-  return now.getTime() < start ? addDays(date, -1) : date;
+  return start;
+}
+
+function plannerToday(now, dayStart = defaultDayStart) {
+  const { date } = localClock(now);
+  if (dayStart === defaultDayStart) return date;
+  return now.getTime() < clockInstant(date, dayStart) ? addDays(date, -1) : date;
+}
+
+function timeInPlannerDay(date, time, dayStart) {
+  return clockInstant(time < dayStart ? addDays(date, 1) : date, time);
+}
+
+function dueInstant(date, time, dayStart) {
+  return time ? timeInPlannerDay(date, time, dayStart) : clockInstant(addDays(date, 1), dayStart);
+}
+
+function statusForWindow(now, start, end, dueSoon) {
+  const remaining = end - now;
+  if (remaining <= 0) return 'overdue';
+  return remaining * 100 <= (end - start) * dueSoon ? 'dueSoon' : 'open';
+}
+
+function datedStatus(entry, done, now, dayStart, dueSoon) {
+  if (done) return 'done';
+  if (!entry.date) return 'open';
+  const start = timeInPlannerDay(entry.start || entry.date, entry.startTime || dayStart, dayStart);
+  return statusForWindow(now, start, dueInstant(entry.date, entry.dueTime, dayStart), dueSoon);
+}
+
+function routineStatus(routine, schedule, now, dayStart, dueSoon) {
+  if (schedule.ended) return routineSchedule(routine, routine.end).done ? 'done' : 'overdue';
+  if (schedule.done) return 'done';
+  if (!schedule.current) return 'open';
+  const next = schedule.next ?? addDays(routine.end, 1);
+  const endDate = addDays(next, -1);
+  const time = routine.dueTime === dayStart ? '' : routine.dueTime;
+  return statusForWindow(now, clockInstant(schedule.current, dayStart), dueInstant(endDate, time, dayStart), dueSoon);
 }
 
 function fieldText(value, max, [english, german], required = false) {
@@ -65,6 +101,14 @@ function fieldDate(value, [english, german], required = false) {
   if (value === '' && !required) return '';
   if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) ||
       !Number.isFinite(dayNumber(value)) || addDays(value, 0) !== value) {
+    throw new PlannerError(english + ' is invalid.', german + ' ist ungültig.');
+  }
+  return value;
+}
+
+function fieldTime(value, [english, german], required = false) {
+  if (value === '' && !required) return '';
+  if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) {
     throw new PlannerError(english + ' is invalid.', german + ' ist ungültig.');
   }
   return value;
@@ -136,16 +180,21 @@ function examples(today) {
 }
 
 function snapshot(workspace, now) {
-  const { dayStart = defaultDayStart, categories = [], tasks, routines, goals } = workspace.content;
+  const { dayStart = defaultDayStart, dueSoon = defaultDueSoon, categories = [], tasks, routines, goals } = workspace.content;
   const today = plannerToday(now, dayStart);
+  const instant = now.getTime();
   return {
     revision: workspace.revision,
     today,
     dayStart,
+    dueSoon,
     categories,
-    tasks,
-    routines: routines.map((routine) => ({ ...routine, schedule: routineSchedule(routine, today) })),
-    goals
+    tasks: tasks.map((task) => ({ ...task, status: datedStatus(task, task.completedOn, instant, dayStart, dueSoon) })),
+    routines: routines.map((routine) => {
+      const schedule = routineSchedule(routine, today);
+      return { ...routine, schedule, status: routineStatus(routine, schedule, instant, dayStart, dueSoon) };
+    }),
+    goals: goals.map((goal) => ({ ...goal, status: datedStatus(goal, goal.progress >= goal.target, instant, dayStart, dueSoon) }))
   };
 }
 
@@ -183,14 +232,30 @@ function configureMeasurement(routine, input, entry, sameSchedule, today) {
   updateMeasurementCompletion(routine, schedule, today);
 }
 
-function saveFields(kind, input, entry, today) {
+function enteredValue(input, entry, key) {
+  return Object.hasOwn(input, key) ? input[key] : (entry?.[key] ?? '');
+}
+
+function saveDates(input, entry, dayStart, dateLabel) {
+  const date = fieldDate(input.date, dateLabel);
+  const start = fieldDate(enteredValue(input, entry, 'start'), ['The start date', 'Das Startdatum']);
+  const startTime = start ? fieldTime(enteredValue(input, entry, 'startTime'), ['The start time', 'Die Startzeit']) : '';
+  const dueTime = date ? fieldTime(enteredValue(input, entry, 'dueTime'), ['The due time', 'Die Fälligkeitszeit']) : '';
+  if (start && date && (start > date ||
+    timeInPlannerDay(start, startTime || dayStart, dayStart) >= dueInstant(date, dueTime, dayStart))) {
+    throw new PlannerError('The deadline must be after the start.', 'Die Fälligkeit muss nach dem Start liegen.');
+  }
+  return { date, start, startTime, dueTime };
+}
+
+function saveFields(kind, input, entry, today, dayStart) {
   const common = {
     id: entry?.id ?? crypto.randomUUID(),
     title: fieldText(input.title, 110, ['The title', 'Der Titel'], true),
     notes: fieldText(input.notes ?? '', 1000, ['The note', 'Die Notiz'])
   };
   if (kind === 'task') {
-    return { ...common, date: fieldDate(input.date, ['The due date', 'Das Fälligkeitsdatum']),
+    return { ...common, ...saveDates(input, entry, dayStart, ['The due date', 'Das Fälligkeitsdatum']),
       completedOn: entry?.completedOn ?? null };
   }
   if (kind === 'routine') {
@@ -200,6 +265,7 @@ function saveFields(kind, input, entry, today) {
       throw new PlannerError('Choose days or weeks for the interval.', 'Wähle Tage oder Wochen als Intervall.');
     }
     const start = fieldDate(input.start, ['The start date', 'Das Startdatum'], true);
+    const dueTime = fieldTime(enteredValue(input, entry, 'dueTime'), ['The due time', 'Die Fälligkeitszeit']);
     const end = fieldDate(Object.hasOwn(input, 'end') ? input.end : (entry?.end ?? ''),
       ['The end date', 'Das Enddatum']);
     if (end && end < start) {
@@ -208,7 +274,7 @@ function saveFields(kind, input, entry, today) {
     }
     const sameSchedule = entry?.every === every && entry.unit === unit && entry.start === start;
     const routine = {
-      ...common, every, unit, start, end,
+      ...common, every, unit, start, end, dueTime,
       lastDone: sameSchedule ? entry.lastDone : null,
       completedOn: sameSchedule ? entry.completedOn : null
     };
@@ -218,7 +284,7 @@ function saveFields(kind, input, entry, today) {
   const target = fieldNumber(input.target, 1, 100000, ['The target', 'Der Zielwert']);
   return {
     ...common,
-    date: fieldDate(input.date, ['The target date', 'Das Zieldatum']),
+    ...saveDates(input, entry, dayStart, ['The target date', 'Das Zieldatum']),
     target,
     progress: fieldNumber(input.progress, 0, target, ['Progress', 'Der Fortschritt']),
     unit: fieldText(input.unit ?? '', 25, ['The unit', 'Die Einheit'])
@@ -290,10 +356,11 @@ function applyCategoryChange(state, command) {
 function applyChange(state, command, today) {
   if (!command || typeof command !== 'object') throw new PlannerError('Invalid change.', 'Ungültige Änderung.');
   if (command.action === 'saveDayStart') {
-    if (typeof command.dayStart !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(command.dayStart)) {
-      throw new PlannerError('Enter a valid time.', 'Gib eine gültige Uhrzeit ein.');
-    }
-    state.dayStart = command.dayStart;
+    state.dayStart = fieldTime(command.dayStart, ['The day start', 'Die Uhrzeit für den Tageswechsel'], true);
+    return;
+  }
+  if (command.action === 'saveDueSoon') {
+    state.dueSoon = fieldNumber(command.dueSoon, 1, 99, ['The remaining-time threshold', 'Der Schwellenwert für die Restzeit']);
     return;
   }
   state.categories ??= [];
@@ -322,7 +389,7 @@ function applyChange(state, command, today) {
     if (!command.fields || typeof command.fields !== 'object') {
       throw new PlannerError('The entry details are missing.', 'Die Angaben fehlen.');
     }
-    const next = saveFields(command.kind, command.fields, entry, today);
+    const next = saveFields(command.kind, command.fields, entry, today, state.dayStart ?? defaultDayStart);
     const categoryId = categoryForEntry(state.categories, command.fields, entry);
     if (categoryId) next.categoryId = categoryId;
     if (entry) entries[index] = next;

@@ -33,6 +33,8 @@ Open an entry's three-dot menu to edit its settings. Use the checkbox to complet
 
 The planner day starts at midnight by default. Change **My workspace → Day starts at** to keep late-night completions on the previous day. The setting applies across devices and follows the Europe/Berlin time zone. On clock-change days, an ambiguous cutoff uses the first occurrence. A cutoff in the spring gap moves forward by the length of the gap.
 
+Entry status starts as **Open** (green), becomes **Due soon** (yellow) when the remaining part of its time window reaches the threshold, and becomes **Overdue** (red) at the deadline. Completion shows **Done** (blue). Change the default 25% threshold under **My workspace**. A dated task or goal defaults to the full due day when its start is blank. An optional deadline time makes a routine overdue within its active interval, on the last planner day. Each new interval has its own status.
+
 Assign a category when editing a task, routine or goal. Create one in the entry editor or open **My workspace → Manage categories** to add, rename or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the category filter in each list to find related entries.
 
 ## GitHub and hosting

@@ -202,6 +202,72 @@ test('a cutoff within the Berlin clock change rolls over only once', async () =>
   assert.equal((await planner.read('me')).today, '2026-10-25');
 });
 
+test('dated status changes at the remaining-time threshold and deadline without a write', async () => {
+  const { repository } = fixture();
+  let time = new Date('2026-11-29T07:00:00Z');
+  const planner = plannerService(repository, () => time);
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Train', start: '2026-11-29', startTime: '08:00', date: '2026-11-29', dueTime: '16:00' };
+  const { tasks: [task], revision } = await planner.change('me', { action: 'save', kind: 'task', fields });
+  assert.equal(task.status, 'open');
+  assert.equal((await planner.read('me')).dueSoon, 25);
+  time = new Date('2026-11-29T12:59:59Z');
+  assert.equal((await planner.read('me')).tasks[0].status, 'open');
+  time = new Date('2026-11-29T13:00:00Z');
+  const soon = await planner.read('me');
+  assert.equal(soon.tasks[0].status, 'dueSoon');
+  assert.equal(soon.revision, revision);
+  time = new Date('2026-11-29T15:00:00Z');
+  assert.equal((await planner.read('me')).tasks[0].status, 'overdue');
+  const completed = await planner.change('me', { action: 'complete', kind: 'task', id: task.id, done: true });
+  assert.equal(completed.tasks[0].status, 'done');
+  await assert.rejects(planner.change('me', {
+    action: 'save', kind: 'task', fields: { ...fields, dueTime: '07:00' }
+  }), { status: 400 });
+});
+
+test('the shared warning percentage applies to goals and supports open-ended entries', async () => {
+  const { repository } = fixture();
+  const planner = plannerService(repository, () => new Date('2026-11-29T11:00:00Z'));
+  await planner.change('me', { action: 'clearExamples' });
+  const goal = { title: 'Read', start: '2026-11-29', startTime: '08:00', date: '2026-11-29',
+    dueTime: '16:00', target: 10, progress: 0 };
+  const created = await planner.change('me', { action: 'save', kind: 'goal', fields: goal });
+  assert.equal(created.goals[0].status, 'open');
+  const warned = await planner.change('me', { action: 'saveDueSoon', dueSoon: 50 });
+  assert.equal(warned.goals[0].status, 'dueSoon');
+  assert.equal(warned.dueSoon, 50);
+  const done = await planner.change('me', { action: 'setGoalProgress', kind: 'goal', id: created.goals[0].id, progress: 10 });
+  assert.equal(done.goals[0].status, 'done');
+  const noDeadline = await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Research', date: '' } });
+  assert.equal(noDeadline.tasks[0].status, 'open');
+  await assert.rejects(planner.change('me', { action: 'saveDueSoon', dueSoon: 100 }), { status: 400 });
+});
+
+test('routine deadlines can become overdue before the configured late-night rollover', async () => {
+  const { repository } = fixture();
+  let time = new Date('2026-11-29T03:00:00Z');
+  const planner = plannerService(repository, () => time);
+  await planner.change('me', { action: 'clearExamples' });
+  await planner.change('me', { action: 'saveDayStart', dayStart: '04:00' });
+  const { routines: [routine] } = await planner.change('me', {
+    action: 'save', kind: 'routine', fields: { title: 'Train', start: '2026-11-29', every: 1, unit: 'days', dueTime: '01:00' }
+  });
+  assert.equal(routine.status, 'open');
+  time = new Date('2026-11-29T19:00:00Z');
+  assert.equal((await planner.read('me')).routines[0].status, 'dueSoon');
+  time = new Date('2026-11-30T00:00:00Z');
+  const late = await planner.read('me');
+  assert.equal(late.today, '2026-11-29');
+  assert.equal(late.routines[0].status, 'overdue');
+  const completed = await planner.change('me', {
+    action: 'complete', kind: 'routine', id: routine.id, occurrence: late.today, done: true
+  });
+  assert.equal(completed.routines[0].status, 'done');
+  time = new Date('2026-11-30T03:00:00Z');
+  assert.equal((await planner.read('me')).routines[0].status, 'open');
+});
+
 test('two clients can save concurrently and share the result while other accounts stay separate', async () => {
   const { open } = fixture();
   const desktop = open();

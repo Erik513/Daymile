@@ -39,9 +39,15 @@ const main = document.querySelector('main');
 const navigation = document.querySelector('#navigation');
 const editor = document.querySelector('#editor');
 const workspace = document.querySelector('#workspace');
-const dayStartForm = document.querySelector('#day-start-form');
-const dayStartInput = dayStartForm.elements.dayStart;
-const dayStartFeedback = document.querySelector('#day-start-feedback');
+const workspaceSettings = [
+  { selector: '#day-start-form', key: 'dayStart', action: 'saveDayStart', initial: '00:00',
+    saved: () => t('Day start saved.', 'Tageswechsel gespeichert.') },
+  { selector: '#due-soon-form', key: 'dueSoon', action: 'saveDueSoon', initial: 25,
+    saved: () => t('Threshold saved.', 'Schwellenwert gespeichert.') }
+].map((setting) => {
+  const form = document.querySelector(setting.selector);
+  return { ...setting, form, input: form.elements[setting.key], feedback: form.querySelector('.form-note') };
+});
 const categoryManager = document.querySelector('#categories');
 const categoryForm = document.querySelector('#category-form');
 const confirmation = document.querySelector('#confirmation');
@@ -126,8 +132,10 @@ async function refresh() {
   syncRun = true;
   try {
     const result = await api();
+    const statusChanged = data && Object.values(lists).some((list) =>
+      result[list].some((entry, index) => entry.status !== data[list][index]?.status));
     if (!pending && (!data || result.revision > data.revision ||
-      (result.revision === data.revision && result.today > data.today))) {
+      (result.revision === data.revision && (result.today > data.today || statusChanged)))) {
       data = result;
       render();
     }
@@ -181,9 +189,17 @@ function interval(routine) {
 
 function taskDate(task) {
   if (!task.date) return t('No due date', 'Ohne Termin');
-  if (task.date === data.today) return t('Today', 'Heute');
-  if (!task.completedOn && task.date < data.today) return t('Overdue', 'Überfällig') + ' · ' + fmtDate(task.date);
-  return fmtDate(task.date);
+  const date = task.date === data.today ? t('Today', 'Heute') : fmtDate(task.date);
+  return date + (task.dueTime ? t(' at ', ' um ') + task.dueTime : '');
+}
+
+function statusBadge(status) {
+  const labels = {
+    overdue: t('Overdue', 'Überfällig'), dueSoon: t('Due soon', 'Bald fällig'),
+    open: t('Open', 'Noch offen'), done: t('Done', 'Erledigt')
+  };
+  if (!Object.hasOwn(labels, status)) return '';
+  return '<span class="status-badge" data-status="' + status + '">' + labels[status] + '</span>';
 }
 
 function sortedCategories() {
@@ -299,8 +315,8 @@ function listRow(entry, kind, description, done, toggle = true) {
       '<span class="check-box">' + (done ? icon('check') : '') + '</span></button>'
     : '<span class="upcoming-icon">' + icon('calendar') + '</span>';
   return '<li class="list-row' + (done ? ' completed' : '') + '">' + checkbox + '<div class="list-copy">' +
-    entryTitle(entry, kind, Boolean(measured)) + '<div class="entry-meta"><span class="entry-description">' + escapeHtml(description) +
-    '</span>' + categoryBadge(entry.categoryId) + '</div></div>' +
+    entryTitle(entry, kind, Boolean(measured)) + '<div class="entry-meta">' + statusBadge(entry.status) +
+    '<span class="entry-description">' + escapeHtml(description) + '</span>' + categoryBadge(entry.categoryId) + '</div></div>' +
     editButton(entry, kind) + (measured ? entryDetails(entry, kind) : '') + '</li>';
 }
 
@@ -319,7 +335,7 @@ function routineRow(entry, upcoming = false) {
   else if (schedule.done) {
     date = schedule.completedOn === data.today ? t('Done today', 'Heute erledigt') :
       schedule.next ? t('Next due ', 'Nächster Termin ') + fmtDate(schedule.next) : t('Done', 'Erledigt');
-  } else if (!date) date = t('Due since ', 'Fällig seit ') + fmtDate(schedule.current);
+  } else if (!date) date = t('Since ', 'Seit ') + fmtDate(schedule.current);
   const end = routine.end && !schedule.ended ? ' · ' + t('Ends ', 'Endet am ') + fmtDate(routine.end) : '';
   const amount = routine.measurement && !upcoming && schedule.current ? ' · ' + measurementSummary(routine) : '';
   const description = interval(routine) + ' · ' + date + amount + end;
@@ -337,13 +353,14 @@ function goalCard(entry) {
   const title = escapeHtml(goal.title);
   const unit = goal.unit ? ' ' + escapeHtml(goal.unit) : '';
   const percent = fmtPercent(goal.progress / goal.target);
-  const details = (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + '</small>' : '') +
+  const details = statusBadge(goal.status) +
+    (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '') + '</small>' : '') +
     categoryBadge(goal.categoryId);
   const action = goal.progress < goal.target
     ? '<button type="button" class="icon-button goal-add" data-action="increment" data-id="' + id +
       '" aria-label="' + t('Increase progress for ' + title + ' by one', 'Fortschritt für ' + title + ' um eins erhöhen') +
       '">' + icon('plus') + '</button>'
-    : '<span class="goal-finished">' + icon('check') + ' ' + t('Reached', 'Erreicht') + '</span>';
+    : '';
   return '<article class="card goal-card"><div class="goal-top"><span class="section-icon goal">' + icon('goal') + '</span>' +
     '<div>' + entryTitle(goal, 'goal') + (details ? '<div class="entry-meta">' + details + '</div>' : '') +
     '</div><div class="goal-actions">' + action + editButton(goal, 'goal') + '</div>' +
@@ -459,10 +476,12 @@ function render() {
   document.querySelector('#clear-examples').hidden = !Object.values(lists)
     .some((list) => data[list].some((entry) => entry.sample));
   document.querySelector('#manage-categories').disabled = false;
-  const dayStart = data.dayStart ?? '00:00';
-  if (!workspace.open || dayStartInput.value === dayStartInput.defaultValue) dayStartInput.value = dayStart;
-  dayStartInput.defaultValue = dayStart;
-  dayStartForm.hidden = false;
+  for (const { form, input, key, initial } of workspaceSettings) {
+    const value = String(data[key] ?? initial);
+    if (!workspace.open || input.value === input.defaultValue) input.value = value;
+    input.defaultValue = value;
+    form.hidden = false;
+  }
   renderCategoryList();
   if (hasCategoryFocus) document.querySelector('#category-filter')?.focus({ preventScroll: true });
   if (draft) {
@@ -517,12 +536,22 @@ function fieldsFor(kind, entry) {
       '</option></select></div></div><div class="form-grid"><label>' + t('Start date', 'Startdatum') +
       '<input name="start" type="date" required value="' + start + '"></label><label>' + t('End date', 'Enddatum') +
       ' <span class="optional">optional</span><input name="end" type="date" min="' + start + '" value="' +
-      (entry?.end ?? '') + '"></label></div>' + measurementSettings(entry?.measurement) + notes;
+      (entry?.end ?? '') + '"></label></div><div><label>' + t('Deadline time', 'Fälligkeitszeit') +
+      ' <span class="optional">optional</span><input name="dueTime" type="time" aria-describedby="routine-deadline-help" value="' +
+      (entry?.dueTime ?? '') + '"></label><p class="field-help" id="routine-deadline-help">' +
+      t('Applies on the last day of each interval.', 'Gilt am letzten Tag jeder Wiederholung.') +
+      '</p></div>' + measurementSettings(entry?.measurement) + notes;
   }
-  const date = '<label>' + (kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')) +
+  const dates = '<div class="form-grid"><div class="date-fields"><label>' + t('Start date', 'Startdatum') +
+    ' <span class="optional">optional</span><input name="start" type="date" value="' + (entry ? entry.start ?? '' : data.today) +
+    '"></label><label>' + t('Start time', 'Startzeit') + ' <span class="optional">optional</span><input name="startTime" type="time" value="' +
+    (entry?.startTime ?? '') + '"></label></div><div class="date-fields"><label>' +
+    (kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')) +
     ' <span class="optional">optional</span><input name="date" type="date" value="' +
-    (entry?.date ?? (kind === 'task' ? data.today : '')) + '"></label>';
-  if (kind === 'task') return title + category + date + notes;
+    (entry?.date ?? (kind === 'task' ? data.today : '')) + '"></label><label>' + t('Deadline time', 'Fälligkeitszeit') +
+    ' <span class="optional">optional</span><input name="dueTime" type="time" value="' + (entry?.dueTime ?? '') +
+    '"></label></div></div>';
+  if (kind === 'task') return title + category + dates + notes;
   return title + category + '<div class="form-grid"><label>' + t('Target', 'Zielwert') +
     '<input type="number" name="target" required min="1" max="100000" ' +
     'value="' + (entry?.target ?? 1) + '"></label><label>' + t('Current progress', 'Aktueller Stand') +
@@ -530,7 +559,7 @@ function fieldsFor(kind, entry) {
     'max="100000" value="' + (entry?.progress ?? 0) + '"></label></div>' +
     '<label>' + t('Unit', 'Einheit') + ' <span class="optional">optional</span><input name="unit" maxlength="25" placeholder="' +
     t('e.g. books, km', 'z. B. Bücher, km') + '" value="' +
-    escapeHtml(entry?.unit) + '"></label>' + date + notes;
+    escapeHtml(entry?.unit) + '"></label>' + dates + notes;
 }
 
 function showEditor(kind, entry, chooseKind = false, draftTitle = '') {
@@ -787,31 +816,36 @@ for (const dialog of [editor, workspace, categoryManager, confirmation]) {
 }
 for (const id of ['workspace-button', 'mobile-account']) {
   document.querySelector('#' + id).addEventListener('click', () => {
-    dayStartForm.reset();
-    dayStartFeedback.hidden = true;
+    for (const { form, feedback } of workspaceSettings) {
+      form.reset();
+      feedback.hidden = true;
+    }
     workspace.showModal();
   });
 }
-dayStartInput.addEventListener('input', () => { dayStartFeedback.hidden = true; });
-dayStartForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const button = dayStartForm.querySelector('[type="submit"]');
-  dayStartFeedback.hidden = true;
-  button.disabled = true;
-  try {
-    if (await change({ action: 'saveDayStart', dayStart: dayStartInput.value })) {
-      dayStartFeedback.textContent = t('Day start saved.', 'Tageswechsel gespeichert.');
-      dayStartFeedback.dataset.error = 'false';
-      dayStartFeedback.hidden = false;
+for (const { form, input, feedback, action, key, saved } of workspaceSettings) {
+  input.addEventListener('input', () => { feedback.hidden = true; });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]');
+    const value = input.type === 'number' ? input.valueAsNumber : input.value;
+    feedback.hidden = true;
+    button.disabled = true;
+    try {
+      if (await change({ action, [key]: value })) {
+        feedback.textContent = saved();
+        feedback.dataset.error = 'false';
+        feedback.hidden = false;
+      }
+    } catch (error) {
+      feedback.textContent = error.message;
+      feedback.dataset.error = 'true';
+      feedback.hidden = false;
+    } finally {
+      button.disabled = false;
     }
-  } catch (error) {
-    dayStartFeedback.textContent = error.message;
-    dayStartFeedback.dataset.error = 'true';
-    dayStartFeedback.hidden = false;
-  } finally {
-    button.disabled = false;
-  }
-});
+  });
+}
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-action]');
   if (button) handleAction(button).catch((error) => {

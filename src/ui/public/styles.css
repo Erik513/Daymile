@@ -237,16 +237,19 @@ progress::-moz-progress-bar { background: #3a6dc2; border-radius: 1rem; }
 .list-copy { display: grid; gap: .08rem; color: var(--quiet); min-width: 0; }
 .entry-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .22rem .38rem; min-width: 0; }
 .entry-description { font-size: .82rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.category-badge {
+.category-badge, .status-badge {
   max-width: 100%;
   padding: .06rem .4rem;
   border-radius: .32rem;
-  background: var(--accent-soft);
-  color: var(--accent-dark);
   font-size: .8rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.category-badge { background: var(--accent-soft); color: var(--accent-dark); }
+.status-badge[data-status="overdue"] { background: #ffe8e5; color: #972c26; }
+.status-badge[data-status="dueSoon"] { background: #fff2cd; color: #765300; }
+.status-badge[data-status="open"] { background: #e7f5e9; color: #235d35; }
+.status-badge[data-status="done"] { background: #e5edff; color: #244b92; }
 .entry-name, .entry-title {
   color: var(--ink);
   font-size: .93rem;
@@ -327,8 +330,6 @@ progress::-moz-progress-bar { background: #3a6dc2; border-radius: 1rem; }
 .goal-top small { display: block; color: var(--quiet); font-size: .82rem; }
 .goal-actions { display: flex; gap: .18rem; align-items: center; }
 .goal-add { border: 1px solid var(--line); color: var(--accent); }
-.goal-finished { display: flex; align-items: center; gap: .15rem; color: var(--accent); font-size: .78rem; }
-.goal-finished svg { width: .95rem; height: .95rem; }
 .goal-stats { display: flex; justify-content: space-between; gap: .35rem; color: var(--quiet); font-size: .85rem; margin: .72rem 0 .32rem; }
 .goal-stats strong { color: var(--ink); }
 .goal-card progress { height: .35rem; }
@@ -374,8 +375,11 @@ dialog > p { color: var(--quiet); }
 .workspace-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .inline-form-controls { display: flex; align-items: flex-end; gap: .4rem; }
 .inline-form-controls input { flex: 1; width: auto; }
-#day-start-form { margin-top: 1rem; padding-block: .9rem; border-block: 1px solid var(--line); }
+#day-start-form, #due-soon-form { padding-block: .9rem; border-bottom: 1px solid var(--line); }
+#day-start-form { margin-top: 1rem; border-top: 1px solid var(--line); }
 #day-start-form input { max-width: 10rem; }
+#due-soon-form input { max-width: 5rem; }
+.threshold-unit { align-self: center; margin: .2rem .32rem 0 0; color: var(--quiet); }
 .field-help, .form-note { margin-top: .45rem; color: var(--quiet); font-size: .85rem; }
 .form-note[data-error="true"] { color: #9c3d34; }
 #category-list { margin-top: .85rem; }
@@ -395,6 +399,7 @@ dialog > p { color: var(--quiet); }
 .type-picker svg { width: 1rem; height: 1rem; }
 #editor-fields { display: grid; gap: .78rem; }
 .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; }
+.date-fields { display: grid; gap: .65rem; align-content: start; }
 .measurement-settings { padding: .55rem .65rem; border: 1px solid var(--line); border-radius: .55rem; }
 .check-option { display: flex; align-items: center; gap: .45rem; min-height: 1.85rem; }
 .check-option input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--accent); }
