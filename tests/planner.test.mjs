@@ -141,6 +141,43 @@ test('quantity settings keep recorded amounts and recompute completion when the 
   assert.equal(olderClient.measurement.target, 3000);
 });
 
+test('measured tasks keep amounts across days and derive completion and status from the target', async () => {
+  const { open, setDay } = fixture();
+  const desktop = open();
+  const phone = open();
+  await desktop.change('me', { action: 'clearExamples' });
+  const taskFields = { title: 'Sort documents', date: '2026-10-23' };
+  const { tasks: [task] } = await desktop.change('me', { action: 'save', kind: 'task', fields: {
+    ...taskFields, measurement: { target: 5, step: 2, unit: 'boxes' }
+  } });
+  const adjust = { action: 'adjustTask', kind: 'task', id: task.id, amount: 2, direction: 1 };
+  assert.equal((await desktop.change('me', adjust)).tasks[0].measurement.amount, 2000);
+  await assert.rejects(phone.change('me', { action: 'complete', kind: 'task', id: task.id, done: true }),
+    { status: 409 });
+
+  setDay('2026-10-24');
+  const pending = (await phone.read('me')).tasks[0];
+  assert.equal(pending.measurement.amount, 2000);
+  assert.equal(pending.status, 'overdue');
+  const done = (await phone.change('me', { ...adjust, amount: 3 })).tasks[0];
+  assert.equal(done.measurement.amount, 5000);
+  assert.equal(done.completedOn, '2026-10-24');
+  assert.equal(done.status, 'done');
+  const corrected = (await desktop.change('me', { ...adjust, direction: -1, amount: 0.5 })).tasks[0];
+  assert.equal(corrected.measurement.amount, 4500);
+  assert.equal(corrected.completedOn, null);
+  assert.equal(corrected.status, 'overdue');
+
+  const edit = { action: 'save', kind: 'task', id: task.id, fields: taskFields };
+  const retained = (await desktop.change('me', edit)).tasks[0];
+  assert.equal(retained.measurement.amount, 4500);
+  const adjustedTarget = (await desktop.change('me', {
+    ...edit, fields: { ...taskFields, measurement: { target: 4, step: 1, unit: 'boxes' } }
+  })).tasks[0];
+  assert.equal(adjustedTarget.status, 'done');
+  assert.equal(adjustedTarget.measurement.amount, 4500);
+});
+
 test('a shared cutoff counts post-midnight completions toward the previous day', async () => {
   const { repository } = fixture();
   let time = new Date('2026-11-27T22:50:00Z');

@@ -198,7 +198,7 @@ function snapshot(workspace, now) {
   };
 }
 
-function updateMeasurementCompletion(routine, schedule, today) {
+function updateRoutineCompletion(routine, schedule, today) {
   if (routine.measurement.occurrence !== schedule.current || !schedule.current) return;
   if (routine.measurement.amount >= routine.measurement.target) {
     routine.lastDone = schedule.current;
@@ -209,19 +209,36 @@ function updateMeasurementCompletion(routine, schedule, today) {
   }
 }
 
-function configureMeasurement(routine, input, entry, sameSchedule, today) {
-  const previous = entry?.measurement;
+function measurementConfig(input, previous) {
   const supplied = Object.hasOwn(input, 'measurement');
   const requested = input.measurement;
-  if ((!supplied && !previous) || requested === null) return;
+  if ((!supplied && !previous) || requested === null) return null;
   if (supplied && (!requested || typeof requested !== 'object')) {
     throw new PlannerError('Enter the measurement settings.', 'Gib die Einstellungen zur Mengenerfassung ein.');
   }
-  const config = supplied ? {
+  return supplied ? {
     target: fieldQuantity(requested.target, ['The target amount', 'Die Zielmenge']),
     step: fieldQuantity(requested.step, ['The step size', 'Die Schrittgröße']),
     unit: fieldText(requested.unit ?? '', 25, ['The unit', 'Die Einheit'])
   } : { target: previous.target, step: previous.step, unit: previous.unit };
+}
+
+function updateTaskCompletion(task, today) {
+  task.completedOn = task.measurement.amount >= task.measurement.target ? (task.completedOn ?? today) : null;
+}
+
+function configureTaskMeasurement(task, input, entry, today) {
+  const previous = entry?.measurement;
+  const config = measurementConfig(input, previous);
+  if (!config) return;
+  task.measurement = { ...config, amount: previous?.amount ?? (task.completedOn ? config.target : 0) };
+  updateTaskCompletion(task, today);
+}
+
+function configureRoutineMeasurement(routine, input, entry, sameSchedule, today) {
+  const previous = entry?.measurement;
+  const config = measurementConfig(input, previous);
+  if (!config) return;
   const schedule = routineSchedule(routine, today);
   const retained = sameSchedule ? previous : null;
   routine.measurement = {
@@ -229,7 +246,15 @@ function configureMeasurement(routine, input, entry, sameSchedule, today) {
     occurrence: retained?.occurrence ?? (schedule.done ? schedule.current : null),
     amount: retained?.amount ?? (schedule.done ? config.target : 0)
   };
-  updateMeasurementCompletion(routine, schedule, today);
+  updateRoutineCompletion(routine, schedule, today);
+}
+
+function adjustedAmount(current, command) {
+  if (command.direction !== 1 && command.direction !== -1) {
+    throw new PlannerError('Choose whether to add or subtract.', 'Wähle, ob du die Menge hinzufügen oder abziehen willst.');
+  }
+  const amount = fieldQuantity(command.amount, ['The amount', 'Die Menge']);
+  return Math.min(maxQuantity, Math.max(0, current + amount * command.direction));
 }
 
 function enteredValue(input, entry, key) {
@@ -255,8 +280,10 @@ function saveFields(kind, input, entry, today, dayStart) {
     notes: fieldText(input.notes ?? '', 1000, ['The note', 'Die Notiz'])
   };
   if (kind === 'task') {
-    return { ...common, ...saveDates(input, entry, dayStart, ['The due date', 'Das Fälligkeitsdatum']),
+    const task = { ...common, ...saveDates(input, entry, dayStart, ['The due date', 'Das Fälligkeitsdatum']),
       completedOn: entry?.completedOn ?? null };
+    configureTaskMeasurement(task, input, entry, today);
+    return task;
   }
   if (kind === 'routine') {
     const every = fieldNumber(input.every, 1, 365, ['The interval', 'Das Intervall']);
@@ -278,7 +305,7 @@ function saveFields(kind, input, entry, today, dayStart) {
       lastDone: sameSchedule ? entry.lastDone : null,
       completedOn: sameSchedule ? entry.completedOn : null
     };
-    configureMeasurement(routine, input, entry, sameSchedule, today);
+    configureRoutineMeasurement(routine, input, entry, sameSchedule, today);
     return routine;
   }
   const target = fieldNumber(input.target, 1, 100000, ['The target', 'Der Zielwert']);
@@ -400,32 +427,38 @@ function applyChange(state, command, today) {
     entries.splice(index, 1);
     return;
   }
+  if (command.action === 'adjustTask' && command.kind === 'task') {
+    if (!entry.measurement) {
+      throw new PlannerError('This task changed. Open its progress again.',
+        'Diese Aufgabe wurde geändert. Öffne ihren Fortschritt erneut.', 409);
+    }
+    entry.measurement.amount = adjustedAmount(entry.measurement.amount, command);
+    updateTaskCompletion(entry, today);
+    keepExampleText(entry);
+    return;
+  }
   if (command.action === 'adjustRoutine' && command.kind === 'routine') {
     const schedule = routineSchedule(entry, today);
     if (!entry.measurement || !schedule.current || schedule.current !== command.occurrence) {
       throw new PlannerError('This routine changed. Open its progress again.',
         'Diese Routine wurde geändert. Öffne ihren Fortschritt erneut.', 409);
     }
-    if (command.direction !== 1 && command.direction !== -1) {
-      throw new PlannerError('Choose whether to add or subtract.', 'Wähle, ob du die Menge hinzufügen oder abziehen willst.');
-    }
-    const amount = fieldQuantity(command.amount, ['The amount', 'Die Menge']);
     entry.measurement.occurrence = schedule.current;
-    entry.measurement.amount = Math.min(maxQuantity, Math.max(0, schedule.amount + amount * command.direction));
-    updateMeasurementCompletion(entry, schedule, today);
+    entry.measurement.amount = adjustedAmount(schedule.amount, command);
+    updateRoutineCompletion(entry, schedule, today);
     keepExampleText(entry);
     return;
   }
   if (command.action === 'complete' && typeof command.done === 'boolean') {
+    if (entry.measurement) {
+      throw new PlannerError('Use the progress controls for this entry.', 'Nutze für diesen Eintrag die Fortschrittsanzeige.', 409);
+    }
     if (command.kind === 'task') {
       entry.completedOn = command.done ? (entry.completedOn ?? today) : null;
       keepExampleText(entry);
       return;
     }
     if (command.kind === 'routine') {
-      if (entry.measurement) {
-        throw new PlannerError('Use the progress controls for this routine.', 'Nutze für diese Routine die Fortschrittsanzeige.', 409);
-      }
       const schedule = routineSchedule(entry, today);
       if (!schedule.current || schedule.current !== command.occurrence) {
         throw new PlannerError('The due date changed. Please try again.',

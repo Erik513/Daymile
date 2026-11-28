@@ -263,24 +263,29 @@ function amountLabel(scaledAmount, unit = '') {
   return amount + (unit ? ' ' + unit : '');
 }
 
-function measurementSummary(routine) {
-  return amountLabel(routine.schedule.amount) + ' / ' + amountLabel(routine.measurement.target, routine.measurement.unit);
+function recordedAmount(entry) {
+  return entry.schedule?.amount ?? entry.measurement.amount;
 }
 
-function routineProgress(routine) {
-  const { id, measurement, schedule } = routine;
+function measurementSummary(entry) {
+  return amountLabel(recordedAmount(entry)) + ' / ' + amountLabel(entry.measurement.target, entry.measurement.unit);
+}
+
+function measuredProgress(entry, kind) {
+  const { id, measurement } = entry;
   const { target, step, unit } = measurement;
+  const amount = recordedAmount(entry);
   const safeId = escapeHtml(id);
   const portion = escapeHtml(amountLabel(step, unit));
   const quick = (direction, label, visibleLabel) => '<button type="button" class="button secondary"' +
-    entryAction('adjust', 'routine', id) + ' data-direction="' + direction + '" aria-label="' + label + '"' +
-    (direction < 0 && schedule.amount === 0 ? ' disabled' : '') + '>' + visibleLabel + '</button>';
-  return '<p class="entry-progress-label">' + escapeHtml(measurementSummary(routine)) + '</p>' +
-    '<progress value="' + Math.min(schedule.amount, target) + '" max="' + target + '" aria-label="' +
-    t('Routine progress', 'Routinefortschritt') + '"></progress>' +
+    entryAction('adjust', kind, id) + ' data-direction="' + direction + '" aria-label="' + label + '"' +
+    (direction < 0 && amount === 0 ? ' disabled' : '') + '>' + visibleLabel + '</button>';
+  const label = kind === 'task' ? t('Task progress', 'Aufgabenfortschritt') : t('Routine progress', 'Routinefortschritt');
+  return '<p class="entry-progress-label">' + escapeHtml(measurementSummary(entry)) + '</p>' +
+    '<progress value="' + Math.min(amount, target) + '" max="' + target + '" aria-label="' + label + '"></progress>' +
     '<div class="progress-quick">' + quick(-1, t('Subtract ', 'Abziehen ') + portion, '−' + portion) +
     quick(1, t('Add ', 'Hinzufügen ') + portion, '+' + portion) + '</div>' +
-    '<form class="progress-form" data-progress-form="routine" data-id="' + safeId + '">' +
+    '<form class="progress-form quantity-form" data-progress-form="' + kind + '" data-id="' + safeId + '">' +
     '<label for="progress-' + safeId + '">' + t('Amount', 'Menge') + (unit ? ' (' + escapeHtml(unit) + ')' : '') +
     '</label><div class="inline-form-controls"><input id="progress-' + safeId + '" name="amount" type="number" ' +
     'min="0.001" max="100000" step="0.001" inputmode="decimal" required>' +
@@ -299,13 +304,13 @@ function goalProgress(goal) {
 
 function entryDetails(entry, kind) {
   if (!isExpanded(kind, entry.id)) return '';
-  const body = kind === 'goal' ? goalProgress(entry) : routineProgress(entry);
+  const body = kind === 'goal' ? goalProgress(entry) : measuredProgress(entry, kind);
   const notes = entry.notes ? '<p class="entry-notes">' + escapeHtml(entry.notes) + '</p>' : '';
   return '<div class="entry-details" id="details-' + escapeHtml(entry.id) + '">' + body + notes + '</div>';
 }
 
 function listRow(entry, kind, description, done, toggle = true) {
-  const measured = kind === 'routine' && toggle && entry.measurement;
+  const measured = toggle && Boolean(entry.measurement);
   const boxState = done ? ' is-completed' : '';
   const checkbox = toggle
     ? '<button type="button" class="check-hit' + boxState + '"' +
@@ -315,14 +320,15 @@ function listRow(entry, kind, description, done, toggle = true) {
       '<span class="check-box">' + (done ? icon('check') : '') + '</span></button>'
     : '<span class="upcoming-icon">' + icon('calendar') + '</span>';
   return '<li class="list-row' + (done ? ' completed' : '') + '">' + checkbox + '<div class="list-copy">' +
-    entryTitle(entry, kind, Boolean(measured)) + '<div class="entry-meta">' + statusBadge(entry.status) +
+    entryTitle(entry, kind, measured) + '<div class="entry-meta">' + statusBadge(entry.status) +
     '<span class="entry-description">' + escapeHtml(description) + '</span>' + categoryBadge(entry.categoryId) + '</div></div>' +
     editButton(entry, kind) + (measured ? entryDetails(entry, kind) : '') + '</li>';
 }
 
 function taskRow(entry) {
   const task = displayEntry(entry);
-  const description = task.notes ? taskDate(task) + ' · ' + task.notes : taskDate(task);
+  const details = task.measurement ? measurementSummary(task) : task.notes;
+  const description = taskDate(task) + (details ? ' · ' + details : '');
   return listRow(task, 'task', description, Boolean(task.completedOn));
 }
 
@@ -553,7 +559,7 @@ function fieldsFor(kind, entry) {
     date + '"></label><label>' + t('Deadline time', 'Fälligkeitszeit') +
     ' <span class="optional">optional</span><input name="dueTime" type="time" value="' + (entry?.dueTime ?? '') +
     '"' + (date ? '' : ' disabled') + '></label></div></div>';
-  if (kind === 'task') return title + category + dates + notes;
+  if (kind === 'task') return title + category + dates + measurementSettings(entry?.measurement) + notes;
   return title + category + '<div class="form-grid"><label>' + t('Target', 'Zielwert') +
     '<input type="number" name="target" required min="1" max="100000" ' +
     'value="' + (entry?.target ?? 1) + '"></label><label>' + t('Current progress', 'Aktueller Stand') +
@@ -718,9 +724,9 @@ main.addEventListener('change', (event) => {
   render();
 });
 
-function adjustRoutine(entry, amount, direction) {
-  return change({ action: 'adjustRoutine', kind: 'routine', id: entry.id, occurrence: entry.schedule.current,
-    amount, direction }, true);
+function adjustMeasurement(entry, kind, amount, direction) {
+  const action = kind === 'task' ? 'adjustTask' : 'adjustRoutine';
+  return change({ action, kind, id: entry.id, occurrence: entry.schedule?.current, amount, direction }, true);
 }
 
 main.addEventListener('submit', async (event) => {
@@ -734,8 +740,8 @@ main.addEventListener('submit', async (event) => {
   const button = event.submitter;
   if (button) button.disabled = true;
   try {
-    const saved = kind === 'routine' ? await adjustRoutine(entry, amount, Number(button?.value || 1)) :
-      await change({ action: 'setGoalProgress', kind, id, progress: amount });
+    const saved = kind === 'goal' ? await change({ action: 'setGoalProgress', kind, id, progress: amount }) :
+      await adjustMeasurement(entry, kind, amount, Number(button?.value || 1));
     const current = main.querySelector('[data-progress-form]');
     if (saved && current?.dataset.id === id) current.reset();
   } catch (error) {
@@ -764,7 +770,7 @@ async function handleAction(button) {
   }
   if (action === 'increment') return change({ action, kind: 'goal', id });
   if (action === 'adjust' && entry?.measurement) {
-    return adjustRoutine(entry, entry.measurement.step / 1000, Number(button.dataset.direction));
+    return adjustMeasurement(entry, kind, entry.measurement.step / 1000, Number(button.dataset.direction));
   }
   if (action === 'toggle' && entry) {
     return change({ action: 'complete', kind, id, occurrence: entry.schedule?.current,
@@ -779,7 +785,7 @@ document.querySelector('#editor-form').addEventListener('submit', async (event) 
   const errorText = form.querySelector('#editor-error');
   const { kind, entry } = editing;
   const fields = Object.fromEntries(new FormData(form));
-  if (kind === 'routine') {
+  if (kind === 'task' || kind === 'routine') {
     const { trackQuantity, targetAmount, stepAmount, measurementUnit } = fields;
     fields.measurement = trackQuantity ? { target: Number(targetAmount), step: Number(stepAmount), unit: measurementUnit } : null;
     delete fields.trackQuantity;
