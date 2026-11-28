@@ -117,3 +117,56 @@ test('validation messages follow the selected UI language', async () => {
   assert.match(await validate('en'), /^The title must contain/);
   assert.match(await validate('de'), /^Der Titel darf/);
 });
+
+test('categories work with legacy workspaces and are shared by all three entry types', async () => {
+  const { open, repository } = fixture();
+  await repository.create('me', { tasks: [], routines: [], goals: [] });
+  const planner = open();
+  assert.deepEqual((await planner.read('me')).categories, []);
+
+  const task = { title: 'Book an appointment', date: '' };
+  const assigned = await planner.change('me', {
+    action: 'save', kind: 'task', fields: { ...task, newCategoryName: ' Health ' }
+  });
+  const [category] = assigned.categories;
+  const [entry] = assigned.tasks;
+  assert.equal(category.name, 'Health');
+  assert.equal(entry.categoryId, category.id);
+
+  const routine = await planner.change('me', {
+    action: 'save', kind: 'routine',
+    fields: { title: 'Walk', every: 1, unit: 'days', start: '2026-10-23', newCategoryName: 'HEALTH' }
+  });
+  assert.equal(routine.categories.length, 1);
+  assert.equal(routine.routines[0].categoryId, category.id);
+  await planner.change('me', {
+    action: 'save', kind: 'goal',
+    fields: { title: 'Walk 100 km', date: '', target: 100, progress: 0, categoryId: category.id }
+  });
+
+  const updated = await planner.change('me', { action: 'save', kind: 'task', id: entry.id, fields: task });
+  assert.equal(updated.tasks[0].categoryId, category.id);
+  const renamed = await planner.change('me', { action: 'saveCategory', id: category.id, name: 'Wellbeing' });
+  assert.deepEqual(renamed.categories, [{ id: category.id, name: 'Wellbeing' }]);
+  assert.ok(['tasks', 'routines', 'goals'].every((key) => renamed[key][0].categoryId === category.id));
+
+  const removed = await planner.change('me', { action: 'deleteCategory', id: category.id });
+  assert.deepEqual(removed.categories, []);
+  assert.ok(['tasks', 'routines', 'goals'].every((key) => removed[key].length === 1 && !removed[key][0].categoryId));
+  await assert.rejects(planner.change('me', {
+    action: 'save', kind: 'task', fields: { ...task, categoryId: category.id }
+  }), { status: 404 });
+});
+
+test('invalid entries and duplicate category names leave the shared workspace intact', async () => {
+  const { open } = fixture();
+  const planner = open();
+  await assert.rejects(planner.change('me', {
+    action: 'save', kind: 'task', fields: { title: '', date: '', newCategoryName: 'Health' }
+  }), { status: 400 });
+  assert.deepEqual((await planner.read('me')).categories, []);
+  await planner.change('me', { action: 'saveCategory', name: 'Health' });
+  await assert.rejects(planner.change('me', { action: 'saveCategory', name: 'HEALTH' }), { status: 409 });
+  assert.equal((await planner.read('me')).categories.length, 1);
+  assert.deepEqual((await planner.read('another account')).categories, []);
+});

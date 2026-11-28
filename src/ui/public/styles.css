@@ -235,7 +235,18 @@ progress::-moz-progress-bar { background: #3a6dc2; border-radius: 1rem; }
 .list-card > ul { border-bottom: 1px solid #edf1f7; }
 .list-card > ul:last-child { border-bottom: 0; }
 .list-copy { display: grid; gap: .08rem; color: var(--quiet); min-width: 0; }
-.list-copy > span { font-size: .82rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.entry-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .22rem .38rem; min-width: 0; }
+.entry-description { font-size: .82rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.category-badge {
+  max-width: 100%;
+  padding: .06rem .4rem;
+  border-radius: .32rem;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: .8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .entry-title {
   display: block;
   width: fit-content;
@@ -299,7 +310,10 @@ progress::-moz-progress-bar { background: #3a6dc2; border-radius: 1rem; }
 .goal-card progress { height: .35rem; }
 .empty, .loading { padding: 1.05rem 1.05rem 1.2rem; color: var(--quiet); }
 .list-card .empty { padding-inline: .22rem; }
-.filters { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .9rem; }
+.list-toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .65rem 1rem; margin-bottom: .9rem; }
+.category-filter { width: min(14rem, 100%); }
+.list-toolbar .filters + .category-filter { margin-inline-start: auto; }
+.filters { display: flex; flex-wrap: wrap; gap: .35rem; }
 .filters button, .type-picker button {
   display: inline-flex;
   gap: .35rem;
@@ -333,7 +347,21 @@ dialog::backdrop { background: #13274963; }
 .dialog-head h2 { font: 600 1.55rem/1.2 var(--serif); letter-spacing: -.04em; }
 .dialog-head .icon-button { margin: -.22rem -.25rem 0 0; }
 dialog > p { color: var(--quiet); }
-#clear-examples { margin-top: 1rem; }
+.workspace-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.category-form-controls { display: flex; align-items: flex-end; gap: .4rem; }
+.category-form-controls input { flex: 1; width: auto; }
+#category-list { margin-top: .85rem; }
+#category-list .empty { padding-inline: 0; }
+#category-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .22rem;
+  padding: .4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+#category-list li:last-child { border-bottom: 0; }
+#category-list li > span { overflow-wrap: anywhere; }
 .type-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
 .type-picker button { justify-content: center; padding-inline: .35rem; }
 .type-picker svg { width: 1rem; height: 1rem; }
@@ -433,6 +461,7 @@ select {
   .list-card { padding-inline: .72rem; }
   .card-head { padding-block: .72rem .45rem; }
   .goals-section { margin-top: 1rem; }
+  .list-toolbar .filters + .category-filter { margin-inline-start: 0; }
 }
 @media (pointer: coarse) {
   .list-row { grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: .15rem; }

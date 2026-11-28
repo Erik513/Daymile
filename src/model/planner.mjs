@@ -70,6 +70,7 @@ function examples(today) {
     title, start, every, unit, notes: '', lastDone
   });
   return {
+    categories: [],
     tasks: [
       task('Wochenplanung vorbereiten', today, 'Termine und Prioritäten durchgehen'),
       task('Rechnung prüfen', today, ''),
@@ -91,10 +92,11 @@ function examples(today) {
 }
 
 function snapshot(workspace, today) {
-  const { tasks, routines, goals } = workspace.content;
+  const { categories = [], tasks, routines, goals } = workspace.content;
   return {
     revision: workspace.revision,
     today,
+    categories,
     tasks,
     routines: routines.map((routine) => ({ ...routine, schedule: routineSchedule(routine, today) })),
     goals
@@ -142,8 +144,68 @@ function keepExampleText(entry) {
   }
 }
 
+function missingCategory() {
+  return new PlannerError('This category no longer exists.', 'Diese Kategorie gibt es nicht mehr.', 404);
+}
+
+function categoryName(value) {
+  return fieldText(value, 48, ['The category name', 'Der Kategoriename'], true).normalize('NFC');
+}
+
+function matchingCategory(categories, name) {
+  return categories.find((category) => category.name.toLowerCase() === name.toLowerCase());
+}
+
+function addCategory(categories, name) {
+  if (categories.length >= 100) {
+    throw new PlannerError('You can create up to 100 categories.', 'Du kannst bis zu 100 Kategorien anlegen.');
+  }
+  const category = { id: crypto.randomUUID(), name };
+  categories.push(category);
+  return category;
+}
+
+function categoryForEntry(categories, input, entry) {
+  if (Object.hasOwn(input, 'newCategoryName')) {
+    const name = categoryName(input.newCategoryName);
+    return (matchingCategory(categories, name) ?? addCategory(categories, name)).id;
+  }
+  const id = Object.hasOwn(input, 'categoryId') ? input.categoryId : entry?.categoryId ?? '';
+  if (id !== '' && !categories.some((category) => category.id === id)) throw missingCategory();
+  return id;
+}
+
+function applyCategoryChange(state, command) {
+  const { categories } = state;
+  const category = categories.find(({ id }) => id === command.id);
+  if (command.action === 'deleteCategory') {
+    if (!category) throw missingCategory();
+    categories.splice(categories.indexOf(category), 1);
+    for (const collection of Object.values(collections)) {
+      for (const entry of state[collection]) {
+        if (entry.categoryId === category.id) delete entry.categoryId;
+      }
+    }
+    return;
+  }
+  if (command.id && !category) throw missingCategory();
+  const name = categoryName(command.name);
+  const existing = matchingCategory(categories, name);
+  if (existing && existing !== category) {
+    throw new PlannerError('A category with that name already exists.',
+      'Eine Kategorie mit diesem Namen gibt es bereits.', 409);
+  }
+  if (category) category.name = name;
+  else addCategory(categories, name);
+}
+
 function applyChange(state, command, today) {
   if (!command || typeof command !== 'object') throw new PlannerError('Invalid change.', 'Ungültige Änderung.');
+  state.categories ??= [];
+  if (command.action === 'saveCategory' || command.action === 'deleteCategory') {
+    applyCategoryChange(state, command);
+    return;
+  }
   if (command.action === 'clearExamples') {
     for (const collection of Object.values(collections)) {
       state[collection] = state[collection].filter((entry) => !entry.sample);
@@ -151,7 +213,7 @@ function applyChange(state, command, today) {
     return;
   }
   const collection = Object.hasOwn(collections, command.kind) && collections[command.kind];
-  if (!collection) throw new PlannerError('Invalid category.', 'Ungültige Kategorie.');
+  if (!collection) throw new PlannerError('Invalid entry type.', 'Ungültiger Eintragstyp.');
   const entries = state[collection];
   const index = entries.findIndex((entry) => entry.id === command.id);
   const entry = entries[index];
@@ -160,12 +222,14 @@ function applyChange(state, command, today) {
   }
   if (command.action === 'save') {
     if (!entry && entries.length >= 100) {
-      throw new PlannerError('Each category is limited to 100 entries.', 'Pro Kategorie sind bis zu 100 Einträge möglich.');
+      throw new PlannerError('Each entry type is limited to 100 entries.', 'Pro Eintragstyp sind bis zu 100 Einträge möglich.');
     }
     if (!command.fields || typeof command.fields !== 'object') {
       throw new PlannerError('The entry details are missing.', 'Die Angaben fehlen.');
     }
     const next = saveFields(command.kind, command.fields, entry);
+    const categoryId = categoryForEntry(state.categories, command.fields, entry);
+    if (categoryId) next.categoryId = categoryId;
     if (entry) entries[index] = next;
     else entries.push(next);
     return;

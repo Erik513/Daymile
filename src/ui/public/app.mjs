@@ -7,6 +7,8 @@ const paths = {
   check: '<path d="m5 12 4 4L19 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  edit: '<path d="m4 16 12-12a2.1 2.1 0 0 1 3 3L7 19H4zM14 6l3 3"/>',
+  remove: '<path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>'
 };
@@ -37,10 +39,14 @@ const main = document.querySelector('main');
 const navigation = document.querySelector('#navigation');
 const editor = document.querySelector('#editor');
 const workspace = document.querySelector('#workspace');
+const categoryManager = document.querySelector('#categories');
+const categoryForm = document.querySelector('#category-form');
 const confirmation = document.querySelector('#confirmation');
 const toast = document.querySelector('#toast');
 let data;
 let filter = 'offen';
+let categoryFilter = '';
+let categoryEditing;
 let editing;
 let pending = false;
 let syncRun = false;
@@ -175,6 +181,36 @@ function taskDate(task) {
   return fmtDate(task.date);
 }
 
+function sortedCategories() {
+  const compare = new Intl.Collator(language).compare;
+  return [...data.categories].sort((a, b) => compare(a.name, b.name));
+}
+
+function categoryOptions(selected) {
+  return sortedCategories().map(({ id, name }) => '<option value="' + escapeHtml(id) + '"' +
+    (id === selected ? ' selected' : '') + '>' + escapeHtml(name) + '</option>').join('');
+}
+
+function categoryBadge(id) {
+  const category = id && data.categories.find((entry) => entry.id === id);
+  return category ? '<span class="category-badge">' + escapeHtml(category.name) + '</span>' : '';
+}
+
+function listToolbar(filters = '') {
+  const categories = data.categories.length ? '<div class="category-filter"><label for="category-filter">' +
+    t('Category', 'Kategorie') + '</label><select id="category-filter"><option value="">' +
+    t('All categories', 'Alle Kategorien') + '</option><option value="uncategorized"' +
+    (categoryFilter === 'uncategorized' ? ' selected' : '') + '>' + t('Uncategorized', 'Ohne Kategorie') + '</option>' +
+    categoryOptions(categoryFilter) + '</select></div>' : '';
+  return filters || categories ? '<div class="list-toolbar">' + filters + categories + '</div>' : '';
+}
+
+function filterByCategory(entries) {
+  if (!categoryFilter) return entries;
+  if (categoryFilter === 'uncategorized') return entries.filter((entry) => !entry.categoryId);
+  return entries.filter((entry) => entry.categoryId === categoryFilter);
+}
+
 function listRow(entry, kind, description, done, toggle = true) {
   const id = escapeHtml(entry.id);
   const title = escapeHtml(entry.title);
@@ -185,7 +221,8 @@ function listRow(entry, kind, description, done, toggle = true) {
     : '<span class="upcoming-icon">' + icon('calendar') + '</span>';
   return '<li class="list-row' + (done ? ' completed' : '') + '">' + checkbox + '<div class="list-copy">' +
     '<button type="button" class="entry-title" data-action="edit" data-kind="' + kind + '" data-id="' + id + '">' +
-    title + '</button><span>' + escapeHtml(description) + '</span></div>' +
+    title + '</button><div class="entry-meta"><span class="entry-description">' + escapeHtml(description) +
+    '</span>' + categoryBadge(entry.categoryId) + '</div></div>' +
     '<button type="button" class="icon-button more" data-action="edit" data-kind="' + kind + '" data-id="' + id +
     '" aria-label="' + t('Edit ' + title, title + ' bearbeiten') + '">' + icon('more') + '</button></li>';
 }
@@ -220,6 +257,8 @@ function goalCard(entry) {
   const title = escapeHtml(goal.title);
   const unit = goal.unit ? ' ' + escapeHtml(goal.unit) : '';
   const percent = fmtPercent(goal.progress / goal.target);
+  const details = (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + '</small>' : '') +
+    categoryBadge(goal.categoryId);
   const action = goal.progress < goal.target
     ? '<button type="button" class="icon-button goal-add" data-action="increment" data-id="' + id +
       '" aria-label="' + t('Increase progress for ' + title + ' by one', 'Fortschritt für ' + title + ' um eins erhöhen') +
@@ -227,7 +266,7 @@ function goalCard(entry) {
     : '<span class="goal-finished">' + icon('check') + ' ' + t('Reached', 'Erreicht') + '</span>';
   return '<article class="card goal-card"><div class="goal-top"><span class="section-icon goal">' + icon('goal') + '</span>' +
     '<div><button type="button" class="entry-title" data-action="edit" data-kind="goal" data-id="' + id + '">' +
-    title + '</button>' + (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + '</small>' : '') + '</div>' + action +
+    title + '</button>' + (details ? '<div class="entry-meta">' + details + '</div>' : '') + '</div>' + action +
     '</div><div class="goal-stats"><span><strong>' + goal.progress + '</strong> / ' + goal.target + unit +
     '</span><span>' + percent + '</span></div><progress value="' + goal.progress + '" max="' + goal.target +
     '" aria-label="' + t('Progress for ', 'Fortschritt für ') + title + '"></progress></article>';
@@ -269,36 +308,42 @@ function todayPage() {
 }
 
 function tasksPage() {
-  const tasks = data.tasks.filter((task) => filter === 'alle' || Boolean(task.completedOn) === (filter === 'erledigt'))
+  const tasks = filterByCategory(data.tasks).filter((task) => filter === 'alle' || Boolean(task.completedOn) === (filter === 'erledigt'))
     .sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)) ||
       (a.date || '9999').localeCompare(b.date || '9999'));
   const tabs = ['offen', 'erledigt', 'alle'].map((name) =>
     '<button data-action="filter" data-filter="' + name + '" aria-pressed="' + (filter === name) + '">' +
     { offen: t('Open', 'Offen'), erledigt: t('Done', 'Erledigt'), alle: t('All', 'Alle') }[name] + '</button>').join('');
-  return '<div class="filters" aria-label="' + t('Filter tasks', 'Aufgaben filtern') + '">' + tabs + '</div><section class="card list-card">' +
+  return listToolbar('<div class="filters" aria-label="' + t('Filter tasks', 'Aufgaben filtern') + '">' + tabs + '</div>') +
+    '<section class="card list-card">' +
     (tasks.length ? '<ul>' + tasks.map(taskRow).join('') + '</ul>' :
-      empty(filter === 'erledigt' ? t('Completed tasks appear here.', 'Hier erscheinen deine erledigten Aufgaben.') :
+      empty(categoryFilter ? t('No tasks match these filters.', 'Keine Aufgaben entsprechen diesen Filtern.') :
+        filter === 'erledigt' ? t('Completed tasks appear here.', 'Hier erscheinen deine erledigten Aufgaben.') :
         t('There are no tasks here.', 'Hier gibt es keine Aufgaben.'))) +
     '</section>';
 }
 
 function routinesPage() {
-  const daily = data.routines.filter(({ every, unit }) => every === 1 && unit === 'days');
-  const repeating = data.routines.filter((entry) => !daily.includes(entry));
+  const routines = filterByCategory(data.routines);
+  const daily = routines.filter(({ every, unit }) => every === 1 && unit === 'days');
+  const repeating = routines.filter((entry) => !daily.includes(entry));
   function routineGroup(entries, title, message) {
     return '<section class="card list-card">' + sectionHeader('routine', title, '') +
       (entries.length ? '<ul>' + entries.map((entry) => routineRow(entry, !entry.schedule.current)).join('') +
-        '</ul>' : empty(message)) + '</section>';
+        '</ul>' : empty(categoryFilter ? t('No routines match this category.', 'Keine Routinen entsprechen dieser Kategorie.') :
+          message)) + '</section>';
   }
-  return '<div class="today-grid">' + routineGroup(daily, t('Daily routines', 'Tägliche Routinen'),
+  return listToolbar() + '<div class="today-grid">' + routineGroup(daily, t('Daily routines', 'Tägliche Routinen'),
     t('You have no daily routines yet.', 'Keine täglichen Routinen angelegt.')) +
     routineGroup(repeating, t('Other recurring routines', 'Routinen im Intervall'),
       t('You have no other recurring routines yet.', 'Keine Routinen mit einem eigenen Intervall angelegt.')) + '</div>';
 }
 
 function goalsPage() {
-  return data.goals.length ? '<div class="goals-grid">' + data.goals.map(goalCard).join('') + '</div>' :
-    '<div class="card">' + empty(t('You have no goals yet.', 'Du hast noch keine Ziele angelegt.')) + '</div>';
+  const goals = filterByCategory(data.goals);
+  return listToolbar() + (goals.length ? '<div class="goals-grid">' + goals.map(goalCard).join('') + '</div>' :
+    '<div class="card">' + empty(categoryFilter ? t('No goals match this category.', 'Keine Ziele entsprechen dieser Kategorie.') :
+      t('You have no goals yet.', 'Du hast noch keine Ziele angelegt.')) + '</div>');
 }
 
 function render() {
@@ -312,6 +357,9 @@ function render() {
     }
     return;
   }
+  if (!data.categories.length || (categoryFilter !== 'uncategorized' &&
+    !data.categories.some(({ id }) => id === categoryFilter))) categoryFilter = '';
+  const hasCategoryFocus = document.activeElement.id === 'category-filter';
   const focus = main.contains(document.activeElement) ? document.activeElement.dataset : null;
   document.title = page.title + ' · Daymile';
   document.querySelector('#topbar-date').innerHTML = icon('calendar') + escapeHtml(fmtDate(data.today, 'full'));
@@ -324,6 +372,9 @@ function render() {
     icon('plus') + label + '</button></div>' + content();
   document.querySelector('#clear-examples').hidden = !Object.values(lists)
     .some((list) => data[list].some((entry) => entry.sample));
+  document.querySelector('#manage-categories').disabled = false;
+  renderCategoryList();
+  if (hasCategoryFocus) document.querySelector('#category-filter')?.focus({ preventScroll: true });
   if (focus?.action) {
     const match = [...main.querySelectorAll('[data-action]')].find((element) =>
       ['action', 'kind', 'id', 'filter'].every((key) => element.dataset[key] === focus[key]));
@@ -337,10 +388,15 @@ function fieldsFor(kind, entry) {
       routine: t('e.g. Water the plants', 'z. B. Pflanzen gießen'),
       goal: t('e.g. Read 12 books', 'z. B. 12 Bücher lesen') })[kind] +
     '" value="' + escapeHtml(entry?.title) + '"></label>';
+  const category = '<div><label for="editor-category">' + t('Category', 'Kategorie') +
+    '</label><select id="editor-category" name="categoryId"><option value="">' + t('No category', 'Keine Kategorie') +
+    '</option>' + categoryOptions(entry?.categoryId) + '<option value="new">' + t('New category …', 'Neue Kategorie …') +
+    '</option></select></div><label id="new-category-field" hidden>' + t('New category name', 'Name der neuen Kategorie') +
+    '<input name="newCategoryName" maxlength="48" disabled></label>';
   const notes = '<label>' + t('Notes', 'Notiz') + ' <span class="optional">optional</span><textarea name="notes" maxlength="1000" rows="3">' +
     escapeHtml(entry?.notes) + '</textarea></label>';
   if (kind === 'routine') {
-    return title + '<div class="form-grid"><label>' + t('Repeat every', 'Wiederholen alle') +
+    return title + category + '<div class="form-grid"><label>' + t('Repeat every', 'Wiederholen alle') +
       '<input name="every" type="number" min="1" max="365" ' +
       'required value="' + (entry?.every ?? 1) + '"></label><div><label for="routine-unit">' + t('Interval', 'Intervall') + '</label>' +
       '<select id="routine-unit" name="unit">' +
@@ -352,8 +408,8 @@ function fieldsFor(kind, entry) {
   const date = '<label>' + (kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')) +
     ' <span class="optional">optional</span><input name="date" type="date" value="' +
     (entry?.date ?? (kind === 'task' ? data.today : '')) + '"></label>';
-  if (kind === 'task') return title + date + notes;
-  return title + '<div class="form-grid"><label>' + t('Target', 'Zielwert') +
+  if (kind === 'task') return title + category + date + notes;
+  return title + category + '<div class="form-grid"><label>' + t('Target', 'Zielwert') +
     '<input type="number" name="target" required min="1" max="100000" ' +
     'value="' + (entry?.target ?? 1) + '"></label><label>' + t('Current progress', 'Aktueller Stand') +
     '<input type="number" name="progress" required min="0" ' +
@@ -393,7 +449,7 @@ function openConfirmation(command, title, text, closeAfter) {
     try {
       if (await change(command)) {
         confirmation.close();
-        closeAfter.close();
+        closeAfter?.close();
         notice(t('Removed', 'Entfernt'));
       }
     } catch (error) {
@@ -405,6 +461,97 @@ function openConfirmation(command, title, text, closeAfter) {
   };
   confirmation.showModal();
 }
+
+function editCategory(category) {
+  categoryEditing = category;
+  categoryForm.elements.name.value = category?.name ?? '';
+  categoryForm.querySelector('#save-category').textContent = category ?
+    t('Save name', 'Namen speichern') : t('Add category', 'Kategorie anlegen');
+  categoryForm.querySelector('#cancel-category-edit').hidden = !category;
+  categoryForm.querySelector('#category-error').hidden = true;
+}
+
+function renderCategoryList() {
+  if (categoryEditing && !data.categories.some(({ id }) => id === categoryEditing.id)) editCategory();
+  const container = categoryManager.querySelector('#category-list');
+  if (!data.categories.length) {
+    container.innerHTML = empty(t('Create categories to group your entries.', 'Lege Kategorien an, um deine Einträge zu gruppieren.'));
+    return;
+  }
+  container.innerHTML = '<ul>' + sortedCategories().map(({ id, name }) => {
+    const safeName = escapeHtml(name);
+    const safeId = escapeHtml(id);
+    const button = (control, label) => '<button type="button" class="icon-button" data-category-control="' + control +
+      '" data-id="' + safeId + '" aria-label="' + label + '">' + icon(control) + '</button>';
+    return '<li><span>' + safeName + '</span>' +
+      button('edit', t('Rename ' + safeName, safeName + ' umbenennen')) +
+      button('remove', t('Remove ' + safeName, safeName + ' entfernen')) + '</li>';
+  }).join('') + '</ul>';
+}
+
+document.querySelector('#manage-categories').addEventListener('click', () => {
+  editCategory();
+  categoryManager.showModal();
+  categoryForm.elements.name.focus();
+});
+
+categoryManager.querySelector('#category-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-category-control]');
+  if (!button) return;
+  const category = data.categories.find(({ id }) => id === button.dataset.id);
+  if (!category) return;
+  if (button.dataset.categoryControl === 'edit') {
+    editCategory(category);
+    categoryForm.elements.name.focus();
+    categoryForm.elements.name.select();
+    return;
+  }
+  openConfirmation({ action: 'deleteCategory', id: category.id }, t('Remove category?', 'Kategorie entfernen?'),
+    t('“' + category.name + '” will be removed. Its tasks, routines and goals will become uncategorized.',
+      '„' + category.name + '“ wird entfernt. Zugeordnete Aufgaben, Routinen und Ziele bleiben ohne Kategorie erhalten.'));
+});
+
+categoryForm.querySelector('#cancel-category-edit').addEventListener('click', () => {
+  editCategory();
+  categoryForm.elements.name.focus();
+});
+
+categoryForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = categoryForm.querySelector('#save-category');
+  const errorText = categoryForm.querySelector('#category-error');
+  errorText.hidden = true;
+  submit.disabled = true;
+  try {
+    if (await change({ action: 'saveCategory', id: categoryEditing?.id, name: categoryForm.elements.name.value })) {
+      editCategory();
+      categoryForm.elements.name.focus();
+      notice(t('Category saved', 'Kategorie gespeichert'));
+    }
+  } catch (error) {
+    errorText.textContent = error.message;
+    errorText.hidden = false;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+editor.addEventListener('change', (event) => {
+  if (event.target.id !== 'editor-category') return;
+  const reveal = event.target.value === 'new';
+  const field = editor.querySelector('#new-category-field');
+  const input = field.querySelector('input');
+  field.hidden = !reveal;
+  input.disabled = !reveal;
+  input.required = reveal;
+  if (reveal) input.focus();
+});
+
+main.addEventListener('change', (event) => {
+  if (event.target.id !== 'category-filter') return;
+  categoryFilter = event.target.value;
+  render();
+});
 
 async function handleAction(button) {
   const { action, kind, id } = button.dataset;
@@ -465,7 +612,7 @@ for (const button of document.querySelectorAll('[data-close]')) {
   if (button.classList.contains('icon-button')) button.innerHTML = icon('close');
   button.addEventListener('click', () => { if (!pending) button.closest('dialog').close(); });
 }
-for (const dialog of [editor, workspace, confirmation]) {
+for (const dialog of [editor, workspace, categoryManager, confirmation]) {
   dialog.addEventListener('cancel', (event) => { if (pending) event.preventDefault(); });
 }
 for (const id of ['workspace-button', 'mobile-account']) {

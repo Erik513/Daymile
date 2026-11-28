@@ -29,6 +29,8 @@ The UI calls the model, which uses the repository. Updates check the stored revi
 
 Routines repeat from their selected start date. An incomplete occurrence stays due until the next one begins. Each new interval opens the routine again. Use **My workspace** to remove the built-in examples.
 
+Assign a category when editing a task, routine or goal. Create one in the entry editor or open **My workspace → Manage categories** to add, rename or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the category filter in each list to find related entries.
+
 ## GitHub and hosting
 
 Track the source in a GitHub repository. The hosted app uses ChatGPT Sites for sign-in and Cloudflare D1 for storage. The build writes the Worker to `dist/server/index.js`. The schema lives in `drizzle/` and the Sites configuration in `.openai/hosting.json`. A new Sites instance requires its own project ID.
