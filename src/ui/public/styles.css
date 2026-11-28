@@ -418,6 +418,14 @@ dialog > p { color: var(--quiet); }
 .weekday-option input:checked + span { color: var(--accent-dark); background: var(--accent-soft); border-color: #c3d3f2; }
 .weekday-option input:focus-visible + span { outline: 2px solid #4d79c4; outline-offset: 2px; }
 .date-fields { display: grid; gap: .65rem; align-content: start; }
+.goal-times {
+  padding: .55rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+}
+.goal-times summary { color: var(--accent-dark); cursor: pointer; font-size: .88rem; font-weight: 650; }
+.goal-times summary:focus-visible { outline: 2px solid #4d79c4; outline-offset: 3px; }
+.goal-times[open] summary { margin-bottom: .55rem; }
 .measurement-settings { padding: .55rem .65rem; border: 1px solid var(--line); border-radius: .55rem; }
 .check-option { display: flex; align-items: center; gap: .45rem; min-height: 1.85rem; }
 .check-option input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--accent); }

@@ -572,16 +572,26 @@ function fieldsFor(kind, entry) {
   }
   const start = entry ? entry.start ?? '' : data.today;
   const date = entry?.date ?? (kind === 'task' ? data.today : '');
-  const dates = '<div class="form-grid"><div class="date-fields"><label>' + t('Start date', 'Startdatum') +
+  const startDate = '<label>' + t('Start date', 'Startdatum') +
     ' <span class="optional">optional</span><input name="start" type="date" value="' + start +
-    '"></label><label>' + t('Start time', 'Startzeit') + ' <span class="optional">optional</span><input name="startTime" type="time" value="' +
-    (entry?.startTime ?? '') + '"' + (start ? '' : ' disabled') + '></label></div><div class="date-fields"><label>' +
+    '"></label>';
+  const startTime = '<label>' + t('Start time', 'Startzeit') + ' <span class="optional">optional</span>' +
+    '<input name="startTime" type="time" value="' + (entry?.startTime ?? '') + '"' +
+    (start ? '' : ' disabled') + '></label>';
+  const dueDate = '<label>' +
     (kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')) +
-    ' <span class="optional">optional</span><input name="date" type="date" value="' +
-    date + '"></label><label>' + t('Deadline time', 'Fälligkeitszeit') +
+    ' <span class="optional">optional</span><input name="date" type="date" value="' + date + '"></label>';
+  const deadlineTime = '<label>' + t('Deadline time', 'Fälligkeitszeit') +
     ' <span class="optional">optional</span><input name="dueTime" type="time" value="' + (entry?.dueTime ?? '') +
-    '"' + (date ? '' : ' disabled') + '></label></div></div>';
-  if (kind === 'task') return title + category + dates + measurementSettings(entry?.measurement) + notes;
+    '"' + (date ? '' : ' disabled') + '></label>';
+  if (kind === 'task') {
+    const dates = '<div class="form-grid"><div class="date-fields">' + startDate + startTime +
+      '</div><div class="date-fields">' + dueDate + deadlineTime + '</div></div>';
+    return title + category + dates + measurementSettings(entry?.measurement) + notes;
+  }
+  const dates = '<div class="form-grid">' + startDate + dueDate + '</div>' +
+    '<details class="goal-times"><summary>' + t('Adjust times', 'Uhrzeiten anpassen') + '</summary>' +
+    '<div class="form-grid">' + startTime + deadlineTime + '</div></details>';
   return title + category + '<div class="form-grid"><label>' + t('Target', 'Zielwert') +
     '<input type="number" name="target" required min="1" max="100000" ' +
     'value="' + (entry?.target ?? 1) + '"></label><label>' + t('Current progress', 'Aktueller Stand') +
