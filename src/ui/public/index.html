@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f2">
+  <meta name="description" content="Your personal planner for tasks, routines and goals.">
+  <title>Daymile</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.mjs" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#content" data-de="Zum Inhalt">Skip to content</a>
+  <aside class="sidebar">
+    <a class="brand" href="#today">
+      <img src="/mark.svg" width="40" height="40" alt="">
+      <span>Daymile</span>
+    </a>
+    <nav id="navigation" aria-label="Main navigation" data-de-aria="Hauptnavigation"></nav>
+    <div class="sidebar-foot">
+      <button class="workspace-button" id="workspace-button" type="button">
+        <span class="avatar" aria-hidden="true">M</span>
+        <span><strong data-de="Mein Bereich">My workspace</strong><small id="sync-status" role="status">Connecting</small></span>
+      </button>
+    </div>
+  </aside>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <span class="topbar-title" data-de="Arbeitsbereich">Workspace</span>
+        <span class="topbar-date" id="topbar-date"></span>
+        <button type="button" class="button secondary language-button" id="language-button" aria-label="Switch to German">DE</button>
+        <button type="button" class="mobile-account avatar" id="mobile-account" aria-label="Workspace" data-de-aria="Arbeitsbereich">M</button>
+      </div>
+    </header>
+    <main id="content" tabindex="-1">
+      <div class="page-heading">
+        <div><h1 data-de="Heute">Today</h1><p data-de="Deine Aufgaben und Routinen für den Tag.">Your tasks and routines for the day.</p></div>
+      </div>
+      <p class="loading" role="status" data-de="Daymile wird geladen …">Loading Daymile …</p>
+    </main>
+  </div>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="dialog-head">
+        <h2 id="editor-title"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </div>
+      <div id="editor-fields"></div>
+      <p class="form-error" id="editor-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="delete-entry" class="button danger" data-de="Entfernen" hidden>Remove</button>
+        <button type="button" class="button secondary" data-close data-de="Abbrechen">Cancel</button>
+        <button type="submit" class="button primary" data-de="Speichern">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="workspace" aria-labelledby="workspace-title">
+    <div class="dialog-head">
+      <h2 id="workspace-title" data-de="Mein Bereich">My workspace</h2>
+      <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+    </div>
+    <p data-de="Öffne Daymile am PC und am Handy mit demselben Konto. Änderungen erscheinen automatisch auf beiden Geräten.">Open Daymile on your computer and phone with the same account. Changes appear automatically on both devices.</p>
+    <button type="button" class="button secondary" id="clear-examples" data-de="Beispiele entfernen">Remove examples</button>
+  </dialog>
+  <dialog id="confirmation" aria-labelledby="confirm-title">
+    <div class="dialog-head">
+      <h2 id="confirm-title"></h2>
+      <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+    </div>
+    <p id="confirm-text"></p>
+    <p class="form-error" id="confirm-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="button secondary" data-close data-de="Abbrechen">Cancel</button>
+      <button type="button" class="button danger-fill" id="confirm-action" data-de="Entfernen">Remove</button>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

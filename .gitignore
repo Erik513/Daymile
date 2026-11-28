@@ -1,0 +1,4 @@
+dist/
+.tagesplan/
+node_modules/
+.env*

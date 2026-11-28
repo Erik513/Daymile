@@ -1,0 +1,516 @@
+const paths = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  routine: '<path d="m16 2 4 4-4 4M4 11V9a3 3 0 0 1 3-3h13M8 22l-4-4 4-4m12-1v2a3 3 0 0 1-3 3H4"/>',
+  goal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>'
+};
+const icon = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
+let language = 'en';
+try { if (localStorage.getItem('daymile-language') === 'de') language = 'de'; } catch { /* Storage is optional. */ }
+const t = (english, german) => language === 'de' ? german : english;
+const pages = () => [
+  { key: 'today', oldKey: 'heute', title: t('Today', 'Heute'), icon: 'sun',
+    description: t('Your tasks and routines for the day.', 'Deine Aufgaben und Routinen für den Tag.') },
+  { key: 'tasks', oldKey: 'aufgaben', title: t('Tasks', 'Aufgaben'), icon: 'task',
+    description: t('One-time to-dos and their due dates.', 'Einmalige To-dos und ihre Fälligkeiten.') },
+  { key: 'routines', oldKey: 'routinen', title: t('Routines', 'Routinen'), icon: 'routine',
+    description: t('Daily habits and tasks that repeat on your schedule.', 'Tägliche Gewohnheiten und Aufgaben im eigenen Rhythmus.') },
+  { key: 'goals', oldKey: 'ziele', title: t('Goals', 'Ziele'), icon: 'goal',
+    description: t('Set goals and track your progress.', 'Halte fest, was du erreichen willst, und verfolge deinen Fortschritt.') }
+];
+const kinds = () => ({ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), goal: t('Goal', 'Ziel') });
+const lists = { task: 'tasks', routine: 'routines', goal: 'goals' };
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
+);
+const fmtDate = (date, dateStyle = 'medium') => new Intl.DateTimeFormat(t('en-US', 'de-DE'),
+  { dateStyle, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+const fmtPercent = (ratio) => new Intl.NumberFormat(t('en-US', 'de-DE'), { style: 'percent' }).format(ratio);
+const main = document.querySelector('main');
+const navigation = document.querySelector('#navigation');
+const editor = document.querySelector('#editor');
+const workspace = document.querySelector('#workspace');
+const confirmation = document.querySelector('#confirmation');
+const toast = document.querySelector('#toast');
+let data;
+let filter = 'offen';
+let editing;
+let pending = false;
+let syncRun = false;
+let toastTimer;
+let syncMode = 'connecting';
+let loadError = false;
+
+const sampleEnglish = {
+  'Wochenplanung vorbereiten': 'Plan the week',
+  'Termine und Prioritäten durchgehen': 'Review appointments and priorities',
+  'Rechnung prüfen': 'Review the bill',
+  'Ideen für Dezember sammeln': 'Collect ideas for December',
+  'Schreibtisch aufräumen': 'Tidy the desk',
+  'Termin beim Fahrradservice vereinbaren': 'Book a bike service',
+  '10 Minuten lesen': 'Read for 10 minutes',
+  'Spazieren gehen': 'Go for a walk',
+  'Pflanzen gießen': 'Water the plants',
+  'Wochenrückblick schreiben': 'Write a weekly review',
+  '12 Bücher lesen': 'Read 12 books',
+  '100 km spazieren': 'Walk 100 km',
+  'Bücher': 'books'
+};
+
+function displayEntry(entry) {
+  if ((!entry?.sample && !entry?.sampleCopy) || language === 'de') return entry;
+  return { ...entry, title: sampleEnglish[entry.title] ?? entry.title,
+    notes: sampleEnglish[entry.notes] ?? entry.notes, unit: sampleEnglish[entry.unit] ?? entry.unit };
+}
+
+function currentPage() {
+  return pages().find(({ key, oldKey }) => [key, oldKey].some((part) => '#' + part === location.hash)) ?? pages()[0];
+}
+
+function status(mode) {
+  syncMode = mode;
+  const state = document.querySelector('#sync-status');
+  state.textContent = {
+    connecting: t('Connecting', 'Verbindung wird aufgebaut'), online: t('Synced', 'Synchronisiert'),
+    offline: t('Connection lost', 'Verbindung unterbrochen'), saving: t('Saving …', 'Speichert …'),
+    check: t('Check your change', 'Änderung prüfen')
+  }[mode];
+  state.dataset.mode = mode === 'check' ? 'offline' : mode;
+}
+
+function notice(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
+}
+
+async function api(command) {
+  const options = { signal: AbortSignal.timeout(12000), headers: { 'Accept-Language': language } };
+  if (command) {
+    options.method = 'POST';
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(command);
+  }
+  let response;
+  let result;
+  try {
+    response = await fetch('/api/planner', options);
+    result = await response.json();
+  } catch {
+    throw new Error(t('Could not reach Daymile. Please try again.', 'Daymile ist gerade nicht erreichbar. Bitte versuche es erneut.'));
+  }
+  if (!response.ok) throw new Error(result.message);
+  return result;
+}
+
+async function refresh() {
+  if (syncRun || pending) return;
+  syncRun = true;
+  try {
+    const result = await api();
+    if (!pending && (!data || result.revision > data.revision ||
+      (result.revision === data.revision && result.today > data.today))) {
+      data = result;
+      render();
+    }
+    if (!pending) status('online');
+  } catch {
+    status('offline');
+    if (!data) {
+      loadError = true;
+      render();
+    }
+  } finally {
+    syncRun = false;
+  }
+}
+
+async function change(command) {
+  if (pending) return false;
+  pending = true;
+  status('saving');
+  try {
+    data = await api(command);
+    render();
+    status('online');
+    return true;
+  } catch (error) {
+    status('check');
+    throw error;
+  } finally {
+    pending = false;
+  }
+}
+
+function nav() {
+  const active = currentPage().key;
+  navigation.innerHTML = pages().map(({ key, title, icon: name }) =>
+    '<a href="#' + key + '"' + (key === active ? ' aria-current="page"' : '') + '>' +
+    icon(name) + '<span>' + title + '</span></a>').join('');
+}
+
+function empty(message) {
+  return '<p class="empty">' + message + '</p>';
+}
+
+function interval(routine) {
+  if (routine.unit === 'days' && routine.every === 1) return t('Daily', 'Täglich');
+  if (routine.unit === 'weeks' && routine.every === 1) return t('Weekly', 'Wöchentlich');
+  return t('Every ', 'Alle ') + routine.every + ' ' +
+    (routine.unit === 'weeks' ? t('weeks', 'Wochen') : t('days', 'Tage'));
+}
+
+function taskDate(task) {
+  if (!task.date) return t('No due date', 'Ohne Termin');
+  if (task.date === data.today) return t('Today', 'Heute');
+  if (!task.completedOn && task.date < data.today) return t('Overdue', 'Überfällig') + ' · ' + fmtDate(task.date);
+  return fmtDate(task.date);
+}
+
+function listRow(entry, kind, description, done, toggle = true) {
+  const id = escapeHtml(entry.id);
+  const title = escapeHtml(entry.title);
+  const checkbox = toggle
+    ? '<button type="button" class="check-hit" data-action="toggle" data-kind="' + kind + '" data-id="' + id +
+      '" aria-label="' + title + '" aria-pressed="' + done + '">' +
+      '<span class="check-box">' + (done ? icon('check') : '') + '</span></button>'
+    : '<span class="upcoming-icon">' + icon('calendar') + '</span>';
+  return '<li class="list-row' + (done ? ' completed' : '') + '">' + checkbox + '<div class="list-copy">' +
+    '<button type="button" class="entry-title" data-action="edit" data-kind="' + kind + '" data-id="' + id + '">' +
+    title + '</button><span>' + escapeHtml(description) + '</span></div>' +
+    '<button type="button" class="icon-button more" data-action="edit" data-kind="' + kind + '" data-id="' + id +
+    '" aria-label="' + t('Edit ' + title, title + ' bearbeiten') + '">' + icon('more') + '</button></li>';
+}
+
+function taskRow(entry) {
+  const task = displayEntry(entry);
+  const description = task.notes ? taskDate(task) + ' · ' + task.notes : taskDate(task);
+  return listRow(task, 'task', description, Boolean(task.completedOn));
+}
+
+function routineRow(entry, upcoming = false) {
+  const routine = displayEntry(entry);
+  const { schedule } = routine;
+  let date = schedule.current === data.today ? t('Today', 'Heute') : '';
+  if (upcoming) date = fmtDate(schedule.next);
+  else if (schedule.done) {
+    date = schedule.completedOn === data.today ? t('Done today', 'Heute erledigt') :
+      t('Next due ', 'Nächster Termin ') + fmtDate(schedule.next);
+  } else if (!date) date = t('Due since ', 'Fällig seit ') + fmtDate(schedule.current);
+  const description = interval(routine) + ' · ' + date;
+  return listRow(routine, 'routine', description, !upcoming && schedule.done, !upcoming);
+}
+
+function sectionHeader(name, heading, action) {
+  return '<div class="card-head"><div class="card-label"><span class="section-icon ' + name + '">' + icon(name) +
+    '</span><h2>' + heading + '</h2></div>' + action + '</div>';
+}
+
+function goalCard(entry) {
+  const goal = displayEntry(entry);
+  const id = escapeHtml(goal.id);
+  const title = escapeHtml(goal.title);
+  const unit = goal.unit ? ' ' + escapeHtml(goal.unit) : '';
+  const percent = fmtPercent(goal.progress / goal.target);
+  const action = goal.progress < goal.target
+    ? '<button type="button" class="icon-button goal-add" data-action="increment" data-id="' + id +
+      '" aria-label="' + t('Increase progress for ' + title + ' by one', 'Fortschritt für ' + title + ' um eins erhöhen') +
+      '">' + icon('plus') + '</button>'
+    : '<span class="goal-finished">' + icon('check') + ' ' + t('Reached', 'Erreicht') + '</span>';
+  return '<article class="card goal-card"><div class="goal-top"><span class="section-icon goal">' + icon('goal') + '</span>' +
+    '<div><button type="button" class="entry-title" data-action="edit" data-kind="goal" data-id="' + id + '">' +
+    title + '</button>' + (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + '</small>' : '') + '</div>' + action +
+    '</div><div class="goal-stats"><span><strong>' + goal.progress + '</strong> / ' + goal.target + unit +
+    '</span><span>' + percent + '</span></div><progress value="' + goal.progress + '" max="' + goal.target +
+    '" aria-label="' + t('Progress for ', 'Fortschritt für ') + title + '"></progress></article>';
+}
+
+function todayPage() {
+  const todaysTasks = data.tasks.filter((task) => task.completedOn
+    ? task.completedOn === data.today : task.date && task.date <= data.today);
+  const dueRoutines = data.routines.filter(({ schedule }) => schedule.current);
+  const upcoming = data.routines.filter(({ schedule }) => !schedule.current ||
+    (schedule.done && schedule.completedOn < data.today)).sort((a, b) => a.schedule.next.localeCompare(b.schedule.next));
+  const visibleRoutines = dueRoutines.filter(({ schedule }) => !schedule.done || schedule.completedOn === data.today);
+  const total = todaysTasks.length + visibleRoutines.length;
+  const done = todaysTasks.filter((task) => task.completedOn).length +
+    visibleRoutines.filter(({ schedule }) => schedule.done).length;
+  const percent = fmtPercent(total ? done / total : 0);
+  const tasks = todaysTasks.sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)));
+  const routines = visibleRoutines.sort((a, b) => Number(a.schedule.done) - Number(b.schedule.done));
+  return '<section class="daily-progress" aria-labelledby="progress-title"><div class="progress-copy">' +
+    '<span class="progress-icon">' + icon('sun') + '</span><div class="progress-content">' +
+    '<h2 id="progress-title">' + t('Your daily progress', 'Dein Tagesfortschritt') + '</h2><p>' +
+    (total ? t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt') :
+      t('Nothing due today.', 'Für heute steht nichts an.')) + '</p><progress value="' + done +
+    '" max="' + Math.max(total, 1) + '" aria-label="' + t('Daily progress', 'Tagesfortschritt') +
+    '"></progress></div></div><p class="progress-number">' + percent.replace('%', '<span>%</span>') + '</p></section>' +
+    '<div class="today-grid"><section class="card list-card">' +
+    sectionHeader('task', t('Tasks', 'Aufgaben'), '<a class="subtle-link" href="#tasks">' + t('All tasks', 'Alle Aufgaben') + '</a>') +
+    (tasks.length ? '<ul>' + tasks.map(taskRow).join('') + '</ul>' : empty(t('No tasks due.', 'Keine fälligen Aufgaben.'))) +
+    '<button class="add-row" data-action="new" data-kind="task">' + icon('plus') + t('Add task', 'Aufgabe anlegen') + '</button></section>' +
+    '<section class="card list-card">' +
+    sectionHeader('routine', t('Routines', 'Routinen'), '<a class="subtle-link" href="#routines">' + t('All routines', 'Alle Routinen') + '</a>') +
+    (routines.length ? '<ul>' + routines.map((entry) => routineRow(entry)).join('') + '</ul>' : empty(t('No routines due.', 'Keine fälligen Routinen.'))) +
+    (upcoming.length ? '<div class="upcoming"><span>' + t('Up next', 'Als Nächstes') + '</span><ul>' + routineRow(upcoming[0], true) + '</ul></div>' :
+      '<button class="add-row" data-action="new" data-kind="routine">' + icon('plus') + t('Add routine', 'Routine anlegen') + '</button>') +
+    '</section></div><section class="goals-section"><div class="section-heading"><h2>' + t('Your goals', 'Deine Ziele') + '</h2>' +
+    '<a class="subtle-link" href="#goals">' + t('All goals', 'Alle Ziele') + '</a></div>' +
+    (data.goals.length ? '<div class="goals-grid">' + data.goals.slice(0, 2).map(goalCard).join('') + '</div>' :
+      '<div class="card">' + empty(t('You have no goals yet.', 'Du hast noch keine Ziele angelegt.')) + '</div>') + '</section>';
+}
+
+function tasksPage() {
+  const tasks = data.tasks.filter((task) => filter === 'alle' || Boolean(task.completedOn) === (filter === 'erledigt'))
+    .sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)) ||
+      (a.date || '9999').localeCompare(b.date || '9999'));
+  const tabs = ['offen', 'erledigt', 'alle'].map((name) =>
+    '<button data-action="filter" data-filter="' + name + '" aria-pressed="' + (filter === name) + '">' +
+    { offen: t('Open', 'Offen'), erledigt: t('Done', 'Erledigt'), alle: t('All', 'Alle') }[name] + '</button>').join('');
+  return '<div class="filters" aria-label="' + t('Filter tasks', 'Aufgaben filtern') + '">' + tabs + '</div><section class="card list-card">' +
+    (tasks.length ? '<ul>' + tasks.map(taskRow).join('') + '</ul>' :
+      empty(filter === 'erledigt' ? t('Completed tasks appear here.', 'Hier erscheinen deine erledigten Aufgaben.') :
+        t('There are no tasks here.', 'Hier gibt es keine Aufgaben.'))) +
+    '</section>';
+}
+
+function routinesPage() {
+  const daily = data.routines.filter(({ every, unit }) => every === 1 && unit === 'days');
+  const repeating = data.routines.filter((entry) => !daily.includes(entry));
+  function routineGroup(entries, title, message) {
+    return '<section class="card list-card">' + sectionHeader('routine', title, '') +
+      (entries.length ? '<ul>' + entries.map((entry) => routineRow(entry, !entry.schedule.current)).join('') +
+        '</ul>' : empty(message)) + '</section>';
+  }
+  return '<div class="today-grid">' + routineGroup(daily, t('Daily routines', 'Tägliche Routinen'),
+    t('You have no daily routines yet.', 'Keine täglichen Routinen angelegt.')) +
+    routineGroup(repeating, t('Other recurring routines', 'Routinen im Intervall'),
+      t('You have no other recurring routines yet.', 'Keine Routinen mit einem eigenen Intervall angelegt.')) + '</div>';
+}
+
+function goalsPage() {
+  return data.goals.length ? '<div class="goals-grid">' + data.goals.map(goalCard).join('') + '</div>' :
+    '<div class="card">' + empty(t('You have no goals yet.', 'Du hast noch keine Ziele angelegt.')) + '</div>';
+}
+
+function render() {
+  const page = currentPage();
+  nav();
+  if (!data) {
+    if (loadError) {
+      main.innerHTML = '<div class="page-heading"><div><h1>Daymile</h1><p>' +
+        t('Your workspace is unavailable.', 'Dein Arbeitsbereich ist gerade nicht erreichbar.') + '</p></div></div>' +
+        '<button class="button primary" data-action="retry">' + t('Try again', 'Erneut laden') + '</button>';
+    }
+    return;
+  }
+  const focus = main.contains(document.activeElement) ? document.activeElement.dataset : null;
+  document.title = page.title + ' · Daymile';
+  document.querySelector('#topbar-date').innerHTML = icon('calendar') + escapeHtml(fmtDate(data.today, 'full'));
+  const kind = kinds()[page.icon] ? page.icon : '';
+  const label = { task: t('Add task', 'Aufgabe anlegen'), routine: t('Add routine', 'Routine anlegen'),
+    goal: t('Add goal', 'Ziel anlegen') }[kind] ?? t('Add new', 'Neu anlegen');
+  const content = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage }[page.key];
+  main.innerHTML = '<div class="page-heading"><div><h1>' + page.title + '</h1><p>' + page.description +
+    '</p></div><button class="button primary new-button" data-action="new" data-kind="' + kind + '">' +
+    icon('plus') + label + '</button></div>' + content();
+  document.querySelector('#clear-examples').hidden = !Object.values(lists)
+    .some((list) => data[list].some((entry) => entry.sample));
+  if (focus?.action) {
+    const match = [...main.querySelectorAll('[data-action]')].find((element) =>
+      ['action', 'kind', 'id', 'filter'].every((key) => element.dataset[key] === focus[key]));
+    match?.focus({ preventScroll: true });
+  }
+}
+
+function fieldsFor(kind, entry) {
+  const title = '<label>' + t('Title', 'Titel') + '<input name="title" required maxlength="110" placeholder="' +
+    ({ task: t('e.g. Plan the week', 'z. B. Wochenplanung vorbereiten'),
+      routine: t('e.g. Water the plants', 'z. B. Pflanzen gießen'),
+      goal: t('e.g. Read 12 books', 'z. B. 12 Bücher lesen') })[kind] +
+    '" value="' + escapeHtml(entry?.title) + '"></label>';
+  const notes = '<label>' + t('Notes', 'Notiz') + ' <span class="optional">optional</span><textarea name="notes" maxlength="1000" rows="3">' +
+    escapeHtml(entry?.notes) + '</textarea></label>';
+  if (kind === 'routine') {
+    return title + '<div class="form-grid"><label>' + t('Repeat every', 'Wiederholen alle') +
+      '<input name="every" type="number" min="1" max="365" ' +
+      'required value="' + (entry?.every ?? 1) + '"></label><div><label for="routine-unit">' + t('Interval', 'Intervall') + '</label>' +
+      '<select id="routine-unit" name="unit">' +
+      '<option value="days">' + t('Days', 'Tage') + '</option><option value="weeks"' +
+      (entry?.unit === 'weeks' ? ' selected' : '') + '>' + t('Weeks', 'Wochen') +
+      '</option></select></div></div><label>' + t('Start date', 'Startdatum') + '<input name="start" type="date" required value="' +
+      (entry?.start ?? data.today) + '"></label>' + notes;
+  }
+  const date = '<label>' + (kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')) +
+    ' <span class="optional">optional</span><input name="date" type="date" value="' +
+    (entry?.date ?? (kind === 'task' ? data.today : '')) + '"></label>';
+  if (kind === 'task') return title + date + notes;
+  return title + '<div class="form-grid"><label>' + t('Target', 'Zielwert') +
+    '<input type="number" name="target" required min="1" max="100000" ' +
+    'value="' + (entry?.target ?? 1) + '"></label><label>' + t('Current progress', 'Aktueller Stand') +
+    '<input type="number" name="progress" required min="0" ' +
+    'max="100000" value="' + (entry?.progress ?? 0) + '"></label></div>' +
+    '<label>' + t('Unit', 'Einheit') + ' <span class="optional">optional</span><input name="unit" maxlength="25" placeholder="' +
+    t('e.g. books, km', 'z. B. Bücher, km') + '" value="' +
+    escapeHtml(entry?.unit) + '"></label>' + date + notes;
+}
+
+function showEditor(kind, entry, chooseKind = false, draftTitle = '') {
+  editing = { kind, entry, chooseKind };
+  const labels = {
+    task: t('Edit task', 'Aufgabe bearbeiten'), routine: t('Edit routine', 'Routine bearbeiten'), goal: t('Edit goal', 'Ziel bearbeiten')
+  };
+  editor.querySelector('#editor-title').textContent = entry ? labels[kind] : t('Add new', 'Neu anlegen');
+  editor.querySelector('#editor-error').hidden = true;
+  editor.querySelector('#delete-entry').hidden = !entry;
+  const choices = chooseKind ? '<div class="type-picker" aria-label="' + t('Entry type', 'Art des Eintrags') + '">' +
+    Object.entries(kinds()).map(([key, label]) => '<button type="button" data-action="choose" data-kind="' + key +
+      '" aria-pressed="' + (kind === key) + '">' + icon(key) + label + '</button>').join('') + '</div>' : '';
+  editor.querySelector('#editor-fields').innerHTML = choices + fieldsFor(kind, displayEntry(entry));
+  const input = editor.querySelector('[name="title"]');
+  if (!entry && draftTitle) input.value = draftTitle;
+  if (!editor.open) editor.showModal();
+  input.focus();
+}
+
+function openConfirmation(command, title, text, closeAfter) {
+  confirmation.querySelector('#confirm-title').textContent = title;
+  confirmation.querySelector('#confirm-text').textContent = text;
+  const errorText = confirmation.querySelector('#confirm-error');
+  errorText.hidden = true;
+  const button = confirmation.querySelector('#confirm-action');
+  button.disabled = false;
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      if (await change(command)) {
+        confirmation.close();
+        closeAfter.close();
+        notice(t('Removed', 'Entfernt'));
+      }
+    } catch (error) {
+      errorText.textContent = error.message;
+      errorText.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  confirmation.showModal();
+}
+
+async function handleAction(button) {
+  const { action, kind, id } = button.dataset;
+  if (action === 'retry') return refresh();
+  if (!data) return;
+  const entry = kind && data[lists[kind]].find((item) => item.id === id);
+  if (action === 'new') return showEditor(kind || 'task', null, !kind);
+  if (action === 'edit' && entry) return showEditor(kind, entry);
+  if (action === 'choose') return showEditor(kind, null, true, editor.querySelector('[name="title"]').value);
+  if (action === 'filter') {
+    filter = button.dataset.filter;
+    return render();
+  }
+  if (action === 'increment') return change({ action, kind: 'goal', id });
+  if (action === 'toggle' && entry) {
+    return change({ action: 'complete', kind, id, occurrence: entry.schedule?.current,
+      done: kind === 'task' ? !entry.completedOn : !entry.schedule.done });
+  }
+}
+
+document.querySelector('#editor-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('[type="submit"]');
+  const errorText = form.querySelector('#editor-error');
+  const { kind, entry } = editing;
+  const fields = Object.fromEntries(new FormData(form));
+  for (const key of ['every', 'target', 'progress']) {
+    if (Object.hasOwn(fields, key)) fields[key] = Number(fields[key]);
+  }
+  errorText.hidden = true;
+  submit.disabled = true;
+  try {
+    if (await change({ action: 'save', kind, id: entry?.id, fields })) {
+      editor.close();
+      notice(t('Saved', 'Gespeichert'));
+    }
+  } catch (error) {
+    errorText.textContent = error.message;
+    errorText.hidden = false;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+document.querySelector('#delete-entry').addEventListener('click', () => {
+  const { kind, entry } = editing;
+  const { title } = displayEntry(entry);
+  openConfirmation({ action: 'delete', kind, id: entry.id }, t('Remove entry?', 'Eintrag entfernen?'),
+    t('“' + title + '” will be removed from your workspace.', '„' + title + '“ wird aus deinem Arbeitsbereich gelöscht.'), editor);
+});
+document.querySelector('#clear-examples').addEventListener('click', () => {
+  openConfirmation({ action: 'clearExamples' }, t('Remove examples?', 'Beispiele entfernen?'),
+    t('Daymile removes the built-in examples. Your own entries and edited examples are kept.',
+      'Daymile löscht die mitgelieferten Beispiele. Eigene und bearbeitete Einträge bleiben erhalten.'), workspace);
+});
+for (const button of document.querySelectorAll('[data-close]')) {
+  if (button.classList.contains('icon-button')) button.innerHTML = icon('close');
+  button.addEventListener('click', () => { if (!pending) button.closest('dialog').close(); });
+}
+for (const dialog of [editor, workspace, confirmation]) {
+  dialog.addEventListener('cancel', (event) => { if (pending) event.preventDefault(); });
+}
+for (const id of ['workspace-button', 'mobile-account']) {
+  document.querySelector('#' + id).addEventListener('click', () => workspace.showModal());
+}
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (button) handleAction(button).catch((error) => {
+    notice(error.message);
+    refresh();
+  });
+});
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#content') return;
+  filter = 'offen';
+  render();
+  main.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+});
+window.addEventListener('focus', refresh);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+const languageButton = document.querySelector('#language-button');
+const staticCopy = [...document.querySelectorAll('[data-de], [data-de-aria]')].map((element) => ({
+  element, text: element.textContent, label: element.getAttribute('aria-label')
+}));
+function applyLanguage() {
+  document.documentElement.lang = language;
+  const description = document.querySelector('meta[name="description"]');
+  description.content = t('Your personal planner for tasks, routines and goals.',
+    'Dein persönlicher Planer für Aufgaben, Routinen und Ziele.');
+  languageButton.textContent = t('DE', 'EN');
+  languageButton.setAttribute('aria-label', t('Switch to German', 'Auf Englisch wechseln'));
+  for (const { element, text, label } of staticCopy) {
+    if (element.dataset.de) element.textContent = t(text, element.dataset.de);
+    if (element.dataset.deAria) element.setAttribute('aria-label', t(label, element.dataset.deAria));
+  }
+  toast.hidden = true;
+  status(syncMode);
+  render();
+}
+languageButton.addEventListener('click', () => {
+  language = t('de', 'en');
+  try { localStorage.setItem('daymile-language', language); } catch { /* Continue without persistence. */ }
+  applyLanguage();
+});
+applyLanguage();
+refresh();

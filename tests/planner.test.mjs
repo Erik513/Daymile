@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { workspaceRepository } from '../src/data/workspace.mjs';
+import { plannerService } from '../src/model/planner.mjs';
+import { servePlanner } from '../src/ui/server.mjs';
+
+const schema = readFileSync(new URL('../drizzle/0000_workspace.sql', import.meta.url), 'utf8');
+
+function fixture() {
+  const database = new DatabaseSync(':memory:');
+  database.exec(schema);
+  const repository = workspaceRepository(database, false);
+  let day = '2026-10-23';
+  const open = () => plannerService(repository, () => new Date(day + 'T12:00:00Z'));
+  return { repository, open, setDay: (date) => { day = date; } };
+}
+
+test('an interval stays due through daylight saving time and opens again after fourteen calendar days', async () => {
+  const { open, setDay } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const { routines: [routine] } = await planner.change('me', {
+    action: 'save', kind: 'routine',
+    fields: { title: 'Wasserfilter reinigen', every: 2, unit: 'weeks', start: '2026-10-23' }
+  });
+  assert.equal(routine.schedule.next, '2026-11-06');
+  setDay('2026-10-27');
+  const completed = await planner.change('me', {
+    action: 'complete', kind: 'routine', id: routine.id, occurrence: routine.schedule.current, done: true
+  });
+  assert.equal(completed.routines[0].schedule.completedOn, '2026-10-27');
+  setDay('2026-11-05');
+  assert.equal((await planner.read('me')).routines[0].schedule.done, true);
+  setDay('2026-11-06');
+  assert.deepEqual((await planner.read('me')).routines[0].schedule, {
+    current: '2026-11-06', next: '2026-11-20', done: false, completedOn: null
+  });
+  await assert.rejects(planner.change('me', {
+    action: 'complete', kind: 'routine', id: routine.id, occurrence: routine.schedule.current, done: true
+  }), { status: 409 });
+});
+
+test('daily routines roll over at midnight in the workspace time zone', async () => {
+  const { repository } = fixture();
+  let time = new Date('2026-11-27T22:59:59Z');
+  const planner = plannerService(repository, () => time);
+  const before = await planner.read('me');
+  assert.equal(before.today, '2026-11-27');
+  assert.equal(before.routines[0].schedule.done, true);
+  time = new Date('2026-11-27T23:00:00Z');
+  const after = await planner.read('me');
+  assert.equal(after.today, '2026-11-28');
+  assert.equal(after.routines[0].schedule.done, false);
+});
+
+test('two clients can save concurrently and share the result while other accounts stay separate', async () => {
+  const { open } = fixture();
+  const desktop = open();
+  const phone = open();
+  await desktop.change('me', { action: 'clearExamples' });
+  await Promise.all(['Am PC erstellt', 'Am Handy erstellt'].map((title, index) =>
+    [desktop, phone][index].change('me', {
+      action: 'save', kind: 'task', fields: { title, date: '', notes: '' }
+    })));
+  const desktopState = await desktop.read('me');
+  assert.deepEqual(await phone.read('me'), desktopState);
+  assert.deepEqual(desktopState.tasks.map((entry) => entry.title).sort(), ['Am Handy erstellt', 'Am PC erstellt']);
+  assert.ok((await phone.read('other')).tasks.every((entry) => entry.sample));
+});
+
+test('a goal can be created, progressed, edited, and removed', async () => {
+  const { open } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Bücher lesen', date: '', target: 3, progress: 0, unit: 'Bücher' };
+  const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields });
+  const { goals: [increased] } = await planner.change('me', { action: 'increment', kind: 'goal', id: goal.id });
+  assert.equal(increased.progress, 1);
+  await assert.rejects(planner.change('me', { action: 'save', kind: 'goal', id: goal.id,
+    fields: { ...fields, progress: 4 } }), { status: 400 });
+  const { goals: [edited] } = await planner.change('me', { action: 'save', kind: 'goal', id: goal.id,
+    fields: { ...fields, progress: 2 } });
+  assert.equal(edited.progress, 2);
+  const { goals } = await planner.change('me', { action: 'delete', kind: 'goal', id: goal.id });
+  assert.deepEqual(goals, []);
+});
+
+test('the API requires a workspace identity and accepts changes only from the app origin', async () => {
+  const { repository } = fixture();
+  const url = 'https://test.invalid/api/planner';
+  assert.equal((await servePlanner(new Request(url), {}, null, repository)).status, 401);
+  const write = (origin) => new Request(url, {
+    method: 'POST',
+    headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'clearExamples' })
+  });
+  assert.equal((await servePlanner(write('https://other.invalid'), {}, 'me', repository)).status, 403);
+  assert.equal((await servePlanner(write('https://test.invalid'), {}, 'me', repository)).status, 200);
+  const response = await servePlanner(new Request(url), {}, 'me', repository);
+  assert.deepEqual((await response.json()).tasks, []);
+});
+
+test('validation messages follow the selected UI language', async () => {
+  const { repository } = fixture();
+  const validate = async (language) => {
+    const request = new Request('https://test.invalid/api/planner', {
+      method: 'POST',
+      headers: { 'accept-language': language, 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'save', kind: 'task', fields: { title: '', date: '' } })
+    });
+    const response = await servePlanner(request, {}, 'me', repository);
+    assert.equal(response.status, 400);
+    return (await response.json()).message;
+  };
+  assert.match(await validate('en'), /^The title must contain/);
+  assert.match(await validate('de'), /^Der Titel darf/);
+});

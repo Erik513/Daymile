@@ -1,0 +1,229 @@
+const dayInMs = 86_400_000;
+const plannerDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+const collections = { task: 'tasks', routine: 'routines', goal: 'goals' };
+
+export class PlannerError extends Error {
+  constructor(message, germanMessage, status = 400) {
+    super(message);
+    this.germanMessage = germanMessage;
+    this.status = status;
+  }
+}
+
+function dayNumber(date) {
+  return Math.floor(Date.parse(date + 'T00:00:00Z') / dayInMs);
+}
+
+function addDays(date, days) {
+  return new Date((dayNumber(date) + days) * dayInMs).toISOString().slice(0, 10);
+}
+
+function plannerToday(now) {
+  const parts = Object.fromEntries(plannerDate.formatToParts(now).map(({ type, value }) => [type, value]));
+  return [parts.year, parts.month, parts.day].join('-');
+}
+
+function fieldText(value, max, [english, german], required = false) {
+  if (typeof value !== 'string' || value.trim().length > max || (required && !value.trim())) {
+    throw new PlannerError(
+      english + ' must contain ' + (required ? '1 to ' : 'at most ') + max + ' characters.',
+      german + ' darf ' + (required ? '1 bis ' : 'höchstens ') + max + ' Zeichen haben.');
+  }
+  return value.trim();
+}
+
+function fieldDate(value, [english, german], required = false) {
+  if (value === '' && !required) return '';
+  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) ||
+      !Number.isFinite(dayNumber(value)) || addDays(value, 0) !== value) {
+    throw new PlannerError(english + ' is invalid.', german + ' ist ungültig.');
+  }
+  return value;
+}
+
+function fieldNumber(value, min, max, [english, german]) {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new PlannerError(english + ' must be between ' + min + ' and ' + max + '.',
+      german + ' muss zwischen ' + min + ' und ' + max + ' liegen.');
+  }
+  return value;
+}
+
+function routineSchedule(routine, today) {
+  const step = routine.every * (routine.unit === 'weeks' ? 7 : 1);
+  const daysSinceStart = dayNumber(today) - dayNumber(routine.start);
+  if (daysSinceStart < 0) return { current: null, next: routine.start, done: false, completedOn: null };
+  const current = addDays(routine.start, Math.floor(daysSinceStart / step) * step);
+  const done = routine.lastDone === current;
+  return {
+    current, next: addDays(current, step), done,
+    completedOn: done ? (routine.completedOn ?? routine.lastDone) : null
+  };
+}
+
+function examples(today) {
+  const sample = (fields) => ({ id: crypto.randomUUID(), sample: true, ...fields });
+  const task = (title, date, notes, completedOn = null) => sample({ title, date, notes, completedOn });
+  const routine = (title, start, every, unit, lastDone = null) => sample({
+    title, start, every, unit, notes: '', lastDone
+  });
+  return {
+    tasks: [
+      task('Wochenplanung vorbereiten', today, 'Termine und Prioritäten durchgehen'),
+      task('Rechnung prüfen', today, ''),
+      task('Ideen für Dezember sammeln', today, ''),
+      task('Schreibtisch aufräumen', today, '', today),
+      task('Termin beim Fahrradservice vereinbaren', addDays(today, 2), '')
+    ],
+    routines: [
+      routine('10 Minuten lesen', today, 1, 'days', today),
+      routine('Spazieren gehen', today, 1, 'days'),
+      routine('Pflanzen gießen', today, 2, 'weeks'),
+      routine('Wochenrückblick schreiben', addDays(today, 3), 1, 'weeks')
+    ],
+    goals: [
+      sample({ title: '12 Bücher lesen', notes: '', date: '', target: 12, progress: 5, unit: 'Bücher' }),
+      sample({ title: '100 km spazieren', notes: '', date: '', target: 100, progress: 32, unit: 'km' })
+    ]
+  };
+}
+
+function snapshot(workspace, today) {
+  const { tasks, routines, goals } = workspace.content;
+  return {
+    revision: workspace.revision,
+    today,
+    tasks,
+    routines: routines.map((routine) => ({ ...routine, schedule: routineSchedule(routine, today) })),
+    goals
+  };
+}
+
+function saveFields(kind, input, entry) {
+  const common = {
+    id: entry?.id ?? crypto.randomUUID(),
+    title: fieldText(input.title, 110, ['The title', 'Der Titel'], true),
+    notes: fieldText(input.notes ?? '', 1000, ['The note', 'Die Notiz'])
+  };
+  if (kind === 'task') {
+    return { ...common, date: fieldDate(input.date, ['The due date', 'Das Fälligkeitsdatum']),
+      completedOn: entry?.completedOn ?? null };
+  }
+  if (kind === 'routine') {
+    const every = fieldNumber(input.every, 1, 365, ['The interval', 'Das Intervall']);
+    const unit = input.unit;
+    if (!['days', 'weeks'].includes(unit)) {
+      throw new PlannerError('Choose days or weeks for the interval.', 'Wähle Tage oder Wochen als Intervall.');
+    }
+    const start = fieldDate(input.start, ['The start date', 'Das Startdatum'], true);
+    const sameSchedule = entry?.every === every && entry.unit === unit && entry.start === start;
+    return {
+      ...common, every, unit, start,
+      lastDone: sameSchedule ? entry.lastDone : null,
+      completedOn: sameSchedule ? entry.completedOn : null
+    };
+  }
+  const target = fieldNumber(input.target, 1, 100000, ['The target', 'Der Zielwert']);
+  return {
+    ...common,
+    date: fieldDate(input.date, ['The target date', 'Das Zieldatum']),
+    target,
+    progress: fieldNumber(input.progress, 0, target, ['Progress', 'Der Fortschritt']),
+    unit: fieldText(input.unit ?? '', 25, ['The unit', 'Die Einheit'])
+  };
+}
+
+function keepExampleText(entry) {
+  if (entry.sample) {
+    entry.sampleCopy = true;
+    delete entry.sample;
+  }
+}
+
+function applyChange(state, command, today) {
+  if (!command || typeof command !== 'object') throw new PlannerError('Invalid change.', 'Ungültige Änderung.');
+  if (command.action === 'clearExamples') {
+    for (const collection of Object.values(collections)) {
+      state[collection] = state[collection].filter((entry) => !entry.sample);
+    }
+    return;
+  }
+  const collection = Object.hasOwn(collections, command.kind) && collections[command.kind];
+  if (!collection) throw new PlannerError('Invalid category.', 'Ungültige Kategorie.');
+  const entries = state[collection];
+  const index = entries.findIndex((entry) => entry.id === command.id);
+  const entry = entries[index];
+  if (!entry && (command.id || command.action !== 'save')) {
+    throw new PlannerError('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.', 404);
+  }
+  if (command.action === 'save') {
+    if (!entry && entries.length >= 100) {
+      throw new PlannerError('Each category is limited to 100 entries.', 'Pro Kategorie sind bis zu 100 Einträge möglich.');
+    }
+    if (!command.fields || typeof command.fields !== 'object') {
+      throw new PlannerError('The entry details are missing.', 'Die Angaben fehlen.');
+    }
+    const next = saveFields(command.kind, command.fields, entry);
+    if (entry) entries[index] = next;
+    else entries.push(next);
+    return;
+  }
+  if (command.action === 'delete') {
+    entries.splice(index, 1);
+    return;
+  }
+  if (command.action === 'complete' && typeof command.done === 'boolean') {
+    if (command.kind === 'task') {
+      entry.completedOn = command.done ? (entry.completedOn ?? today) : null;
+      keepExampleText(entry);
+      return;
+    }
+    if (command.kind === 'routine') {
+      const schedule = routineSchedule(entry, today);
+      if (!schedule.current || schedule.current !== command.occurrence) {
+        throw new PlannerError('The due date changed. Please try again.',
+          'Die Fälligkeit hat sich geändert. Bitte versuche es erneut.', 409);
+      }
+      entry.lastDone = command.done ? schedule.current : null;
+      entry.completedOn = command.done ? (schedule.completedOn ?? today) : null;
+      keepExampleText(entry);
+      return;
+    }
+  }
+  if (command.action === 'increment' && command.kind === 'goal') {
+    entry.progress = Math.min(entry.target, entry.progress + 1);
+    keepExampleText(entry);
+    return;
+  }
+  throw new PlannerError('Invalid change.', 'Ungültige Änderung.');
+}
+
+export function plannerService(repository, now = () => new Date()) {
+  async function load(userId, today) {
+    const workspace = await repository.find(userId);
+    if (workspace) return workspace;
+    await repository.create(userId, examples(today));
+    return repository.find(userId);
+  }
+  return {
+    async read(userId) {
+      const today = plannerToday(now());
+      return snapshot(await load(userId, today), today);
+    },
+    async change(userId, command) {
+      const today = plannerToday(now());
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const workspace = await load(userId, today);
+        applyChange(workspace.content, command, today);
+        if (await repository.update(userId, workspace.revision, workspace.content)) {
+          workspace.revision++;
+          return snapshot(workspace, today);
+        }
+      }
+      throw new PlannerError('Your workspace was updated at the same time. Please try again.',
+        'Der Arbeitsbereich wurde gleichzeitig geändert. Bitte versuche es erneut.', 409);
+    }
+  };
+}
