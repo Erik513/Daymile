@@ -42,6 +42,80 @@ test('an interval stays due through daylight saving time and opens again after f
   }), { status: 409 });
 });
 
+test('blank daily and weekly intervals default to one', async () => {
+  const { open } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const save = (title, unit) => planner.change('me', {
+    action: 'save', kind: 'routine', fields: { title, every: '', unit, start: '2026-10-23' }
+  });
+  await save('Daily', 'days');
+  const { routines: [daily, weekly] } = await save('Weekly', 'weeks');
+  assert.equal(daily.every, 1);
+  assert.equal(daily.schedule.next, '2026-10-24');
+  assert.equal(weekly.every, 1);
+  assert.equal(weekly.schedule.next, '2026-10-30');
+});
+
+test('selected weekdays have distinct progress, skip off days, and stop at the last selected day', async () => {
+  const { open, setDay } = fixture();
+  const planner = open();
+  setDay('2026-11-24');
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Practice', start: '2026-11-24', end: '2026-11-29',
+    weekdays: [5, 3], measurement: { target: 2, step: 1, unit: 'sessions' } };
+  const { routines: [routine] } = await planner.change('me', { action: 'save', kind: 'routine', fields });
+  assert.deepEqual(routine.weekdays, [3, 5]);
+  assert.equal(routine.schedule.current, null);
+  assert.equal(routine.schedule.next, '2026-11-25');
+
+  setDay('2026-11-25');
+  const read = async () => (await planner.read('me')).routines[0];
+  assert.equal((await read()).schedule.current, '2026-11-25');
+  const adjust = { action: 'adjustRoutine', kind: 'routine', id: routine.id, occurrence: '2026-11-25',
+    direction: 1, amount: 2 };
+  assert.equal((await planner.change('me', adjust)).routines[0].schedule.done, true);
+  setDay('2026-11-26');
+  assert.equal((await read()).schedule.current, null);
+  assert.equal((await read()).schedule.next, '2026-11-27');
+  await assert.rejects(planner.change('me', adjust), { status: 409 });
+
+  setDay('2026-11-27');
+  assert.equal((await read()).schedule.amount, 0);
+  assert.equal((await read()).schedule.next, null);
+  await planner.change('me', { ...adjust, occurrence: '2026-11-27' });
+  setDay('2026-11-28');
+  const ended = await read();
+  assert.equal(ended.schedule.endedOn, '2026-11-27');
+  assert.equal(ended.status, 'done');
+  await assert.rejects(planner.change('me', {
+    action: 'save', kind: 'routine', fields: { ...fields, weekdays: [] }
+  }), { status: 400 });
+  await assert.rejects(planner.change('me', {
+    action: 'save', kind: 'routine', fields: { ...fields, start: '2026-11-26', end: '2026-11-26' }
+  }), { status: 400 });
+});
+
+test('a selected weekday follows the configured planner rollover instead of the next selected date', async () => {
+  const { repository } = fixture();
+  let time = new Date('2026-11-25T19:00:00Z');
+  const planner = plannerService(repository, () => time);
+  await planner.change('me', { action: 'clearExamples' });
+  await planner.change('me', { action: 'saveDayStart', dayStart: '04:00' });
+  const { routines: [routine] } = await planner.change('me', {
+    action: 'save', kind: 'routine', fields: { title: 'Practice', start: '2026-11-25', weekdays: [3, 5] }
+  });
+  assert.equal(routine.status, 'open');
+  time = new Date('2026-11-26T00:30:00Z');
+  const overnight = (await planner.read('me')).routines[0];
+  assert.equal(overnight.schedule.current, '2026-11-25');
+  assert.equal(overnight.status, 'dueSoon');
+  time = new Date('2026-11-26T03:00:00Z');
+  const thursday = (await planner.read('me')).routines[0];
+  assert.equal(thursday.schedule.current, null);
+  assert.equal(thursday.schedule.next, '2026-11-27');
+});
+
 test('daily routines roll over at midnight in the workspace time zone', async () => {
   const { repository } = fixture();
   let time = new Date('2026-11-27T22:59:59Z');

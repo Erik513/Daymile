@@ -79,11 +79,11 @@ function datedStatus(entry, done, now, dayStart, dueSoon) {
 }
 
 function routineStatus(routine, schedule, now, dayStart, dueSoon) {
-  if (schedule.ended) return routineSchedule(routine, routine.end).done ? 'done' : 'overdue';
+  if (schedule.ended) return routineSchedule(routine, schedule.endedOn ?? routine.end).done ? 'done' : 'overdue';
   if (schedule.done) return 'done';
   if (!schedule.current) return 'open';
-  const next = schedule.next ?? addDays(routine.end, 1);
-  const endDate = addDays(next, -1);
+  const endDate = routine.weekdays?.length ? schedule.current :
+    addDays(schedule.next ?? addDays(routine.end, 1), -1);
   const time = routine.dueTime === dayStart ? '' : routine.dueTime;
   return statusForWindow(now, clockInstant(schedule.current, dayStart), dueInstant(endDate, time, dayStart), dueSoon);
 }
@@ -131,15 +131,17 @@ function fieldQuantity(value, [english, german]) {
   return scaled;
 }
 
-function routineSchedule(routine, today) {
-  const step = routine.every * (routine.unit === 'weeks' ? 7 : 1);
-  if (routine.end && today > routine.end) {
-    return { current: null, next: null, done: false, completedOn: null, ended: true };
-  }
-  const daysSinceStart = dayNumber(today) - dayNumber(routine.start);
-  if (daysSinceStart < 0) return { current: null, next: routine.start, done: false, completedOn: null };
-  const current = addDays(routine.start, Math.floor(daysSinceStart / step) * step);
-  const next = addDays(current, step);
+function nearestWeekday(weekdays, date, direction = 1) {
+  const weekday = (((dayNumber(date) + 3) % 7) + 7) % 7 + 1;
+  const offset = Math.min(...weekdays.map((day) => (7 + (day - weekday) * direction) % 7));
+  return addDays(date, offset * direction);
+}
+
+function waitingForRoutine(next) {
+  return { current: null, next, done: false, completedOn: null };
+}
+
+function activeOccurrence(routine, current, next) {
   const done = routine.lastDone === current;
   const schedule = {
     current, next: routine.end && next > routine.end ? null : next, done,
@@ -149,6 +151,31 @@ function routineSchedule(routine, today) {
     schedule.amount = routine.measurement.occurrence === current ? routine.measurement.amount : 0;
   }
   return schedule;
+}
+
+function routineSchedule(routine, today) {
+  if (routine.weekdays?.length) {
+    const last = routine.end && nearestWeekday(routine.weekdays, routine.end, -1);
+    if (last && today > last) return { ...waitingForRoutine(null), ended: true, endedOn: last };
+    const selected = nearestWeekday(routine.weekdays, today < routine.start ? routine.start : today);
+    if (selected !== today) return waitingForRoutine(selected);
+    return activeOccurrence(routine, today, nearestWeekday(routine.weekdays, addDays(today, 1)));
+  }
+  if (routine.end && today > routine.end) return { ...waitingForRoutine(null), ended: true };
+  const daysSinceStart = dayNumber(today) - dayNumber(routine.start);
+  if (daysSinceStart < 0) return waitingForRoutine(routine.start);
+  const step = routine.every * (routine.unit === 'weeks' ? 7 : 1);
+  const current = addDays(routine.start, Math.floor(daysSinceStart / step) * step);
+  return activeOccurrence(routine, current, addDays(current, step));
+}
+
+function fieldWeekdays(value) {
+  if (value === null) return null;
+  if (!Array.isArray(value) || !value.length || value.length > 7 ||
+    value.some((day) => !Number.isInteger(day) || day < 1 || day > 7)) {
+    throw new PlannerError('Choose at least one valid weekday.', 'Wähle mindestens einen gültigen Wochentag.');
+  }
+  return [...new Set(value)].sort((a, b) => a - b);
 }
 
 function examples(today) {
@@ -286,8 +313,10 @@ function saveFields(kind, input, entry, today, dayStart) {
     return task;
   }
   if (kind === 'routine') {
-    const every = fieldNumber(input.every, 1, 365, ['The interval', 'Das Intervall']);
-    const unit = input.unit;
+    const weekdays = fieldWeekdays(Object.hasOwn(input, 'weekdays') ? input.weekdays : (entry?.weekdays ?? null));
+    const every = weekdays ? 1 : fieldNumber(input.every === '' || input.every === undefined ? 1 : input.every,
+      1, 365, ['The interval', 'Das Intervall']);
+    const unit = weekdays ? 'days' : input.unit;
     if (!['days', 'weeks'].includes(unit)) {
       throw new PlannerError('Choose days or weeks for the interval.', 'Wähle Tage oder Wochen als Intervall.');
     }
@@ -299,9 +328,14 @@ function saveFields(kind, input, entry, today, dayStart) {
       throw new PlannerError('The end date must be on or after the start date.',
         'Das Enddatum muss am oder nach dem Startdatum liegen.');
     }
-    const sameSchedule = entry?.every === every && entry.unit === unit && entry.start === start;
+    if (weekdays && end && nearestWeekday(weekdays, start) > end) {
+      throw new PlannerError('There are no selected weekdays between the start and end dates.',
+        'Zwischen Start und Ende liegt keiner der ausgewählten Wochentage.');
+    }
+    const sameSchedule = entry?.every === every && entry.unit === unit && entry.start === start &&
+      (entry.weekdays ?? []).join(',') === (weekdays ?? []).join(',');
     const routine = {
-      ...common, every, unit, start, end, dueTime,
+      ...common, every, unit, weekdays, start, end, dueTime,
       lastDone: sameSchedule ? entry.lastDone : null,
       completedOn: sameSchedule ? entry.completedOn : null
     };

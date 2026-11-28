@@ -180,7 +180,13 @@ function empty(message) {
   return '<p class="empty">' + message + '</p>';
 }
 
+function weekdayName(day, width) {
+  return new Intl.DateTimeFormat(t('en-US', 'de-DE'), { weekday: width, timeZone: 'UTC' })
+    .format(new Date(Date.UTC(2024, 0, day)));
+}
+
 function interval(routine) {
+  if (routine.weekdays?.length) return routine.weekdays.map((day) => weekdayName(day, 'short')).join(', ');
   if (routine.unit === 'days' && routine.every === 1) return t('Daily', 'Täglich');
   if (routine.unit === 'weeks' && routine.every === 1) return t('Weekly', 'Wöchentlich');
   return t('Every ', 'Alle ') + routine.every + ' ' +
@@ -336,7 +342,7 @@ function routineRow(entry, upcoming = false) {
   const routine = displayEntry(entry);
   const { schedule } = routine;
   let date = schedule.current === data.today ? t('Today', 'Heute') : '';
-  if (schedule.ended) date = t('Ended ', 'Beendet am ') + fmtDate(routine.end);
+  if (schedule.ended) date = t('Ended ', 'Beendet am ') + fmtDate(schedule.endedOn ?? routine.end);
   else if (upcoming) date = fmtDate(schedule.next);
   else if (schedule.done) {
     date = schedule.completedOn === data.today ? t('Done today', 'Heute erledigt') :
@@ -430,7 +436,7 @@ function tasksPage() {
 
 function routinesPage() {
   const routines = filterByCategory(data.routines);
-  const daily = routines.filter(({ every, unit }) => every === 1 && unit === 'days');
+  const daily = routines.filter(({ every, unit, weekdays }) => !weekdays?.length && every === 1 && unit === 'days');
   const repeating = routines.filter((entry) => !daily.includes(entry));
   function routineGroup(entries, title, message) {
     return '<section class="card list-card">' + sectionHeader('routine', title, '') +
@@ -518,6 +524,30 @@ function measurementSettings(measurement) {
     (measurement ? '' : ' disabled') + '></label></div></div>';
 }
 
+function routineCadenceFields(entry) {
+  const selection = entry?.weekdays ?? [];
+  const fixed = selection.length > 0;
+  const cadence = fixed ? 'weekdays' : (entry?.unit ?? 'days');
+  const option = (value, name) => '<option value="' + value + '"' + (value === cadence ? ' selected' : '') + '>' +
+    name + '</option>';
+  const choices = [1, 2, 3, 4, 5, 6, 7].map((day) =>
+    '<label class="weekday-option"><input type="checkbox" name="weekdays" value="' + day + '" aria-label="' +
+    escapeHtml(weekdayName(day, 'long')) + '"' + (selection.includes(day) ? ' checked' : '') +
+    (fixed ? '' : ' disabled') + '><span aria-hidden="true">' + escapeHtml(weekdayName(day, 'short')) + '</span></label>'
+  ).join('');
+  return '<div class="form-grid routine-cadence-fields" data-fixed="' + fixed + '"><div>' +
+    '<label for="routine-unit">' + t('Interval', 'Intervall') + '</label><select id="routine-unit" name="cadence">' +
+    option('days', t('Daily', 'Täglich')) + option('weeks', t('Weekly', 'Wöchentlich')) +
+    option('weekdays', t('Selected weekdays', 'Feste Wochentage')) + '</select></div><label id="routine-count"' +
+    (fixed ? ' hidden' : '') + '>' + t('Repeat every', 'Wiederholen alle') +
+    ' <span class="optional">optional</span><input name="every" type="number" min="1" max="365" placeholder="1" ' +
+    'inputmode="numeric" value="' + (entry?.every > 1 ? entry.every : '') + '" aria-describedby="routine-count-help"' +
+    (fixed ? ' disabled' : '') + '><span class="field-help" id="routine-count-help">' +
+    t('Leave blank for 1.', 'Leer lassen für 1.') + '</span></label></div><fieldset id="routine-weekdays"' +
+    (fixed ? '' : ' hidden') + '><legend>' + t('Weekdays', 'Wochentage') +
+    '</legend><div class="weekday-options">' + choices + '</div></fieldset>';
+}
+
 function fieldsFor(kind, entry) {
   const title = '<label>' + t('Title', 'Titel') + '<input name="title" required maxlength="110" placeholder="' +
     ({ task: t('e.g. Plan the week', 'z. B. Wochenplanung vorbereiten'),
@@ -533,13 +563,7 @@ function fieldsFor(kind, entry) {
     escapeHtml(entry?.notes) + '</textarea></label>';
   if (kind === 'routine') {
     const start = entry?.start ?? data.today;
-    return title + category + '<div class="form-grid"><label>' + t('Repeat every', 'Wiederholen alle') +
-      '<input name="every" type="number" min="1" max="365" ' +
-      'required value="' + (entry?.every ?? 1) + '"></label><div><label for="routine-unit">' + t('Interval', 'Intervall') + '</label>' +
-      '<select id="routine-unit" name="unit">' +
-      '<option value="days">' + t('Days', 'Tage') + '</option><option value="weeks"' +
-      (entry?.unit === 'weeks' ? ' selected' : '') + '>' + t('Weeks', 'Wochen') +
-      '</option></select></div></div><div class="form-grid"><label>' + t('Start date', 'Startdatum') +
+    return title + category + routineCadenceFields(entry) + '<div class="form-grid"><label>' + t('Start date', 'Startdatum') +
       '<input name="start" type="date" required value="' + start + '"></label><label>' + t('End date', 'Enddatum') +
       ' <span class="optional">optional</span><input name="end" type="date" min="' + start + '" value="' +
       (entry?.end ?? '') + '"></label></div><div><label>' + t('Deadline time', 'Fälligkeitszeit') +
@@ -688,6 +712,17 @@ categoryForm.addEventListener('submit', async (event) => {
 });
 
 editor.addEventListener('change', (event) => {
+  if (event.target.id === 'routine-unit') {
+    const fixed = event.target.value === 'weekdays';
+    const count = editor.querySelector('#routine-count');
+    const weekdays = editor.querySelector('#routine-weekdays');
+    count.closest('.routine-cadence-fields').dataset.fixed = fixed;
+    count.hidden = fixed;
+    count.querySelector('input').disabled = fixed;
+    weekdays.hidden = !fixed;
+    for (const input of weekdays.querySelectorAll('input')) input.disabled = !fixed;
+    return;
+  }
   if (event.target.name === 'trackQuantity') {
     const fieldset = editor.querySelector('#measurement-fields');
     fieldset.hidden = !event.target.checked;
@@ -784,7 +819,14 @@ document.querySelector('#editor-form').addEventListener('submit', async (event) 
   const submit = form.querySelector('[type="submit"]');
   const errorText = form.querySelector('#editor-error');
   const { kind, entry } = editing;
-  const fields = Object.fromEntries(new FormData(form));
+  const formData = new FormData(form);
+  const fields = Object.fromEntries(formData);
+  if (kind === 'routine') {
+    fields.unit = fields.cadence === 'weeks' ? 'weeks' : 'days';
+    fields.weekdays = fields.cadence === 'weekdays' ? formData.getAll('weekdays').map(Number) : null;
+    fields.every = fields.every || 1;
+    delete fields.cadence;
+  }
   if (kind === 'task' || kind === 'routine') {
     const { trackQuantity, targetAmount, stepAmount, measurementUnit } = fields;
     fields.measurement = trackQuantity ? { target: Number(targetAmount), step: Number(stepAmount), unit: measurementUnit } : null;
