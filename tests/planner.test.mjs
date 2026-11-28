@@ -88,6 +88,59 @@ test('routine end dates include the final day and suppress later occurrences', a
   assert.equal(reopened.routines[0].schedule.next, '2026-11-20');
 });
 
+test('measured routines accumulate exact portions, reopen after a correction, and start fresh next interval', async () => {
+  const { open, setDay } = fixture();
+  const desktop = open();
+  const phone = open();
+  await desktop.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Drink water', start: '2026-10-23', every: 1, unit: 'days',
+    measurement: { target: 2, step: 0.25, unit: 'L' } };
+  const { routines: [routine] } = await desktop.change('me', { action: 'save', kind: 'routine', fields });
+  assert.equal(routine.measurement.step, 250);
+  const adjust = { action: 'adjustRoutine', kind: 'routine', id: routine.id, occurrence: '2026-10-23',
+    direction: 1, amount: 0.25 };
+  await Promise.all([desktop.change('me', adjust), phone.change('me', adjust)]);
+  assert.equal((await desktop.read('me')).routines[0].schedule.amount, 500);
+  assert.equal((await desktop.read('me')).routines[0].schedule.done, false);
+  const finished = (await phone.change('me', { ...adjust, amount: 1.5 })).routines[0];
+  assert.equal(finished.schedule.amount, 2000);
+  assert.equal(finished.schedule.done, true);
+  assert.equal(finished.schedule.completedOn, '2026-10-23');
+  const corrected = (await desktop.change('me', { ...adjust, direction: -1 })).routines[0];
+  assert.equal(corrected.schedule.amount, 1750);
+  assert.equal(corrected.schedule.done, false);
+  await assert.rejects(phone.change('me', { ...adjust, amount: 0.0005 }), { status: 400 });
+  setDay('2026-10-24');
+  const next = (await phone.read('me')).routines[0];
+  assert.equal(next.schedule.current, '2026-10-24');
+  assert.equal(next.schedule.amount, 0);
+  await assert.rejects(phone.change('me', adjust), { status: 409 });
+});
+
+test('quantity settings keep recorded amounts and recompute completion when the target changes', async () => {
+  const { open } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Drink water', start: '2026-10-23', every: 1, unit: 'days' };
+  const { routines: [routine] } = await planner.change('me', { action: 'save', kind: 'routine', fields });
+  await planner.change('me', { action: 'complete', kind: 'routine', id: routine.id, occurrence: '2026-10-23', done: true });
+  const save = { action: 'save', kind: 'routine', id: routine.id };
+  const enabled = (await planner.change('me', { ...save,
+    fields: { ...fields, measurement: { target: 2, step: 0.25, unit: 'L' } }
+  })).routines[0];
+  assert.equal(enabled.schedule.amount, 2000);
+  assert.equal(enabled.schedule.done, true);
+  const increased = (await planner.change('me', { ...save,
+    fields: { ...fields, measurement: { target: 3, step: 0.5, unit: 'L' } }
+  })).routines[0];
+  assert.equal(increased.schedule.amount, 2000);
+  assert.equal(increased.schedule.done, false);
+  assert.equal(increased.measurement.step, 500);
+  const olderClient = (await planner.change('me', { ...save, fields })).routines[0];
+  assert.equal(olderClient.schedule.amount, 2000);
+  assert.equal(olderClient.measurement.target, 3000);
+});
+
 test('a shared cutoff counts post-midnight completions toward the previous day', async () => {
   const { repository } = fixture();
   let time = new Date('2026-11-27T22:50:00Z');
@@ -172,6 +225,10 @@ test('a goal can be created, progressed, edited, and removed', async () => {
   const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields });
   const { goals: [increased] } = await planner.change('me', { action: 'increment', kind: 'goal', id: goal.id });
   assert.equal(increased.progress, 1);
+  const { goals: [fromDetails] } = await planner.change('me', {
+    action: 'setGoalProgress', kind: 'goal', id: goal.id, progress: 3
+  });
+  assert.equal(fromDetails.progress, 3);
   await assert.rejects(planner.change('me', { action: 'save', kind: 'goal', id: goal.id,
     fields: { ...fields, progress: 4 } }), { status: 400 });
   const { goals: [edited] } = await planner.change('me', { action: 'save', kind: 'goal', id: goal.id,

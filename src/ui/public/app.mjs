@@ -50,8 +50,9 @@ let data;
 let filter = 'offen';
 let categoryFilter = '';
 let categoryEditing;
+let expandedEntry;
 let editing;
-let pending = false;
+let pending;
 let syncRun = false;
 let toastTimer;
 let syncMode = 'connecting';
@@ -142,12 +143,13 @@ async function refresh() {
   }
 }
 
-async function change(command) {
-  if (pending) return false;
-  pending = true;
+async function change(command, waitForPending = false) {
+  if (pending && !waitForPending) return false;
+  while (pending) await pending.catch(() => {});
   status('saving');
+  pending = api(command);
   try {
-    data = await api(command);
+    data = await pending;
     render();
     status('online');
     return true;
@@ -155,7 +157,7 @@ async function change(command) {
     status('check');
     throw error;
   } finally {
-    pending = false;
+    pending = undefined;
   }
 }
 
@@ -214,26 +216,106 @@ function filterByCategory(entries) {
   return entries.filter((entry) => entry.categoryId === categoryFilter);
 }
 
-function listRow(entry, kind, description, done, toggle = true) {
-  const id = escapeHtml(entry.id);
+function isExpanded(kind, id) {
+  return expandedEntry?.kind === kind && expandedEntry.id === id;
+}
+
+function entryAction(action, kind, id) {
+  return ' data-action="' + action + '" data-kind="' + kind + '" data-id="' + escapeHtml(id) + '"';
+}
+
+function expandedAttributes(kind, id) {
+  const open = isExpanded(kind, id);
+  return ' aria-expanded="' + open + '"' + (open ? ' aria-controls="details-' + escapeHtml(id) + '"' : '');
+}
+
+function entryTitle(entry, kind) {
+  return '<button type="button" class="entry-title"' + entryAction('expand', kind, entry.id) +
+    expandedAttributes(kind, entry.id) + '><span>' + escapeHtml(entry.title) + '</span>' + icon('chevron') + '</button>';
+}
+
+function editButton(entry, kind) {
   const title = escapeHtml(entry.title);
+  return '<button type="button" class="icon-button more"' + entryAction('edit', kind, entry.id) +
+    ' aria-label="' + t('Edit ' + title, title + ' bearbeiten') + '">' + icon('more') + '</button>';
+}
+
+function amountLabel(scaledAmount, unit = '') {
+  const amount = new Intl.NumberFormat(t('en-US', 'de-DE'), { maximumFractionDigits: 3 }).format(scaledAmount / 1000);
+  return amount + (unit ? ' ' + unit : '');
+}
+
+function measurementSummary(routine) {
+  return amountLabel(routine.schedule.amount) + ' / ' + amountLabel(routine.measurement.target, routine.measurement.unit);
+}
+
+function routineProgress(routine) {
+  const { id, measurement, schedule } = routine;
+  const { target, step, unit } = measurement;
+  const safeId = escapeHtml(id);
+  const portion = escapeHtml(amountLabel(step, unit));
+  const quick = (direction, label, visibleLabel) => '<button type="button" class="button secondary"' +
+    entryAction('adjust', 'routine', id) + ' data-direction="' + direction + '" aria-label="' + label + '"' +
+    (direction < 0 && schedule.amount === 0 ? ' disabled' : '') + '>' + visibleLabel + '</button>';
+  return '<p class="entry-progress-label">' + escapeHtml(measurementSummary(routine)) + '</p>' +
+    '<progress value="' + Math.min(schedule.amount, target) + '" max="' + target + '" aria-label="' +
+    t('Routine progress', 'Routinefortschritt') + '"></progress>' +
+    '<div class="progress-quick">' + quick(-1, t('Subtract ', 'Abziehen ') + portion, '−' + portion) +
+    quick(1, t('Add ', 'Hinzufügen ') + portion, '+' + portion) + '</div>' +
+    '<form class="progress-form" data-progress-form="routine" data-id="' + safeId + '">' +
+    '<label for="progress-' + safeId + '">' + t('Amount', 'Menge') + (unit ? ' (' + escapeHtml(unit) + ')' : '') +
+    '</label><div class="inline-form-controls"><input id="progress-' + safeId + '" name="amount" type="number" ' +
+    'min="0.001" max="100000" step="0.001" inputmode="decimal" required>' +
+    '<button type="submit" class="button primary" value="1">' + t('Add', 'Hinzufügen') + '</button>' +
+    '<button type="submit" class="button secondary" value="-1">' + t('Subtract', 'Abziehen') + '</button></div></form>';
+}
+
+function goalProgress(goal) {
+  const id = escapeHtml(goal.id);
+  return '<form class="progress-form" data-progress-form="goal" data-id="' + id + '">' +
+    '<label for="progress-' + id + '">' + t('Current progress', 'Aktueller Stand') +
+    '</label><div class="inline-form-controls"><input id="progress-' + id + '" name="amount" type="number" ' +
+    'min="0" max="' + goal.target + '" step="1" inputmode="numeric" required value="' + goal.progress +
+    '"><button type="submit" class="button primary">' + t('Save progress', 'Fortschritt speichern') + '</button></div></form>';
+}
+
+function entryDetails(entry, kind, description = '', canComplete = false, done = false) {
+  if (!isExpanded(kind, entry.id)) return '';
+  let body = '<p class="detail-status">' + escapeHtml(description) + '</p>';
+  if (kind === 'task') {
+    body += '<p class="detail-status">' + (entry.completedOn
+      ? t('Completed ', 'Erledigt am ') + fmtDate(entry.completedOn) : t('Open', 'Offen')) + '</p>';
+  }
+  if (kind === 'goal') body = goalProgress(entry);
+  else if (kind === 'routine' && entry.measurement && canComplete) body = routineProgress(entry);
+  else if (canComplete) {
+    const label = done ? t('Mark as open', 'Wieder öffnen') : t('Mark done', 'Abhaken');
+    body += '<button type="button" class="button secondary detail-toggle"' + entryAction('toggle', kind, entry.id) +
+      ' data-control="detail">' + label + '</button>';
+  }
+  const notes = entry.notes ? '<p class="entry-notes">' + escapeHtml(entry.notes) + '</p>' : '';
+  return '<div class="entry-details" id="details-' + escapeHtml(entry.id) + '">' + body + notes + '</div>';
+}
+
+function listRow(entry, kind, description, done, toggle = true) {
+  const measured = kind === 'routine' && toggle && entry.measurement;
+  const boxState = done ? ' is-completed' : '';
   const checkbox = toggle
-    ? '<button type="button" class="check-hit" data-action="toggle" data-kind="' + kind + '" data-id="' + id +
-      '" aria-label="' + title + '" aria-pressed="' + done + '">' +
+    ? '<button type="button" class="check-hit' + boxState + '"' +
+      entryAction(measured ? 'expand' : 'toggle', kind, entry.id) + ' data-control="check"' +
+      ' aria-label="' + (measured ? t('Progress for ', 'Fortschritt für ') : '') + escapeHtml(entry.title) + '"' +
+      (measured ? expandedAttributes(kind, entry.id) : ' aria-pressed="' + done + '"') + '>' +
       '<span class="check-box">' + (done ? icon('check') : '') + '</span></button>'
     : '<span class="upcoming-icon">' + icon('calendar') + '</span>';
   return '<li class="list-row' + (done ? ' completed' : '') + '">' + checkbox + '<div class="list-copy">' +
-    '<button type="button" class="entry-title" data-action="edit" data-kind="' + kind + '" data-id="' + id + '">' +
-    title + '</button><div class="entry-meta"><span class="entry-description">' + escapeHtml(description) +
+    entryTitle(entry, kind) + '<div class="entry-meta"><span class="entry-description">' + escapeHtml(description) +
     '</span>' + categoryBadge(entry.categoryId) + '</div></div>' +
-    '<button type="button" class="icon-button more" data-action="edit" data-kind="' + kind + '" data-id="' + id +
-    '" aria-label="' + t('Edit ' + title, title + ' bearbeiten') + '">' + icon('more') + '</button></li>';
+    editButton(entry, kind) + entryDetails(entry, kind, description, toggle, done) + '</li>';
 }
 
 function taskRow(entry) {
   const task = displayEntry(entry);
-  const description = task.notes ? taskDate(task) + ' · ' + task.notes : taskDate(task);
-  return listRow(task, 'task', description, Boolean(task.completedOn));
+  return listRow(task, 'task', taskDate(task), Boolean(task.completedOn));
 }
 
 function routineRow(entry, upcoming = false) {
@@ -247,7 +329,8 @@ function routineRow(entry, upcoming = false) {
       schedule.next ? t('Next due ', 'Nächster Termin ') + fmtDate(schedule.next) : t('Done', 'Erledigt');
   } else if (!date) date = t('Due since ', 'Fällig seit ') + fmtDate(schedule.current);
   const end = routine.end && !schedule.ended ? ' · ' + t('Ends ', 'Endet am ') + fmtDate(routine.end) : '';
-  const description = interval(routine) + ' · ' + date + end;
+  const amount = routine.measurement && !upcoming && schedule.current ? ' · ' + measurementSummary(routine) : '';
+  const description = interval(routine) + ' · ' + date + amount + end;
   return listRow(routine, 'routine', description, !upcoming && schedule.done, !upcoming && !schedule.ended);
 }
 
@@ -270,11 +353,12 @@ function goalCard(entry) {
       '">' + icon('plus') + '</button>'
     : '<span class="goal-finished">' + icon('check') + ' ' + t('Reached', 'Erreicht') + '</span>';
   return '<article class="card goal-card"><div class="goal-top"><span class="section-icon goal">' + icon('goal') + '</span>' +
-    '<div><button type="button" class="entry-title" data-action="edit" data-kind="goal" data-id="' + id + '">' +
-    title + '</button>' + (details ? '<div class="entry-meta">' + details + '</div>' : '') + '</div>' + action +
+    '<div>' + entryTitle(goal, 'goal') + (details ? '<div class="entry-meta">' + details + '</div>' : '') +
+    '</div><div class="goal-actions">' + action + editButton(goal, 'goal') + '</div>' +
     '</div><div class="goal-stats"><span><strong>' + goal.progress + '</strong> / ' + goal.target + unit +
     '</span><span>' + percent + '</span></div><progress value="' + goal.progress + '" max="' + goal.target +
-    '" aria-label="' + t('Progress for ', 'Fortschritt für ') + title + '"></progress></article>';
+    '" aria-label="' + t('Progress for ', 'Fortschritt für ') + title + '"></progress>' +
+    entryDetails(goal, 'goal') + '</article>';
 }
 
 function todayPage() {
@@ -366,7 +450,11 @@ function render() {
   if (!data.categories.length || (categoryFilter !== 'uncategorized' &&
     !data.categories.some(({ id }) => id === categoryFilter))) categoryFilter = '';
   const hasCategoryFocus = document.activeElement.id === 'category-filter';
-  const focus = main.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const active = document.activeElement;
+  const focus = main.contains(active) ? active.dataset : null;
+  const input = main.querySelector('[data-progress-form] [name="amount"]');
+  const draft = input && { id: input.form.dataset.id, value: input.value,
+    dirty: input.value !== input.defaultValue, focused: active === input };
   document.title = page.title + ' · Daymile';
   document.querySelector('#topbar-date').innerHTML = icon('calendar') + escapeHtml(fmtDate(data.today, 'full'));
   const kind = kinds()[page.icon] ? page.icon : '';
@@ -385,11 +473,32 @@ function render() {
   dayStartForm.hidden = false;
   renderCategoryList();
   if (hasCategoryFocus) document.querySelector('#category-filter')?.focus({ preventScroll: true });
+  if (draft) {
+    const replacement = main.querySelector('[data-progress-form] [name="amount"]');
+    if (replacement?.form.dataset.id === draft.id) {
+      if (draft.dirty) replacement.value = draft.value;
+      if (draft.focused) replacement.focus({ preventScroll: true });
+    }
+  }
   if (focus?.action) {
     const match = [...main.querySelectorAll('[data-action]')].find((element) =>
-      ['action', 'kind', 'id', 'filter'].every((key) => element.dataset[key] === focus[key]));
+      ['action', 'kind', 'id', 'filter', 'direction', 'control'].every((key) => element.dataset[key] === focus[key]));
     match?.focus({ preventScroll: true });
   }
+}
+
+function measurementSettings(measurement) {
+  const required = measurement ? ' required' : ' disabled';
+  const number = (name, label, value) => '<label>' + label + '<input name="' + name +
+    '" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" value="' + value + '"' + required + '></label>';
+  return '<div class="measurement-settings"><label class="check-option"><input type="checkbox" name="trackQuantity"' +
+    (measurement ? ' checked' : '') + '>' + t('Track an amount', 'Menge erfassen') + '</label>' +
+    '<div id="measurement-fields"' + (measurement ? '' : ' hidden') + '><div class="form-grid">' +
+    number('targetAmount', t('Target amount', 'Zielmenge'), (measurement?.target ?? 1000) / 1000) +
+    number('stepAmount', t('Step size', 'Schrittgröße'), (measurement?.step ?? 1000) / 1000) +
+    '</div><label>' + t('Unit', 'Einheit') + ' <span class="optional">optional</span><input name="measurementUnit" maxlength="25" ' +
+    'placeholder="' + t('e.g. L, km, pages', 'z. B. l, km, Seiten') + '" value="' + escapeHtml(measurement?.unit) + '"' +
+    (measurement ? '' : ' disabled') + '></label></div></div>';
 }
 
 function fieldsFor(kind, entry) {
@@ -416,7 +525,7 @@ function fieldsFor(kind, entry) {
       '</option></select></div></div><div class="form-grid"><label>' + t('Start date', 'Startdatum') +
       '<input name="start" type="date" required value="' + start + '"></label><label>' + t('End date', 'Enddatum') +
       ' <span class="optional">optional</span><input name="end" type="date" min="' + start + '" value="' +
-      (entry?.end ?? '') + '"></label></div>' + notes;
+      (entry?.end ?? '') + '"></label></div>' + measurementSettings(entry?.measurement) + notes;
   }
   const date = '<label>' + (kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')) +
     ' <span class="optional">optional</span><input name="date" type="date" value="' +
@@ -550,6 +659,15 @@ categoryForm.addEventListener('submit', async (event) => {
 });
 
 editor.addEventListener('change', (event) => {
+  if (event.target.name === 'trackQuantity') {
+    const fieldset = editor.querySelector('#measurement-fields');
+    fieldset.hidden = !event.target.checked;
+    for (const input of fieldset.querySelectorAll('input')) {
+      input.disabled = !event.target.checked;
+      input.required = event.target.checked && input.type === 'number';
+    }
+    return;
+  }
   if (event.target.name === 'start') {
     editor.querySelector('[name="end"]').min = event.target.value;
     return;
@@ -570,6 +688,34 @@ main.addEventListener('change', (event) => {
   render();
 });
 
+function adjustRoutine(entry, amount, direction) {
+  return change({ action: 'adjustRoutine', kind: 'routine', id: entry.id, occurrence: entry.schedule.current,
+    amount, direction }, true);
+}
+
+main.addEventListener('submit', async (event) => {
+  const form = event.target;
+  const { id, progressForm: kind } = form.dataset;
+  if (!kind) return;
+  event.preventDefault();
+  const entry = data[lists[kind]].find((item) => item.id === id);
+  if (!entry) return;
+  const amount = form.elements.amount.valueAsNumber;
+  const button = event.submitter;
+  if (button) button.disabled = true;
+  try {
+    const saved = kind === 'routine' ? await adjustRoutine(entry, amount, Number(button?.value || 1)) :
+      await change({ action: 'setGoalProgress', kind, id, progress: amount });
+    const current = main.querySelector('[data-progress-form]');
+    if (saved && current?.dataset.id === id) current.reset();
+  } catch (error) {
+    notice(error.message);
+    refresh();
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
+
 async function handleAction(button) {
   const { action, kind, id } = button.dataset;
   if (action === 'retry') return refresh();
@@ -577,12 +723,19 @@ async function handleAction(button) {
   const entry = kind && data[lists[kind]].find((item) => item.id === id);
   if (action === 'new') return showEditor(kind || 'task', null, !kind);
   if (action === 'edit' && entry) return showEditor(kind, entry);
+  if (action === 'expand' && entry) {
+    expandedEntry = isExpanded(kind, id) ? undefined : { kind, id };
+    return render();
+  }
   if (action === 'choose') return showEditor(kind, null, true, editor.querySelector('[name="title"]').value);
   if (action === 'filter') {
     filter = button.dataset.filter;
     return render();
   }
   if (action === 'increment') return change({ action, kind: 'goal', id });
+  if (action === 'adjust' && entry?.measurement) {
+    return adjustRoutine(entry, entry.measurement.step / 1000, Number(button.dataset.direction));
+  }
   if (action === 'toggle' && entry) {
     return change({ action: 'complete', kind, id, occurrence: entry.schedule?.current,
       done: kind === 'task' ? !entry.completedOn : !entry.schedule.done });
@@ -596,6 +749,14 @@ document.querySelector('#editor-form').addEventListener('submit', async (event) 
   const errorText = form.querySelector('#editor-error');
   const { kind, entry } = editing;
   const fields = Object.fromEntries(new FormData(form));
+  if (kind === 'routine') {
+    const { trackQuantity, targetAmount, stepAmount, measurementUnit } = fields;
+    fields.measurement = trackQuantity ? { target: Number(targetAmount), step: Number(stepAmount), unit: measurementUnit } : null;
+    delete fields.trackQuantity;
+    delete fields.targetAmount;
+    delete fields.stepAmount;
+    delete fields.measurementUnit;
+  }
   for (const key of ['every', 'target', 'progress']) {
     if (Object.hasOwn(fields, key)) fields[key] = Number(fields[key]);
   }
@@ -669,6 +830,7 @@ document.addEventListener('click', (event) => {
 window.addEventListener('hashchange', () => {
   if (location.hash === '#content') return;
   filter = 'offen';
+  expandedEntry = undefined;
   render();
   main.focus({ preventScroll: true });
   window.scrollTo(0, 0);

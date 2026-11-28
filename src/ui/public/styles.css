@@ -248,7 +248,9 @@ progress::-moz-progress-bar { background: #3a6dc2; border-radius: 1rem; }
   overflow-wrap: anywhere;
 }
 .entry-title {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
   width: fit-content;
   max-width: 100%;
   padding: 0;
@@ -260,6 +262,9 @@ progress::-moz-progress-bar { background: #3a6dc2; border-radius: 1rem; }
   text-align: left;
   overflow-wrap: anywhere;
 }
+.entry-title span { min-width: 0; }
+.entry-title svg { width: .85rem; height: .85rem; color: var(--quiet); }
+.entry-title[aria-expanded="true"] svg { transform: rotate(180deg); }
 .entry-title:hover { text-decoration: underline; text-underline-offset: .17em; }
 .completed .entry-title { color: var(--muted); text-decoration: line-through; text-decoration-color: #8b9ab1; }
 .check-hit, .icon-button, .upcoming-icon {
@@ -275,8 +280,25 @@ progress::-moz-progress-bar { background: #3a6dc2; border-radius: 1rem; }
 }
 .check-hit:hover, .icon-button:hover { color: var(--accent-dark); background: var(--accent-soft); }
 .check-box { display: grid; place-items: center; border: 1px solid #879cbf; border-radius: .32rem; width: 1.17rem; height: 1.17rem; }
-.check-hit[aria-pressed="true"] .check-box { color: white; background: #3567b8; border-color: #3567b8; }
+.check-hit.is-completed .check-box { color: white; background: #3567b8; border-color: #3567b8; }
 .check-box svg { width: .88rem; height: .88rem; stroke-width: 2.4; }
+.entry-details {
+  min-width: 0;
+  padding: .65rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--canvas);
+}
+.list-row > .entry-details { grid-column: 2 / -1; margin-bottom: .35rem; }
+.goal-card > .entry-details { margin-top: .72rem; }
+.entry-details p { overflow-wrap: anywhere; }
+.detail-status { color: var(--quiet); font-size: .88rem; }
+.detail-toggle, .entry-notes, .progress-form { margin-top: .6rem; }
+.entry-details > .progress-form:first-child { margin-top: 0; }
+.entry-notes { font-size: .88rem; color: var(--quiet); white-space: pre-wrap; }
+.entry-progress-label { color: var(--accent-dark); font-weight: 650; margin-bottom: .35rem; }
+.progress-quick { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .6rem; }
+.progress-quick button:disabled { cursor: default; }
 .add-row {
   display: flex;
   align-items: center;
@@ -302,6 +324,7 @@ progress::-moz-progress-bar { background: #3a6dc2; border-radius: 1rem; }
 .goal-card { padding: .87rem 1rem .98rem; }
 .goal-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .62rem; }
 .goal-top small { display: block; color: var(--quiet); font-size: .82rem; }
+.goal-actions { display: flex; gap: .18rem; align-items: center; }
 .goal-add { border: 1px solid var(--line); color: var(--accent); }
 .goal-finished { display: flex; align-items: center; gap: .15rem; color: var(--accent); font-size: .78rem; }
 .goal-finished svg { width: .95rem; height: .95rem; }
@@ -371,6 +394,10 @@ dialog > p { color: var(--quiet); }
 .type-picker svg { width: 1rem; height: 1rem; }
 #editor-fields { display: grid; gap: .78rem; }
 .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; }
+.measurement-settings { padding: .55rem .65rem; border: 1px solid var(--line); border-radius: .55rem; }
+.check-option { display: flex; align-items: center; gap: .45rem; min-height: 1.85rem; }
+.check-option input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--accent); }
+#measurement-fields { display: grid; gap: .65rem; margin-top: .45rem; }
 label { min-width: 0; display: block; font-weight: 650; font-size: .88rem; }
 .optional { color: var(--muted); font-size: .78rem; font-weight: 400; }
 input, select, textarea {
@@ -463,9 +490,17 @@ select {
   .progress-content p { font-size: .82rem; margin-bottom: .55rem; }
   .progress-number { font-size: 2.05rem; }
   .list-card { padding-inline: .72rem; }
+  .list-row > .entry-details { grid-column: 1 / -1; }
   .card-head { padding-block: .72rem .45rem; }
   .goals-section { margin-top: 1rem; }
   .list-toolbar .filters + .category-filter { margin-inline-start: 0; }
+}
+@media (max-width: 29rem) {
+  .progress-form[data-progress-form="routine"] .inline-form-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .progress-form[data-progress-form="routine"] input { grid-column: 1 / -1; width: 100%; }
 }
 @media (pointer: coarse) {
   .list-row { grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: .15rem; }
