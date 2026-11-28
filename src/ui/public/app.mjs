@@ -540,10 +540,8 @@ function routineCadenceFields(entry) {
     option('days', t('Daily', 'Täglich')) + option('weeks', t('Weekly', 'Wöchentlich')) +
     option('weekdays', t('Selected weekdays', 'Feste Wochentage')) + '</select></div><label id="routine-count"' +
     (fixed ? ' hidden' : '') + '>' + t('Repeat every', 'Wiederholen alle') +
-    ' <span class="optional">optional</span><input name="every" type="number" min="1" max="365" placeholder="1" ' +
-    'inputmode="numeric" value="' + (entry?.every > 1 ? entry.every : '') + '" aria-describedby="routine-count-help"' +
-    (fixed ? ' disabled' : '') + '><span class="field-help" id="routine-count-help">' +
-    t('Leave blank for 1.', 'Leer lassen für 1.') + '</span></label></div><fieldset id="routine-weekdays"' +
+    '<input name="every" type="number" min="1" max="365" inputmode="numeric" required value="' +
+    (entry?.every ?? 1) + '"' + (fixed ? ' disabled' : '') + '></label></div><fieldset id="routine-weekdays"' +
     (fixed ? '' : ' hidden') + '><legend>' + t('Weekdays', 'Wochentage') +
     '</legend><div class="weekday-options">' + choices + '</div></fieldset>';
 }
@@ -712,6 +710,10 @@ categoryForm.addEventListener('submit', async (event) => {
 });
 
 editor.addEventListener('change', (event) => {
+  if (event.target.name === 'every') {
+    if (!event.target.value || event.target.valueAsNumber < 1) event.target.value = '1';
+    return;
+  }
   if (event.target.id === 'routine-unit') {
     const fixed = event.target.value === 'weekdays';
     const count = editor.querySelector('#routine-count');
