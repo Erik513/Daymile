@@ -2,6 +2,8 @@ import { PlannerError, plannerService } from '../model/planner.mjs';
 
 const mediaTypes = {
   '/': 'text/html; charset=utf-8',
+  '/setup.html': 'text/html; charset=utf-8',
+  '/setup.mjs': 'text/javascript; charset=utf-8',
   '/app.mjs': 'text/javascript; charset=utf-8',
   '/styles.css': 'text/css; charset=utf-8',
   '/mark.svg': 'image/svg+xml'

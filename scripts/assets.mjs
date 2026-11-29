@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 
-const files = { '/': 'index.html', '/app.mjs': 'app.mjs', '/styles.css': 'styles.css', '/mark.svg': 'mark.svg' };
+const files = {
+  '/': 'index.html', '/app.mjs': 'app.mjs', '/styles.css': 'styles.css', '/mark.svg': 'mark.svg',
+  '/setup.html': 'setup.html', '/setup.mjs': 'setup.mjs'
+};
 
 export async function loadAssets() {
   const entries = await Promise.all(Object.entries(files).map(async ([path, file]) => [

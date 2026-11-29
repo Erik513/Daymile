@@ -548,6 +548,18 @@ dialog > p { color: var(--quiet); }
 .sync-help h4 { margin: 0; font-size: .88rem; }
 .sync-help .field-help { margin-top: .18rem; }
 #google-setup-link { margin-top: .45rem; }
+.setup-page { display: block; overflow: auto; }
+.setup-shell { max-width: 39rem; margin-inline: auto; padding: 1.3rem 1rem 2rem; }
+.setup-shell h1 { margin-block: .55rem .3rem; font: 650 1.6rem/1.15 var(--serif); }
+.setup-shell p { color: var(--quiet); font-size: .9rem; }
+.setup-steps { margin: .9rem 0 0; padding-inline-start: 1.45rem; }
+.setup-steps li + li { margin-top: .45rem; }
+.setup-steps details { padding: .55rem .65rem; border-radius: .55rem; background: var(--paper); border: 1px solid var(--line); }
+.setup-steps summary { cursor: pointer; font-weight: 650; }
+.setup-steps p { margin-block: .55rem .4rem; }
+.setup-steps code { display: block; margin-bottom: .45rem; padding: .35rem; background: var(--canvas); overflow-wrap: anywhere; user-select: all; }
+.setup-steps .button { white-space: normal; text-align: center; }
+.setup-links { display: flex; flex-wrap: wrap; gap: .35rem; }
 #drive-sync-guide summary { margin-top: .5rem; color: var(--accent-dark); cursor: pointer; font-size: .85rem; }
 .sync-steps { margin: .5rem 0 .65rem; padding-inline-start: 1.35rem; font-size: .85rem; }
 .sync-steps li + li { margin-top: .45rem; }
