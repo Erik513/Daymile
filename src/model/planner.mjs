@@ -88,6 +88,17 @@ function routineStatus(routine, schedule, now, dayStart, dueSoon) {
   return statusForWindow(now, clockInstant(schedule.current, dayStart), dueInstant(endDate, time, dayStart), dueSoon);
 }
 
+function goalReached(goal) {
+  return goal.direction === 'decrease' ? goal.progress <= goal.target : goal.progress >= goal.target;
+}
+
+function goalRatio(goal, reached) {
+  if (reached) return 1;
+  if (goal.direction !== 'decrease') return goal.progress / goal.target;
+  const range = goal.startValue - goal.target;
+  return range > 0 ? Math.max(0, (goal.startValue - goal.progress) / range) : 0;
+}
+
 function fieldText(value, max, [english, german], required = false) {
   if (typeof value !== 'string' || value.trim().length > max || (required && !value.trim())) {
     throw new PlannerError(
@@ -122,11 +133,13 @@ function fieldNumber(value, min, max, [english, german]) {
   return value;
 }
 
-function fieldQuantity(value, [english, german]) {
+function fieldQuantity(value, [english, german], minimum = 1) {
   const scaled = typeof value === 'number' ? Math.round(value * quantityScale) : NaN;
-  if (!Number.isInteger(scaled) || scaled < 1 || scaled > maxQuantity || scaled / quantityScale !== value) {
-    throw new PlannerError(english + ' must be between 0.001 and 100,000, with up to three decimal places.',
-      german + ' muss zwischen 0,001 und 100.000 liegen und darf bis zu drei Nachkommastellen haben.');
+  if (!Number.isInteger(scaled) || scaled < minimum || scaled > maxQuantity || scaled / quantityScale !== value) {
+    const englishMin = minimum === 0 ? '0' : '0.001';
+    const germanMin = minimum === 0 ? '0' : '0,001';
+    throw new PlannerError(english + ' must be between ' + englishMin + ' and 100,000, with up to three decimal places.',
+      german + ' muss zwischen ' + germanMin + ' und 100.000 liegen und darf bis zu drei Nachkommastellen haben.');
   }
   return scaled;
 }
@@ -221,7 +234,10 @@ function snapshot(workspace, now) {
       const schedule = routineSchedule(routine, today);
       return { ...routine, schedule, status: routineStatus(routine, schedule, instant, dayStart, dueSoon) };
     }),
-    goals: goals.map((goal) => ({ ...goal, status: datedStatus(goal, goal.progress >= goal.target, instant, dayStart, dueSoon) }))
+    goals: goals.map((goal) => {
+      const reached = goalReached(goal);
+      return { ...goal, ratio: goalRatio(goal, reached), status: datedStatus(goal, reached, instant, dayStart, dueSoon) };
+    })
   };
 }
 
@@ -300,6 +316,26 @@ function saveDates(input, entry, dayStart, dateLabel) {
   return { date, start, startTime, dueTime };
 }
 
+function goalFields(input, entry) {
+  const direction = Object.hasOwn(input, 'direction') ? input.direction : (entry?.direction ?? 'increase');
+  if (direction !== 'increase' && direction !== 'decrease') {
+    throw new PlannerError('Choose whether to increase or decrease the value.', 'Wähle, ob du den Wert steigern oder senken willst.');
+  }
+  const target = fieldQuantity(input.target, ['The target', 'Der Zielwert'], direction === 'decrease' ? 0 : 1) / quantityScale;
+  const progress = fieldQuantity(input.progress, ['The current value', 'Der aktuelle Stand'], 0) / quantityScale;
+  const fields = { direction, target, progress, unit: fieldText(input.unit ?? '', 25, ['The unit', 'Die Einheit']) };
+  if (direction === 'decrease') {
+    const value = enteredValue(input, entry, 'startValue');
+    fields.startValue = value === '' ? (entry?.startValue ?? progress) :
+      fieldQuantity(value, ['The starting value', 'Der Startwert'], 0) / quantityScale;
+    if (fields.startValue < target) {
+      throw new PlannerError('The starting value must be at least as high as the target.',
+        'Der Startwert muss mindestens so hoch wie der Zielwert sein.');
+    }
+  }
+  return fields;
+}
+
 function saveFields(kind, input, entry, today, dayStart) {
   const common = {
     id: entry?.id ?? crypto.randomUUID(),
@@ -342,13 +378,10 @@ function saveFields(kind, input, entry, today, dayStart) {
     configureRoutineMeasurement(routine, input, entry, sameSchedule, today);
     return routine;
   }
-  const target = fieldNumber(input.target, 1, 100000, ['The target', 'Der Zielwert']);
   return {
     ...common,
     ...saveDates(input, entry, dayStart, ['The target date', 'Das Zieldatum']),
-    target,
-    progress: fieldNumber(input.progress, 0, target, ['Progress', 'Der Fortschritt']),
-    unit: fieldText(input.unit ?? '', 25, ['The unit', 'Die Einheit'])
+    ...goalFields(input, entry)
   };
 }
 
@@ -505,12 +538,14 @@ function applyChange(state, command, today) {
     }
   }
   if (command.action === 'increment' && command.kind === 'goal') {
-    entry.progress = Math.min(entry.target, entry.progress + 1);
+    if (entry.direction !== 'decrease' && !goalReached(entry)) {
+      entry.progress = Math.min(entry.target, (Math.round(entry.progress * quantityScale) + quantityScale) / quantityScale);
+    }
     keepExampleText(entry);
     return;
   }
   if (command.action === 'setGoalProgress' && command.kind === 'goal') {
-    entry.progress = fieldNumber(command.progress, 0, entry.target, ['Progress', 'Der Fortschritt']);
+    entry.progress = fieldQuantity(command.progress, ['The current value', 'Der aktuelle Stand'], 0) / quantityScale;
     keepExampleText(entry);
     return;
   }

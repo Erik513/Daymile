@@ -407,12 +407,51 @@ test('a goal can be created, progressed, edited, and removed', async () => {
   });
   assert.equal(fromDetails.progress, 3);
   await assert.rejects(planner.change('me', { action: 'save', kind: 'goal', id: goal.id,
-    fields: { ...fields, progress: 4 } }), { status: 400 });
+    fields: { ...fields, progress: 100001 } }), { status: 400 });
   const { goals: [edited] } = await planner.change('me', { action: 'save', kind: 'goal', id: goal.id,
     fields: { ...fields, progress: 2 } });
   assert.equal(edited.progress, 2);
   const { goals } = await planner.change('me', { action: 'delete', kind: 'goal', id: goal.id });
   assert.deepEqual(goals, []);
+});
+
+test('decreasing decimal goals retain their baseline and reopen if the current value rises again', async () => {
+  const { open } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Weight goal', direction: 'decrease', target: 80, progress: 84.5, unit: 'kg', date: '' };
+  const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields });
+  assert.equal(goal.startValue, 84.5);
+  assert.equal(goal.ratio, 0);
+  assert.equal(goal.status, 'open');
+  const record = async (progress) => (await planner.change('me', {
+    action: 'setGoalProgress', kind: 'goal', id: goal.id, progress
+  })).goals[0];
+  const halfway = await record(82.25);
+  assert.equal(halfway.progress, 82.25);
+  assert.equal(halfway.startValue, 84.5);
+  assert.equal(halfway.ratio, 0.5);
+  const reached = await record(79.875);
+  assert.equal(reached.status, 'done');
+  assert.equal(reached.ratio, 1);
+  assert.equal((await record(80.25)).status, 'open');
+  await assert.rejects(record(80.0005), { status: 400 });
+  await assert.rejects(planner.change('me', {
+    action: 'save', kind: 'goal', fields: { ...fields, startValue: 79.5 }
+  }), { status: 400 });
+});
+
+test('increasing decimal goals preserve a current value beyond the target', async () => {
+  const { open } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const { goals: [goal] } = await planner.change('me', {
+    action: 'save', kind: 'goal', fields: { title: 'Distance', date: '', target: 2.5, progress: 3.25, unit: 'km' }
+  });
+  assert.equal(goal.direction, 'increase');
+  assert.equal(goal.status, 'done');
+  const { goals: [kept] } = await planner.change('me', { action: 'increment', kind: 'goal', id: goal.id });
+  assert.equal(kept.progress, 3.25);
 });
 
 test('the API requires a workspace identity and accepts changes only from the app origin', async () => {

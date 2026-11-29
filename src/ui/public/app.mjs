@@ -264,8 +264,12 @@ function editButton(entry, kind) {
     ' aria-label="' + t('Edit ' + title, title + ' bearbeiten') + '">' + icon('more') + '</button>';
 }
 
+function decimalLabel(value) {
+  return new Intl.NumberFormat(t('en-US', 'de-DE'), { maximumFractionDigits: 3 }).format(value);
+}
+
 function amountLabel(scaledAmount, unit = '') {
-  const amount = new Intl.NumberFormat(t('en-US', 'de-DE'), { maximumFractionDigits: 3 }).format(scaledAmount / 1000);
+  const amount = decimalLabel(scaledAmount / 1000);
   return amount + (unit ? ' ' + unit : '');
 }
 
@@ -299,13 +303,18 @@ function measuredProgress(entry, kind) {
     '<button type="submit" class="button secondary" value="-1">' + t('Subtract', 'Abziehen') + '</button></div></form>';
 }
 
+function goalDecimalInput(name, value, attributes = '') {
+  const formatted = String(value ?? '').replace('.', t('.', ','));
+  return '<input name="' + name + '" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="' +
+    escapeHtml(formatted) + '"' + attributes + '>';
+}
+
 function goalProgress(goal) {
   const id = escapeHtml(goal.id);
   return '<form class="progress-form" data-progress-form="goal" data-id="' + id + '">' +
     '<label for="progress-' + id + '">' + t('Current progress', 'Aktueller Stand') +
-    '</label><div class="inline-form-controls"><input id="progress-' + id + '" name="amount" type="number" ' +
-    'min="0" max="' + goal.target + '" step="1" inputmode="numeric" required value="' + goal.progress +
-    '"><button type="submit" class="button primary">' + t('Save progress', 'Fortschritt speichern') + '</button></div></form>';
+    '</label><div class="inline-form-controls">' + goalDecimalInput('amount', goal.progress, ' id="progress-' + id + '" required') +
+    '<button type="submit" class="button primary">' + t('Save progress', 'Fortschritt speichern') + '</button></div></form>';
 }
 
 function entryDetails(entry, kind) {
@@ -364,11 +373,17 @@ function goalCard(entry) {
   const id = escapeHtml(goal.id);
   const title = escapeHtml(goal.title);
   const unit = goal.unit ? ' ' + escapeHtml(goal.unit) : '';
-  const percent = fmtPercent(goal.progress / goal.target);
+  const decreasing = goal.direction === 'decrease';
+  const ratio = goal.ratio ?? Math.min(1, goal.progress / goal.target);
+  const percent = fmtPercent(ratio);
+  const values = '<strong>' + decimalLabel(goal.progress) + '</strong>' +
+    (decreasing ? unit + t(' · Target ', ' · Ziel ') : ' / ') + decimalLabel(goal.target) + unit;
+  const progressValue = decreasing ? ratio : Math.min(goal.progress, goal.target);
+  const progressMax = decreasing ? 1 : goal.target;
   const details = statusBadge(goal.status) +
     (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '') + '</small>' : '') +
     categoryBadge(goal.categoryId);
-  const action = goal.progress < goal.target
+  const action = !decreasing && goal.progress < goal.target
     ? '<button type="button" class="icon-button goal-add" data-action="increment" data-id="' + id +
       '" aria-label="' + t('Increase progress for ' + title + ' by one', 'Fortschritt für ' + title + ' um eins erhöhen') +
       '">' + icon('plus') + '</button>'
@@ -376,9 +391,13 @@ function goalCard(entry) {
   return '<article class="card goal-card"><div class="goal-top"><span class="section-icon goal">' + icon('goal') + '</span>' +
     '<div>' + entryTitle(goal, 'goal') + (details ? '<div class="entry-meta">' + details + '</div>' : '') +
     '</div><div class="goal-actions">' + action + editButton(goal, 'goal') + '</div>' +
-    '</div><div class="goal-stats"><span><strong>' + goal.progress + '</strong> / ' + goal.target + unit +
-    '</span><span>' + percent + '</span></div><progress value="' + goal.progress + '" max="' + goal.target +
+    '</div><div class="goal-stats"><span>' + values +
+    '</span><span>' + percent + '</span></div><progress value="' + progressValue + '" max="' + progressMax +
     '" aria-label="' + t('Progress for ', 'Fortschritt für ') + title + '"></progress>' +
+    '<button type="button" class="goal-update"' + entryAction('expand', 'goal', goal.id) +
+    ' data-control="update"' + expandedAttributes('goal', goal.id) + '>' +
+    (isExpanded('goal', goal.id) ? t('Hide progress', 'Fortschritt ausblenden') : t('Update progress', 'Stand aktualisieren')) +
+    '</button>' +
     entryDetails(goal, 'goal') + '</article>';
 }
 
@@ -546,6 +565,22 @@ function routineCadenceFields(entry) {
     '</legend><div class="weekday-options">' + choices + '</div></fieldset>';
 }
 
+function goalValueFields(entry) {
+  const decreasing = entry?.direction === 'decrease';
+  return '<label>' + t('Direction', 'Richtung') + '<select name="direction">' +
+    '<option value="increase">' + t('Increase', 'Steigern') + '</option><option value="decrease"' +
+    (decreasing ? ' selected' : '') + '>' + t('Decrease', 'Senken') + '</option></select></label>' +
+    '<div class="form-grid"><label>' + t('Current progress', 'Aktueller Stand') +
+    goalDecimalInput('progress', entry?.progress ?? 0, ' required') + '</label><label>' +
+    t('Target', 'Zielwert') + goalDecimalInput('target', entry?.target ?? 1, ' required') +
+    '</label></div><label id="goal-baseline"' + (decreasing ? '' : ' hidden') + '>' +
+    t('Starting value', 'Startwert') + ' <span class="optional">optional</span>' +
+    goalDecimalInput('startValue', entry?.startValue, ' aria-describedby="goal-baseline-help"' + (decreasing ? '' : ' disabled')) +
+    '<span class="field-help" id="goal-baseline-help">' +
+    t('Defaults to the current value when you create the goal.', 'Vorgabe beim Anlegen ist der aktuelle Stand.') +
+    '</span></label>';
+}
+
 function fieldsFor(kind, entry) {
   const title = '<label>' + t('Title', 'Titel') + '<input name="title" required maxlength="110" placeholder="' +
     ({ task: t('e.g. Plan the week', 'z. B. Wochenplanung vorbereiten'),
@@ -592,11 +627,7 @@ function fieldsFor(kind, entry) {
   const dates = '<div class="form-grid">' + startDate + dueDate + '</div>' +
     '<details class="goal-times"><summary>' + t('Adjust times', 'Uhrzeiten anpassen') + '</summary>' +
     '<div class="form-grid">' + startTime + deadlineTime + '</div></details>';
-  return title + category + '<div class="form-grid"><label>' + t('Target', 'Zielwert') +
-    '<input type="number" name="target" required min="1" max="100000" ' +
-    'value="' + (entry?.target ?? 1) + '"></label><label>' + t('Current progress', 'Aktueller Stand') +
-    '<input type="number" name="progress" required min="0" ' +
-    'max="100000" value="' + (entry?.progress ?? 0) + '"></label></div>' +
+  return title + category + goalValueFields(entry) +
     '<label>' + t('Unit', 'Einheit') + ' <span class="optional">optional</span><input name="unit" maxlength="25" placeholder="' +
     t('e.g. books, km', 'z. B. Bücher, km') + '" value="' +
     escapeHtml(entry?.unit) + '"></label>' + dates + notes;
@@ -720,6 +751,12 @@ categoryForm.addEventListener('submit', async (event) => {
 });
 
 editor.addEventListener('change', (event) => {
+  if (event.target.name === 'direction') {
+    const baseline = editor.querySelector('#goal-baseline');
+    baseline.hidden = event.target.value !== 'decrease';
+    baseline.querySelector('input').disabled = baseline.hidden;
+    return;
+  }
   if (event.target.name === 'every') {
     if (!event.target.value || event.target.valueAsNumber < 1) event.target.value = '1';
     return;
@@ -783,7 +820,8 @@ main.addEventListener('submit', async (event) => {
   event.preventDefault();
   const entry = data[lists[kind]].find((item) => item.id === id);
   if (!entry) return;
-  const amount = form.elements.amount.valueAsNumber;
+  const input = form.elements.amount;
+  const amount = kind === 'goal' ? Number(input.value.replace(',', '.')) : input.valueAsNumber;
   const button = event.submitter;
   if (button) button.disabled = true;
   try {
@@ -847,8 +885,8 @@ document.querySelector('#editor-form').addEventListener('submit', async (event) 
     delete fields.stepAmount;
     delete fields.measurementUnit;
   }
-  for (const key of ['every', 'target', 'progress']) {
-    if (Object.hasOwn(fields, key)) fields[key] = Number(fields[key]);
+  for (const key of ['every', 'target', 'progress', 'startValue']) {
+    if (Object.hasOwn(fields, key) && fields[key] !== '') fields[key] = Number(String(fields[key]).replace(',', '.'));
   }
   errorText.hidden = true;
   submit.disabled = true;

@@ -333,6 +333,17 @@ progress::-moz-progress-bar { background: #3a6dc2; border-radius: 1rem; }
 .goal-stats { display: flex; justify-content: space-between; gap: .35rem; color: var(--quiet); font-size: .85rem; margin: .72rem 0 .32rem; }
 .goal-stats strong { color: var(--ink); }
 .goal-card progress { height: .35rem; }
+.goal-update {
+  margin-top: .45rem;
+  padding: .3rem 0;
+  border: 0;
+  border-radius: .35rem;
+  background: transparent;
+  color: var(--accent);
+  font-size: .88rem;
+  font-weight: 650;
+}
+.goal-update:hover { text-decoration: underline; text-underline-offset: .17em; }
 .empty, .loading { padding: 1.05rem 1.05rem 1.2rem; color: var(--quiet); }
 .list-card .empty { padding-inline: .22rem; }
 .list-toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .65rem 1rem; margin-bottom: .9rem; }
@@ -418,6 +429,7 @@ dialog > p { color: var(--quiet); }
 .weekday-option input:checked + span { color: var(--accent-dark); background: var(--accent-soft); border-color: #c3d3f2; }
 .weekday-option input:focus-visible + span { outline: 2px solid #4d79c4; outline-offset: 2px; }
 .date-fields { display: grid; gap: .65rem; align-content: start; }
+#goal-baseline-help { display: block; font-weight: 400; }
 .goal-times {
   padding: .55rem .65rem;
   border: 1px solid var(--line);
@@ -512,7 +524,7 @@ select {
   .page-heading { align-items: flex-start; flex-wrap: wrap; gap: .65rem; }
   .page-heading p { font-size: .94rem; }
   .new-button { min-height: 2.55rem; }
-  .today-grid, .goals-grid { grid-template-columns: 1fr; gap: .7rem; }
+  .today-grid, .goals-grid { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
   .daily-progress { min-height: 6.65rem; padding: .78rem; margin-bottom: .85rem; }
   .daily-progress::after { right: -8rem; }
   .progress-copy { gap: .52rem; width: 76%; }
@@ -538,4 +550,5 @@ select {
   .list-row { grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: .15rem; }
   .check-hit, .icon-button, .upcoming-icon { width: 2.75rem; height: 2.75rem; }
   .button { min-height: 2.75rem; }
+  .goal-update { min-height: 2.75rem; }
 }
