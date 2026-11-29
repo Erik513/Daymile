@@ -10,6 +10,7 @@ const paths = {
   edit: '<path d="m4 16 12-12a2.1 2.1 0 0 1 3 3L7 19H4zM14 6l3 3"/>',
   remove: '<path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  settings: '<path d="M9.6 3h4.8l.5 2.4 1.2.7 2.3-.8 2.4 4.1-1.8 1.7v1.8l1.8 1.7-2.4 4.1-2.3-.8-1.2.7-.5 2.4H9.6l-.5-2.4-1.2-.7-2.3.8-2.4-4.1L5 12.9v-1.8L3.2 9.4l2.4-4.1 2.3.8 1.2-.7z"/><circle cx="12" cy="12" r="3"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>'
 };
 const icon = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
@@ -998,7 +999,9 @@ for (const button of document.querySelectorAll('[data-close]')) {
 for (const dialog of [editor, workspace, categoryManager, confirmation]) {
   dialog.addEventListener('cancel', (event) => { if (pending) event.preventDefault(); });
 }
-document.querySelector('#workspace-button').addEventListener('click', () => {
+const settingsButton = document.querySelector('#workspace-button');
+settingsButton.querySelector('.settings-icon').innerHTML = icon('settings');
+settingsButton.addEventListener('click', () => {
   for (const { form, feedback } of workspaceSettings) {
     form.reset();
     feedback.hidden = true;

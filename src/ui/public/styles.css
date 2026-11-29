@@ -21,7 +21,6 @@
   --nav-active: #e5edff;
   --sync-dot: #3067bc;
   --offline-ink: #92482f;
-  --avatar-bg: #e3ecfd;
   --danger-ink: #9c3d34;
   --danger-tint: #f9eae7;
   --danger-bg: #9c3d34;
@@ -86,7 +85,6 @@
   --nav-active: #263f6a;
   --sync-dot: #89aeff;
   --offline-ink: #f6c69a;
-  --avatar-bg: #253d64;
   --danger-ink: #ffb4ad;
   --danger-tint: #472733;
   --danger-bg: #912f38;
@@ -205,17 +203,15 @@ svg { display: block; width: 1.2rem; height: 1.2rem; flex: none; }
   vertical-align: .1em;
 }
 #sync-status[data-mode="offline"] { color: var(--offline-ink); }
-.avatar {
+.settings-icon {
   width: 2.35rem;
   height: 2.35rem;
   display: grid;
   place-items: center;
   flex: none;
-  border: 0;
-  border-radius: 50%;
+  border-radius: .55rem;
   color: var(--accent-dark);
-  background: var(--avatar-bg);
-  font: 700 1.03rem var(--serif);
+  background: var(--accent-soft);
 }
 .app { grid-area: workspace; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .topbar { flex: none; background: var(--sidebar); border-bottom: 1px solid var(--line); }
@@ -653,7 +649,7 @@ select {
   .brand span { font-size: 1.25rem; }
   .brand-row .brand { margin: 0; }
   .workspace-button { width: auto; min-height: 2.75rem; gap: .4rem; padding: .32rem .4rem; }
-  .workspace-button .avatar { width: 1.9rem; height: 1.9rem; }
+  .workspace-button .settings-icon { width: 1.9rem; height: 1.9rem; }
   .workspace-button #sync-status { display: none; }
   #navigation {
     grid-area: navigation;
