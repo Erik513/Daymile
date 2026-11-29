@@ -153,16 +153,15 @@ function renderStorage() {
   driveStatus.textContent = t('Connected to Google Drive.', 'Mit Google Drive verbunden.');
   if (drive?.configured) {
     syncHelp.textContent = connected ?
-      t('Missing a change? Choose “Reload latest data”.', 'Fehlt eine Änderung? Wähle „Aktuellen Stand laden“.') :
-      t('Connect the same Google account on your computer and phone.', 'Verbinde am PC und am Handy dasselbe Google-Konto.');
-  } else if (drive) {
-    syncHelp.textContent = t('Sync will be available once Google Drive is enabled for Daymile.',
-      'Der Abgleich zwischen Geräten ist verfügbar, sobald Google Drive für Daymile freigeschaltet ist.');
+      t('Use the same Google account on both devices. Missing a change? Choose “Reload latest data”.',
+        'Nutze auf beiden Geräten dasselbe Google-Konto. Fehlt eine Änderung? Wähle „Aktuellen Stand laden“.') :
+      t('On each device, choose “Connect Google Drive” and use the same Google account.',
+        'Wähle auf beiden Geräten „Google Drive verbinden“ und nutze dasselbe Google-Konto.');
+  } else if (drive || localPreview) {
+    syncHelp.textContent = t('Once Google Drive is enabled for Daymile, choose “Connect Google Drive” on both devices and use the same Google account.',
+      'Sobald Google Drive für Daymile freigeschaltet ist, wähle auf beiden Geräten „Google Drive verbinden“ und nutze dasselbe Google-Konto.');
   } else {
-    syncHelp.textContent = localPreview ?
-      t('This preview saves your entries on this computer. When Daymile is published, use the same Google account on your computer and phone.',
-        'Diese Vorschau speichert deine Einträge auf diesem PC. Sobald Daymile veröffentlicht ist, verwendest du am PC und am Handy dasselbe Google-Konto.') :
-      t('Use the same sign-in on both devices.', 'Melde dich auf beiden Geräten mit denselben Zugangsdaten an.');
+    syncHelp.textContent = t('Use the same sign-in on both devices.', 'Melde dich auf beiden Geräten mit denselben Zugangsdaten an.');
   }
   connectButton.hidden = !drive?.configured || connected;
   disconnectButton.hidden = !connected;
@@ -679,12 +678,10 @@ function render() {
         '<button type="button" class="button primary" data-action="connect-drive"' + (storageBusy ? ' disabled' : '') + '>' +
           t('Connect Google Drive', 'Google Drive verbinden') + '</button>' : '';
       const message = drive.configured ?
-        t('Connect Google Drive to see the same tasks, routines and goals on your computer and phone. Use the same Google account on both devices.',
-          'Verbinde Google Drive, damit du am PC und am Handy dieselben Aufgaben, Routinen und Ziele siehst. Verwende auf beiden Geräten dasselbe Google-Konto.') :
-        t('Once Google Drive is enabled for Daymile, you can use the same planner on your computer and phone.',
-          'Sobald Google Drive für Daymile freigeschaltet ist, kannst du denselben Planer am PC und am Handy nutzen.');
-      viewContent.innerHTML = '<section class="card drive-welcome"><h2>' + t('Daymile on both devices', 'Daymile auf PC und Handy') +
-        '</h2><p>' + message + '</p>' + (connect ? '<div class="workspace-actions">' + connect + '</div>' : '') + '</section>';
+        t('Sign in to open your planner.', 'Melde dich an, um deinen Planer zu öffnen.') :
+        t('Google Drive is not ready yet.', 'Google Drive ist noch nicht eingerichtet.');
+      viewContent.innerHTML = '<div class="card drive-welcome"><p>' + message + '</p>' +
+        (connect ? '<div class="workspace-actions">' + connect + '</div>' : '') + '</div>';
       return;
     }
     renderSummary(loadError ? { ...page, description: t('Your workspace is unavailable.',
