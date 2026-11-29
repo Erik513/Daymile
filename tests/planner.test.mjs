@@ -26,16 +26,19 @@ test('an interval stays due through daylight saving time and opens again after f
     fields: { title: 'Wasserfilter reinigen', every: 2, unit: 'weeks', start: '2026-10-23' }
   });
   assert.equal(routine.schedule.next, '2026-11-06');
+  assert.equal(routine.schedule.dueOn, '2026-11-05');
   setDay('2026-10-27');
   const completed = await planner.change('me', {
     action: 'complete', kind: 'routine', id: routine.id, occurrence: routine.schedule.current, done: true
   });
   assert.equal(completed.routines[0].schedule.completedOn, '2026-10-27');
   setDay('2026-11-05');
-  assert.equal((await planner.read('me')).routines[0].schedule.done, true);
+  const deadline = await planner.read('me');
+  assert.equal(deadline.routines[0].schedule.dueOn, deadline.today);
+  assert.equal(deadline.routines[0].schedule.done, true);
   setDay('2026-11-06');
   assert.deepEqual((await planner.read('me')).routines[0].schedule, {
-    current: '2026-11-06', next: '2026-11-20', done: false, completedOn: null
+    current: '2026-11-06', next: '2026-11-20', dueOn: '2026-11-19', done: false, completedOn: null
   });
   await assert.rejects(planner.change('me', {
     action: 'complete', kind: 'routine', id: routine.id, occurrence: routine.schedule.current, done: true
@@ -53,8 +56,10 @@ test('blank daily and weekly intervals default to one', async () => {
   const { routines: [daily, weekly] } = await save('Weekly', 'weeks');
   assert.equal(daily.every, 1);
   assert.equal(daily.schedule.next, '2026-10-24');
+  assert.equal(daily.schedule.dueOn, '2026-10-23');
   assert.equal(weekly.every, 1);
   assert.equal(weekly.schedule.next, '2026-10-30');
+  assert.equal(weekly.schedule.dueOn, '2026-10-29');
 });
 
 test('selected weekdays have distinct progress, skip off days, and stop at the last selected day', async () => {
@@ -72,11 +77,13 @@ test('selected weekdays have distinct progress, skip off days, and stop at the l
   setDay('2026-11-25');
   const read = async () => (await planner.read('me')).routines[0];
   assert.equal((await read()).schedule.current, '2026-11-25');
+  assert.equal((await read()).schedule.dueOn, '2026-11-25');
   const adjust = { action: 'adjustRoutine', kind: 'routine', id: routine.id, occurrence: '2026-11-25',
     direction: 1, amount: 2 };
   assert.equal((await planner.change('me', adjust)).routines[0].schedule.done, true);
   setDay('2026-11-26');
   assert.equal((await read()).schedule.current, null);
+  assert.equal((await read()).schedule.dueOn, undefined);
   assert.equal((await read()).schedule.next, '2026-11-27');
   await assert.rejects(planner.change('me', adjust), { status: 409 });
 
@@ -148,6 +155,7 @@ test('routine end dates include the final day and suppress later occurrences', a
   const final = (await planner.read('me')).routines[0];
   assert.equal(final.schedule.current, '2026-11-06');
   assert.equal(final.schedule.next, null);
+  assert.equal(final.schedule.dueOn, '2026-11-06');
   const complete = { action: 'complete', kind: 'routine', id: routine.id, occurrence: '2026-11-06', done: true };
   assert.equal((await planner.change('me', complete)).routines[0].schedule.done, true);
 

@@ -19,7 +19,7 @@ try { if (localStorage.getItem('daymile-language') === 'de') language = 'de'; } 
 const t = (english, german) => language === 'de' ? german : english;
 const pages = () => [
   { key: 'today', oldKey: 'heute', title: t('Today', 'Heute'), icon: 'sun',
-    description: t('Your tasks and routines for the day.', 'Deine Aufgaben und Routinen für den Tag.') },
+    description: t('Tasks and routines due today.', 'Aufgaben und Routinen, die heute fällig sind.') },
   { key: 'tasks', oldKey: 'aufgaben', title: t('Tasks', 'Aufgaben'), icon: 'task',
     description: t('One-time to-dos and their due dates.', 'Einmalige To-dos und ihre Fälligkeiten.') },
   { key: 'routines', oldKey: 'routinen', title: t('Routines', 'Routinen'), icon: 'routine',
@@ -392,12 +392,14 @@ function taskRow(entry) {
 function routineRow(entry, upcoming = false) {
   const routine = displayEntry(entry);
   const { schedule } = routine;
-  let date = schedule.current === data.today ? t('Today', 'Heute') : '';
+  let date = schedule.dueOn === data.today ? t('Due today', 'Heute fällig') :
+    schedule.current === data.today ? t('Today', 'Heute') : '';
   if (schedule.ended) date = t('Ended ', 'Beendet am ') + fmtDate(schedule.endedOn ?? routine.end);
   else if (upcoming) date = fmtDate(schedule.next);
   else if (schedule.done) {
     date = schedule.completedOn === data.today ? t('Done today', 'Heute erledigt') :
-      schedule.next ? t('Next due ', 'Nächster Termin ') + fmtDate(schedule.next) : t('Done', 'Erledigt');
+      schedule.dueOn === data.today ? t('Done on ', 'Erledigt am ') + fmtDate(schedule.completedOn) :
+        schedule.next ? t('Next due ', 'Nächster Termin ') + fmtDate(schedule.next) : t('Done', 'Erledigt');
   } else if (!date) date = t('Since ', 'Seit ') + fmtDate(schedule.current);
   const end = routine.end && !schedule.ended ? ' · ' + t('Ends ', 'Endet am ') + fmtDate(routine.end) : '';
   const amount = routine.measurement && !upcoming && schedule.current ? ' · ' + measurementSummary(routine) : '';
@@ -455,32 +457,35 @@ function renderSummary(page, progress) {
   const title = '<h1 id="page-title">' + page.title + '</h1>';
   const subtitle = '<p class="summary-description">' + page.description + '</p>';
   const { done, total } = progress ?? {};
-  const label = page.key === 'today' ? t('Daily progress', 'Tagesfortschritt') : t('Progress', 'Fortschritt');
-  const count = !progress ? '' : '<p class="summary-count">' +
-    (total ? t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt') :
-      page.key === 'today' ? t('Nothing due today.', 'Für heute steht nichts an.') :
-        t('No entries yet.', 'Noch keine Einträge.')) + '</p>';
-  const meter = !progress ? '' : '<progress value="' + done + '" max="' + Math.max(total, 1) +
+  const isToday = page.key === 'today';
+  const label = isToday ? t('Daily progress', 'Tagesfortschritt') : t('Progress', 'Fortschritt');
+  const showMeter = progress && (!isToday || total > 0);
+  let count = '';
+  if (progress) {
+    let message = t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
+    if (!total) message = isToday ? t('Nothing due today.', 'Für heute steht nichts an.') :
+      t('No entries yet.', 'Noch keine Einträge.');
+    else if (isToday && done === total) message = t('Everything due today is done.', 'Alles für heute erledigt.');
+    count = '<p class="summary-count">' + message + '</p>';
+  }
+  const meter = !showMeter ? '' : '<progress value="' + done + '" max="' + Math.max(total, 1) +
     '" aria-label="' + label + '"></progress>';
-  const percent = progress ? fmtPercent(total ? done / total : 0) : '';
+  const percent = showMeter ? fmtPercent(total ? done / total : 0) : '';
   summary.innerHTML = '<span class="progress-icon">' + icon(page.icon) + '</span>' +
     '<div class="progress-content">' + title + subtitle + count + meter + '</div>' +
-    (progress ? '<span class="progress-number" aria-hidden="true">' + percent + '</span>' : '');
+    (percent ? '<span class="progress-number" aria-hidden="true">' + percent + '</span>' : '');
 }
 
 function todayEntries() {
-  const todaysTasks = data.tasks.filter((task) => task.completedOn
-    ? task.completedOn === data.today : task.date && task.date <= data.today);
-  const dueRoutines = data.routines.filter(({ schedule }) => schedule.current);
-  const upcoming = data.routines.filter(({ schedule }) => schedule.next &&
+  const tasks = data.tasks.filter(({ date }) => date === data.today);
+  const routines = data.routines.filter(({ schedule }) => schedule.dueOn === data.today);
+  const upcoming = data.routines.filter(({ schedule }) => schedule.dueOn !== data.today && schedule.next &&
     (!schedule.current || (schedule.done && schedule.completedOn < data.today)))
     .sort((a, b) => a.schedule.next.localeCompare(b.schedule.next));
-  const visibleRoutines = dueRoutines.filter(({ schedule }) => !schedule.done || schedule.completedOn === data.today);
-  const total = todaysTasks.length + visibleRoutines.length;
-  const done = todaysTasks.filter((task) => task.completedOn).length +
-    visibleRoutines.filter(({ schedule }) => schedule.done).length;
-  const tasks = todaysTasks.sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)));
-  const routines = visibleRoutines.sort((a, b) => Number(a.schedule.done) - Number(b.schedule.done));
+  const total = tasks.length + routines.length;
+  const done = tasks.filter((task) => task.completedOn).length + routines.filter(({ schedule }) => schedule.done).length;
+  tasks.sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)));
+  routines.sort((a, b) => Number(a.schedule.done) - Number(b.schedule.done));
   return { done, total, tasks, routines, upcoming };
 }
 

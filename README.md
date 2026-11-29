@@ -6,6 +6,8 @@ Under **My workspace → Appearance**, choose **System**, **Light** or **Dark**.
 
 On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom navigation. The desktop layout puts the main navigation in the sidebar. Only the active view scrolls, so the navigation and page actions stay in place.
 
+**Today** counts only tasks and routines due on the current planner day. An interval routine is due on the last day of its current interval, or on its end date if that ends the interval early. Routines on selected weekdays are due on those days. Entries completed early count as done on their due day.
+
 ## Run locally
 
 Use Node.js 24 or newer. The project uses JavaScript modules and has no external packages.

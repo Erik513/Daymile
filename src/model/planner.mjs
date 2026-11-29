@@ -83,10 +83,8 @@ function routineStatus(routine, schedule, now, dayStart, dueSoon) {
   if (schedule.ended) return routineSchedule(routine, schedule.endedOn ?? routine.end).done ? 'done' : 'overdue';
   if (schedule.done) return 'done';
   if (!schedule.current) return 'open';
-  const endDate = routine.weekdays?.length ? schedule.current :
-    addDays(schedule.next ?? addDays(routine.end, 1), -1);
   const time = routine.dueTime === dayStart ? '' : routine.dueTime;
-  return statusForWindow(now, clockInstant(schedule.current, dayStart), dueInstant(endDate, time, dayStart), dueSoon);
+  return statusForWindow(now, clockInstant(schedule.current, dayStart), dueInstant(schedule.dueOn, time, dayStart), dueSoon);
 }
 
 function goalReached(goal) {
@@ -157,8 +155,11 @@ function waitingForRoutine(next) {
 
 function activeOccurrence(routine, current, next) {
   const done = routine.lastDone === current;
+  const following = routine.end && next > routine.end ? null : next;
   const schedule = {
-    current, next: routine.end && next > routine.end ? null : next, done,
+    current, next: following,
+    dueOn: routine.weekdays?.length ? current : following ? addDays(following, -1) : routine.end,
+    done,
     completedOn: done ? (routine.completedOn ?? routine.lastDone) : null
   };
   if (routine.measurement) {
