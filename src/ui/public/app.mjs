@@ -43,6 +43,30 @@ const navigation = document.querySelector('#navigation');
 const editor = document.querySelector('#editor');
 const workspace = document.querySelector('#workspace');
 const workspaceLanguage = workspace.querySelector('#workspace-language');
+const workspaceTheme = workspace.querySelector('#workspace-theme');
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+const themeOptions = ['system', 'light', 'dark'];
+let theme = 'system';
+try {
+  const storedTheme = localStorage.getItem('daymile-theme');
+  if (themeOptions.includes(storedTheme)) theme = storedTheme;
+} catch { /* Continue without persistence. */ }
+function applyTheme() {
+  const dark = theme === 'dark' || (theme === 'system' && systemTheme.matches);
+  const root = document.documentElement;
+  root.dataset.theme = dark ? 'dark' : 'light';
+  workspaceTheme.value = theme;
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--canvas').trim();
+}
+applyTheme();
+systemTheme.addEventListener('change', () => {
+  if (theme === 'system') applyTheme();
+});
+workspaceTheme.addEventListener('change', () => {
+  theme = workspaceTheme.value;
+  try { localStorage.setItem('daymile-theme', theme); } catch { /* Continue without persistence. */ }
+  applyTheme();
+});
 const workspaceSettings = [
   { selector: '#day-start-form', key: 'dayStart', action: 'saveDayStart', initial: '00:00',
     saved: () => t('Day start saved.', 'Tageswechsel gespeichert.') },

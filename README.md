@@ -2,6 +2,8 @@
 
 Daymile is a personal planner for one-time tasks, daily and recurring routines, and goals. The interface defaults to English. Change it under **My workspace → Language**. The language choice is saved in the browser. Sign in with the same account on your computer and phone to see the same planner.
 
+Under **My workspace → Appearance**, choose **System**, **Light** or **Dark**. The default follows your device. Your choice is saved in the browser.
+
 On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom navigation. The desktop layout puts the main navigation in the sidebar. Only the active view scrolls, so the navigation and page actions stay in place.
 
 ## Run locally
