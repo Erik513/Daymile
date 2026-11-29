@@ -520,6 +520,9 @@ dialog::backdrop { background: var(--dialog-backdrop); }
 .dialog-head .icon-button { margin: -.22rem -.25rem 0 0; }
 dialog > p { color: var(--quiet); }
 .workspace-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.storage-settings { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.storage-settings h3 { margin: 0; font-size: .95rem; }
+.storage-settings .workspace-actions { margin-top: .55rem; }
 .inline-form-controls { display: flex; align-items: flex-end; gap: .4rem; }
 .inline-form-controls input { flex: 1; width: auto; }
 .appearance-settings, #day-start-form, #due-soon-form, #task-retention-form {

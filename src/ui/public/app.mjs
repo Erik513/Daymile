@@ -18,6 +18,8 @@ const icon = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 let language = 'en';
 try { if (localStorage.getItem('daymile-language') === 'de') language = 'de'; } catch { /* Storage is optional. */ }
 const t = (english, german) => language === 'de' ? german : english;
+const googleConfig = document.querySelector('meta[name="daymile-google-client-id"]');
+const drive = googleConfig ? (await import('./drive.mjs')).googleDrive(googleConfig.content) : null;
 const pages = () => [
   { key: 'today', oldKey: 'heute', title: t('Today', 'Heute'), icon: 'sun',
     description: t('Tasks and routines due today.', 'Aufgaben und Routinen, die heute fällig sind.') },
@@ -44,6 +46,14 @@ const editor = document.querySelector('#editor');
 const workspace = document.querySelector('#workspace');
 const workspaceLanguage = workspace.querySelector('#workspace-language');
 const workspaceTheme = workspace.querySelector('#workspace-theme');
+const refreshButton = workspace.querySelector('#refresh-workspace');
+const connectButton = workspace.querySelector('#connect-drive');
+const disconnectButton = workspace.querySelector('#disconnect-drive');
+const importButton = workspace.querySelector('#import-workspace');
+const exportButton = workspace.querySelector('#export-workspace');
+const importFile = workspace.querySelector('#import-file');
+const storageFeedback = workspace.querySelector('#storage-feedback');
+const driveStatus = workspace.querySelector('#drive-status');
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 const themeOptions = ['system', 'light', 'dark'];
 let theme = 'system';
@@ -89,7 +99,8 @@ let categoryEditing;
 let expandedEntry;
 let editing;
 let pending;
-let syncRun = false;
+let syncRun;
+let storageBusy = false;
 let toastTimer;
 let syncMode = 'connecting';
 let loadError = false;
@@ -126,9 +137,40 @@ function status(mode) {
   state.textContent = {
     connecting: t('Connecting', 'Verbindung wird aufgebaut'), online: t('Synced', 'Synchronisiert'),
     offline: t('Connection lost', 'Verbindung unterbrochen'), saving: t('Saving …', 'Speichert …'),
-    check: t('Check your change', 'Änderung prüfen')
+    check: t('Check your change', 'Änderung prüfen'), connect: t('Connect Google Drive', 'Google Drive verbinden')
   }[mode];
   state.dataset.mode = mode === 'check' ? 'offline' : mode;
+  renderStorage();
+}
+
+function renderStorage() {
+  const connected = drive?.connected();
+  refreshButton.disabled = storageBusy || Boolean(pending) || Boolean(drive && !connected);
+  driveStatus.hidden = !drive;
+  if (drive) {
+    driveStatus.textContent = connected ? t('Saved in your Google Drive app folder.', 'Speichert im Daymile-Ordner deines Google Drive.') :
+      drive.configured ? t('Use the same Google account on each device.', 'Verwende auf beiden Geräten dasselbe Google-Konto.') :
+        t('The Google OAuth client ID is missing.', 'Die Google-OAuth-Client-ID fehlt.');
+  }
+  connectButton.hidden = !drive?.configured || connected;
+  disconnectButton.hidden = !connected;
+  importButton.hidden = exportButton.hidden = !connected || !data;
+  for (const button of [connectButton, disconnectButton, importButton, exportButton]) {
+    button.disabled = storageBusy || Boolean(pending);
+  }
+}
+
+function storageError(error) {
+  if (error.name === 'PlannerError') return t(error.message, error.germanMessage);
+  return {
+    authorization_required: t('Reconnect Google Drive to continue.', 'Verbinde Google Drive erneut, um fortzufahren.'),
+    authorization_cancelled: t('Google Drive access was cancelled or denied.', 'Der Zugriff auf Google Drive wurde abgebrochen oder verweigert.'),
+    google_unavailable: t('Google sign-in could not load. Reload this page.', 'Die Google-Anmeldung konnte nicht geladen werden. Lade diese Seite neu.'),
+    workspace_exists: t('This account already has Daymile data. The import left it intact.',
+      'Dieses Konto enthält bereits Daymile-Daten. Beim Import wurde nichts überschrieben.'),
+    invalid_workspace: t('This file is not a valid Daymile backup.', 'Diese Datei ist keine gültige Daymile-Sicherung.'),
+    duplicate_workspace: t('Google Drive contains more than one Daymile file.', 'Google Drive enthält mehr als eine Daymile-Datei.')
+  }[error.message] ?? t('Could not reach Google Drive. Please try again.', 'Google Drive ist gerade nicht erreichbar. Versuche es erneut.');
 }
 
 function notice(message) {
@@ -139,6 +181,10 @@ function notice(message) {
 }
 
 async function api(command) {
+  if (drive) {
+    try { return await (command ? drive.change(command) : drive.read()); }
+    catch (error) { throw new Error(storageError(error)); }
+  }
   const options = { signal: AbortSignal.timeout(12000), headers: { 'Accept-Language': language } };
   if (command) {
     options.method = 'POST';
@@ -157,45 +203,62 @@ async function api(command) {
   return result;
 }
 
-async function refresh() {
-  if (syncRun || pending) return;
-  syncRun = true;
-  try {
-    const result = await api();
-    const statusChanged = data && Object.values(lists).some((list) =>
-      result[list].some((entry, index) => entry.status !== data[list][index]?.status));
-    if (!pending && (!data || result.revision > data.revision ||
-      (result.revision === data.revision && (result.today > data.today || statusChanged)))) {
-      data = result;
-      render();
-    }
-    if (!pending) status('online');
-  } catch {
-    status('offline');
-    if (!data) {
-      loadError = true;
-      render();
-    }
-  } finally {
-    syncRun = false;
+function refresh(force = false) {
+  if (syncRun) return syncRun;
+  if (pending) return Promise.resolve(false);
+  if (drive && !drive.connected()) {
+    status('connect');
+    render();
+    return Promise.resolve(false);
   }
+  syncRun = (async () => {
+    try {
+      const result = await api();
+      const statusChanged = data && Object.values(lists).some((list) =>
+        result[list].some((entry, index) => entry.status !== data[list][index]?.status));
+      if (!pending && (force || !data || result.revision > data.revision ||
+        (result.revision === data.revision && (result.today > data.today || statusChanged)))) {
+        data = result;
+        loadError = false;
+        render();
+      }
+      if (!pending) status('online');
+      return !pending;
+    } catch (error) {
+      status(drive && !drive.connected() ? 'connect' : 'offline');
+      if (!data) {
+        loadError = true;
+        render();
+      }
+      if (force) {
+        storageFeedback.textContent = error.message;
+        storageFeedback.dataset.error = 'true';
+        storageFeedback.hidden = false;
+      }
+      return false;
+    } finally {
+      syncRun = undefined;
+    }
+  })();
+  return syncRun;
 }
 
 async function change(command, waitForPending = false) {
   if (pending && !waitForPending) return false;
   while (pending) await pending.catch(() => {});
-  status('saving');
   pending = api(command);
+  status('saving');
   try {
     data = await pending;
     render();
     status('online');
     return true;
   } catch (error) {
-    status('check');
+    status(drive && !drive.connected() ? 'connect' : 'check');
     throw error;
   } finally {
     pending = undefined;
+    renderStorage();
   }
 }
 
@@ -335,7 +398,7 @@ function measuredProgress(entry, kind) {
     (direction < 0 && amount === 0 ? ' disabled' : '') + '>' + visibleLabel + '</button>';
   const label = kind === 'task' ? t('Task progress', 'Aufgabenfortschritt') : t('Routine progress', 'Routinefortschritt');
   return '<p class="entry-progress-label">' + escapeHtml(measurementSummary(entry)) + '</p>' +
-    '<progress value="' + Math.min(amount, target) + '" max="' + target + '" aria-label="' + label + '"></progress>' +
+    '<progress value="' + Math.min(amount, target) + '" max="' + escapeHtml(target) + '" aria-label="' + label + '"></progress>' +
     '<div class="progress-quick">' + quick(-1, t('Subtract ', 'Abziehen ') + portion, '−' + portion) +
     quick(1, t('Add ', 'Hinzufügen ') + portion, '+' + portion) + '</div>' +
     '<form class="progress-form quantity-form" data-progress-form="' + kind + '" data-id="' + safeId + '">' +
@@ -439,13 +502,13 @@ function goalCard(entry) {
   const progressValue = decreasing ? ratio : Math.min(goal.progress, goal.target);
   const progressMax = decreasing ? 1 : goal.target;
   const details = statusBadge(goal.status) +
-    (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '') + '</small>' : '') +
+    (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + escapeHtml(goal.dueTime) : '') + '</small>' : '') +
     categoryBadge(goal.categoryId);
   return '<article class="card goal-card"><div class="goal-top"><span class="section-icon goal">' + icon('goal') + '</span>' +
     '<div>' + entryTitle(goal, 'goal') + (details ? '<div class="entry-meta">' + details + '</div>' : '') +
     '</div>' + editButton(goal, 'goal') +
     '</div><div class="goal-stats"><span>' + values +
-    '</span><span>' + percent + '</span></div><progress value="' + progressValue + '" max="' + progressMax +
+    '</span><span>' + percent + '</span></div><progress value="' + progressValue + '" max="' + escapeHtml(progressMax) +
     '" aria-label="' + t('Progress for ', 'Fortschritt für ') + title + '"></progress>' +
     '<div class="goal-card-actions"><button type="button" class="goal-update"' + entryAction('expand', 'goal', goal.id) +
     ' data-control="update"' + expandedAttributes('goal', goal.id) + '>' +
@@ -549,6 +612,15 @@ function render() {
   const page = currentPage();
   nav();
   if (!data) {
+    if (drive && !drive.connected()) {
+      renderSummary(page);
+      viewContent.innerHTML = drive.configured ?
+        '<button type="button" class="button primary" data-action="connect-drive"' + (storageBusy ? ' disabled' : '') + '>' +
+          t('Connect Google Drive', 'Google Drive verbinden') + '</button>' :
+        empty(t('Configure a Google OAuth client ID to connect Daymile.',
+          'Hinterlege eine Google-OAuth-Client-ID, um Daymile zu verbinden.'));
+      return;
+    }
     renderSummary(loadError ? { ...page, description: t('Your workspace is unavailable.',
       'Dein Arbeitsbereich ist gerade nicht erreichbar.') } : page);
     if (loadError) {
@@ -633,7 +705,7 @@ function routineCadenceFields(entry) {
     option('weekdays', t('Selected weekdays', 'Feste Wochentage')) + '</select></div><label id="routine-count"' +
     (fixed ? ' hidden' : '') + '>' + t('Repeat every', 'Wiederholen alle') +
     '<input name="every" type="number" min="1" max="365" inputmode="numeric" required value="' +
-    (entry?.every ?? 1) + '"' + (fixed ? ' disabled' : '') + '></label></div><fieldset id="routine-weekdays"' +
+    escapeHtml(entry?.every ?? 1) + '"' + (fixed ? ' disabled' : '') + '></label></div><fieldset id="routine-weekdays"' +
     (fixed ? '' : ' hidden') + '><legend>' + t('Weekdays', 'Wochentage') +
     '</legend><div class="weekday-options">' + choices + '</div></fieldset>';
 }
@@ -668,29 +740,29 @@ function fieldsFor(kind, entry) {
   const notes = '<label>' + t('Notes', 'Notiz') + ' <span class="optional">optional</span><textarea name="notes" maxlength="1000" rows="3">' +
     escapeHtml(entry?.notes) + '</textarea></label>';
   if (kind === 'routine') {
-    const start = entry?.start ?? data.today;
+    const start = escapeHtml(entry?.start ?? data.today);
     return title + category + routineCadenceFields(entry) + '<div class="form-grid"><label>' + t('Start date', 'Startdatum') +
       '<input name="start" type="date" required value="' + start + '"></label><label>' + t('End date', 'Enddatum') +
       ' <span class="optional">optional</span><input name="end" type="date" min="' + start + '" value="' +
-      (entry?.end ?? '') + '"></label></div><div><label>' + t('Deadline time', 'Fälligkeitszeit') +
+      escapeHtml(entry?.end) + '"></label></div><div><label>' + t('Deadline time', 'Fälligkeitszeit') +
       ' <span class="optional">optional</span><input name="dueTime" type="time" aria-describedby="routine-deadline-help" value="' +
-      (entry?.dueTime ?? '') + '"></label><p class="field-help" id="routine-deadline-help">' +
+      escapeHtml(entry?.dueTime) + '"></label><p class="field-help" id="routine-deadline-help">' +
       t('Applies on the last day of each interval.', 'Gilt am letzten Tag jeder Wiederholung.') +
       '</p></div>' + measurementSettings(entry?.measurement) + notes;
   }
   const start = entry ? entry.start ?? '' : data.today;
   const date = entry?.date ?? (kind === 'task' ? data.today : '');
   const startDate = '<label>' + t('Start date', 'Startdatum') +
-    ' <span class="optional">optional</span><input name="start" type="date" value="' + start +
+    ' <span class="optional">optional</span><input name="start" type="date" value="' + escapeHtml(start) +
     '"></label>';
   const startTime = '<label>' + t('Start time', 'Startzeit') + ' <span class="optional">optional</span>' +
-    '<input name="startTime" type="time" value="' + (entry?.startTime ?? '') + '"' +
+    '<input name="startTime" type="time" value="' + escapeHtml(entry?.startTime) + '"' +
     (start ? '' : ' disabled') + '></label>';
   const dueDate = '<label>' +
     (kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')) +
-    ' <span class="optional">optional</span><input name="date" type="date" value="' + date + '"></label>';
+    ' <span class="optional">optional</span><input name="date" type="date" value="' + escapeHtml(date) + '"></label>';
   const deadlineTime = '<label>' + t('Deadline time', 'Fälligkeitszeit') +
-    ' <span class="optional">optional</span><input name="dueTime" type="time" value="' + (entry?.dueTime ?? '') +
+    ' <span class="optional">optional</span><input name="dueTime" type="time" value="' + escapeHtml(entry?.dueTime) +
     '"' + (date ? '' : ' disabled') + '></label>';
   if (kind === 'task') {
     const dates = '<div class="form-grid"><div class="date-fields">' + startDate + startTime +
@@ -917,6 +989,7 @@ main.addEventListener('submit', async (event) => {
 async function handleAction(button) {
   const { action, kind, id } = button.dataset;
   if (action === 'retry') return refresh();
+  if (action === 'connect-drive') return connectDrive();
   if (!data) return;
   const entry = kind && data[lists[kind]].find((item) => item.id === id);
   if (action === 'new') return showEditor(kind);
@@ -1008,6 +1081,87 @@ settingsButton.addEventListener('click', () => {
   }
   workspace.showModal();
 });
+
+function storageMessage(message, failed = false) {
+  storageFeedback.textContent = message;
+  storageFeedback.dataset.error = String(failed);
+  storageFeedback.hidden = false;
+  if (!workspace.open) notice(message);
+}
+
+async function withStorage(action) {
+  if (storageBusy || pending) return;
+  storageBusy = true;
+  storageFeedback.hidden = true;
+  renderStorage();
+  try {
+    await action();
+  } catch (error) {
+    storageMessage(storageError(error), true);
+  } finally {
+    storageBusy = false;
+    renderStorage();
+    if (!data && drive && !drive.connected()) render();
+  }
+}
+
+function connectDrive() {
+  return withStorage(async () => {
+    await drive.connect();
+    await syncRun;
+    clearWorkspaceView();
+    status('connecting');
+    if (await refresh(true)) storageMessage(t('Google Drive connected.', 'Google Drive ist verbunden.'));
+  });
+}
+
+function clearWorkspaceView() {
+  data = undefined;
+  loadError = false;
+  categoryFilter = '';
+  expandedEntry = undefined;
+  viewContent.innerHTML = '<p class="loading" role="status">' + t('Loading Daymile …', 'Daymile wird geladen …') + '</p>';
+  document.querySelector('#topbar-date').textContent = '';
+  document.querySelector('#clear-examples').hidden = true;
+  document.querySelector('#manage-categories').disabled = true;
+  for (const { form } of workspaceSettings) form.hidden = true;
+  render();
+}
+
+connectButton.addEventListener('click', connectDrive);
+disconnectButton.addEventListener('click', () => withStorage(async () => {
+  await syncRun;
+  drive.disconnect();
+  clearWorkspaceView();
+  status('connect');
+}));
+refreshButton.addEventListener('click', () => withStorage(async () => {
+  await syncRun;
+  if (await refresh(true)) storageMessage(t('Latest data loaded.', 'Der aktuelle Stand wurde geladen.'));
+}));
+importButton.addEventListener('click', () => importFile.click());
+importFile.addEventListener('change', () => {
+  const [file] = importFile.files;
+  importFile.value = '';
+  if (!file) return;
+  return withStorage(async () => {
+    await syncRun;
+    if (file.size > 2_000_000) throw new Error('invalid_workspace');
+    let snapshot;
+    try { snapshot = JSON.parse(await file.text()); } catch { throw new Error('invalid_workspace'); }
+    await drive.import(snapshot);
+    if (await refresh(true)) storageMessage(t('Backup imported.', 'Sicherung importiert.'));
+  });
+});
+exportButton.addEventListener('click', () => withStorage(async () => {
+  await syncRun;
+  if (!await refresh(true)) return;
+  const link = document.createElement('a');
+  link.download = 'daymile.json';
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}));
 for (const { form, input, feedback, action, key, saved } of workspaceSettings) {
   input.addEventListener('input', () => { feedback.hidden = true; });
   form.addEventListener('submit', async (event) => {
@@ -1046,9 +1200,10 @@ window.addEventListener('hashchange', () => {
   viewScroll.scrollTop = 0;
   main.focus({ preventScroll: true });
 });
-window.addEventListener('focus', refresh);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+const reloadVisible = () => { if (!document.hidden && !storageBusy) refresh(); };
+window.addEventListener('focus', reloadVisible);
+document.addEventListener('visibilitychange', reloadVisible);
+if (!drive) setInterval(reloadVisible, 10000);
 const staticCopy = [...document.querySelectorAll('[data-de], [data-de-aria]')].map((element) => ({
   element, text: element.textContent, label: element.getAttribute('aria-label')
 }));

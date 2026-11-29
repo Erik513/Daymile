@@ -7,16 +7,16 @@
   <meta name="theme-color" content="#f5f7fc">
   <meta name="description" content="Your personal planner for tasks, routines and goals.">
   <title>Daymile</title>
-  <link rel="icon" href="/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.mjs" type="module"></script>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.mjs" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#content" data-de="Zum Inhalt">Skip to content</a>
   <div class="sidebar">
     <div class="brand-row">
       <a class="brand" href="#today">
-        <img src="/mark.svg" width="40" height="40" alt="">
+        <img src="./mark.svg" width="40" height="40" alt="">
         <span>Daymile</span>
       </a>
       <button class="workspace-button" id="workspace-button" type="button" aria-labelledby="workspace-button-label" aria-haspopup="dialog">
@@ -67,6 +67,19 @@
       <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
     </div>
     <p data-de="Öffne Daymile am PC und am Handy mit demselben Konto. Änderungen erscheinen automatisch auf beiden Geräten.">Open Daymile on your computer and phone with the same account. Changes appear automatically on both devices.</p>
+    <section class="storage-settings" aria-labelledby="storage-title">
+      <h3 id="storage-title" data-de="Daten & Synchronisierung">Data & sync</h3>
+      <p id="drive-status" class="field-help" hidden></p>
+      <div class="workspace-actions">
+        <button type="button" class="button secondary" id="refresh-workspace" data-de="Aktuellen Stand laden" disabled>Reload latest data</button>
+        <button type="button" class="button secondary" id="connect-drive" data-de="Google Drive verbinden" hidden>Connect Google Drive</button>
+        <button type="button" class="button secondary" id="disconnect-drive" data-de="Verbindung trennen" hidden>Disconnect</button>
+        <button type="button" class="button secondary" id="import-workspace" data-de="JSON importieren" hidden>Import JSON</button>
+        <button type="button" class="button secondary" id="export-workspace" data-de="JSON exportieren" hidden>Export JSON</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+      <p class="form-note" id="storage-feedback" role="status" hidden></p>
+    </section>
     <div class="appearance-settings form-grid">
       <div>
         <label for="workspace-language" data-de="Sprache">Language</label>
@@ -115,7 +128,7 @@
     </form>
     <div class="workspace-actions">
       <button type="button" class="button secondary" id="manage-categories" data-de="Kategorien verwalten" disabled>Manage categories</button>
-      <button type="button" class="button secondary" id="clear-examples" data-de="Beispiele entfernen">Remove examples</button>
+      <button type="button" class="button secondary" id="clear-examples" data-de="Beispiele entfernen" hidden>Remove examples</button>
     </div>
   </dialog>
   <dialog id="categories" aria-labelledby="categories-title">

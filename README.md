@@ -49,6 +49,17 @@ Choose **Increase** or **Decrease** for a goal. For a decrease, the starting val
 
 Assign a category when editing a task, routine or goal. Create one in the entry editor or open **Settings → Manage categories** to add, rename or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the category filter in each list to find related entries.
 
+## Google Drive and GitHub Pages
+
+The browser version uses a private `daymile.json` in your Google Drive app-data folder. GitHub Pages serves the interface. Daymile requests access to its own folder through `drive.appdata`. Connect the same Google account on both devices. The app reads on opening and when returning to its tab, and saves each change before confirming success. Under **Settings → Data & sync**, choose **Reload latest data** to fetch the current file on demand. Access tokens expire. Reconnect when prompted.
+
+1. In Google Cloud, create a project, enable the **Google Drive API**, and configure **Google Auth Platform**. For a private Google account, choose **External** with publishing status **Testing** and add your Google account as a test user. In **Data Access**, add `https://www.googleapis.com/auth/drive.appdata`.
+2. Create a **Web application** OAuth client. For this repository, add `https://erik513.github.io` under **Authorized JavaScript origins**. The expected GitHub Pages URL is `https://erik513.github.io/Daymile/`. Add your own site's origin if you use a custom domain. The popup flow only uses the public **client ID**. Keep the client secret private.
+3. In the repository, go to **Settings → Pages** and choose **GitHub Actions** as the source. Add the public client ID as `DAYMILE_GOOGLE_CLIENT_ID` under **Settings → Secrets and variables → Actions → Variables**. In **Actions**, run **Deploy Daymile to Pages** on `main`. The workflow runs for future pushes once the variable is set.
+4. Open the published page, choose **Connect Google Drive**, and authorize the app. If you are migrating, save the JSON from `/api/planner` on the old deployment. In the new app, choose **Settings → Data & sync → Import JSON** before your first edit. The import requires an empty Daymile folder and preserves existing Drive data if a file is already there. Use **Export JSON** in the same settings to download a private backup.
+
+The Drive app-data folder is hidden in the ordinary Google Drive file list. This version checks expired completed tasks whenever it loads the workspace. For local static testing, set `DAYMILE_GOOGLE_CLIENT_ID`, run `node scripts/build-pages.mjs`, then serve `dist/pages` over HTTP on a registered localhost origin. [Google sign-in setup](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid) · [Google Drive app data](https://developers.google.com/workspace/drive/api/guides/appdata) · [GitHub Pages source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
 ## Self-host Daymile
 
 Daymile runs as a private, single-owner Node.js service. Its built-in browser sign-in uses the same username and password on each device. Store its SQLite database on a persistent, private disk. GitHub holds the source and the configuration template in this guide.
