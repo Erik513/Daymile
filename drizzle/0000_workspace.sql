@@ -1,4 +1,4 @@
-CREATE TABLE workspaces (
+CREATE TABLE IF NOT EXISTS workspaces (
   user_id TEXT PRIMARY KEY,
   revision INTEGER NOT NULL DEFAULT 0,
   content TEXT NOT NULL

@@ -11,7 +11,7 @@ const schema = readFileSync(new URL('../drizzle/0000_workspace.sql', import.meta
 function fixture() {
   const database = new DatabaseSync(':memory:');
   database.exec(schema);
-  const repository = workspaceRepository(database, false);
+  const repository = workspaceRepository(database);
   let day = '2026-10-23';
   const open = () => plannerService(repository, () => new Date(day + 'T12:00:00Z'));
   return { repository, open, setDay: (date) => { day = date; } };

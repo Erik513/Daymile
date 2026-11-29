@@ -6,7 +6,8 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "node scripts/build.mjs",
+    "start": "node --env-file-if-exists=.env scripts/start.mjs",
+    "import": "node --env-file-if-exists=.env scripts/import.mjs",
     "test": "node --test"
   }
 }

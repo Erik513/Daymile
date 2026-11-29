@@ -18,7 +18,6 @@ Open `http://127.0.0.1:4321` for the local preview. It uses a local sample works
 
 ```sh
 node --test
-node scripts/build.mjs
 ```
 
 ## Three layers
@@ -27,7 +26,7 @@ node scripts/build.mjs
 | --- | --- | --- |
 | UI | `src/ui/` | Interface, user input and HTTP endpoint |
 | Model | `src/model/` | Validation, due dates, repeat intervals and progress |
-| Data | `src/data/` | SQLite and Cloudflare D1 through a shared repository |
+| Data | `src/data/` | SQLite storage through a workspace repository |
 
 The UI calls the model, which uses the repository. Updates check the stored revision so simultaneous edits to different entries can both be saved.
 
@@ -46,6 +45,37 @@ Choose **Increase** or **Decrease** for a goal. For a decrease, the starting val
 
 Assign a category when editing a task, routine or goal. Create one in the entry editor or open **My workspace → Manage categories** to add, rename or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the category filter in each list to find related entries.
 
-## GitHub and hosting
+## Self-host Daymile
 
-Track the source in a GitHub repository. The hosted app uses ChatGPT Sites for sign-in and Cloudflare D1 for storage. The build writes the Worker to `dist/server/index.js`. The schema lives in `drizzle/` and the Sites configuration in `.openai/hosting.json`. A new Sites instance requires its own project ID.
+Daymile runs as a private, single-owner Node.js service. Its built-in browser sign-in uses the same username and password on each device. Store its SQLite database on a persistent, private disk. GitHub holds the source and the configuration template in this guide.
+
+1. Clone the repository onto a server with Node.js 24 or newer. Run the following commands from the repository directory.
+2. Generate a password with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Create a local `.env` file with the configuration below, replacing the domain, path and password. Restrict access to the file to the account running Daymile, for example with `chmod 600 .env` on Linux.
+
+```dotenv
+DAYMILE_URL=https://daymile.example.com
+DAYMILE_PORT=4321
+DAYMILE_USER=daymile
+DAYMILE_PASSWORD=
+DAYMILE_DB=/var/lib/daymile/workspace.sqlite
+```
+
+3. If you are moving an existing workspace, import it before opening the new site. Follow the steps below.
+4. Run `npm start` under your server's service manager so Daymile starts again on reboot. Run it as an unprivileged account with write access to the directory containing the database. The app listens on loopback.
+5. Point the domain's DNS at the server and serve the app through an HTTPS reverse proxy on that server. For example, with Caddy and inbound ports 80 and 443, use this Caddyfile. Keep the host header set to the public domain. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+
+```caddy
+daymile.example.com {
+    reverse_proxy 127.0.0.1:4321
+}
+```
+
+Open the HTTPS address on your computer and phone and enter the credentials from `.env`. For an authenticated test on the server itself, omit `DAYMILE_URL` and open `http://127.0.0.1:4321` locally.
+
+For backups, stop Daymile briefly and copy its SQLite database to a private backup location. Keep the credentials and the database outside Git.
+
+### Move an existing workspace
+
+1. In a browser signed into the old Daymile, open `/api/planner` on the old address and save the JSON response as `daymile.json`. Avoid further edits on the old site after taking the snapshot for the move.
+2. On the new server, with the new `.env` in place, run `npm run import -- /path/to/daymile.json`. The importer only inserts into an unused Daymile workspace and preserves the original entries, categories, settings and recorded progress.
+3. Open the new URL on both devices and check your data before retiring the old site. Language and appearance are browser settings. Select them again on the new address. Keep the JSON private.
