@@ -861,8 +861,15 @@ main.addEventListener('submit', async (event) => {
   try {
     const saved = kind === 'goal' ? await change({ action: 'setGoalProgress', kind, id, progress: amount }) :
       await adjustMeasurement(entry, kind, amount, Number(button?.value || 1));
+    if (!saved) return;
+    if (kind === 'goal' && isExpanded(kind, id)) {
+      expandedEntry = undefined;
+      render();
+      main.querySelector('[data-control="update"][data-id="' + CSS.escape(id) + '"]')?.focus({ preventScroll: true });
+      return;
+    }
     const current = main.querySelector('[data-progress-form]');
-    if (saved && current?.dataset.id === id) current.reset();
+    if (current?.dataset.id === id) current.reset();
   } catch (error) {
     notice(error.message);
     refresh();
