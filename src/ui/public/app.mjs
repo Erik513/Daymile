@@ -54,6 +54,9 @@ const exportButton = workspace.querySelector('#export-workspace');
 const importFile = workspace.querySelector('#import-file');
 const storageFeedback = workspace.querySelector('#storage-feedback');
 const driveStatus = workspace.querySelector('#drive-status');
+const driveGuide = workspace.querySelector('#drive-guide');
+const publisherGuide = workspace.querySelector('#drive-publisher-guide');
+const workspaceSyncIntro = workspace.querySelector('#workspace-sync-intro');
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 const themeOptions = ['system', 'light', 'dark'];
 let theme = 'system';
@@ -147,9 +150,12 @@ function renderStorage() {
   const connected = drive?.connected();
   refreshButton.disabled = storageBusy || Boolean(pending) || Boolean(drive && !connected);
   driveStatus.hidden = !drive;
+  driveGuide.hidden = !drive;
+  publisherGuide.hidden = !drive || drive.configured;
+  workspaceSyncIntro.hidden = Boolean(drive);
   if (drive) {
     driveStatus.textContent = connected ? t('Saved in your Google Drive app folder.', 'Speichert im Daymile-Ordner deines Google Drive.') :
-      drive.configured ? t('Use the same Google account on each device.', 'Verwende auf beiden Geräten dasselbe Google-Konto.') :
+      drive.configured ? t('Google Drive is disconnected.', 'Google Drive ist nicht verbunden.') :
         t('The Google OAuth client ID is missing.', 'Die Google-OAuth-Client-ID fehlt.');
   }
   connectButton.hidden = !drive?.configured || connected;
@@ -663,11 +669,17 @@ function render() {
   if (!data) {
     if (drive && !drive.connected()) {
       renderSummary(page);
-      viewContent.innerHTML = drive.configured ?
+      const connect = drive.configured ?
         '<button type="button" class="button primary" data-action="connect-drive"' + (storageBusy ? ' disabled' : '') + '>' +
-          t('Connect Google Drive', 'Google Drive verbinden') + '</button>' :
-        empty(t('Configure a Google OAuth client ID to connect Daymile.',
-          'Hinterlege eine Google-OAuth-Client-ID, um Daymile zu verbinden.'));
+          t('Connect Google Drive', 'Google Drive verbinden') + '</button>' : '';
+      const message = drive.configured ?
+        t('Plan tasks, routines and goals and sync them across your devices with Google Drive.',
+          'Plane Aufgaben, Routinen und Ziele und synchronisiere sie über Google Drive.') :
+        t('Google Drive has not been set up for this installation yet.',
+          'Google Drive wurde für diese Installation noch nicht eingerichtet.');
+      viewContent.innerHTML = '<div class="card drive-welcome"><p>' + message + '</p><div class="workspace-actions">' +
+        connect + '<button type="button" class="button secondary" data-action="drive-guide" aria-haspopup="dialog">' +
+        t('Open setup guide', 'Anleitung öffnen') + '</button></div></div>';
       return;
     }
     renderSummary(loadError ? { ...page, description: t('Your workspace is unavailable.',
@@ -1074,6 +1086,12 @@ async function handleAction(button) {
   const { action, kind, id } = button.dataset;
   if (action === 'retry') return refresh();
   if (action === 'connect-drive') return connectDrive();
+  if (action === 'drive-guide') {
+    openSettings();
+    driveGuide.open = true;
+    driveGuide.querySelector('summary').focus();
+    return;
+  }
   if (!data) return;
   const entry = kind && data[lists[kind]].find((item) => item.id === id);
   if (action === 'new') return showEditor(kind);
@@ -1166,13 +1184,14 @@ for (const dialog of [editor, workspace, categoryManager, confirmation]) {
 }
 const settingsButton = document.querySelector('#workspace-button');
 settingsButton.querySelector('.settings-icon').innerHTML = icon('settings');
-settingsButton.addEventListener('click', () => {
+function openSettings() {
   for (const { form, feedback } of workspaceSettings) {
     form.reset();
     feedback.hidden = true;
   }
   workspace.showModal();
-});
+}
+settingsButton.addEventListener('click', openSettings);
 
 function storageMessage(message, failed = false) {
   storageFeedback.textContent = message;

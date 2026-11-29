@@ -66,7 +66,7 @@
       <h2 id="workspace-title" data-de="Einstellungen">Settings</h2>
       <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
     </div>
-    <p data-de="Öffne Daymile am PC und am Handy mit demselben Konto. Änderungen erscheinen automatisch auf beiden Geräten.">Open Daymile on your computer and phone with the same account. Changes appear automatically on both devices.</p>
+    <p id="workspace-sync-intro" data-de="Öffne Daymile am PC und am Handy mit demselben Konto. Änderungen erscheinen automatisch auf beiden Geräten.">Open Daymile on your computer and phone with the same account. Changes appear automatically on both devices.</p>
     <section class="storage-settings" aria-labelledby="storage-title">
       <h3 id="storage-title" data-de="Daten & Synchronisierung">Data & sync</h3>
       <p id="drive-status" class="field-help" hidden></p>
@@ -79,6 +79,24 @@
         <input type="file" id="import-file" accept=".json,application/json" hidden>
       </div>
       <p class="form-note" id="storage-feedback" role="status" hidden></p>
+      <details class="storage-guide" id="drive-guide" hidden>
+        <summary data-de="Anleitung für Google Drive">Google Drive setup guide</summary>
+        <ol>
+          <li data-de="Wähle „Google Drive verbinden“, melde dich mit deinem Google-Konto an und erlaube Daymile den Zugriff auf seinen App-Ordner.">Choose “Connect Google Drive”, sign in with your Google account, and allow Daymile to access its app folder.</li>
+          <li data-de="Daymile speichert Änderungen in deinem eigenen Google Drive. Warte beim Gerätewechsel, bis deine Änderung gespeichert ist.">Daymile saves changes to your own Google Drive. Wait for your change to save before switching devices.</li>
+          <li data-de="Öffne Daymile auf dem anderen Gerät und verwende dasselbe Google-Konto. Mit „Aktuellen Stand laden“ kannst du den Stand jederzeit erneut abrufen.">Open Daymile on the other device and use the same Google account. Choose “Reload latest data” whenever you want to fetch the latest changes.</li>
+        </ol>
+        <p class="field-help" data-de="Wenn du bereits eine Daymile-Sicherung hast, wähle „JSON importieren“, bevor du in deinem verbundenen Konto die erste Änderung speicherst.">If you have a Daymile backup, choose “Import JSON” before saving your first change in the connected account.</p>
+        <section id="drive-publisher-guide" aria-labelledby="drive-publisher-title" hidden>
+          <h4 id="drive-publisher-title" data-de="Daymile veröffentlichen">Publish Daymile</h4>
+          <ol>
+            <li data-de="Aktiviere die Google Drive API im kostenlosen Standardtarif. Lege einen OAuth-Client für eine Webanwendung mit dem Zugriff drive.appdata und dem Ursprung deiner Daymile-Adresse an.">Enable the Google Drive API on the free Standard Tier. Create a web OAuth client with the drive.appdata scope and your Daymile site's origin.</li>
+            <li data-de="Für öffentliche Nutzung wähle bei Google als Zielgruppe „External“ und veröffentliche die App über „Publish app“. Prüfe die Anforderungen zur Google-Verifizierung.">For public use, choose Google's “External” audience and select “Publish app”. Check Google's verification requirements.</li>
+            <li data-de="Wähle GitHub Actions als Quelle für Pages, hinterlege die öffentliche Client-ID als DAYMILE_GOOGLE_CLIENT_ID und starte „Deploy Daymile to Pages“.">Choose GitHub Actions as the Pages source, add the public client ID as DAYMILE_GOOGLE_CLIENT_ID, and run “Deploy Daymile to Pages”.</li>
+          </ol>
+          <a href="https://github.com/Erik513/Daymile#google-drive-and-github-pages" target="_blank" rel="noopener noreferrer" data-de="Ausführliche Anleitung auf GitHub">Detailed instructions on GitHub</a>
+        </section>
+      </details>
     </section>
     <div class="appearance-settings form-grid">
       <div>
