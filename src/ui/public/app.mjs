@@ -155,18 +155,19 @@ function renderStorage() {
   driveSyncSteps.hidden = !drive && !localPreview;
   syncHelp.hidden = Boolean(drive?.configured);
   if (localPreview) {
-    syncHelp.textContent = t('This preview runs on your computer. Follow these steps once Daymile is online.',
-      'Diese Vorschau läuft auf deinem PC. Die Schritte gelten, sobald Daymile online ist.');
+    syncHelp.textContent = t('PC preview: the button becomes available in the published app once Google Drive is set up.',
+      'PC-Vorschau. Der Button wird in der veröffentlichten App aktiv, sobald Google Drive eingerichtet ist.');
   } else if (drive) {
     syncHelp.textContent = t('Follow these steps once Google Drive is enabled for Daymile.',
       'Die Schritte gelten, sobald Google Drive für Daymile freigeschaltet ist.');
   } else {
     syncHelp.textContent = t('Use the same sign-in on both devices.', 'Melde dich auf beiden Geräten mit denselben Zugangsdaten an.');
   }
-  connectButton.hidden = !drive?.configured || connected;
+  connectButton.hidden = (!drive && !localPreview) || connected;
+  connectButton.disabled = !drive?.configured || storageBusy || Boolean(pending);
   disconnectButton.hidden = !connected;
   backupTools.hidden = !connected || !data;
-  for (const button of [connectButton, disconnectButton, importButton, exportButton]) {
+  for (const button of [disconnectButton, importButton, exportButton]) {
     button.disabled = storageBusy || Boolean(pending);
   }
 }
