@@ -1,0 +1,13 @@
+/** A user-facing validation or conflict error with an English and German message and an HTTP status. */
+export class PlannerError extends Error {
+  name = 'PlannerError';
+
+  constructor(message, germanMessage, status = 400) {
+    super(message);
+    this.germanMessage = germanMessage;
+    this.status = status;
+  }
+}
+
+export const notFound = (english, german) => new PlannerError(english, german, 404);
+export const conflict = (english, german) => new PlannerError(english, german, 409);

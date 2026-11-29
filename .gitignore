@@ -1,5 +1,4 @@
 dist/
-.tagesplan/
 .daymile/
 node_modules/
 .env*

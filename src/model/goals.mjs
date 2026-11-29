@@ -1,0 +1,59 @@
+/** Goals move a value toward a target, optionally through milestones. */
+import { addDays } from './calendar.mjs';
+import { PlannerError } from './errors.mjs';
+import * as field from './fields.mjs';
+import { activeMilestone, configureMilestones, recordMilestone } from './milestones.mjs';
+
+const valueReached = (goal, target = goal.target) =>
+  goal.direction === 'decrease' ? goal.progress <= target : goal.progress >= target;
+
+export const goalReached = (goal) => valueReached(goal) && (goal.milestones ?? []).every(({ reachedOn }) => reachedOn);
+
+export const activeGoalMilestone = (goal, today) =>
+  goal.milestones?.length ? activeMilestone(goal.milestones, today, addDays(today, -1)) : null;
+
+/** Counts today toward the active milestone streak if today's value meets its threshold. */
+export function recordGoalMilestone(goal, today) {
+  const active = activeGoalMilestone(goal, today);
+  if (!active) return;
+  const milestone = goal.milestones[active.index];
+  recordMilestone(milestone, today, addDays(today, -1), active.streak, valueReached(goal, milestone.target));
+}
+
+/** Completion ratio between 0 and 1. */
+export function goalRatio(goal, reached) {
+  if (reached) return 1;
+  if (goal.direction !== 'decrease') return Math.min(1, goal.progress / goal.target);
+  const range = goal.startValue - goal.target;
+  return range > 0 ? Math.max(0, (goal.startValue - goal.progress) / range) : 0;
+}
+
+/** Validates the value-related goal input. */
+export function goalValues(input, entry, today) {
+  const direction = Object.hasOwn(input, 'direction') ? input.direction : (entry?.direction ?? 'increase');
+  if (direction !== 'increase' && direction !== 'decrease') {
+    throw new PlannerError('Choose whether to increase or decrease the value.', 'Wähle, ob du den Wert steigern oder senken willst.');
+  }
+  const target = field.decimal(input.target, ['The target', 'Der Zielwert'], direction === 'decrease' ? 0 : 1);
+  const progress = field.decimal(input.progress, ['The current value', 'Der aktuelle Stand'], 0);
+  const stepValue = field.entered(input, entry, 'step');
+  const step = stepValue === '' ? 1 : field.decimal(stepValue, ['The step size', 'Die Schrittgröße']);
+  const values = { direction, target, progress, step, unit: field.text(input.unit ?? '', 25, ['The unit', 'Die Einheit']) };
+  if (direction === 'decrease') {
+    const start = field.entered(input, entry, 'startValue');
+    values.startValue = start === '' ? (entry?.startValue ?? progress) :
+      field.decimal(start, ['The starting value', 'Der Startwert'], 0);
+    if (values.startValue < target) {
+      throw new PlannerError('The starting value must be at least as high as the target.',
+        'Der Startwert muss mindestens so hoch wie der Zielwert sein.');
+    }
+  }
+  values.milestones = configureMilestones(input, entry, values, (entry?.direction ?? 'increase') === direction);
+  if (!entry || progress !== entry.progress) recordGoalMilestone(values, today);
+  return values;
+}
+
+export function setGoalProgress(goal, progress, today) {
+  goal.progress = progress;
+  recordGoalMilestone(goal, today);
+}

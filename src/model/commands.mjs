@@ -1,0 +1,121 @@
+/**
+ * Change commands sent by the UI. Each handler mutates the workspace content
+ * in place; the planner service persists it afterwards.
+ *
+ * Workspace commands: { action, ...payload }
+ * Entry commands:     { action, kind: 'task' | 'routine' | 'goal', id?, ...payload }
+ */
+import { categoryForEntry, deleteCategory, saveCategory } from './categories.mjs';
+import { ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateTaskCompletion } from './entries.mjs';
+import { conflict, notFound, PlannerError } from './errors.mjs';
+import { adoptExample } from './examples.mjs';
+import * as field from './fields.mjs';
+import { setGoalProgress } from './goals.mjs';
+import { adjustedAmount } from './measurement.mjs';
+import { currentOccurrence, updateRoutineCompletion } from './routines.mjs';
+import { saveSettings } from './settings.mjs';
+
+const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
+
+const workspaceCommands = {
+  saveSettings: (state, command, { now }) => saveSettings(state, command.settings, now),
+  saveCategory: (state, command) => { saveCategory(state, command); },
+  deleteCategory: (state, command) => deleteCategory(state, command),
+  clearExamples(state) {
+    for (const collection of Object.values(ENTRY_KINDS)) {
+      state[collection] = state[collection].filter((entry) => !entry.sample);
+    }
+  }
+};
+
+function save(state, entries, entry, command, { today, calendar }) {
+  if (!entry && entries.length >= MAX_ENTRIES_PER_KIND) {
+    throw new PlannerError('Each entry type is limited to ' + MAX_ENTRIES_PER_KIND + ' entries.',
+      'Pro Eintragstyp sind bis zu ' + MAX_ENTRIES_PER_KIND + ' Einträge möglich.');
+  }
+  if (!command.fields || typeof command.fields !== 'object') {
+    throw new PlannerError('The entry details are missing.', 'Die Angaben fehlen.');
+  }
+  const next = entryFields(command.kind, command.fields, entry, today, calendar);
+  const categoryId = categoryForEntry(state.categories, command.fields, entry);
+  if (categoryId) next.categoryId = categoryId;
+  if (entry) entries[entries.indexOf(entry)] = next;
+  else entries.push(next);
+}
+
+/** Commands on an existing entry, keyed by `action`, then by `kind` (or `*` for all kinds). */
+const entryCommands = {
+  delete: {
+    '*': (entry, _command, _context, entries) => { entries.splice(entries.indexOf(entry), 1); }
+  },
+  complete: {
+    task(entry, command, { today }) {
+      entry.completedOn = command.done ? (entry.completedOn ?? today) : null;
+    },
+    routine(entry, command, { today }) {
+      const schedule = currentOccurrence(entry, today, command.occurrence,
+        ['The due date changed. Please try again.', 'Die Fälligkeit hat sich geändert. Bitte versuche es erneut.']);
+      entry.lastDone = command.done ? schedule.current : null;
+      entry.completedOn = command.done ? (schedule.completedOn ?? today) : null;
+    }
+  },
+  adjustTask: {
+    task(entry, command, { today }) {
+      if (!entry.measurement) {
+        throw conflict('This task changed. Open its progress again.', 'Diese Aufgabe wurde geändert. Öffne ihren Fortschritt erneut.');
+      }
+      entry.measurement.amount = adjustedAmount(entry.measurement.amount, command);
+      updateTaskCompletion(entry, today);
+    }
+  },
+  adjustRoutine: {
+    routine(entry, command, { today }) {
+      const changed = ['This routine changed. Open its progress again.', 'Diese Routine wurde geändert. Öffne ihren Fortschritt erneut.'];
+      if (!entry.measurement) throw conflict(...changed);
+      const schedule = currentOccurrence(entry, today, command.occurrence, changed);
+      entry.measurement.occurrence = schedule.current;
+      entry.measurement.amount = adjustedAmount(schedule.amount, command);
+      updateRoutineCompletion(entry, schedule, today);
+    }
+  },
+  adjustGoal: {
+    goal(entry, command, { today }) {
+      const current = Math.round(entry.progress * field.QUANTITY_SCALE);
+      const next = adjustedAmount(current, { direction: command.direction, amount: entry.step ?? 1 });
+      setGoalProgress(entry, next / field.QUANTITY_SCALE, today);
+    }
+  },
+  setGoalProgress: {
+    goal(entry, command, { today }) {
+      setGoalProgress(entry, field.decimal(command.progress, ['The current value', 'Der aktuelle Stand'], 0), today);
+    }
+  }
+};
+
+/** Applies `command` to the workspace content `state`. Throws a `PlannerError` for invalid commands. */
+export function applyChange(state, command, context) {
+  if (!command || typeof command !== 'object') throw invalid();
+  state.categories ??= [];
+  if (Object.hasOwn(workspaceCommands, command.action)) return workspaceCommands[command.action](state, command, context);
+
+  const collection = Object.hasOwn(ENTRY_KINDS, command.kind) && ENTRY_KINDS[command.kind];
+  if (!collection) throw new PlannerError('Invalid entry type.', 'Ungültiger Eintragstyp.');
+  const entries = state[collection];
+  const entry = entries.find(({ id }) => id === command.id);
+  if (!entry && (command.id || command.action !== 'save')) {
+    throw notFound('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
+  }
+  if (command.action === 'save') return save(state, entries, entry, command, context);
+
+  const handlers = Object.hasOwn(entryCommands, command.action) ? entryCommands[command.action] : null;
+  const handler = handlers?.[command.kind] ?? handlers?.['*'];
+  if (!handler) throw invalid();
+  if (command.action === 'complete') {
+    if (typeof command.done !== 'boolean' || !['task', 'routine'].includes(command.kind)) throw invalid();
+    if (entry.measurement) {
+      throw conflict('Use the progress controls for this entry.', 'Nutze für diesen Eintrag die Fortschrittsanzeige.');
+    }
+  }
+  handler(entry, command, context, entries);
+  if (command.action !== 'delete') adoptExample(entry);
+}

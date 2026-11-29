@@ -1,48 +1,64 @@
-# Daymile
+Daymile is a personal planner for one-time tasks, daily and recurring routines, and goals. It runs either as a static app on GitHub Pages that stores your planner in your own Google Drive, or as a small self-hosted Node.js service with SQLite.
 
-Daymile is a personal planner for one-time tasks, daily and recurring routines, and goals. The interface defaults to English. Change it under **Settings → Language**. The language choice is saved in the browser. Sign in with the same account on your computer and phone to see the same planner.
+## Settings
 
-Under **Settings → Appearance**, choose **System**, **Light** or **Dark**. The default follows your device. Your choice is saved in the browser.
+Open **Settings** at the bottom of the sidebar (top right on phones). Everything Daymile can be configured with is there:
 
-On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom navigation. The desktop layout puts the main navigation in the sidebar. Only the active view scrolls, so the navigation and page actions stay in place.
+| Section | Stored | What you can change |
+| --- | --- | --- |
+| General | this browser | Language (English/Deutsch, defaults to the browser language), start page, first day of the week, how many goals and whether “Up next” and completed entries appear on **Today** |
+| Appearance | this browser | Theme (System, Light, Dark), accent color, comfortable or compact density |
+| Planner | all devices | Time zone, the time the planner day starts, the “Due soon” threshold, automatic deletion of completed tasks |
+| Categories | all devices | Add, rename, recolor and delete categories |
+| Data & sync | – | Connection status, reload, Google Drive connection, backup download and restore |
+| About | – | Remove the built-in examples, reset this device’s preferences |
 
-**Today** counts only tasks and routines due on the current planner day. An interval routine is due on the last day of its current interval, or on its end date if that ends the interval early. Routines on selected weekdays are due on those days. Entries completed early count as done on their due day.
+Keyboard shortcuts: <kbd>n</kbd> new entry, <kbd>/</kbd> search, <kbd>1</kbd>–<kbd>4</kbd> switch page.
+
+On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom navigation. **Today** counts only tasks and routines due on the current planner day. An interval routine is due on the last day of its current interval, or on its end date if that ends the interval early. Routines on selected weekdays are due on those days. Entries completed early count as done on their due day.
 
 ## Run locally
 
 Use Node.js 24 or newer. The project uses JavaScript modules and has no external packages.
 
 ```sh
-node scripts/dev.mjs
+npm run dev      # preview at http://127.0.0.1:4321 with a sample workspace in .daymile/preview.sqlite
+npm test         # node --test
 ```
 
-Open `http://127.0.0.1:4321` for the local preview. It uses a local sample workspace in `.tagesplan/preview.sqlite`.
+## Architecture
 
-```sh
-node --test
-```
-
-## Three layers
+The code is split into three layers. Each layer only depends on the one below it.
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
-| UI | `src/ui/` | Interface, user input and HTTP endpoint |
-| Model | `src/model/` | Validation, due dates, repeat intervals and progress |
-| Data | `src/data/` | SQLite storage through a workspace repository |
+| UI | `src/ui/` | Browser app (`public/`), static asset loader and HTTP endpoint |
+| Model | `src/model/` | Planner rules: validation, calendar and time zones, routine schedules, goals, milestones, commands |
+| Data | `src/data/` | Storage behind one repository contract: SQLite (self-hosted) or Google Drive (Pages) |
 
-The UI calls the model, which uses the repository. Updates check the stored revision so simultaneous edits to different entries can both be saved.
+**Data** – `repository.mjs` documents the contract (`find`, `create`, `update`, `import`). Every write passes the revision it read, so concurrent edits are detected and retried by the model. `sqlite-repository.mjs` applies the SQL files in `migrations/` and tracks the schema version in `PRAGMA user_version`. `workspace-schema.mjs` validates stored documents and backups.
 
-Routines repeat from their selected start date. An incomplete occurrence stays due until the next one begins. Each new interval opens the routine again. With an optional end date, a routine can be checked off through that planner day and remains in the routines list as ended afterward. Use **Settings** to remove the built-in examples.
+**Model** – `planner.mjs` is the entry point (`plannerService(repository).read/change`). `commands.mjs` maps each command to a handler, `snapshot.mjs` derives what the UI shows (today, status, schedules, progress). Calendar math lives in `calendar.mjs`; entry rules in `entries.mjs`, `routines.mjs`, `goals.mjs`, `milestones.mjs`, `measurement.mjs`, `categories.mjs` and `settings.mjs`.
+
+**UI** – `public/app.mjs` wires routing and input; `public/app/` holds the store (API/Drive sync), views, entry editor, settings dialog, i18n and device preferences. The same browser-safe `data/` and `model/` modules are served next to the app, so the GitHub Pages build runs the planner directly in the browser.
+
+### Commands
+
+`POST /api/planner` accepts one JSON command. Workspace commands: `saveSettings { settings: { timeZone?, dayStart?, dueSoon?, taskRetentionDays? } }`, `saveCategory { id?, name, color? }`, `deleteCategory { id }`, `clearExamples`. Entry commands take `kind` (`task`, `routine`, `goal`) and `id`: `save { fields }`, `delete`, `complete { done, occurrence? }`, `adjustTask`, `adjustRoutine { occurrence, amount, direction }`, `adjustGoal { direction }`, `setGoalProgress { progress }`.
+
+## Planner rules
+
+Routines repeat from their selected start date. An incomplete occurrence stays due until the next one begins. Each new interval opens the routine again. With an optional end date, a routine can be checked off through that planner day and remains in the routines list as ended afterward. Use **Settings → About** to remove the built-in examples.
 
 Choose **Daily**, **Weekly** or **Selected weekdays**. Daily and weekly intervals start at 1. With selected weekdays, each chosen planner day has its own occurrence and quantity progress. A missed weekday ends at the planner day boundary.
 
 Open an entry's three-dot menu to edit its settings. Use the checkbox to complete a simple task or routine. Select the title of a goal, a measured task or an active measured routine to expand its progress controls and notes. To log a task or routine in portions, enable **Track an amount** in its settings and enter a target, step size and optional unit. You can add or subtract the preset step or a custom amount. The entry counts as done once the target is reached. Task progress persists across planner days, while a routine starts at zero in its next interval.
 
-The planner day starts at midnight by default. Change **Settings → Day starts at** to keep late-night completions on the previous day. The setting applies across devices and follows the Europe/Berlin time zone. On clock-change days, an ambiguous cutoff uses the first occurrence. A cutoff in the spring gap moves forward by the length of the gap.
+The planner day starts at midnight by default. Change **Settings → Planner → Day starts at** to keep late-night completions on the previous day. The setting applies across devices and follows the workspace time zone (default Europe/Berlin, changeable under **Settings → Planner → Time zone**). On clock-change days, an ambiguous cutoff uses the first occurrence. A cutoff in the spring gap moves forward by the length of the gap.
 
-Under **Settings → Delete completed tasks after**, set how many planner days to keep completed tasks. At the chosen day start, tasks whose completion date is that many days ago become eligible for permanent deletion. For example, with 7 days, a task completed on Monday is deleted at the following Monday's planner day start. Enter 0 to turn this off. Saving an active setting also removes tasks that are already old enough. The server checks at startup and every minute, including when your browser is closed.
+Under **Settings → Planner → Delete completed tasks after**, set how many planner days to keep completed tasks. At the chosen day start, tasks whose completion date is that many days ago become eligible for permanent deletion. For example, with 7 days, a task completed on Monday is deleted at the following Monday's planner day start. Enter 0 to turn this off. Saving an active setting also removes tasks that are already old enough. The server checks at startup and every minute, including when your browser is closed.
 
-Entry status starts as **Open** (green), becomes **Due soon** (yellow) when the remaining part of its time window reaches the threshold, and becomes **Overdue** (red) at the deadline. Completion shows **Done** (blue). Change the default 25% threshold under **Settings**. A dated task or goal defaults to the full due day when its start is blank. An optional deadline time makes a routine overdue within its active interval, on the last planner day. Each new interval has its own status.
+Entry status starts as **Open** (green), becomes **Due soon** (yellow) when the remaining part of its time window reaches the threshold, and becomes **Overdue** (red) at the deadline. Completion shows **Done** (blue). Change the default 25% threshold under **Settings → Planner**. A dated task or goal defaults to the full due day when its start is blank. An optional deadline time makes a routine overdue within its active interval, on the last planner day. Each new interval has its own status.
 
 The goal editor shows the start and target dates. Open **Adjust times** to set more precise hours.
 Choose **Increase** or **Decrease** for a goal. For a decrease, the starting value defaults to the current value when you create the goal. Decimal values use a point or comma. Set a step size in the goal editor to adjust progress with **+** and **−** on the goal card. Use **Update progress** to enter an exact current value. A decreasing goal is reached when the current value reaches or falls below the target.
@@ -51,7 +67,7 @@ In the goal editor, add **Milestones** in order toward the final target. Each mi
 
 For recurring goals, enable **Track an amount** in the routine editor, then open **Milestones**. The routine is done for the current occurrence once you reach the current milestone amount. When you reach it for the configured number of consecutive occurrences, the next amount applies to the following occurrence. For a daily routine this means consecutive days. For selected weekdays or intervals, only scheduled occurrences count.
 
-Assign a category when editing a task, routine or goal. Create one in the entry editor or open **Settings → Manage categories** to add, rename or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the category filter in each list to find related entries.
+Assign a category when editing a task, routine or goal. Create one in the entry editor or open **Settings → Categories** to add, rename, recolor or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the search field and category filter in each list to find related entries.
 
 ## Google Drive and GitHub Pages
 
@@ -61,7 +77,7 @@ GitHub Pages serves the browser app. Each user authorizes Daymile with their own
 2. Create a **Web application** OAuth client. For this repository, add `https://erik513.github.io` under **Authorized JavaScript origins**. The expected GitHub Pages URL is `https://erik513.github.io/Daymile/`. Add your own site's origin if you use a custom domain. The popup flow only uses the public **client ID**. Keep the client secret private.
 3. In the repository, go to **Settings → Pages** and choose **GitHub Actions** as the source. Add the public client ID as `DAYMILE_GOOGLE_CLIENT_ID` under **Settings → Secrets and variables → Actions → Variables**. In **Actions**, run **Deploy Daymile to Pages** on `main`. The workflow runs for future pushes once the variable is set.
 4. For the public release, set **Audience → Publish app** so the project is **In production**. Configure a public app homepage and privacy policy and verify the domain in Google Search Console for Google OAuth branding. **Testing** only allows listed users. Use a separate project for development and testing. [Google audience settings](https://support.google.com/cloud/answer/15549945) · [Google branding and domain verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification)
-5. Open the published page, choose **Connect Google Drive**, and authorize the app. If you are migrating, save the JSON from `/api/planner` on the old deployment. In the new app, choose **Settings → Data & sync → Backups → Restore backup** before your first edit. The import requires an empty Daymile folder and preserves existing Drive data if a file is already there. Use **Download backup** for a private copy of your data.
+5. Open the published page, choose **Connect Google Drive**, and authorize the app. If you are migrating, save the JSON from `/api/planner` on the old deployment. In the new app, choose **Settings → Data & sync → Restore backup** before your first edit. The import requires an empty Daymile folder and preserves existing Drive data if a file is already there. Use **Download backup** for a private copy of your data.
 
 The Drive app-data folder is hidden in the ordinary Google Drive file list. This version checks expired completed tasks whenever it loads the workspace. For local static testing, set `DAYMILE_GOOGLE_CLIENT_ID`, run `node scripts/build-pages.mjs`, then serve `dist/pages` over HTTP on a registered localhost origin. [Google sign-in setup](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid) · [Google Drive app data](https://developers.google.com/workspace/drive/api/guides/appdata) · [GitHub Pages source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 

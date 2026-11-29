@@ -1,0 +1,62 @@
+/** Workspace settings that apply on every device. */
+import { isTimeZone } from '../data/workspace-schema.mjs';
+import { addDays, DEFAULT_DAY_START, DEFAULT_TIME_ZONE, plannerCalendar } from './calendar.mjs';
+import { PlannerError } from './errors.mjs';
+import * as field from './fields.mjs';
+
+export const MAX_TASK_RETENTION_DAYS = 3650;
+
+export const DEFAULT_SETTINGS = Object.freeze({
+  dayStart: DEFAULT_DAY_START,
+  timeZone: DEFAULT_TIME_ZONE,
+  dueSoon: 25,
+  taskRetentionDays: 0
+});
+
+/** Stored settings merged over the defaults. */
+export function settingsOf(content) {
+  const settings = {};
+  for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS)) settings[key] = content[key] ?? fallback;
+  return settings;
+}
+
+export const calendarOf = (content) => plannerCalendar(settingsOf(content));
+
+const validators = {
+  dayStart: (value) => field.time(value, ['The day start', 'Die Uhrzeit für den Tageswechsel'], true),
+  dueSoon: (value) => field.integer(value, 1, 99, ['The remaining-time threshold', 'Der Schwellenwert für die Restzeit']),
+  taskRetentionDays: (value) => field.integer(value, 0, MAX_TASK_RETENTION_DAYS,
+    ['The retention period', 'Die Aufbewahrungsdauer']),
+  timeZone(value) {
+    if (!isTimeZone(value)) throw new PlannerError('Choose a valid time zone.', 'Wähle eine gültige Zeitzone.');
+    return value;
+  }
+};
+
+/**
+ * Removes tasks completed `taskRetentionDays` or more planner days before `today`.
+ * Returns whether anything was removed.
+ */
+export function removeExpiredTasks(state, today) {
+  const days = state.taskRetentionDays;
+  if (!Number.isInteger(days) || days < 1 || days > MAX_TASK_RETENTION_DAYS) return false;
+  const cutoff = addDays(today, -days);
+  const remaining = state.tasks.filter(({ completedOn }) => !completedOn || completedOn > cutoff);
+  if (remaining.length === state.tasks.length) return false;
+  state.tasks = remaining;
+  return true;
+}
+
+/** Validates and applies a partial settings object. All fields are validated before any is applied. */
+export function saveSettings(state, settings, now) {
+  if (!settings || typeof settings !== 'object' || !Object.keys(settings).length) {
+    throw new PlannerError('Choose a setting to save.', 'Wähle eine Einstellung zum Speichern.');
+  }
+  const validated = Object.entries(settings).map(([key, value]) => {
+    if (!Object.hasOwn(validators, key)) throw new PlannerError('Unknown setting.', 'Unbekannte Einstellung.');
+    return [key, validators[key](value)];
+  });
+  for (const [key, value] of validated) state[key] = value;
+  // Day start and time zone change which planner day it is, so recompute.
+  removeExpiredTasks(state, calendarOf(state).today(now));
+}

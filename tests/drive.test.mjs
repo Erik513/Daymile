@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { driveRepository } from '../src/data/drive.mjs';
+import { driveRepository } from '../src/data/drive-repository.mjs';
 import { plannerService } from '../src/model/planner.mjs';
-import { contentFromSnapshot, validWorkspaceContent } from '../src/model/snapshot.mjs';
+import { isWorkspaceContent } from '../src/data/workspace-schema.mjs';
+import { contentFromSnapshot } from '../src/model/snapshot.mjs';
 
 test('Drive starts without writing examples and synchronizes edits between clients', async () => {
   let document;
@@ -30,9 +31,9 @@ test('Drive starts without writing examples and synchronizes edits between clien
   };
 
   const owner = 'owner';
-  const desktop = driveRepository(request, validWorkspaceContent);
+  const desktop = driveRepository(request, isWorkspaceContent);
   const first = plannerService(desktop);
-  const phone = driveRepository(request, validWorkspaceContent);
+  const phone = driveRepository(request, isWorkspaceContent);
   const second = plannerService(phone);
   assert.ok((await first.read(owner)).tasks.length);
   assert.equal(document, undefined);
@@ -45,7 +46,7 @@ test('Drive starts without writing examples and synchronizes edits between clien
   assert.equal(edited.revision, 2);
   assert.equal(await desktop.update(owner, 1, document.content), false);
   assert.equal((await first.read(owner)).tasks.at(-1).title, 'On phone');
-  await assert.rejects(phone.import(await contentFromSnapshot(changed)), { message: 'workspace_exists' });
+  await assert.rejects(phone.import(owner, contentFromSnapshot(changed)), { message: 'workspace_exists' });
   assert.equal(document.revision, 2);
 
   const withGoal = await first.change(owner, { action: 'save', kind: 'goal', fields: {
@@ -53,7 +54,7 @@ test('Drive starts without writing examples and synchronizes edits between clien
   } });
   const onPhone = (await second.read(owner)).goals.find(({ title }) => title === 'Steps');
   assert.deepEqual(onPhone.activeMilestone, { index: 0, streak: 1 });
-  const backup = await contentFromSnapshot(withGoal);
+  const backup = contentFromSnapshot(withGoal);
   assert.deepEqual(backup.goals.at(-1).milestones, onPhone.milestones);
   assert.equal(Object.hasOwn(backup.goals.at(-1), 'activeMilestone'), false);
 });

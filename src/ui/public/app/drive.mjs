@@ -1,6 +1,7 @@
-import { driveRepository } from './data/drive.mjs';
-import { plannerService } from './model/planner.mjs';
-import { contentFromSnapshot, validWorkspaceContent } from './model/snapshot.mjs';
+import { driveRepository } from '../data/drive-repository.mjs';
+import { plannerService } from '../model/planner.mjs';
+import { isWorkspaceContent } from '../data/workspace-schema.mjs';
+import { contentFromSnapshot } from '../model/snapshot.mjs';
 
 const scope = 'https://www.googleapis.com/auth/drive.appdata';
 const owner = 'owner';
@@ -60,10 +61,10 @@ export function googleDrive(clientId) {
     return response;
   }
 
-  let repository = driveRepository(request, validWorkspaceContent);
+  let repository = driveRepository(request, isWorkspaceContent);
   let planner = plannerService(repository);
   function resetWorkspace() {
-    repository = driveRepository(request, validWorkspaceContent);
+    repository = driveRepository(request, isWorkspaceContent);
     planner = plannerService(repository);
   }
 
@@ -85,8 +86,8 @@ export function googleDrive(clientId) {
     change: (command) => planner.change(owner, command),
     async import(snapshot) {
       let content;
-      try { content = await contentFromSnapshot(snapshot); } catch { throw new Error('invalid_workspace'); }
-      await repository.import(content);
+      try { content = contentFromSnapshot(snapshot); } catch { throw new Error('invalid_workspace'); }
+      await repository.import(owner, content);
     }
   };
 }
