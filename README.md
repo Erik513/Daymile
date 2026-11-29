@@ -49,6 +49,8 @@ Choose **Increase** or **Decrease** for a goal. For a decrease, the starting val
 
 In the goal editor, add **Milestones** in order toward the final target. Each milestone can require the threshold on several consecutive planner days. For a goal of 10,000 steps, you could first aim for at least 6,000 steps on seven consecutive days. Save that day's value to count it. A missed day breaks an active streak, and reached milestones stay complete. The goal is done once the milestones and the final target are reached.
 
+For recurring goals, enable **Track an amount** in the routine editor, then open **Milestones**. The routine is done for the current occurrence once you reach the current milestone amount. When you reach it for the configured number of consecutive occurrences, the next amount applies to the following occurrence. For a daily routine this means consecutive days. For selected weekdays or intervals, only scheduled occurrences count.
+
 Assign a category when editing a task, routine or goal. Create one in the entry editor or open **Settings → Manage categories** to add, rename or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the category filter in each list to find related entries.
 
 ## Google Drive and GitHub Pages

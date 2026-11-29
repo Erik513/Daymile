@@ -2,7 +2,7 @@ const dayInMs = 86_400_000;
 const defaultDayStart = '00:00';
 const defaultDueSoon = 25;
 const maxTaskRetentionDays = 3650;
-export const maxGoalMilestones = 12;
+export const maxMilestones = 12;
 const quantityScale = 1000;
 const maxQuantity = 100_000 * quantityScale;
 const plannerClock = new Intl.DateTimeFormat('en-CA', {
@@ -96,29 +96,38 @@ function goalReached(goal) {
   return goalValueReached(goal) && (goal.milestones ?? []).every((milestone) => milestone.reachedOn);
 }
 
-function activeGoalMilestone(goal, today) {
-  const index = goal.milestones?.findIndex((milestone) => !milestone.reachedOn) ?? -1;
+function milestoneProgress(milestones, current, previous, keepReachedForOccurrence = false) {
+  const index = milestones?.findIndex(({ reachedOn }) => !reachedOn || (keepReachedForOccurrence && reachedOn === current)) ?? -1;
   if (index < 0) return null;
-  const { lastQualifiedOn, streak } = goal.milestones[index];
-  const recent = lastQualifiedOn === today || lastQualifiedOn === addDays(today, -1);
+  const { lastQualifiedOn, streak } = milestones[index];
+  const recent = lastQualifiedOn === current || lastQualifiedOn === previous;
   return { index, streak: recent ? streak : 0 };
+}
+
+function recordMilestone(milestone, current, previous, streak, reached) {
+  if (milestone.reachedOn) return;
+  if (!reached) {
+    if (milestone.lastQualifiedOn === current) {
+      milestone.streak--;
+      milestone.lastQualifiedOn = milestone.streak ? previous : null;
+    }
+    return;
+  }
+  if (milestone.lastQualifiedOn === current) return;
+  milestone.streak = streak + 1;
+  milestone.lastQualifiedOn = current;
+  if (milestone.streak === milestone.days) milestone.reachedOn = current;
+}
+
+function activeGoalMilestone(goal, today) {
+  return goal.milestones?.length ? milestoneProgress(goal.milestones, today, addDays(today, -1)) : null;
 }
 
 function recordGoalMilestone(goal, today) {
   const active = activeGoalMilestone(goal, today);
   if (!active) return;
   const milestone = goal.milestones[active.index];
-  if (!goalValueReached(goal, milestone.target)) {
-    if (milestone.lastQualifiedOn === today) {
-      milestone.streak--;
-      milestone.lastQualifiedOn = milestone.streak ? addDays(today, -1) : null;
-    }
-    return;
-  }
-  if (milestone.lastQualifiedOn === today) return;
-  milestone.streak = active.streak + 1;
-  milestone.lastQualifiedOn = today;
-  if (milestone.streak === milestone.days) milestone.reachedOn = today;
+  recordMilestone(milestone, today, addDays(today, -1), active.streak, goalValueReached(goal, milestone.target));
 }
 
 function goalRatio(goal, reached) {
@@ -183,6 +192,24 @@ function waitingForRoutine(next) {
   return { current: null, next, done: false, completedOn: null };
 }
 
+function routineIntervalDays(routine) {
+  return routine.every * (routine.unit === 'weeks' ? 7 : 1);
+}
+
+function previousRoutineOccurrence(routine, current) {
+  return routine.weekdays?.length ? nearestWeekday(routine.weekdays, addDays(current, -1), -1) :
+    addDays(current, -routineIntervalDays(routine));
+}
+
+function activeRoutineMilestone(routine, current) {
+  return routine.milestones?.length ?
+    milestoneProgress(routine.milestones, current, previousRoutineOccurrence(routine, current), true) : null;
+}
+
+function routineTarget(routine, active) {
+  return active ? Math.round(routine.milestones[active.index].target * quantityScale) : routine.measurement.target;
+}
+
 function activeOccurrence(routine, current, next) {
   const done = routine.lastDone === current;
   const following = routine.end && next > routine.end ? null : next;
@@ -194,6 +221,10 @@ function activeOccurrence(routine, current, next) {
   };
   if (routine.measurement) {
     schedule.amount = routine.measurement.occurrence === current ? routine.measurement.amount : 0;
+    if (routine.milestones?.length) {
+      schedule.activeMilestone = activeRoutineMilestone(routine, current);
+      schedule.target = routineTarget(routine, schedule.activeMilestone);
+    }
   }
   return schedule;
 }
@@ -209,7 +240,7 @@ function routineSchedule(routine, today) {
   if (routine.end && today > routine.end) return { ...waitingForRoutine(null), ended: true };
   const daysSinceStart = dayNumber(today) - dayNumber(routine.start);
   if (daysSinceStart < 0) return waitingForRoutine(routine.start);
-  const step = routine.every * (routine.unit === 'weeks' ? 7 : 1);
+  const step = routineIntervalDays(routine);
   const current = addDays(routine.start, Math.floor(daysSinceStart / step) * step);
   return activeOccurrence(routine, current, addDays(current, step));
 }
@@ -278,7 +309,13 @@ function snapshot(workspace, now) {
 
 function updateRoutineCompletion(routine, schedule, today) {
   if (routine.measurement.occurrence !== schedule.current || !schedule.current) return;
-  if (routine.measurement.amount >= routine.measurement.target) {
+  const active = activeRoutineMilestone(routine, schedule.current);
+  const reached = routine.measurement.amount >= routineTarget(routine, active);
+  if (active) {
+    recordMilestone(routine.milestones[active.index], schedule.current, previousRoutineOccurrence(routine, schedule.current),
+      active.streak, reached);
+  }
+  if (reached) {
     routine.lastDone = schedule.current;
     routine.completedOn = schedule.completedOn ?? today;
   } else if (schedule.done) {
@@ -317,6 +354,9 @@ function configureRoutineMeasurement(routine, input, entry, sameSchedule, today)
   const previous = entry?.measurement;
   const config = measurementConfig(input, previous);
   if (!config) return;
+  const milestones = configureMilestones(input, entry, { direction: 'increase', target: config.target / quantityScale },
+    sameSchedule);
+  if (milestones.length) routine.milestones = milestones;
   const schedule = routineSchedule(routine, today);
   const retained = sameSchedule ? previous : null;
   routine.measurement = {
@@ -351,19 +391,20 @@ function saveDates(input, entry, dayStart, dateLabel) {
   return { date, start, startTime, dueTime };
 }
 
-function goalMilestones(input, entry, goal) {
+function configureMilestones(input, entry, goal, keepProgress) {
   const previous = entry?.milestones ?? [];
   const configured = Object.hasOwn(input, 'milestones') ? input.milestones : previous;
-  if (!Array.isArray(configured) || configured.length > maxGoalMilestones) {
-    throw new PlannerError('A goal can have up to ' + maxGoalMilestones + ' milestones.',
-      'Ein Ziel kann bis zu ' + maxGoalMilestones + ' Zwischenziele haben.');
+  if (!Array.isArray(configured) || configured.length > maxMilestones) {
+    throw new PlannerError('You can add up to ' + maxMilestones + ' milestones.',
+      'Du kannst bis zu ' + maxMilestones + ' Zwischenziele eintragen.');
   }
   const decreasing = goal.direction === 'decrease';
   let lastTarget = decreasing ? goal.startValue : 0;
-  let preserve = (entry?.direction ?? 'increase') === goal.direction;
+  let preserve = keepProgress;
   return configured.map((item, index) => {
     const target = fieldQuantity(item?.target, ['The milestone value', 'Der Wert des Zwischenziels'], 0) / quantityScale;
-    const days = fieldNumber(item?.days ?? 1, 1, 365, ['The number of consecutive days', 'Die Anzahl aufeinanderfolgender Tage']);
+    const days = fieldNumber(item?.days ?? 1, 1, 365,
+      ['The number of consecutive completions', 'Die Anzahl aufeinanderfolgender Erledigungen']);
     if (decreasing ? target >= lastTarget || target <= goal.target : target <= lastTarget || target >= goal.target) {
       throw new PlannerError('Milestone values must move in order toward the final target.',
         'Die Werte der Zwischenziele müssen der Reihe nach zum Zielwert führen.');
@@ -394,7 +435,7 @@ function goalFields(input, entry, today) {
         'Der Startwert muss mindestens so hoch wie der Zielwert sein.');
     }
   }
-  fields.milestones = goalMilestones(input, entry, fields);
+  fields.milestones = configureMilestones(input, entry, fields, (entry?.direction ?? 'increase') === fields.direction);
   if (!entry || progress !== entry.progress) recordGoalMilestone(fields, today);
   return fields;
 }

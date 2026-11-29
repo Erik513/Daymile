@@ -449,7 +449,7 @@ progress::-moz-progress-bar { background: var(--progress-fill); border-radius: 1
 .goal-stats { display: flex; justify-content: space-between; gap: .35rem; color: var(--quiet); font-size: .85rem; margin: .72rem 0 .32rem; }
 .goal-stats strong { color: var(--ink); }
 .goal-card progress { height: .35rem; }
-.goal-milestone {
+.milestone-summary {
   display: flex;
   flex-wrap: wrap;
   gap: .1rem .55rem;
@@ -460,9 +460,10 @@ progress::-moz-progress-bar { background: var(--progress-fill); border-radius: 1
   color: var(--accent-dark);
   font-size: .82rem;
 }
-.goal-milestone-list { margin: .42rem 0 0; padding-inline-start: 1.3rem; font-size: .84rem; }
-.goal-milestone-list li { padding-block: .14rem; }
-.goal-milestone-list :is(small, .status-badge) { margin-inline-start: .5rem; }
+.list-copy .milestone-summary { margin-top: .25rem; }
+.milestone-list { margin: .42rem 0 0; padding-inline-start: 1.3rem; font-size: .84rem; }
+.milestone-list li { padding-block: .14rem; }
+.milestone-list :is(small, .status-badge) { margin-inline-start: .5rem; }
 .goal-card-actions {
   display: flex;
   flex-wrap: wrap;

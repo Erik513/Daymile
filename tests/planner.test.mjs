@@ -572,6 +572,62 @@ test('decreasing goals require milestones from the start value toward the final 
   assert.deepEqual(after.activeMilestone, { index: 1, streak: 0 });
 });
 
+test('a measured routine uses its active milestone target until the next occurrence', async () => {
+  const { open, setDay } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Daily steps', start: '2026-10-23', every: 1, unit: 'days',
+    measurement: { target: 10000, step: 1000, unit: 'steps' },
+    milestones: [{ target: 6000, days: 2 }, { target: 8000 }] };
+  const [routine] = (await planner.change('me', { action: 'save', kind: 'routine', fields })).routines;
+  const read = async () => (await planner.read('me')).routines[0];
+  const add = async (amount) => {
+    const { schedule } = await read();
+    return (await planner.change('me', { action: 'adjustRoutine', kind: 'routine', id: routine.id,
+      occurrence: schedule.current, amount, direction: 1 })).routines[0];
+  };
+
+  assert.equal(routine.schedule.target, 6000000);
+  assert.equal((await add(5999)).status, 'open');
+  const first = await add(1);
+  assert.equal(first.status, 'done');
+  assert.deepEqual(first.schedule.activeMilestone, { index: 0, streak: 1 });
+  assert.equal((await add(1000)).schedule.activeMilestone.streak, 1);
+  setDay('2026-10-24');
+  const second = await add(6000);
+  assert.equal(second.milestones[0].reachedOn, '2026-10-24');
+  assert.equal(second.schedule.target, 6000000);
+  assert.equal(second.status, 'done');
+  setDay('2026-10-25');
+  const next = await read();
+  assert.equal(next.schedule.target, 8000000);
+  assert.equal(next.schedule.amount, 0);
+  assert.equal(next.status, 'open');
+  assert.equal((await add(8000)).status, 'done');
+  setDay('2026-10-26');
+  const final = await read();
+  assert.equal(final.schedule.target, 10000000);
+  assert.equal(final.schedule.activeMilestone, null);
+  assert.equal(final.measurement.target, final.schedule.target);
+});
+
+test('routine milestone streaks follow selected occurrences and break when one is missed', async () => {
+  const { open, setDay } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Scheduled practice', start: '2026-10-26', weekdays: [1, 3],
+    measurement: { target: 60, step: 15, unit: 'min' }, milestones: [{ target: 30, days: 3 }] };
+  const [routine] = (await planner.change('me', { action: 'save', kind: 'routine', fields })).routines;
+  const complete = async (day) => {
+    setDay(day);
+    return (await planner.change('me', { action: 'adjustRoutine', kind: 'routine', id: routine.id,
+      occurrence: day, amount: 30, direction: 1 })).routines[0].schedule.activeMilestone.streak;
+  };
+  assert.equal(await complete('2026-10-26'), 1);
+  assert.equal(await complete('2026-10-28'), 2);
+  assert.equal(await complete('2026-11-04'), 1);
+});
+
 test('increasing decimal goals preserve a current value beyond the target', async () => {
   const { open } = fixture();
   const planner = open();
