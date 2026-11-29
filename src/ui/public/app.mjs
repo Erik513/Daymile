@@ -998,15 +998,13 @@ for (const button of document.querySelectorAll('[data-close]')) {
 for (const dialog of [editor, workspace, categoryManager, confirmation]) {
   dialog.addEventListener('cancel', (event) => { if (pending) event.preventDefault(); });
 }
-for (const id of ['workspace-button', 'mobile-account']) {
-  document.querySelector('#' + id).addEventListener('click', () => {
-    for (const { form, feedback } of workspaceSettings) {
-      form.reset();
-      feedback.hidden = true;
-    }
-    workspace.showModal();
-  });
-}
+document.querySelector('#workspace-button').addEventListener('click', () => {
+  for (const { form, feedback } of workspaceSettings) {
+    form.reset();
+    feedback.hidden = true;
+  }
+  workspace.showModal();
+});
 for (const { form, input, feedback, action, key, saved } of workspaceSettings) {
   input.addEventListener('input', () => { feedback.hidden = true; });
   form.addEventListener('submit', async (event) => {

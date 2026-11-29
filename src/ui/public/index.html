@@ -19,21 +19,18 @@
         <img src="/mark.svg" width="40" height="40" alt="">
         <span>Daymile</span>
       </a>
-    </div>
-    <nav id="navigation" aria-label="Main navigation" data-de-aria="Hauptnavigation"></nav>
-    <div class="sidebar-foot">
-      <button class="workspace-button" id="workspace-button" type="button">
+      <button class="workspace-button" id="workspace-button" type="button" aria-labelledby="workspace-button-label" aria-haspopup="dialog">
         <span class="avatar" aria-hidden="true">M</span>
-        <span><strong data-de="Mein Bereich">My workspace</strong><small id="sync-status" role="status">Connecting</small></span>
+        <span><strong id="workspace-button-label" data-de="Mein Bereich">My workspace</strong><small id="sync-status" role="status">Connecting</small></span>
       </button>
     </div>
+    <nav id="navigation" aria-label="Main navigation" data-de-aria="Hauptnavigation"></nav>
   </div>
   <div class="app">
     <header class="topbar">
       <div class="topbar-inner">
         <span class="topbar-title" data-de="Arbeitsbereich">Workspace</span>
         <span class="topbar-date" id="topbar-date"></span>
-        <button type="button" class="mobile-account avatar" id="mobile-account" aria-label="Workspace" data-de-aria="Arbeitsbereich">M</button>
       </div>
     </header>
     <main id="content" tabindex="-1">
