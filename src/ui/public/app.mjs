@@ -27,7 +27,6 @@ const pages = () => [
   { key: 'goals', oldKey: 'ziele', title: t('Goals', 'Ziele'), icon: 'goal',
     description: t('Set goals and track your progress.', 'Halte fest, was du erreichen willst, und verfolge deinen Fortschritt.') }
 ];
-const kinds = () => ({ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), goal: t('Goal', 'Ziel') });
 const lists = { task: 'tasks', routine: 'routines', goal: 'goals' };
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]
@@ -36,7 +35,7 @@ const fmtDate = (date, dateStyle = 'medium') => new Intl.DateTimeFormat(t('en-US
   { dateStyle, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
 const fmtPercent = (ratio) => new Intl.NumberFormat(t('en-US', 'de-DE'), { style: 'percent' }).format(ratio);
 const main = document.querySelector('main');
-const pageHeading = main.querySelector('.page-heading');
+const summary = main.querySelector('.page-summary');
 const viewScroll = main.querySelector('#view-scroll');
 const viewContent = main.querySelector('#view-content');
 const navigation = document.querySelector('#navigation');
@@ -254,13 +253,23 @@ function categoryBadge(id) {
   return category ? '<span class="category-badge">' + escapeHtml(category.name) + '</span>' : '';
 }
 
-function listToolbar(filters = '') {
+function addLabel(kind) {
+  return { task: t('Add task', 'Aufgabe anlegen'), routine: t('Add routine', 'Routine anlegen'),
+    goal: t('Add goal', 'Ziel anlegen') }[kind];
+}
+
+function addButton(kind, className = 'add-row') {
+  return '<button type="button" class="' + className + '" data-action="new" data-kind="' + kind + '">' +
+    icon('plus') + addLabel(kind) + '</button>';
+}
+
+function listToolbar(kind, filters = '') {
   const categories = data.categories.length ? '<div class="category-filter"><label for="category-filter">' +
     t('Category', 'Kategorie') + '</label><select id="category-filter"><option value="">' +
     t('All categories', 'Alle Kategorien') + '</option><option value="uncategorized"' +
     (categoryFilter === 'uncategorized' ? ' selected' : '') + '>' + t('Uncategorized', 'Ohne Kategorie') + '</option>' +
     categoryOptions(categoryFilter) + '</select></div>' : '';
-  return filters || categories ? '<div class="list-toolbar">' + filters + categories + '</div>' : '';
+  return '<div class="list-toolbar">' + filters + categories + addButton(kind, 'button primary list-add') + '</div>';
 }
 
 function filterByCategory(entries) {
@@ -440,7 +449,24 @@ function goalCard(entry) {
     entryDetails(goal, 'goal') + '</article>';
 }
 
-function todayPage() {
+function renderSummary(page, progress) {
+  const title = '<h1 id="page-title">' + page.title + '</h1>';
+  const subtitle = '<p class="summary-description">' + page.description + '</p>';
+  const { done, total } = progress ?? {};
+  const label = page.key === 'today' ? t('Daily progress', 'Tagesfortschritt') : t('Progress', 'Fortschritt');
+  const count = !progress ? '' : '<p class="summary-count">' +
+    (total ? t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt') :
+      page.key === 'today' ? t('Nothing due today.', 'Für heute steht nichts an.') :
+        t('No entries yet.', 'Noch keine Einträge.')) + '</p>';
+  const meter = !progress ? '' : '<progress value="' + done + '" max="' + Math.max(total, 1) +
+    '" aria-label="' + label + '"></progress>';
+  const percent = progress ? fmtPercent(total ? done / total : 0) : '';
+  summary.innerHTML = '<span class="progress-icon">' + icon(page.icon) + '</span>' +
+    '<div class="progress-content">' + title + subtitle + count + meter + '</div>' +
+    (progress ? '<span class="progress-number" aria-hidden="true">' + percent + '</span>' : '');
+}
+
+function todayEntries() {
   const todaysTasks = data.tasks.filter((task) => task.completedOn
     ? task.completedOn === data.today : task.date && task.date <= data.today);
   const dueRoutines = data.routines.filter(({ schedule }) => schedule.current);
@@ -451,29 +477,25 @@ function todayPage() {
   const total = todaysTasks.length + visibleRoutines.length;
   const done = todaysTasks.filter((task) => task.completedOn).length +
     visibleRoutines.filter(({ schedule }) => schedule.done).length;
-  const percent = fmtPercent(total ? done / total : 0);
   const tasks = todaysTasks.sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)));
   const routines = visibleRoutines.sort((a, b) => Number(a.schedule.done) - Number(b.schedule.done));
-  return '<section class="daily-progress" aria-labelledby="progress-title"><div class="progress-copy">' +
-    '<span class="progress-icon">' + icon('sun') + '</span><div class="progress-content">' +
-    '<h2 id="progress-title">' + t('Your daily progress', 'Dein Tagesfortschritt') + '</h2><p>' +
-    (total ? t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt') :
-      t('Nothing due today.', 'Für heute steht nichts an.')) + '</p><progress value="' + done +
-    '" max="' + Math.max(total, 1) + '" aria-label="' + t('Daily progress', 'Tagesfortschritt') +
-    '"></progress></div></div><p class="progress-number">' + percent.replace('%', '<span>%</span>') + '</p></section>' +
-    '<div class="today-grid"><section class="card list-card">' +
+  return { done, total, tasks, routines, upcoming };
+}
+
+function todayPage({ tasks, routines, upcoming }) {
+  return '<div class="today-grid"><section class="card list-card">' +
     sectionHeader('task', t('Tasks', 'Aufgaben'), '<a class="subtle-link" href="#tasks">' + t('All tasks', 'Alle Aufgaben') + '</a>') +
     (tasks.length ? '<ul>' + tasks.map(taskRow).join('') + '</ul>' : empty(t('No tasks due.', 'Keine fälligen Aufgaben.'))) +
-    '<button class="add-row" data-action="new" data-kind="task">' + icon('plus') + t('Add task', 'Aufgabe anlegen') + '</button></section>' +
+    addButton('task') + '</section>' +
     '<section class="card list-card">' +
     sectionHeader('routine', t('Routines', 'Routinen'), '<a class="subtle-link" href="#routines">' + t('All routines', 'Alle Routinen') + '</a>') +
     (routines.length ? '<ul>' + routines.map((entry) => routineRow(entry)).join('') + '</ul>' : empty(t('No routines due.', 'Keine fälligen Routinen.'))) +
-    (upcoming.length ? '<div class="upcoming"><span>' + t('Up next', 'Als Nächstes') + '</span><ul>' + routineRow(upcoming[0], true) + '</ul></div>' :
-      '<button class="add-row" data-action="new" data-kind="routine">' + icon('plus') + t('Add routine', 'Routine anlegen') + '</button>') +
-    '</section></div><section class="goals-section"><div class="section-heading"><h2>' + t('Your goals', 'Deine Ziele') + '</h2>' +
+    (upcoming.length ? '<div class="upcoming"><span>' + t('Up next', 'Als Nächstes') + '</span><ul>' + routineRow(upcoming[0], true) + '</ul></div>' : '') +
+    addButton('routine') + '</section></div><section class="goals-section"><div class="section-heading"><h2>' + t('Your goals', 'Deine Ziele') + '</h2>' +
     '<a class="subtle-link" href="#goals">' + t('All goals', 'Alle Ziele') + '</a></div>' +
     (data.goals.length ? '<div class="goals-grid">' + data.goals.slice(0, 2).map(goalCard).join('') + '</div>' :
-      '<div class="card">' + empty(t('You have no goals yet.', 'Du hast noch keine Ziele angelegt.')) + '</div>') + '</section>';
+      '<div class="card">' + empty(t('You have no goals yet.', 'Du hast noch keine Ziele angelegt.')) + '</div>') +
+    addButton('goal') + '</section>';
 }
 
 function tasksPage() {
@@ -483,7 +505,7 @@ function tasksPage() {
   const tabs = ['offen', 'erledigt', 'alle'].map((name) =>
     '<button data-action="filter" data-filter="' + name + '" aria-pressed="' + (filter === name) + '">' +
     { offen: t('Open', 'Offen'), erledigt: t('Done', 'Erledigt'), alle: t('All', 'Alle') }[name] + '</button>').join('');
-  return listToolbar('<div class="filters" aria-label="' + t('Filter tasks', 'Aufgaben filtern') + '">' + tabs + '</div>') +
+  return listToolbar('task', '<div class="filters" aria-label="' + t('Filter tasks', 'Aufgaben filtern') + '">' + tabs + '</div>') +
     '<section class="card list-card">' +
     (tasks.length ? '<ul>' + tasks.map(taskRow).join('') + '</ul>' :
       empty(categoryFilter ? t('No tasks match these filters.', 'Keine Aufgaben entsprechen diesen Filtern.') :
@@ -502,7 +524,7 @@ function routinesPage() {
         '</ul>' : empty(categoryFilter ? t('No routines match this category.', 'Keine Routinen entsprechen dieser Kategorie.') :
           message)) + '</section>';
   }
-  return listToolbar() + '<div class="today-grid">' + routineGroup(daily, t('Daily routines', 'Tägliche Routinen'),
+  return listToolbar('routine') + '<div class="today-grid">' + routineGroup(daily, t('Daily routines', 'Tägliche Routinen'),
     t('You have no daily routines yet.', 'Keine täglichen Routinen angelegt.')) +
     routineGroup(repeating, t('Other recurring routines', 'Routinen im Intervall'),
       t('You have no other recurring routines yet.', 'Keine Routinen mit einem eigenen Intervall angelegt.')) + '</div>';
@@ -510,7 +532,7 @@ function routinesPage() {
 
 function goalsPage() {
   const goals = filterByCategory(data.goals);
-  return listToolbar() + (goals.length ? '<div class="goals-grid">' + goals.map(goalCard).join('') + '</div>' :
+  return listToolbar('goal') + (goals.length ? '<div class="goals-grid">' + goals.map(goalCard).join('') + '</div>' :
     '<div class="card">' + empty(categoryFilter ? t('No goals match this category.', 'Keine Ziele entsprechen dieser Kategorie.') :
       t('You have no goals yet.', 'Du hast noch keine Ziele angelegt.')) + '</div>');
 }
@@ -519,9 +541,9 @@ function render() {
   const page = currentPage();
   nav();
   if (!data) {
+    renderSummary(loadError ? { ...page, description: t('Your workspace is unavailable.',
+      'Dein Arbeitsbereich ist gerade nicht erreichbar.') } : page);
     if (loadError) {
-      pageHeading.innerHTML = '<div><h1>Daymile</h1><p>' +
-        t('Your workspace is unavailable.', 'Dein Arbeitsbereich ist gerade nicht erreichbar.') + '</p></div>';
       viewContent.innerHTML = '<button class="button primary" data-action="retry">' + t('Try again', 'Erneut laden') + '</button>';
     }
     return;
@@ -537,14 +559,15 @@ function render() {
   const scrollTop = viewScroll.scrollTop;
   document.title = page.title + ' · Daymile';
   document.querySelector('#topbar-date').innerHTML = icon('calendar') + escapeHtml(fmtDate(data.today, 'full'));
-  const kind = kinds()[page.icon] ? page.icon : '';
-  const label = { task: t('Add task', 'Aufgabe anlegen'), routine: t('Add routine', 'Routine anlegen'),
-    goal: t('Add goal', 'Ziel anlegen') }[kind] ?? t('Add new', 'Neu anlegen');
-  const content = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage }[page.key];
-  pageHeading.innerHTML = '<div><h1>' + page.title + '</h1><p>' + page.description +
-    '</p></div><button class="button primary new-button" data-action="new" data-kind="' + kind + '">' +
-    icon('plus') + label + '</button>';
-  viewContent.innerHTML = content();
+  if (page.key === 'today') {
+    const entries = todayEntries();
+    renderSummary(page, entries);
+    viewContent.innerHTML = todayPage(entries);
+  } else {
+    const entries = data[page.key].filter((entry) => page.key !== 'routines' || entry.schedule.current);
+    renderSummary(page, { total: entries.length, done: entries.filter((entry) => entry.status === 'done').length });
+    viewContent.innerHTML = { tasks: tasksPage, routines: routinesPage, goals: goalsPage }[page.key]();
+  }
   viewScroll.scrollTop = scrollTop;
   document.querySelector('#clear-examples').hidden = !Object.values(lists)
     .some((list) => data[list].some((entry) => entry.sample));
@@ -677,22 +700,17 @@ function fieldsFor(kind, entry) {
     escapeHtml(entry?.unit) + '"></label></div>' + dates + notes;
 }
 
-function showEditor(kind, entry, chooseKind = false, draftTitle = '') {
-  editing = { kind, entry, chooseKind };
+function showEditor(kind, entry) {
+  editing = { kind, entry };
   const labels = {
     task: t('Edit task', 'Aufgabe bearbeiten'), routine: t('Edit routine', 'Routine bearbeiten'), goal: t('Edit goal', 'Ziel bearbeiten')
   };
-  editor.querySelector('#editor-title').textContent = entry ? labels[kind] : t('Add new', 'Neu anlegen');
+  editor.querySelector('#editor-title').textContent = entry ? labels[kind] : addLabel(kind);
   editor.querySelector('#editor-error').hidden = true;
   editor.querySelector('#delete-entry').hidden = !entry;
-  const choices = chooseKind ? '<div class="type-picker" aria-label="' + t('Entry type', 'Art des Eintrags') + '">' +
-    Object.entries(kinds()).map(([key, label]) => '<button type="button" data-action="choose" data-kind="' + key +
-      '" aria-pressed="' + (kind === key) + '">' + icon(key) + label + '</button>').join('') + '</div>' : '';
-  editor.querySelector('#editor-fields').innerHTML = choices + fieldsFor(kind, displayEntry(entry));
-  const input = editor.querySelector('[name="title"]');
-  if (!entry && draftTitle) input.value = draftTitle;
+  editor.querySelector('#editor-fields').innerHTML = fieldsFor(kind, displayEntry(entry));
   if (!editor.open) editor.showModal();
-  input.focus();
+  editor.querySelector('[name="title"]').focus();
 }
 
 function openConfirmation(command, title, text, closeAfter) {
@@ -893,13 +911,12 @@ async function handleAction(button) {
   if (action === 'retry') return refresh();
   if (!data) return;
   const entry = kind && data[lists[kind]].find((item) => item.id === id);
-  if (action === 'new') return showEditor(kind || 'task', null, !kind);
+  if (action === 'new') return showEditor(kind);
   if (action === 'edit' && entry) return showEditor(kind, entry);
   if (action === 'expand' && entry) {
     expandedEntry = isExpanded(kind, id) ? undefined : { kind, id };
     return render();
   }
-  if (action === 'choose') return showEditor(kind, null, true, editor.querySelector('[name="title"]').value);
   if (action === 'filter') {
     filter = button.dataset.filter;
     return render();
