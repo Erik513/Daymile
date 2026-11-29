@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openDatabase, sqliteRepository } from '../src/data/sqlite-repository.mjs';
-import { plannerService } from '../src/model/planner.mjs';
-import { servePlanner } from '../src/ui/server.mjs';
+import { browserRepository } from '../src/data/browser-repository.mjs';
+import { PlannerError, plannerService } from '../src/model/planner.mjs';
+import { memoryStorage } from './memory-storage.mjs';
 
 async function fixture() {
-  const repository = sqliteRepository(await openDatabase(':memory:'));
+  const repository = browserRepository(memoryStorage());
   let day = '2026-10-23';
   const open = () => plannerService(repository, () => new Date(day + 'T12:00:00Z'));
   return { repository, open, setDay: (date) => { day = date; } };
@@ -276,7 +276,6 @@ test('a shared cutoff counts post-midnight completions toward the previous day',
   const completed = await desktop.read('me');
   assert.equal(completed.routines[0].schedule.completedOn, '2026-11-27');
   assert.equal(completed.tasks[0].completedOn, '2026-11-27');
-  assert.equal((await phone.read('another account')).today, '2026-11-28');
 
   time = new Date('2026-11-28T03:00:00Z');
   const nextDay = await phone.read('me');
@@ -381,7 +380,7 @@ test('routine deadlines can become overdue before the configured late-night roll
   assert.equal((await planner.read('me')).routines[0].status, 'open');
 });
 
-test('two clients can save concurrently and share the result while other accounts stay separate', async () => {
+test('two open tabs can save concurrently and share the result', async () => {
   const { open } = await fixture();
   const desktop = open();
   const phone = open();
@@ -393,7 +392,6 @@ test('two clients can save concurrently and share the result while other account
   const desktopState = await desktop.read('me');
   assert.deepEqual(await phone.read('me'), desktopState);
   assert.deepEqual(desktopState.tasks.map((entry) => entry.title).sort(), ['Am Handy erstellt', 'Am PC erstellt']);
-  assert.ok((await phone.read('other')).tasks.every((entry) => entry.sample));
 });
 
 test('a goal can be created, progressed, edited, and removed', async () => {
@@ -637,35 +635,13 @@ test('increasing decimal goals preserve a current value beyond the target', asyn
   assert.equal(kept.progress, 3.25);
 });
 
-test('the API requires a workspace identity and accepts changes only from the app origin', async () => {
-  const { repository } = await fixture();
-  const url = 'https://test.invalid/api/planner';
-  assert.equal((await servePlanner(new Request(url), {}, null, repository)).status, 401);
-  const write = (origin) => new Request(url, {
-    method: 'POST',
-    headers: { origin, 'content-type': 'application/json' },
-    body: JSON.stringify({ action: 'clearExamples' })
-  });
-  assert.equal((await servePlanner(write('https://other.invalid'), {}, 'me', repository)).status, 403);
-  assert.equal((await servePlanner(write('https://test.invalid'), {}, 'me', repository)).status, 200);
-  const response = await servePlanner(new Request(url), {}, 'me', repository);
-  assert.deepEqual((await response.json()).tasks, []);
-});
-
-test('validation messages follow the selected UI language', async () => {
-  const { repository } = await fixture();
-  const validate = async (language) => {
-    const request = new Request('https://test.invalid/api/planner', {
-      method: 'POST',
-      headers: { 'accept-language': language, 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'save', kind: 'task', fields: { title: '', date: '' } })
-    });
-    const response = await servePlanner(request, {}, 'me', repository);
-    assert.equal(response.status, 400);
-    return (await response.json()).message;
-  };
-  assert.match(await validate('en'), /^The title must contain/);
-  assert.match(await validate('de'), /^Der Titel darf/);
+test('validation messages carry an English and a German text', async () => {
+  const { open } = await fixture();
+  const error = await open().change('me', { action: 'save', kind: 'task', fields: { title: '', date: '' } }).catch((caught) => caught);
+  assert.ok(error instanceof PlannerError);
+  assert.equal(error.status, 400);
+  assert.match(error.message, /^The title must contain/);
+  assert.match(error.germanMessage, /^Der Titel darf/);
 });
 
 test('categories work with legacy workspaces and are shared by all three entry types', async () => {
@@ -718,5 +694,4 @@ test('invalid entries and duplicate category names leave the shared workspace in
   await planner.change('me', { action: 'saveCategory', name: 'Health' });
   await assert.rejects(planner.change('me', { action: 'saveCategory', name: 'HEALTH' }), { status: 409 });
   assert.equal((await planner.read('me')).categories.length, 1);
-  assert.deepEqual((await planner.read('another account')).categories, []);
 });

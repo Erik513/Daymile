@@ -20,6 +20,7 @@ const paths = {
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   download: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
+  upload: '<path d="M12 20V9m-5 5 5-5 5 5M5 4h14"/>',
   filter: '<path d="M4 5h16l-6 8v5l-4 2v-7z"/>',
   empty: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8"/>',
   sparkle: '<path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6"/>'

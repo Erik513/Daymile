@@ -2,10 +2,11 @@
  * Built-in example entries for a new workspace. They are stored in German;
  * the UI shows English titles for untouched examples (see `ui/public/i18n.mjs`).
  */
+import { newId } from './ids.mjs';
 import { addDays } from './calendar.mjs';
 
 export function exampleContent(today) {
-  const sample = (fields) => ({ id: crypto.randomUUID(), sample: true, notes: '', ...fields });
+  const sample = (fields) => ({ id: newId(), sample: true, notes: '', ...fields });
   const task = (title, date, completedOn = null, notes = '') => sample({ title, date, notes, completedOn });
   const routine = (title, start, every, unit, lastDone = null) => sample({ title, start, every, unit, lastDone });
   return {

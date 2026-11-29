@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { Script } from 'node:vm';
+import { browserRepository, STORAGE_KEY } from '../src/data/browser-repository.mjs';
+import { plannerService } from '../src/model/planner.mjs';
+import { contentFromSnapshot } from '../src/model/snapshot.mjs';
+import { memoryStorage } from './memory-storage.mjs';
+
+test('the browser repository keeps revisions and rejects stale writes', async () => {
+  const storage = memoryStorage();
+  const repository = browserRepository(storage);
+  assert.equal(await repository.find(), null);
+  assert.equal(await repository.create('owner', { tasks: [], routines: [], goals: [] }), true);
+  assert.equal(await repository.create('owner', { tasks: [], routines: [], goals: [] }), false);
+  assert.equal(await repository.update('owner', 0, { tasks: [], routines: [], goals: [], dueSoon: 40 }), true);
+  assert.equal(await repository.update('owner', 0, { tasks: [], routines: [], goals: [] }), false, 'a stale tab cannot overwrite');
+  assert.deepEqual(JSON.parse(storage.getItem(STORAGE_KEY)).revision, 1);
+});
+
+test('damaged data is reported and can be replaced by a backup', async () => {
+  const storage = memoryStorage();
+  const planner = plannerService(browserRepository(storage));
+  const backup = contentFromSnapshot(await planner.read('owner'));
+  storage.setItem(STORAGE_KEY, '{ broken');
+  await assert.rejects(planner.read('owner'), { message: 'invalid_workspace' });
+  await browserRepository(storage).replace(backup);
+  assert.equal((await planner.read('owner')).tasks.length, backup.tasks.length);
+});
+
+test('the build produces one self-contained HTML file', () => {
+  execFileSync(process.execPath, ['scripts/build.mjs'], { stdio: 'pipe' });
+  const html = readFileSync('dist/Daymile.html', 'utf8');
+  assert.doesNotMatch(html, /<script[^>]+src=|<link rel="stylesheet"|type="module"/);
+  const scripts = [...html.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g)].map((match) => match[1]);
+  assert.equal(scripts.length, 2);
+  for (const script of scripts) new Script(script);
+});

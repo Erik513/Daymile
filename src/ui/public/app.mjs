@@ -86,7 +86,7 @@ function render() {
   renderHeader(key);
   if (!store.data) {
     viewContent.innerHTML = store.loadError ?
-      html`<div class="card welcome"><h2>${t('Your workspace is unavailable', 'Dein Arbeitsbereich ist nicht erreichbar')}</h2><p class="hint">${t('Check your connection and try again.', 'Prüfe deine Verbindung und versuche es erneut.')}</p><button type="button" class="button primary" data-action="retry">${t('Try again', 'Erneut laden')}</button></div>` :
+      html`<div class="card welcome"><h2>${t('Your planner could not be loaded', 'Dein Planer konnte nicht geladen werden')}</h2><p class="hint">${store.loadError}</p><div class="button-row"><button type="button" class="button primary" data-action="restore">${t('Restore backup', 'Sicherung einspielen')}</button><button type="button" class="button ghost" data-action="retry">${t('Try again', 'Erneut laden')}</button></div></div>` :
       html`<div class="skeleton" role="status" aria-label="${t('Loading Daymile …', 'Daymile wird geladen …')}"><div></div><div></div><div></div></div>`;
     return;
   }
@@ -108,6 +108,7 @@ function adjustMeasurement(entry, kind, amount, direction) {
 
 const actions = {
   retry: () => refresh(),
+  restore: () => openSettings('data'),
   new: ({ kind }) => store.data && openEditor(kind),
   edit: ({ kind }, entry) => entry && openEditor(kind, entry),
   menu: ({ kind }, entry) => entry && openActions(kind, entry),

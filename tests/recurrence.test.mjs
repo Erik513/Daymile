@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openDatabase, sqliteRepository } from '../src/data/sqlite-repository.mjs';
+import { browserRepository } from '../src/data/browser-repository.mjs';
 import { addMonths } from '../src/model/calendar.mjs';
 import { plannerService } from '../src/model/planner.mjs';
+import { memoryStorage } from './memory-storage.mjs';
 
 async function setup(day) {
-  const repository = sqliteRepository(await openDatabase(':memory:'));
+  const repository = browserRepository(memoryStorage());
   let current = day;
   const planner = plannerService(repository, () => new Date(current + 'T12:00:00Z'));
   await planner.change('me', { action: 'clearExamples' });

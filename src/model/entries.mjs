@@ -1,4 +1,5 @@
 /** Validation of the fields shared by every entry and of task-specific fields. */
+import { newId } from './ids.mjs';
 import { PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { goalValues } from './goals.mjs';
@@ -53,7 +54,7 @@ const builders = { task: taskFields, routine: routineFields, goal: goalFields };
 /** Validates `input` for an entry of `kind` and returns the entry to store (without category). */
 export function entryFields(kind, input, entry, today, calendar) {
   const common = {
-    id: entry?.id ?? crypto.randomUUID(),
+    id: entry?.id ?? newId(),
     title: field.text(input.title, 110, ['The title', 'Der Titel'], true),
     notes: field.text(input.notes ?? '', 1000, ['The note', 'Die Notiz'])
   };

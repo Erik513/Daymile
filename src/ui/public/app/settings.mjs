@@ -6,7 +6,7 @@ import { escapeHtml, html, raw, timeZoneLabel } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { PREFERENCE_OPTIONS, preferences, resetPreferences, setPreference } from './preferences.mjs';
-import { change, store } from './store.mjs';
+import { change, restoreBackup, store } from './store.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
 import { pageInfo, sortedCategories } from './views.mjs';
 
@@ -124,9 +124,18 @@ function categoriesPanel() {
 }
 
 function dataPanel() {
-  if (!store.data) return '';
-  return settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.'),
-    html`<button type="button" class="button secondary" data-export>${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>`);
+  const note = html`<p class="scope-note">${raw(icon('info'))}${t('Your planner is stored only in this browser on this device. Clearing the browser data deletes it.',
+    'Dein Planer ist nur in diesem Browser auf diesem Gerät gespeichert. Wer die Browserdaten löscht, löscht ihn mit.')}</p>`;
+  const restore = settingRow(t('Restore backup', 'Sicherung einspielen'),
+    t('Replaces everything in this browser with the backup, e.g. to move from your computer to your phone.',
+      'Ersetzt alles in diesem Browser durch die Sicherung, z. B. um vom PC aufs Handy umzuziehen.'),
+    html`<button type="button" class="button secondary" data-restore>${raw(icon('upload'))}${t('Choose file', 'Datei wählen')}</button>
+      <input type="file" id="restore-file" accept=".json,application/json" hidden>`);
+  const status = '<p class="form-status" id="data-status" role="status" hidden></p>';
+  if (!store.data) return note + restore + status;
+  return note + settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.'),
+    html`<button type="button" class="button secondary" data-export>${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>`) +
+    restore + status;
 }
 
 function aboutPanel() {
@@ -214,6 +223,7 @@ panels.addEventListener('click', (event) => {
     return;
   }
   if ('export' in target.dataset) return downloadBackup();
+  if ('restore' in target.dataset) return panels.querySelector('#restore-file').click();
   if (useDeviceZone) {
     const select = panels.querySelector('#setting-timeZone');
     select.value = useDeviceZone;
@@ -323,3 +333,22 @@ function downloadBackup() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
+
+panels.addEventListener('change', async (event) => {
+  if (event.target.id !== 'restore-file') return;
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (!file) return;
+  const question = t('Replace all data in this browser with “' + file.name + '”? This cannot be undone.',
+    'Alle Daten in diesem Browser durch „' + file.name + '“ ersetzen? Das lässt sich nicht rückgängig machen.');
+  if (!confirm(question)) return;
+  const status = panels.querySelector('#data-status');
+  try {
+    await restoreBackup(file);
+    notify(t('Backup restored', 'Sicherung eingespielt'));
+  } catch (error) {
+    status.textContent = error.message;
+    status.dataset.error = 'true';
+    status.hidden = false;
+  }
+});

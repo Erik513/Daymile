@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DatabaseSync } from 'node:sqlite';
-import { migrate, openDatabase, sqliteRepository } from '../src/data/sqlite-repository.mjs';
+import { browserRepository } from '../src/data/browser-repository.mjs';
 import { plannerService } from '../src/model/planner.mjs';
+import { memoryStorage } from './memory-storage.mjs';
 
 async function planner(instant) {
-  const repository = sqliteRepository(await openDatabase(':memory:'));
+  const repository = browserRepository(memoryStorage());
   const service = plannerService(repository, () => new Date(instant));
   await service.change('me', { action: 'clearExamples' });
   return service;
@@ -45,12 +45,3 @@ test('categories can carry a color that can be changed and cleared', async () =>
   await assert.rejects(service.change('me', { action: 'saveCategory', name: 'Home', color: 'neon' }), { status: 400 });
 });
 
-test('migrations upgrade databases created before versioning and are idempotent', async () => {
-  const database = new DatabaseSync(':memory:');
-  database.exec('CREATE TABLE workspaces (user_id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0, content TEXT NOT NULL)');
-  database.prepare('INSERT INTO workspaces (user_id, content) VALUES (?, ?)').run('owner', '{"tasks":[],"routines":[],"goals":[]}');
-  await migrate(database);
-  await migrate(database);
-  assert.equal(database.prepare('PRAGMA user_version').get().user_version, 1);
-  assert.deepEqual((await sqliteRepository(database).find('owner')).content.tasks, []);
-});

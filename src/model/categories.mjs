@@ -1,4 +1,5 @@
 /** Categories group tasks, routines and goals. */
+import { newId } from './ids.mjs';
 import { CATEGORY_COLORS } from '../data/workspace-schema.mjs';
 import { ENTRY_KINDS } from './entries.mjs';
 import { notFound, PlannerError } from './errors.mjs';
@@ -22,7 +23,7 @@ function add(categories, name, color) {
     throw new PlannerError('You can create up to ' + MAX_CATEGORIES + ' categories.',
       'Du kannst bis zu ' + MAX_CATEGORIES + ' Kategorien anlegen.');
   }
-  const category = { id: crypto.randomUUID(), name };
+  const category = { id: newId(), name };
   if (color) category.color = color;
   categories.push(category);
   return category;
