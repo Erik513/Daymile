@@ -2,6 +2,7 @@ const dayInMs = 86_400_000;
 const defaultDayStart = '00:00';
 const defaultDueSoon = 25;
 const maxTaskRetentionDays = 3650;
+export const maxGoalMilestones = 12;
 const quantityScale = 1000;
 const maxQuantity = 100_000 * quantityScale;
 const plannerClock = new Intl.DateTimeFormat('en-CA', {
@@ -87,13 +88,42 @@ function routineStatus(routine, schedule, now, dayStart, dueSoon) {
   return statusForWindow(now, clockInstant(schedule.current, dayStart), dueInstant(schedule.dueOn, time, dayStart), dueSoon);
 }
 
+function goalValueReached(goal, target = goal.target) {
+  return goal.direction === 'decrease' ? goal.progress <= target : goal.progress >= target;
+}
+
 function goalReached(goal) {
-  return goal.direction === 'decrease' ? goal.progress <= goal.target : goal.progress >= goal.target;
+  return goalValueReached(goal) && (goal.milestones ?? []).every((milestone) => milestone.reachedOn);
+}
+
+function activeGoalMilestone(goal, today) {
+  const index = goal.milestones?.findIndex((milestone) => !milestone.reachedOn) ?? -1;
+  if (index < 0) return null;
+  const { lastQualifiedOn, streak } = goal.milestones[index];
+  const recent = lastQualifiedOn === today || lastQualifiedOn === addDays(today, -1);
+  return { index, streak: recent ? streak : 0 };
+}
+
+function recordGoalMilestone(goal, today) {
+  const active = activeGoalMilestone(goal, today);
+  if (!active) return;
+  const milestone = goal.milestones[active.index];
+  if (!goalValueReached(goal, milestone.target)) {
+    if (milestone.lastQualifiedOn === today) {
+      milestone.streak--;
+      milestone.lastQualifiedOn = milestone.streak ? addDays(today, -1) : null;
+    }
+    return;
+  }
+  if (milestone.lastQualifiedOn === today) return;
+  milestone.streak = active.streak + 1;
+  milestone.lastQualifiedOn = today;
+  if (milestone.streak === milestone.days) milestone.reachedOn = today;
 }
 
 function goalRatio(goal, reached) {
   if (reached) return 1;
-  if (goal.direction !== 'decrease') return goal.progress / goal.target;
+  if (goal.direction !== 'decrease') return Math.min(1, goal.progress / goal.target);
   const range = goal.startValue - goal.target;
   return range > 0 ? Math.max(0, (goal.startValue - goal.progress) / range) : 0;
 }
@@ -240,7 +270,8 @@ function snapshot(workspace, now) {
     }),
     goals: goals.map((goal) => {
       const reached = goalReached(goal);
-      return { ...goal, ratio: goalRatio(goal, reached), status: datedStatus(goal, reached, instant, dayStart, dueSoon) };
+      return { ...goal, activeMilestone: activeGoalMilestone(goal, today), ratio: goalRatio(goal, reached),
+        status: datedStatus(goal, reached, instant, dayStart, dueSoon) };
     })
   };
 }
@@ -320,7 +351,31 @@ function saveDates(input, entry, dayStart, dateLabel) {
   return { date, start, startTime, dueTime };
 }
 
-function goalFields(input, entry) {
+function goalMilestones(input, entry, goal) {
+  const previous = entry?.milestones ?? [];
+  const configured = Object.hasOwn(input, 'milestones') ? input.milestones : previous;
+  if (!Array.isArray(configured) || configured.length > maxGoalMilestones) {
+    throw new PlannerError('A goal can have up to ' + maxGoalMilestones + ' milestones.',
+      'Ein Ziel kann bis zu ' + maxGoalMilestones + ' Zwischenziele haben.');
+  }
+  const decreasing = goal.direction === 'decrease';
+  let lastTarget = decreasing ? goal.startValue : 0;
+  let preserve = (entry?.direction ?? 'increase') === goal.direction;
+  return configured.map((item, index) => {
+    const target = fieldQuantity(item?.target, ['The milestone value', 'Der Wert des Zwischenziels'], 0) / quantityScale;
+    const days = fieldNumber(item?.days ?? 1, 1, 365, ['The number of consecutive days', 'Die Anzahl aufeinanderfolgender Tage']);
+    if (decreasing ? target >= lastTarget || target <= goal.target : target <= lastTarget || target >= goal.target) {
+      throw new PlannerError('Milestone values must move in order toward the final target.',
+        'Die Werte der Zwischenziele müssen der Reihe nach zum Zielwert führen.');
+    }
+    lastTarget = target;
+    const existing = previous[index];
+    preserve = preserve && existing?.target === target && existing.days === days;
+    return preserve ? { ...existing } : { target, days, streak: 0, lastQualifiedOn: null, reachedOn: null };
+  });
+}
+
+function goalFields(input, entry, today) {
   const direction = Object.hasOwn(input, 'direction') ? input.direction : (entry?.direction ?? 'increase');
   if (direction !== 'increase' && direction !== 'decrease') {
     throw new PlannerError('Choose whether to increase or decrease the value.', 'Wähle, ob du den Wert steigern oder senken willst.');
@@ -339,6 +394,8 @@ function goalFields(input, entry) {
         'Der Startwert muss mindestens so hoch wie der Zielwert sein.');
     }
   }
+  fields.milestones = goalMilestones(input, entry, fields);
+  if (!entry || progress !== entry.progress) recordGoalMilestone(fields, today);
   return fields;
 }
 
@@ -387,7 +444,7 @@ function saveFields(kind, input, entry, today, dayStart) {
   return {
     ...common,
     ...saveDates(input, entry, dayStart, ['The target date', 'Das Zieldatum']),
-    ...goalFields(input, entry)
+    ...goalFields(input, entry, today)
   };
 }
 
@@ -560,20 +617,23 @@ function applyChange(state, command, today) {
     }
   }
   if (command.action === 'increment' && command.kind === 'goal') {
-    if (entry.direction !== 'decrease' && !goalReached(entry)) {
+    if (entry.direction !== 'decrease' && entry.progress < entry.target) {
       entry.progress = Math.min(entry.target, (Math.round(entry.progress * quantityScale) + quantityScale) / quantityScale);
     }
+    recordGoalMilestone(entry, today);
     keepExampleText(entry);
     return;
   }
   if (command.action === 'adjustGoal' && command.kind === 'goal') {
     const current = Math.round(entry.progress * quantityScale);
     entry.progress = adjustedAmount(current, { direction: command.direction, amount: entry.step ?? 1 }) / quantityScale;
+    recordGoalMilestone(entry, today);
     keepExampleText(entry);
     return;
   }
   if (command.action === 'setGoalProgress' && command.kind === 'goal') {
     entry.progress = fieldQuantity(command.progress, ['The current value', 'Der aktuelle Stand'], 0) / quantityScale;
+    recordGoalMilestone(entry, today);
     keepExampleText(entry);
     return;
   }

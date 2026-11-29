@@ -519,6 +519,59 @@ test('completed tasks expire at the configured planner-day boundary', async () =
   assert.equal((await read()).tasks[0].id, open.id);
 });
 
+test('goal milestones count consecutive planner days and unlock in order', async () => {
+  const { open, setDay } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Daily steps', date: '', target: 10000, progress: 5500, step: 500,
+    milestones: [{ target: 6000, days: 3 }, { target: 8000, days: 1 }] };
+  const [goal] = (await planner.change('me', { action: 'save', kind: 'goal', fields })).goals;
+  const finish = async (command) => (await planner.change('me', { kind: 'goal', id: goal.id, ...command })).goals[0];
+  const record = (progress) => finish({ action: 'setGoalProgress', progress });
+  const read = async () => (await planner.read('me')).goals[0];
+  assert.deepEqual(goal.activeMilestone, { index: 0, streak: 0 });
+  assert.equal((await finish({ action: 'adjustGoal', direction: 1 })).activeMilestone.streak, 1);
+  assert.equal((await record(6200)).activeMilestone.streak, 1);
+  assert.equal((await record(5800)).activeMilestone.streak, 0);
+  assert.equal((await record(7000)).activeMilestone.streak, 1);
+  setDay('2026-10-24');
+  assert.equal((await record(10000)).status, 'open');
+  assert.equal((await read()).activeMilestone.streak, 2);
+  setDay('2026-10-26');
+  assert.equal((await read()).activeMilestone.streak, 0);
+  await record(6000);
+  setDay('2026-10-27');
+  await record(6000);
+  setDay('2026-10-28');
+  const first = await record(6000);
+  assert.equal(first.milestones[0].reachedOn, '2026-10-28');
+  assert.deepEqual(first.activeMilestone, { index: 1, streak: 0 });
+  assert.equal((await record(8000)).activeMilestone, null);
+  assert.equal((await record(10000)).status, 'done');
+
+  const edited = await finish({ action: 'save', fields: { ...fields, progress: 10000,
+    milestones: [...fields.milestones.slice(0, 1), { target: 8500, days: 2 }] } });
+  assert.equal(edited.milestones[0].reachedOn, '2026-10-28');
+  assert.deepEqual(edited.activeMilestone, { index: 1, streak: 0 });
+  assert.equal(edited.status, 'open');
+});
+
+test('decreasing goals require milestones from the start value toward the final target', async () => {
+  const { open } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Weight', date: '', direction: 'decrease', startValue: 90, progress: 87, target: 80 };
+  const save = (milestones) => planner.change('me', { action: 'save', kind: 'goal', fields: { ...fields, milestones } });
+  await assert.rejects(save([{ target: 83 }, { target: 85 }]), { status: 400 });
+  await assert.rejects(save([{ target: 80 }]), { status: 400 });
+  const { goals: [goal] } = await save([{ target: 85.5 }, { target: 82.5 }]);
+  const { goals: [after] } = await planner.change('me', {
+    action: 'setGoalProgress', kind: 'goal', id: goal.id, progress: 85.5
+  });
+  assert.equal(after.milestones[0].reachedOn, '2026-10-23');
+  assert.deepEqual(after.activeMilestone, { index: 1, streak: 0 });
+});
+
 test('increasing decimal goals preserve a current value beyond the target', async () => {
   const { open } = fixture();
   const planner = open();

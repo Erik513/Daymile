@@ -47,4 +47,13 @@ test('Drive starts without writing examples and synchronizes edits between clien
   assert.equal((await first.read(owner)).tasks.at(-1).title, 'On phone');
   await assert.rejects(phone.import(await contentFromSnapshot(changed)), { message: 'workspace_exists' });
   assert.equal(document.revision, 2);
+
+  const withGoal = await first.change(owner, { action: 'save', kind: 'goal', fields: {
+    title: 'Steps', date: '', progress: 6000, target: 10000, milestones: [{ target: 6000, days: 7 }]
+  } });
+  const onPhone = (await second.read(owner)).goals.find(({ title }) => title === 'Steps');
+  assert.deepEqual(onPhone.activeMilestone, { index: 0, streak: 1 });
+  const backup = await contentFromSnapshot(withGoal);
+  assert.deepEqual(backup.goals.at(-1).milestones, onPhone.milestones);
+  assert.equal(Object.hasOwn(backup.goals.at(-1), 'activeMilestone'), false);
 });

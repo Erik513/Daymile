@@ -423,9 +423,36 @@ function goalProgress(goal) {
     '<button type="submit" class="button primary">' + t('Save progress', 'Fortschritt speichern') + '</button></div></form>';
 }
 
+function milestoneLabel(goal, milestone) {
+  return decimalLabel(milestone.target) + (goal.unit ? ' ' + escapeHtml(goal.unit) : '');
+}
+
+function goalMilestoneSummary(goal) {
+  if (!goal.milestones?.length) return '';
+  const active = goal.activeMilestone;
+  if (!active) return '<p class="goal-milestone">' + t('All milestones reached', 'Alle Zwischenziele erreicht') + '</p>';
+  const milestone = goal.milestones[active.index];
+  const direction = goal.direction === 'decrease' ? t('At most ', 'Höchstens ') : t('At least ', 'Mindestens ');
+  const streak = milestone.days > 1 ?
+    ' · ' + t(active.streak + ' of ' + milestone.days + ' days in a row',
+      active.streak + ' von ' + milestone.days + ' Tagen in Folge') : '';
+  return '<p class="goal-milestone"><strong>' + t('Current milestone', 'Aktuelles Zwischenziel') + '</strong><span>' +
+    direction + milestoneLabel(goal, milestone) + streak + '</span></p>';
+}
+
+function goalMilestoneList(goal) {
+  if (!goal.milestones?.length) return '';
+  return '<ol class="goal-milestone-list">' + goal.milestones.map((milestone, index) => {
+    const duration = milestone.days > 1 ? ' · ' + t(milestone.days + ' days in a row', milestone.days + ' Tage in Folge') : '';
+    const state = milestone.reachedOn ? statusBadge('done') :
+      index === goal.activeMilestone?.index ? '<small>' + t('Current', 'Aktuell') + '</small>' : '';
+    return '<li><span>' + milestoneLabel(goal, milestone) + duration + '</span>' + state + '</li>';
+  }).join('') + '</ol>';
+}
+
 function entryDetails(entry, kind) {
   if (!isExpanded(kind, entry.id)) return '';
-  const body = kind === 'goal' ? goalProgress(entry) : measuredProgress(entry, kind);
+  const body = kind === 'goal' ? goalProgress(entry) + goalMilestoneList(entry) : measuredProgress(entry, kind);
   const notes = entry.notes ? '<p class="entry-notes">' + escapeHtml(entry.notes) + '</p>' : '';
   return '<div class="entry-details" id="details-' + escapeHtml(entry.id) + '">' + body + notes + '</div>';
 }
@@ -490,17 +517,29 @@ function goalStepButtons(goal) {
     button(1, plus, '+' + step, goal.progress === 100000) + '</div>';
 }
 
+function goalMeter(goal) {
+  const active = goal.activeMilestone;
+  const milestone = active && goal.milestones[active.index];
+  const label = milestone ? t('Milestone progress for ', 'Zwischenzielfortschritt für ') :
+    t('Progress for ', 'Fortschritt für ');
+  if (milestone?.days > 1) return { value: active.streak, max: milestone.days, label };
+  const target = milestone?.target ?? goal.target;
+  if (goal.direction !== 'decrease') return { value: Math.min(goal.progress, target), max: target, label };
+  if (!milestone) return { value: goal.ratio, max: 1, label };
+  const range = goal.startValue - target;
+  const value = range > 0 ? Math.max(0, Math.min(1, (goal.startValue - goal.progress) / range)) : 0;
+  return { value, max: 1, label };
+}
+
 function goalCard(entry) {
   const goal = displayEntry(entry);
   const title = escapeHtml(goal.title);
   const unit = goal.unit ? ' ' + escapeHtml(goal.unit) : '';
   const decreasing = goal.direction === 'decrease';
-  const ratio = goal.ratio ?? Math.min(1, goal.progress / goal.target);
-  const percent = fmtPercent(ratio);
+  const meter = goalMeter(goal);
+  const percent = fmtPercent(meter.value / meter.max);
   const values = '<strong>' + decimalLabel(goal.progress) + '</strong>' +
     (decreasing ? unit + t(' · Target ', ' · Ziel ') : ' / ') + decimalLabel(goal.target) + unit;
-  const progressValue = decreasing ? ratio : Math.min(goal.progress, goal.target);
-  const progressMax = decreasing ? 1 : goal.target;
   const details = statusBadge(goal.status) +
     (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + escapeHtml(goal.dueTime) : '') + '</small>' : '') +
     categoryBadge(goal.categoryId);
@@ -508,8 +547,8 @@ function goalCard(entry) {
     '<div>' + entryTitle(goal, 'goal') + (details ? '<div class="entry-meta">' + details + '</div>' : '') +
     '</div>' + editButton(goal, 'goal') +
     '</div><div class="goal-stats"><span>' + values +
-    '</span><span>' + percent + '</span></div><progress value="' + progressValue + '" max="' + escapeHtml(progressMax) +
-    '" aria-label="' + t('Progress for ', 'Fortschritt für ') + title + '"></progress>' +
+    '</span><span>' + percent + '</span></div><progress value="' + escapeHtml(meter.value) + '" max="' + escapeHtml(meter.max) +
+    '" aria-label="' + meter.label + title + '"></progress>' + goalMilestoneSummary(goal) +
     '<div class="goal-card-actions"><button type="button" class="goal-update"' + entryAction('expand', 'goal', goal.id) +
     ' data-control="update"' + expandedAttributes('goal', goal.id) + '>' +
     (isExpanded('goal', goal.id) ? t('Hide progress', 'Fortschritt ausblenden') : t('Update progress', 'Stand aktualisieren')) +
@@ -726,6 +765,26 @@ function goalValueFields(entry) {
     '</span></label>';
 }
 
+function milestoneRow(milestone) {
+  return '<div class="milestone-row"><label>' + t('Milestone value', 'Zwischenzielwert') +
+    goalDecimalInput('milestoneTarget', milestone?.target, ' required') + '</label><label>' +
+    t('Days in a row', 'Tage in Folge') + '<input name="milestoneDays" type="number" min="1" max="365" step="1" ' +
+    'inputmode="numeric" value="' + escapeHtml(milestone?.days ?? 1) + '"></label>' +
+    '<button type="button" class="icon-button" data-remove-milestone aria-label="' +
+    t('Remove milestone', 'Zwischenziel entfernen') + '">' + icon('remove') + '</button></div>';
+}
+
+function goalMilestoneFields(entry) {
+  const milestones = entry?.milestones ?? [];
+  return '<details class="goal-times milestone-editor"' + (milestones.length ? ' open' : '') + '><summary>' +
+    t('Milestones', 'Zwischenziele') + '</summary><p class="field-help">' +
+    t('Add milestones in order toward your final target. To count a day, log your progress that day.',
+      'Trage die Zwischenziele der Reihe nach ein. Damit ein Tag zählt, erfasse an diesem Tag deinen Stand.') +
+    '</p><div class="milestone-rows">' + milestones.map(milestoneRow).join('') + '</div>' +
+    '<button type="button" class="add-row" data-add-milestone>' + icon('plus') +
+    t('Add milestone', 'Zwischenziel hinzufügen') + '</button></details>';
+}
+
 function fieldsFor(kind, entry) {
   const title = '<label>' + t('Title', 'Titel') + '<input name="title" required maxlength="110" placeholder="' +
     ({ task: t('e.g. Plan the week', 'z. B. Wochenplanung vorbereiten'),
@@ -777,7 +836,7 @@ function fieldsFor(kind, entry) {
     goalDecimalInput('step', entry?.step ?? 1, ' required') + '</label><label>' +
     t('Unit', 'Einheit') + ' <span class="optional">optional</span><input name="unit" maxlength="25" placeholder="' +
     t('e.g. books, km', 'z. B. Bücher, km') + '" value="' +
-    escapeHtml(entry?.unit) + '"></label></div>' + dates + notes;
+    escapeHtml(entry?.unit) + '"></label></div>' + goalMilestoneFields(entry) + dates + notes;
 }
 
 function showEditor(kind, entry) {
@@ -944,6 +1003,19 @@ editor.addEventListener('change', (event) => {
   if (reveal) input.focus();
 });
 
+editor.addEventListener('click', (event) => {
+  if (event.target.closest('[data-add-milestone]')) {
+    const rows = editor.querySelector('.milestone-rows');
+    rows.insertAdjacentHTML('beforeend', milestoneRow());
+    rows.lastElementChild.querySelector('[name="milestoneTarget"]').focus();
+  }
+  const remove = event.target.closest('[data-remove-milestone]');
+  if (remove) {
+    remove.closest('.milestone-row').remove();
+    editor.querySelector('[data-add-milestone]').focus();
+  }
+});
+
 main.addEventListener('change', (event) => {
   if (event.target.id !== 'category-filter') return;
   categoryFilter = event.target.value;
@@ -1035,6 +1107,14 @@ document.querySelector('#editor-form').addEventListener('submit', async (event) 
     delete fields.targetAmount;
     delete fields.stepAmount;
     delete fields.measurementUnit;
+  }
+  if (kind === 'goal') {
+    const days = formData.getAll('milestoneDays');
+    fields.milestones = formData.getAll('milestoneTarget').map((target, index) => ({
+      target: Number(target.replace(',', '.')), days: Number(days[index] || 1)
+    }));
+    delete fields.milestoneTarget;
+    delete fields.milestoneDays;
   }
   for (const key of ['every', 'target', 'progress', 'startValue', 'step']) {
     if (Object.hasOwn(fields, key) && fields[key] !== '') fields[key] = Number(String(fields[key]).replace(',', '.'));

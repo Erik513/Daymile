@@ -449,6 +449,20 @@ progress::-moz-progress-bar { background: var(--progress-fill); border-radius: 1
 .goal-stats { display: flex; justify-content: space-between; gap: .35rem; color: var(--quiet); font-size: .85rem; margin: .72rem 0 .32rem; }
 .goal-stats strong { color: var(--ink); }
 .goal-card progress { height: .35rem; }
+.goal-milestone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .1rem .55rem;
+  padding: .42rem .62rem;
+  margin-top: .62rem;
+  border-radius: .45rem;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: .82rem;
+}
+.goal-milestone-list { margin: .42rem 0 0; padding-inline-start: 1.3rem; font-size: .84rem; }
+.goal-milestone-list li { padding-block: .14rem; }
+.goal-milestone-list :is(small, .status-badge) { margin-inline-start: .5rem; }
 .goal-card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -577,6 +591,9 @@ dialog > p { color: var(--quiet); }
 .goal-times summary { color: var(--accent-dark); cursor: pointer; font-size: .88rem; font-weight: 650; }
 .goal-times summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .goal-times[open] summary { margin-bottom: .55rem; }
+.milestone-rows { display: grid; gap: .58rem; margin-block: .58rem .35rem; }
+.milestone-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: .45rem; }
+.milestone-row .icon-button { margin-bottom: .22rem; }
 .measurement-settings { padding: .55rem .65rem; border: 1px solid var(--line); border-radius: .55rem; }
 .check-option { display: flex; align-items: center; gap: .45rem; min-height: 1.85rem; }
 .check-option input[type="checkbox"] { width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--accent); }

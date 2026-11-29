@@ -47,6 +47,8 @@ Entry status starts as **Open** (green), becomes **Due soon** (yellow) when the 
 The goal editor shows the start and target dates. Open **Adjust times** to set more precise hours.
 Choose **Increase** or **Decrease** for a goal. For a decrease, the starting value defaults to the current value when you create the goal. Decimal values use a point or comma. Set a step size in the goal editor to adjust progress with **+** and **−** on the goal card. Use **Update progress** to enter an exact current value. A decreasing goal is reached when the current value reaches or falls below the target.
 
+In the goal editor, add **Milestones** in order toward the final target. Each milestone can require the threshold on several consecutive planner days. For a goal of 10,000 steps, you could first aim for at least 6,000 steps on seven consecutive days. Save that day's value to count it. A missed day breaks an active streak, and reached milestones stay complete. The goal is done once the milestones and the final target are reached.
+
 Assign a category when editing a task, routine or goal. Create one in the entry editor or open **Settings → Manage categories** to add, rename or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the category filter in each list to find related entries.
 
 ## Google Drive and GitHub Pages

@@ -1,4 +1,4 @@
-import { plannerService } from './planner.mjs';
+import { maxGoalMilestones, plannerService } from './planner.mjs';
 
 const date = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value + 'T00:00:00Z'));
@@ -11,6 +11,9 @@ const quantity = (value) => value == null || (number(value.amount) && number(val
 const item = (entry) => id(entry) && typeof entry.title === 'string' &&
   ['start', 'date', 'end', 'completedOn', 'lastDone'].every((key) => optional(date)(entry[key])) &&
   ['startTime', 'dueTime'].every((key) => optional(time)(entry[key]));
+const milestone = (value) => value && number(value.target) && Number.isInteger(value.days) &&
+  value.days > 0 && value.days <= 365 && Number.isInteger(value.streak) && value.streak >= 0 && value.streak <= value.days &&
+  optional(date)(value.lastQualifiedOn) && optional(date)(value.reachedOn);
 
 export function validWorkspaceContent(content) {
   return content && optional(time)(content.dayStart) &&
@@ -22,7 +25,9 @@ export function validWorkspaceContent(content) {
       (entry.weekdays == null || (Array.isArray(entry.weekdays) &&
         entry.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7))) && quantity(entry.measurement)) &&
     Array.isArray(content.goals) && content.goals.every((entry) => item(entry) &&
-      number(entry.target) && number(entry.progress) && optional(number)(entry.startValue) && optional(number)(entry.step));
+      number(entry.target) && number(entry.progress) && optional(number)(entry.startValue) && optional(number)(entry.step) &&
+      (entry.milestones === undefined || (Array.isArray(entry.milestones) && entry.milestones.length <= maxGoalMilestones &&
+        entry.milestones.every(milestone))));
 }
 
 export async function contentFromSnapshot(snapshot) {
@@ -35,7 +40,7 @@ export async function contentFromSnapshot(snapshot) {
     dayStart, dueSoon, taskRetentionDays, categories: categories ?? [],
     tasks: snapshot.tasks.map(({ status, ...task }) => task),
     routines: snapshot.routines.map(({ status, schedule, ...routine }) => routine),
-    goals: snapshot.goals.map(({ status, ratio, ...goal }) => goal)
+    goals: snapshot.goals.map(({ status, ratio, activeMilestone, ...goal }) => goal)
   };
   await plannerService({ find: async () => ({ revision: 0, content }) }).read('owner');
   return content;
