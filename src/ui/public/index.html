@@ -12,11 +12,13 @@
 </head>
 <body>
   <a class="skip" href="#content" data-de="Zum Inhalt">Skip to content</a>
-  <aside class="sidebar">
-    <a class="brand" href="#today">
-      <img src="/mark.svg" width="40" height="40" alt="">
-      <span>Daymile</span>
-    </a>
+  <div class="sidebar">
+    <div class="brand-row">
+      <a class="brand" href="#today">
+        <img src="/mark.svg" width="40" height="40" alt="">
+        <span>Daymile</span>
+      </a>
+    </div>
     <nav id="navigation" aria-label="Main navigation" data-de-aria="Hauptnavigation"></nav>
     <div class="sidebar-foot">
       <button class="workspace-button" id="workspace-button" type="button">
@@ -24,7 +26,7 @@
         <span><strong data-de="Mein Bereich">My workspace</strong><small id="sync-status" role="status">Connecting</small></span>
       </button>
     </div>
-  </aside>
+  </div>
   <div class="app">
     <header class="topbar">
       <div class="topbar-inner">
@@ -35,10 +37,16 @@
       </div>
     </header>
     <main id="content" tabindex="-1">
-      <div class="page-heading">
-        <div><h1 data-de="Heute">Today</h1><p data-de="Deine Aufgaben und Routinen für den Tag.">Your tasks and routines for the day.</p></div>
+      <div class="page-controls">
+        <div class="page-heading">
+          <div><h1 data-de="Heute">Today</h1><p data-de="Deine Aufgaben und Routinen für den Tag.">Your tasks and routines for the day.</p></div>
+        </div>
       </div>
-      <p class="loading" role="status" data-de="Daymile wird geladen …">Loading Daymile …</p>
+      <div id="view-scroll" class="view-scroll" tabindex="0" role="region" aria-label="Planner content" data-de-aria="Planungsinhalt">
+        <div id="view-content" class="view-content">
+          <p class="loading" role="status" data-de="Daymile wird geladen …">Loading Daymile …</p>
+        </div>
+      </div>
     </main>
   </div>
   <dialog id="editor" aria-labelledby="editor-title">

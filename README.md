@@ -2,7 +2,7 @@
 
 Daymile is a personal planner for one-time tasks, daily and recurring routines, and goals. The interface defaults to English. Use **DE** to switch to German and **EN** to switch back. The language choice is saved in the browser. Sign in with the same account on your computer and phone to see the same planner.
 
-On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom navigation. The desktop layout puts the main navigation in the sidebar.
+On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom navigation. The desktop layout puts the main navigation in the sidebar. Only the active view scrolls, so the navigation and page actions stay in place.
 
 ## Run locally
 

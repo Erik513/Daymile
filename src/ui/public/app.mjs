@@ -36,6 +36,9 @@ const fmtDate = (date, dateStyle = 'medium') => new Intl.DateTimeFormat(t('en-US
   { dateStyle, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
 const fmtPercent = (ratio) => new Intl.NumberFormat(t('en-US', 'de-DE'), { style: 'percent' }).format(ratio);
 const main = document.querySelector('main');
+const pageHeading = main.querySelector('.page-heading');
+const viewScroll = main.querySelector('#view-scroll');
+const viewContent = main.querySelector('#view-content');
 const navigation = document.querySelector('#navigation');
 const editor = document.querySelector('#editor');
 const workspace = document.querySelector('#workspace');
@@ -171,6 +174,9 @@ async function change(command, waitForPending = false) {
 
 function nav() {
   const active = currentPage().key;
+  if (navigation.dataset.page === active && navigation.dataset.language === language) return;
+  navigation.dataset.page = active;
+  navigation.dataset.language = language;
   navigation.innerHTML = pages().map(({ key, title, icon: name }) =>
     '<a href="#' + key + '"' + (key === active ? ' aria-current="page"' : '') + '>' +
     icon(name) + '<span>' + title + '</span></a>').join('');
@@ -481,9 +487,9 @@ function render() {
   nav();
   if (!data) {
     if (loadError) {
-      main.innerHTML = '<div class="page-heading"><div><h1>Daymile</h1><p>' +
-        t('Your workspace is unavailable.', 'Dein Arbeitsbereich ist gerade nicht erreichbar.') + '</p></div></div>' +
-        '<button class="button primary" data-action="retry">' + t('Try again', 'Erneut laden') + '</button>';
+      pageHeading.innerHTML = '<div><h1>Daymile</h1><p>' +
+        t('Your workspace is unavailable.', 'Dein Arbeitsbereich ist gerade nicht erreichbar.') + '</p></div>';
+      viewContent.innerHTML = '<button class="button primary" data-action="retry">' + t('Try again', 'Erneut laden') + '</button>';
     }
     return;
   }
@@ -495,15 +501,18 @@ function render() {
   const input = main.querySelector('[data-progress-form] [name="amount"]');
   const draft = input && { id: input.form.dataset.id, value: input.value,
     dirty: input.value !== input.defaultValue, focused: active === input };
+  const scrollTop = viewScroll.scrollTop;
   document.title = page.title + ' · Daymile';
   document.querySelector('#topbar-date').innerHTML = icon('calendar') + escapeHtml(fmtDate(data.today, 'full'));
   const kind = kinds()[page.icon] ? page.icon : '';
   const label = { task: t('Add task', 'Aufgabe anlegen'), routine: t('Add routine', 'Routine anlegen'),
     goal: t('Add goal', 'Ziel anlegen') }[kind] ?? t('Add new', 'Neu anlegen');
   const content = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage }[page.key];
-  main.innerHTML = '<div class="page-heading"><div><h1>' + page.title + '</h1><p>' + page.description +
+  pageHeading.innerHTML = '<div><h1>' + page.title + '</h1><p>' + page.description +
     '</p></div><button class="button primary new-button" data-action="new" data-kind="' + kind + '">' +
-    icon('plus') + label + '</button></div>' + content();
+    icon('plus') + label + '</button>';
+  viewContent.innerHTML = content();
+  viewScroll.scrollTop = scrollTop;
   document.querySelector('#clear-examples').hidden = !Object.values(lists)
     .some((list) => data[list].some((entry) => entry.sample));
   document.querySelector('#manage-categories').disabled = false;
@@ -965,8 +974,8 @@ window.addEventListener('hashchange', () => {
   filter = 'offen';
   expandedEntry = undefined;
   render();
+  viewScroll.scrollTop = 0;
   main.focus({ preventScroll: true });
-  window.scrollTo(0, 0);
 });
 window.addEventListener('focus', refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
