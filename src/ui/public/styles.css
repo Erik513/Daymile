@@ -541,12 +541,9 @@ dialog > p { color: var(--quiet); }
 .storage-guide { margin-top: .75rem; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: .55rem; }
 .storage-guide summary { cursor: pointer; color: var(--accent-dark); font-size: .9rem; font-weight: 650; }
 .storage-guide summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-.storage-guide ol { margin: .55rem 0; padding-inline-start: 1.2rem; font-size: .85rem; }
-.storage-guide li + li { margin-top: .34rem; }
-.storage-guide a { color: var(--accent); text-decoration: underline; }
-#drive-publisher-guide { font-size: .85rem; }
 .drive-welcome { padding: 1rem; }
-.drive-welcome p { color: var(--quiet); }
+.drive-welcome h2 { font-size: 1.1rem; }
+.drive-welcome p { max-width: 32rem; margin-top: .35rem; color: var(--quiet); }
 .drive-welcome .workspace-actions { margin-top: .7rem; }
 .inline-form-controls { display: flex; align-items: flex-end; gap: .4rem; }
 .inline-form-controls input { flex: 1; width: auto; }
