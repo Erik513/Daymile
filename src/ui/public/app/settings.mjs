@@ -1,19 +1,20 @@
 /**
  * Settings dialog with sections for device preferences (stored in this
- * browser) and workspace settings (stored with the planner, all devices).
+ * browser) and planner settings (stored with your planner data).
  */
-import { CATEGORY_COLORS } from '../data/workspace-schema.mjs';
 import { escapeHtml, html, raw, timeZoneLabel } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { PREFERENCE_OPTIONS, preferences, resetPreferences, setPreference } from './preferences.mjs';
-import { busy, change, clearData, drive, localPreview, refresh, setStatus, store, withStorage } from './store.mjs';
+import { change, store } from './store.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
 import { pageInfo, sortedCategories } from './views.mjs';
 
 const dialog = document.querySelector('#settings');
 const nav = dialog.querySelector('.settings-nav');
 const panels = dialog.querySelector('.settings-panels');
+/** Keep in sync with CATEGORY_COLORS in src/data/workspace-schema.mjs. */
+const CATEGORY_COLORS = ['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'violet'];
 let activeSection = 'general';
 let categoryEditing;
 
@@ -22,12 +23,12 @@ const sections = () => [
   { key: 'appearance', icon: 'palette', title: t('Appearance', 'Darstellung') },
   { key: 'planner', icon: 'clock', title: t('Planner', 'Planer') },
   { key: 'categories', icon: 'tag', title: t('Categories', 'Kategorien') },
-  { key: 'sync', icon: 'cloud', title: t('Data & sync', 'Daten & Sync') },
+  { key: 'data', icon: 'download', title: t('Data', 'Daten') },
   { key: 'about', icon: 'info', title: t('About', 'Über') }
 ];
 
 const deviceNote = () => html`<p class="scope-note">${raw(icon('info'))}${t('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.')}</p>`;
-const syncedNote = () => html`<p class="scope-note">${raw(icon('cloud'))}${t('Applies to all your devices.', 'Gilt auf allen deinen Geräten.')}</p>`;
+const plannerNote = () => html`<p class="scope-note">${raw(icon('info'))}${t('Saved with your planner data.', 'Wird mit deinen Planer-Daten gespeichert.')}</p>`;
 
 function settingRow(label, hint, control, id) {
   return html`<div class="setting-row"><div class="setting-copy"><label${raw(id ? ' for="' + id + '"' : '')}>${label}</label>${raw(hint ? '<p class="hint">' + escapeHtml(hint) + '</p>' : '')}</div><div class="setting-control">${raw(control)}</div></div>`;
@@ -86,7 +87,7 @@ function plannerPanel() {
   const { timeZone, dayStart, dueSoon, taskRetentionDays } = store.data;
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zones = timeZones().map((zone) => html`<option value="${zone}"${raw(zone === timeZone ? ' selected' : '')}>${timeZoneLabel(zone)}</option>`).join('');
-  return syncedNote() + html`<form id="planner-settings" class="stack">
+  return plannerNote() + html`<form id="planner-settings" class="stack">
     ${raw(settingRow(t('Time zone', 'Zeitzone'), t('Decides when a planner day begins and ends.', 'Bestimmt, wann ein Planertag beginnt und endet.'),
       html`<select id="setting-timeZone" name="timeZone">${raw(zones)}</select>${raw(deviceZone && deviceZone !== timeZone ?
         html`<button type="button" class="link small" data-use-device-zone="${deviceZone}">${t('Use ', 'Verwende ') + timeZoneLabel(deviceZone)}</button>` : '')}`, 'setting-timeZone'))}
@@ -110,7 +111,7 @@ function categoriesPanel() {
       <button type="button" class="icon-button" data-category-edit="${category.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + category.name}">${raw(icon('edit'))}</button>
       <button type="button" class="icon-button danger" data-category-delete="${category.id}" aria-label="${t('Delete ', 'Löschen: ') + category.name}">${raw(icon('remove'))}</button>
     </li>`).join('');
-  return syncedNote() + html`<form id="category-form" class="panel stack">
+  return plannerNote() + html`<form id="category-form" class="panel stack">
       <label class="field">${editing ? t('Rename category', 'Kategorie umbenennen') : t('New category', 'Neue Kategorie')}
         <input name="name" required maxlength="48" value="${editing?.name ?? ''}" placeholder="${t('e.g. Health', 'z. B. Gesundheit')}"></label>
       <div class="field"><span class="label">${t('Color', 'Farbe')}</span><div class="swatches" role="radiogroup">${raw(colorOptions(editing?.color ?? 'blue'))}</div></div>
@@ -122,45 +123,10 @@ function categoriesPanel() {
       html`<p class="hint">${t('Create categories to group tasks, routines and goals.', 'Lege Kategorien an, um Aufgaben, Routinen und Ziele zu gruppieren.')}</p>`)}`;
 }
 
-function syncPanel() {
-  const connected = drive?.connected();
-  const available = Boolean(drive?.configured);
-  const disabled = raw(busy() ? ' disabled' : '');
-  let intro;
-  if (localPreview) {
-    intro = t('This is a local preview. Entries are stored on this computer.', 'Dies ist eine lokale Vorschau. Einträge werden auf diesem Computer gespeichert.');
-  } else if (drive && !available) {
-    intro = t('Phone sync becomes available once Google Drive is enabled for this version.', 'Der Handy-Abgleich wird verfügbar, sobald Google Drive für diese Version freigeschaltet ist.');
-  } else if (drive) {
-    intro = connected ? t('Your planner is stored in your own Google Drive and syncs across devices.', 'Dein Planer liegt in deinem eigenen Google Drive und wird zwischen Geräten abgeglichen.') :
-      t('Connect Google Drive to load and sync your planner.', 'Verbinde Google Drive, um deinen Planer zu laden und abzugleichen.');
-  } else {
-    intro = t('Your planner is stored on your Daymile server. Sign in with the same credentials on every device.', 'Dein Planer liegt auf deinem Daymile-Server. Melde dich auf jedem Gerät mit denselben Zugangsdaten an.');
-  }
-  const statusLabel = { connecting: t('Connecting', 'Verbinde'), online: t('Synced', 'Synchronisiert'), offline: t('Connection lost', 'Verbindung unterbrochen'),
-    saving: t('Saving …', 'Speichert …'), check: t('Check your last change', 'Letzte Änderung prüfen'), connect: t('Not connected', 'Nicht verbunden') }[store.syncMode];
-  const actions = [];
-  if (available && !connected) actions.push(html`<button type="button" class="button primary" data-storage="connect"${disabled}>${raw(icon('cloud'))}${t('Connect Google Drive', 'Google Drive verbinden')}</button>`);
-  if (!drive || connected) actions.push(html`<button type="button" class="button secondary" data-storage="refresh"${disabled}>${raw(icon('sync'))}${t('Reload latest data', 'Aktuellen Stand laden')}</button>`);
-  if (connected) actions.push(html`<button type="button" class="button ghost" data-storage="disconnect"${disabled}>${t('Disconnect', 'Verbindung trennen')}</button>`);
-  const backups = store.data && (!drive || connected) ? html`<h3 class="settings-subhead">${t('Backups', 'Sicherungen')}</h3>
-    ${raw(settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.'),
-      html`<button type="button" class="button secondary" data-storage="export"${disabled}>${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>`))}
-    ${raw(drive ? settingRow(t('Restore backup', 'Sicherung einspielen'), t('Only possible before your first edit in a new Drive account.', 'Nur vor der ersten Änderung in einem neuen Drive-Konto möglich.'),
-      html`<button type="button" class="button secondary" data-storage="import"${disabled}>${raw(icon('upload'))}${t('Restore', 'Einspielen')}</button>`) : '')}` : '';
-  const guide = drive || localPreview ? html`<details class="panel disclosure"${raw(available && !connected ? ' open' : '')}>
-      <summary>${t('Use Daymile on your phone', 'Daymile am Handy nutzen')}</summary>
-      <ol class="steps">
-        <li><strong>${t('Connect on your computer', 'Am Computer verbinden')}</strong><span>${t('Choose “Connect Google Drive” and allow access.', 'Wähle „Google Drive verbinden“ und erlaube den Zugriff.')}</span></li>
-        <li><strong>${t('Connect on your phone', 'Am Handy verbinden')}</strong><span>${t('Open the same Daymile address and sign in with the same Google account.', 'Öffne dieselbe Daymile-Adresse und melde dich mit demselben Google-Konto an.')}</span></li>
-        <li><strong>${t('Test the sync', 'Abgleich testen')}</strong><span>${t('Add a task on one device, then choose “Reload latest data” on the other.', 'Lege auf einem Gerät eine Aufgabe an und wähle auf dem anderen „Aktuellen Stand laden“.')}</span></li>
-      </ol>
-      ${raw(localPreview ? html`<a class="button secondary" href="./setup.html" target="_blank" rel="noopener noreferrer">${t('Open online setup guide', 'Online-Einrichtung öffnen')}</a>` : '')}
-    </details>` : '';
-  return html`<div class="sync-status-card" data-mode="${store.syncMode}"><span class="status-dot"></span><div><strong>${statusLabel}</strong><p class="hint">${intro}</p></div></div>
-    <div class="button-row">${raw(actions.join(''))}</div>
-    <p class="form-status" id="storage-feedback" role="status" hidden></p>
-    ${raw(backups)}${raw(guide)}`;
+function dataPanel() {
+  if (!store.data) return '';
+  return settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.'),
+    html`<button type="button" class="button secondary" data-export>${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>`);
 }
 
 function aboutPanel() {
@@ -170,11 +136,10 @@ function aboutPanel() {
     ${raw(examples ? settingRow(t('Example entries', 'Beispieleinträge'), t('Remove the built-in examples. Edited examples are kept.', 'Entfernt die mitgelieferten Beispiele. Bearbeitete bleiben erhalten.'),
       html`<button type="button" class="button secondary" data-clear-examples>${t('Remove examples', 'Beispiele entfernen')}</button>`) : '')}
     ${raw(settingRow(t('Reset this device', 'Gerät zurücksetzen'), t('Restore language, appearance and layout defaults in this browser.', 'Setzt Sprache, Darstellung und Layout in diesem Browser zurück.'),
-      html`<button type="button" class="button ghost" data-reset-preferences>${t('Reset', 'Zurücksetzen')}</button>`))}
-    ${raw(drive ? html`<div class="button-row"><a class="link" href="./privacy.html">${t('Privacy policy', 'Datenschutz')}</a><a class="link" href="./terms.html">${t('Terms of use', 'Nutzungsbedingungen')}</a></div>` : '')}`;
+      html`<button type="button" class="button ghost" data-reset-preferences>${t('Reset', 'Zurücksetzen')}</button>`))}`;
 }
 
-const panelRenderers = { general: generalPanel, appearance: appearancePanel, planner: plannerPanel, categories: categoriesPanel, sync: syncPanel, about: aboutPanel };
+const panelRenderers = { general: generalPanel, appearance: appearancePanel, planner: plannerPanel, categories: categoriesPanel, data: dataPanel, about: aboutPanel };
 
 function renderNav() {
   nav.innerHTML = sections().map(({ key, icon: name, title }) => html`<button type="button" role="tab" data-section="${key}" aria-selected="${key === activeSection}"${raw(key === activeSection ? '' : ' tabindex="-1"')}>${raw(icon(name))}<span>${title}</span></button>`).join('');
@@ -192,10 +157,10 @@ export function renderSettings() {
   const dirty = plannerForm && [...plannerForm.elements].some((element) => element.name && element.value !== element.defaultValue);
   if (dirty) return;
   const focused = document.activeElement;
-  const focusKey = panels.contains(focused) ? focused.dataset.storage ?? focused.dataset.preference : null;
+  const focusKey = panels.contains(focused) ? focused.dataset.preference : null;
   renderNav();
   renderPanel();
-  if (focusKey) panels.querySelector(`[data-storage="${focusKey}"], [data-preference="${focusKey}"]`)?.focus();
+  if (focusKey) panels.querySelector(`[data-preference="${focusKey}"]`)?.focus();
 }
 
 export function openSettings(section = activeSection) {
@@ -240,39 +205,15 @@ panels.addEventListener('change', (event) => {
 
 /* ----- Clicks inside panels ----- */
 
-const storageActions = {
-  connect: () => connectDrive(),
-  refresh: () => withStorage(async () => {
-    await store.syncRun;
-    if (await refresh(true)) storageMessage(t('Latest data loaded.', 'Der aktuelle Stand wurde geladen.'));
-  }, (message) => storageMessage(message, true)),
-  disconnect: () => withStorage(async () => {
-    await store.syncRun;
-    drive.disconnect();
-    clearData();
-    setStatus('connect');
-  }, (message) => storageMessage(message, true)),
-  export: () => withStorage(async () => {
-    await store.syncRun;
-    if (!await refresh(true)) return;
-    const link = document.createElement('a');
-    link.download = 'daymile-' + store.data.today + '.json';
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(store.data, null, 2)], { type: 'application/json' }));
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-  }, (message) => storageMessage(message, true)),
-  import: () => document.querySelector('#import-file').click()
-};
-
 panels.addEventListener('click', (event) => {
   const target = event.target.closest('button');
   if (!target) return;
-  const { preference, value, storage, categoryColor, categoryEdit, categoryDelete, useDeviceZone } = target.dataset;
+  const { preference, value, categoryColor, categoryEdit, categoryDelete, useDeviceZone } = target.dataset;
   if (preference && value !== undefined) {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
     return;
   }
-  if (storage) return storageActions[storage]();
+  if ('export' in target.dataset) return downloadBackup();
   if (useDeviceZone) {
     const select = panels.querySelector('#setting-timeZone');
     select.value = useDeviceZone;
@@ -375,44 +316,10 @@ async function saveCategoryForm(form) {
   }
 }
 
-/* ----- Storage ----- */
-
-function storageMessage(message, failed = false) {
-  const feedback = panels.querySelector('#storage-feedback');
-  if (!dialog.open || !feedback) {
-    notify(message, failed ? 'error' : 'info');
-    return;
-  }
-  feedback.textContent = message;
-  feedback.dataset.error = String(failed);
-  feedback.hidden = false;
+function downloadBackup() {
+  const link = document.createElement('a');
+  link.download = 'daymile-' + store.data.today + '.json';
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(store.data, null, 2)], { type: 'application/json' }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
-
-export function connectDrive() {
-  return withStorage(async () => {
-    await drive.connect();
-    await store.syncRun;
-    clearData();
-    setStatus('connecting');
-    if (await refresh(true)) storageMessage(t('Google Drive connected.', 'Google Drive ist verbunden.'));
-  }, (message) => storageMessage(message, true));
-}
-
-const importFile = document.querySelector('#import-file');
-importFile.addEventListener('change', () => {
-  const [file] = importFile.files;
-  importFile.value = '';
-  if (!file) return;
-  withStorage(async () => {
-    await store.syncRun;
-    if (file.size > 2_000_000) throw new Error('invalid_workspace');
-    let snapshot;
-    try { snapshot = JSON.parse(await file.text()); } catch { throw new Error('invalid_workspace'); }
-    await drive.import(snapshot);
-    if (await refresh(true)) storageMessage(t('Backup restored.', 'Sicherung eingespielt.'));
-  }, (message) => storageMessage(message, true));
-});
-
-dialog.addEventListener('close', () => {
-  if (location.hash === '#sync') history.replaceState(history.state, '', '#' + preferences().startPage);
-});

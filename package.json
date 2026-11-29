@@ -10,7 +10,6 @@
     "dev": "node --watch scripts/dev.mjs",
     "start": "node --env-file-if-exists=.env scripts/start.mjs",
     "import": "node --env-file-if-exists=.env scripts/import.mjs",
-    "build:pages": "node scripts/build-pages.mjs",
     "test": "node --test"
   }
 }

@@ -6,8 +6,8 @@ import { formatDate, formatPercent, html, raw } from './app/format.mjs';
 import { t, translateStatic } from './app/i18n.mjs';
 import { icon } from './app/icons.mjs';
 import { applyAppearance, onPreferenceChange, preferences } from './app/preferences.mjs';
-import { connectDrive, openSettings, renderSettings } from './app/settings.mjs';
-import { change, drive, onChange, onStatus, refresh, store } from './app/store.mjs';
+import { openSettings, renderSettings } from './app/settings.mjs';
+import { change, onChange, refresh, store } from './app/store.mjs';
 import { KIND_LIST, PAGES, pageInfo, pageProgress, renderPage, view } from './app/views.mjs';
 
 const main = document.querySelector('main');
@@ -15,7 +15,6 @@ const navigation = document.querySelector('#navigation');
 const header = document.querySelector('#page-header');
 const viewScroll = document.querySelector('#view-scroll');
 const viewContent = document.querySelector('#view-content');
-const syncStatus = document.querySelector('#sync-status');
 
 const currentPage = () => {
   const key = location.hash.slice(1);
@@ -48,19 +47,6 @@ function renderHeader(key) {
       <span class="header-progress-text">${message}</span></div>`;
   }
   header.innerHTML = html`<div class="header-copy"><p class="eyebrow">${date}</p><h1 id="page-title">${title}</h1><p class="header-description">${description}</p></div>${raw(progress)}`;
-}
-
-function renderWelcome() {
-  const message = drive.configured ?
-    t('Connect Google Drive to open your planner. Your data stays in your own Drive.', 'Verbinde Google Drive, um deinen Planer zu öffnen. Deine Daten bleiben in deinem eigenen Drive.') :
-    t('Google Drive is not set up for this version yet.', 'Google Drive ist für diese Version noch nicht eingerichtet.');
-  viewContent.innerHTML = html`<div class="card welcome"><img src="./mark.svg" width="56" height="56" alt="">
-    <h2>${t('Welcome to Daymile', 'Willkommen bei Daymile')}</h2>
-    <p>${t('Plan tasks, routines and goals in one calm place.', 'Plane Aufgaben, Routinen und Ziele an einem ruhigen Ort.')}</p>
-    <p class="hint">${message}</p>
-    ${raw(drive.configured ? html`<button type="button" class="button primary" data-action="connect-drive"${raw(store.storageBusy ? ' disabled' : '')}>${raw(icon('cloud'))}${t('Connect Google Drive', 'Google Drive verbinden')}</button>` : '')}
-    <div class="button-row"><a class="link" href="./privacy.html">${t('Privacy', 'Datenschutz')}</a><a class="link" href="./terms.html">${t('Terms of use', 'Nutzungsbedingungen')}</a></div>
-  </div>`;
 }
 
 /** Keeps focus, scroll position and unsaved amount input across a re-render. */
@@ -99,7 +85,6 @@ function render() {
   document.title = pageInfo(key).title + ' · Daymile';
   renderHeader(key);
   if (!store.data) {
-    if (drive && !drive.connected()) return renderWelcome();
     viewContent.innerHTML = store.loadError ?
       html`<div class="card welcome"><h2>${t('Your workspace is unavailable', 'Dein Arbeitsbereich ist nicht erreichbar')}</h2><p class="hint">${t('Check your connection and try again.', 'Prüfe deine Verbindung und versuche es erneut.')}</p><button type="button" class="button primary" data-action="retry">${t('Try again', 'Erneut laden')}</button></div>` :
       html`<div class="skeleton" role="status" aria-label="${t('Loading Daymile …', 'Daymile wird geladen …')}"><div></div><div></div><div></div></div>`;
@@ -110,16 +95,6 @@ function render() {
     view.categoryFilter = '';
   }
   preserveInteraction(() => { viewContent.innerHTML = renderPage(key, data); });
-}
-
-function renderStatus() {
-  const labels = {
-    connecting: t('Connecting', 'Verbinde'), online: t('Synced', 'Synchronisiert'), offline: t('Offline', 'Offline'),
-    saving: t('Saving …', 'Speichert …'), check: t('Check your change', 'Änderung prüfen'), connect: t('Not connected', 'Nicht verbunden')
-  };
-  syncStatus.querySelector('.sync-label').textContent = labels[store.syncMode];
-  syncStatus.dataset.mode = store.syncMode === 'check' ? 'offline' : store.syncMode;
-  renderSettings();
 }
 
 /* ----- Input ----- */
@@ -133,7 +108,6 @@ function adjustMeasurement(entry, kind, amount, direction) {
 
 const actions = {
   retry: () => refresh(),
-  'connect-drive': () => connectDrive(),
   new: ({ kind }) => store.data && openEditor(kind),
   edit: ({ kind }, entry) => entry && openEditor(kind, entry),
   menu: ({ kind }, entry) => entry && openActions(kind, entry),
@@ -227,7 +201,6 @@ document.addEventListener('keydown', (event) => {
 document.querySelector('#settings-button').addEventListener('click', () => openSettings());
 
 window.addEventListener('hashchange', () => {
-  if (location.hash === '#sync') return openSettings('sync');
   if (location.hash === '#content') return;
   view.taskFilter = 'open';
   view.search = '';
@@ -237,10 +210,11 @@ window.addEventListener('hashchange', () => {
   main.focus({ preventScroll: true });
 });
 
-const reloadVisible = () => { if (!document.hidden && !store.storageBusy) refresh(); };
+// Reload when the app returns to the foreground and once a minute, so statuses and the day stay current.
+const reloadVisible = () => { if (!document.hidden) refresh(); };
 window.addEventListener('focus', reloadVisible);
 document.addEventListener('visibilitychange', reloadVisible);
-if (!drive) setInterval(reloadVisible, 10000);
+setInterval(reloadVisible, 60_000);
 
 /* ----- Startup ----- */
 
@@ -248,8 +222,8 @@ function applyLanguage() {
   translateStatic();
   document.querySelector('meta[name="description"]').content =
     t('Your personal planner for tasks, routines and goals.', 'Dein persönlicher Planer für Aufgaben, Routinen und Ziele.');
-  renderStatus();
   render();
+  renderSettings();
 }
 
 onChange(() => {
@@ -257,7 +231,6 @@ onChange(() => {
   renderSettings();
   renderActions();
 });
-onStatus(renderStatus);
 onPreferenceChange((_preferences, key) => {
   applyAppearance();
   if (key === null || key === 'language') applyLanguage();
@@ -269,5 +242,4 @@ document.querySelector('#settings-button .icon-slot').innerHTML = icon('settings
 setupDialogs();
 applyAppearance();
 applyLanguage();
-if (location.hash === '#sync') openSettings('sync');
 refresh();

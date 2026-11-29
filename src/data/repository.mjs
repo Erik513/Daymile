@@ -1,9 +1,9 @@
 /**
- * Storage contract shared by every Daymile backend.
+ * Storage contract of a Daymile workspace.
  *
  * A workspace is one JSON document per user, guarded by an integer revision.
- * Writers pass the revision they read; a backend rejects the write when the
- * stored revision moved on, so the model layer can reload and retry.
+ * Writers pass the revision they read; the repository rejects the write when
+ * the stored revision moved on, so the model layer can reload and retry.
  *
  * @typedef {object} StoredWorkspace
  * @property {number} revision  Monotonic revision, starts at 0.
@@ -20,13 +20,4 @@
  *   Stores a restored backup. Throws `workspace_exists` if the user already has data.
  */
 
-/** Error codes thrown by repositories. The UI translates them for the user. */
-export const StorageError = Object.freeze({
-  workspaceExists: 'workspace_exists',
-  invalidWorkspace: 'invalid_workspace',
-  duplicateWorkspace: 'duplicate_workspace'
-});
-
-export function storageError(code) {
-  return new Error(code);
-}
+export const WORKSPACE_EXISTS = 'workspace_exists';

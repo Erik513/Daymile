@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { StorageError, storageError } from './repository.mjs';
+import { WORKSPACE_EXISTS } from './repository.mjs';
 
 /** The single workspace of a self-hosted, single-owner installation. */
 export const OWNER_WORKSPACE = 'owner';
@@ -69,7 +69,7 @@ export function sqliteRepository(database) {
       return Number(update.run(JSON.stringify(content), userId, revision).changes) === 1;
     },
     async import(userId, content) {
-      if (!create(userId, content)) throw storageError(StorageError.workspaceExists);
+      if (!create(userId, content)) throw new Error(WORKSPACE_EXISTS);
     }
   };
 }
