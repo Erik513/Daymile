@@ -49,6 +49,7 @@ const workspaceTheme = workspace.querySelector('#workspace-theme');
 const refreshButton = workspace.querySelector('#refresh-workspace');
 const connectButton = workspace.querySelector('#connect-drive');
 const disconnectButton = workspace.querySelector('#disconnect-drive');
+const backupTools = workspace.querySelector('#backup-tools');
 const importButton = workspace.querySelector('#import-workspace');
 const exportButton = workspace.querySelector('#export-workspace');
 const importFile = workspace.querySelector('#import-file');
@@ -149,18 +150,17 @@ function status(mode) {
 function renderStorage() {
   const connected = drive?.connected();
   refreshButton.disabled = storageBusy || Boolean(pending) || Boolean(drive && !connected);
-  driveStatus.hidden = !drive;
+  driveStatus.hidden = !drive?.configured;
   driveGuide.hidden = !drive;
   publisherGuide.hidden = !drive || drive.configured;
   workspaceSyncIntro.hidden = Boolean(drive);
-  if (drive) {
-    driveStatus.textContent = connected ? t('Saved in your Google Drive app folder.', 'Speichert im Daymile-Ordner deines Google Drive.') :
-      drive.configured ? t('Google Drive is disconnected.', 'Google Drive ist nicht verbunden.') :
-        t('The Google OAuth client ID is missing.', 'Die Google-OAuth-Client-ID fehlt.');
+  if (drive?.configured) {
+    driveStatus.textContent = connected ? t('Connected to Google Drive.', 'Mit Google Drive verbunden.') :
+      t('Google Drive is disconnected.', 'Google Drive ist nicht verbunden.');
   }
   connectButton.hidden = !drive?.configured || connected;
   disconnectButton.hidden = !connected;
-  importButton.hidden = exportButton.hidden = !connected || !data;
+  backupTools.hidden = !connected || !data;
   for (const button of [connectButton, disconnectButton, importButton, exportButton]) {
     button.disabled = storageBusy || Boolean(pending);
   }
@@ -673,13 +673,12 @@ function render() {
         '<button type="button" class="button primary" data-action="connect-drive"' + (storageBusy ? ' disabled' : '') + '>' +
           t('Connect Google Drive', 'Google Drive verbinden') + '</button>' : '';
       const message = drive.configured ?
-        t('Plan tasks, routines and goals and sync them across your devices with Google Drive.',
-          'Plane Aufgaben, Routinen und Ziele und synchronisiere sie über Google Drive.') :
-        t('Google Drive has not been set up for this installation yet.',
-          'Google Drive wurde für diese Installation noch nicht eingerichtet.');
+        t('Use your planner on any device with Google Drive.',
+          'Nutze deinen Planer am PC und am Handy mit Google Drive.') :
+        t('Google Drive is not ready yet.', 'Google Drive ist noch nicht eingerichtet.');
       viewContent.innerHTML = '<div class="card drive-welcome"><p>' + message + '</p><div class="workspace-actions">' +
         connect + '<button type="button" class="button secondary" data-action="drive-guide" aria-haspopup="dialog">' +
-        t('Open setup guide', 'Anleitung öffnen') + '</button></div></div>';
+        t('Quick guide', 'Kurzanleitung') + '</button></div></div>';
       return;
     }
     renderSummary(loadError ? { ...page, description: t('Your workspace is unavailable.',
