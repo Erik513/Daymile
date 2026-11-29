@@ -56,6 +56,7 @@ const importFile = workspace.querySelector('#import-file');
 const storageFeedback = workspace.querySelector('#storage-feedback');
 const driveStatus = workspace.querySelector('#drive-status');
 const syncHelp = workspace.querySelector('#sync-help');
+const driveSyncSteps = workspace.querySelector('#drive-sync-steps');
 const localPreview = !drive && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 const themeOptions = ['system', 'light', 'dark'];
@@ -151,15 +152,14 @@ function renderStorage() {
   refreshButton.disabled = storageBusy || Boolean(pending) || Boolean(drive && !connected);
   driveStatus.hidden = !connected;
   driveStatus.textContent = t('Connected to Google Drive.', 'Mit Google Drive verbunden.');
-  if (drive?.configured) {
-    syncHelp.textContent = connected ?
-      t('Use the same Google account on both devices. Missing a change? Choose “Reload latest data”.',
-        'Nutze auf beiden Geräten dasselbe Google-Konto. Fehlt eine Änderung? Wähle „Aktuellen Stand laden“.') :
-      t('On each device, choose “Connect Google Drive” and use the same Google account.',
-        'Wähle auf beiden Geräten „Google Drive verbinden“ und nutze dasselbe Google-Konto.');
-  } else if (drive || localPreview) {
-    syncHelp.textContent = t('Once Google Drive is enabled for Daymile, choose “Connect Google Drive” on both devices and use the same Google account.',
-      'Sobald Google Drive für Daymile freigeschaltet ist, wähle auf beiden Geräten „Google Drive verbinden“ und nutze dasselbe Google-Konto.');
+  driveSyncSteps.hidden = !drive && !localPreview;
+  syncHelp.hidden = Boolean(drive?.configured);
+  if (localPreview) {
+    syncHelp.textContent = t('This preview runs on your computer. Follow these steps once Daymile is online.',
+      'Diese Vorschau läuft auf deinem PC. Die Schritte gelten, sobald Daymile online ist.');
+  } else if (drive) {
+    syncHelp.textContent = t('Follow these steps once Google Drive is enabled for Daymile.',
+      'Die Schritte gelten, sobald Google Drive für Daymile freigeschaltet ist.');
   } else {
     syncHelp.textContent = t('Use the same sign-in on both devices.', 'Melde dich auf beiden Geräten mit denselben Zugangsdaten an.');
   }
