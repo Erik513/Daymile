@@ -399,9 +399,22 @@ function sectionHeader(name, heading, action) {
     '</span><h2>' + heading + '</h2></div>' + action + '</div>';
 }
 
+function goalStepButtons(goal) {
+  const title = escapeHtml(goal.title);
+  const step = decimalLabel(goal.step ?? 1);
+  const minus = t('Decrease progress for ' + title + ' by ' + step,
+    'Fortschritt für ' + title + ' um ' + step + ' senken');
+  const plus = t('Increase progress for ' + title + ' by ' + step,
+    'Fortschritt für ' + title + ' um ' + step + ' erhöhen');
+  const button = (direction, name, label, disabled) => '<button type="button" class="button secondary"' +
+    entryAction('adjust', 'goal', goal.id) + ' data-direction="' + direction + '" aria-label="' + name + '"' +
+    (disabled ? ' disabled' : '') + '>' + label + '</button>';
+  return '<div class="goal-step-controls">' + button(-1, minus, '−' + step, goal.progress === 0) +
+    button(1, plus, '+' + step, goal.progress === 100000) + '</div>';
+}
+
 function goalCard(entry) {
   const goal = displayEntry(entry);
-  const id = escapeHtml(goal.id);
   const title = escapeHtml(goal.title);
   const unit = goal.unit ? ' ' + escapeHtml(goal.unit) : '';
   const decreasing = goal.direction === 'decrease';
@@ -414,21 +427,16 @@ function goalCard(entry) {
   const details = statusBadge(goal.status) +
     (goal.date ? '<small>' + t('By ', 'Bis ') + fmtDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '') + '</small>' : '') +
     categoryBadge(goal.categoryId);
-  const action = !decreasing && goal.progress < goal.target
-    ? '<button type="button" class="icon-button goal-add" data-action="increment" data-id="' + id +
-      '" aria-label="' + t('Increase progress for ' + title + ' by one', 'Fortschritt für ' + title + ' um eins erhöhen') +
-      '">' + icon('plus') + '</button>'
-    : '';
   return '<article class="card goal-card"><div class="goal-top"><span class="section-icon goal">' + icon('goal') + '</span>' +
     '<div>' + entryTitle(goal, 'goal') + (details ? '<div class="entry-meta">' + details + '</div>' : '') +
-    '</div><div class="goal-actions">' + action + editButton(goal, 'goal') + '</div>' +
+    '</div>' + editButton(goal, 'goal') +
     '</div><div class="goal-stats"><span>' + values +
     '</span><span>' + percent + '</span></div><progress value="' + progressValue + '" max="' + progressMax +
     '" aria-label="' + t('Progress for ', 'Fortschritt für ') + title + '"></progress>' +
-    '<button type="button" class="goal-update"' + entryAction('expand', 'goal', goal.id) +
+    '<div class="goal-card-actions"><button type="button" class="goal-update"' + entryAction('expand', 'goal', goal.id) +
     ' data-control="update"' + expandedAttributes('goal', goal.id) + '>' +
     (isExpanded('goal', goal.id) ? t('Hide progress', 'Fortschritt ausblenden') : t('Update progress', 'Stand aktualisieren')) +
-    '</button>' +
+    '</button>' + goalStepButtons(goal) + '</div>' +
     entryDetails(goal, 'goal') + '</article>';
 }
 
@@ -662,9 +670,11 @@ function fieldsFor(kind, entry) {
     '<details class="goal-times"><summary>' + t('Adjust times', 'Uhrzeiten anpassen') + '</summary>' +
     '<div class="form-grid">' + startTime + deadlineTime + '</div></details>';
   return title + category + goalValueFields(entry) +
-    '<label>' + t('Unit', 'Einheit') + ' <span class="optional">optional</span><input name="unit" maxlength="25" placeholder="' +
+    '<div class="form-grid"><label>' + t('Step size', 'Schrittgröße') +
+    goalDecimalInput('step', entry?.step ?? 1, ' required') + '</label><label>' +
+    t('Unit', 'Einheit') + ' <span class="optional">optional</span><input name="unit" maxlength="25" placeholder="' +
     t('e.g. books, km', 'z. B. Bücher, km') + '" value="' +
-    escapeHtml(entry?.unit) + '"></label>' + dates + notes;
+    escapeHtml(entry?.unit) + '"></label></div>' + dates + notes;
 }
 
 function showEditor(kind, entry, chooseKind = false, draftTitle = '') {
@@ -894,7 +904,9 @@ async function handleAction(button) {
     filter = button.dataset.filter;
     return render();
   }
-  if (action === 'increment') return change({ action, kind: 'goal', id });
+  if (action === 'adjust' && kind === 'goal' && entry) {
+    return change({ action: 'adjustGoal', kind, id, direction: Number(button.dataset.direction) }, true);
+  }
   if (action === 'adjust' && entry?.measurement) {
     return adjustMeasurement(entry, kind, entry.measurement.step / 1000, Number(button.dataset.direction));
   }
@@ -926,7 +938,7 @@ document.querySelector('#editor-form').addEventListener('submit', async (event) 
     delete fields.stepAmount;
     delete fields.measurementUnit;
   }
-  for (const key of ['every', 'target', 'progress', 'startValue']) {
+  for (const key of ['every', 'target', 'progress', 'startValue', 'step']) {
     if (Object.hasOwn(fields, key) && fields[key] !== '') fields[key] = Number(String(fields[key]).replace(',', '.'));
   }
   errorText.hidden = true;

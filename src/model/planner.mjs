@@ -323,7 +323,9 @@ function goalFields(input, entry) {
   }
   const target = fieldQuantity(input.target, ['The target', 'Der Zielwert'], direction === 'decrease' ? 0 : 1) / quantityScale;
   const progress = fieldQuantity(input.progress, ['The current value', 'Der aktuelle Stand'], 0) / quantityScale;
-  const fields = { direction, target, progress, unit: fieldText(input.unit ?? '', 25, ['The unit', 'Die Einheit']) };
+  const stepValue = enteredValue(input, entry, 'step');
+  const step = stepValue === '' ? 1 : fieldQuantity(stepValue, ['The step size', 'Die Schrittgröße']) / quantityScale;
+  const fields = { direction, target, progress, step, unit: fieldText(input.unit ?? '', 25, ['The unit', 'Die Einheit']) };
   if (direction === 'decrease') {
     const value = enteredValue(input, entry, 'startValue');
     fields.startValue = value === '' ? (entry?.startValue ?? progress) :
@@ -541,6 +543,12 @@ function applyChange(state, command, today) {
     if (entry.direction !== 'decrease' && !goalReached(entry)) {
       entry.progress = Math.min(entry.target, (Math.round(entry.progress * quantityScale) + quantityScale) / quantityScale);
     }
+    keepExampleText(entry);
+    return;
+  }
+  if (command.action === 'adjustGoal' && command.kind === 'goal') {
+    const current = Math.round(entry.progress * quantityScale);
+    entry.progress = adjustedAmount(current, { direction: command.direction, amount: entry.step ?? 1 }) / quantityScale;
     keepExampleText(entry);
     return;
   }

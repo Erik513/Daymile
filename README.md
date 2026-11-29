@@ -42,7 +42,7 @@ The planner day starts at midnight by default. Change **My workspace → Day sta
 Entry status starts as **Open** (green), becomes **Due soon** (yellow) when the remaining part of its time window reaches the threshold, and becomes **Overdue** (red) at the deadline. Completion shows **Done** (blue). Change the default 25% threshold under **My workspace**. A dated task or goal defaults to the full due day when its start is blank. An optional deadline time makes a routine overdue within its active interval, on the last planner day. Each new interval has its own status.
 
 The goal editor shows the start and target dates. Open **Adjust times** to set more precise hours.
-Choose **Increase** or **Decrease** for a goal. For a decrease, the starting value defaults to the current value when you create the goal. Decimal values use a point or comma. Use **Update progress** on the goal card to record the current value. A decreasing goal is reached when the current value reaches or falls below the target.
+Choose **Increase** or **Decrease** for a goal. For a decrease, the starting value defaults to the current value when you create the goal. Decimal values use a point or comma. Set a step size in the goal editor to adjust progress with **+** and **−** on the goal card. Use **Update progress** to enter an exact current value. A decreasing goal is reached when the current value reaches or falls below the target.
 
 Assign a category when editing a task, routine or goal. Create one in the entry editor or open **My workspace → Manage categories** to add, rename or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the category filter in each list to find related entries.
 

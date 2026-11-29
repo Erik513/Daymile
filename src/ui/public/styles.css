@@ -458,13 +458,21 @@ progress::-moz-progress-bar { background: var(--progress-fill); border-radius: 1
 .goal-card { padding: .87rem 1rem .98rem; }
 .goal-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .62rem; }
 .goal-top small { display: block; color: var(--quiet); font-size: .82rem; }
-.goal-actions { display: flex; gap: .18rem; align-items: center; }
-.goal-add { border: 1px solid var(--line); color: var(--accent); }
 .goal-stats { display: flex; justify-content: space-between; gap: .35rem; color: var(--quiet); font-size: .85rem; margin: .72rem 0 .32rem; }
 .goal-stats strong { color: var(--ink); }
 .goal-card progress { height: .35rem; }
+.goal-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .55rem;
+  margin-top: .55rem;
+}
+.goal-step-controls { display: flex; gap: .32rem; margin-inline-start: auto; }
+.goal-step-controls .button { min-height: 2.3rem; padding: .32rem .58rem; }
+.goal-step-controls .button:disabled { cursor: default; }
 .goal-update {
-  margin-top: .45rem;
   padding: .3rem 0;
   border: 0;
   border-radius: .35rem;
@@ -719,5 +727,5 @@ select {
   .list-row { grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: .15rem; }
   .check-hit, .icon-button, .upcoming-icon { width: 2.75rem; height: 2.75rem; }
   .button { min-height: 2.75rem; }
-  .goal-update { min-height: 2.75rem; }
+  .goal-update, .goal-step-controls .button { min-height: 2.75rem; }
 }

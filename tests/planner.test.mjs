@@ -441,6 +441,28 @@ test('decreasing decimal goals retain their baseline and reopen if the current v
   }), { status: 400 });
 });
 
+test('quick goal changes use the saved decimal step in either direction', async () => {
+  const { open } = fixture();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Weight', date: '', direction: 'decrease', target: 84, progress: 84.5 };
+  const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields: { ...fields, step: 0.25 } });
+  const adjust = async (direction) => (await planner.change('me', {
+    action: 'adjustGoal', kind: 'goal', id: goal.id, direction
+  })).goals[0];
+  await Promise.all([adjust(-1), adjust(-1)]);
+  const [reached] = (await planner.read('me')).goals;
+  assert.equal(reached.progress, 84);
+  assert.equal(reached.status, 'done');
+  const reopened = await adjust(1);
+  assert.equal(reopened.progress, 84.25);
+  assert.equal(reopened.status, 'open');
+  const { goals: [edited] } = await planner.change('me', { action: 'save', kind: 'goal', id: goal.id, fields });
+  assert.equal(edited.step, 0.25);
+  await assert.rejects(planner.change('me', { action: 'save', kind: 'goal', id: goal.id,
+    fields: { ...fields, step: 0 } }), { status: 400 });
+});
+
 test('increasing decimal goals preserve a current value beyond the target', async () => {
   const { open } = fixture();
   const planner = open();
