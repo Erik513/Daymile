@@ -673,6 +673,7 @@ select {
   .mobile-account { display: grid; width: 2rem; height: 2rem; }
   .topbar-inner { min-height: 2.8rem; padding-block: .3rem; }
   .topbar-date { margin-left: 0; margin-right: auto; }
+  .page-controls, .view-scroll { scrollbar-width: thin; }
   .page-controls { padding-block: .7rem .65rem; }
   .view-content { padding-bottom: 1.75rem; }
   .toast { bottom: calc(1rem + var(--bottom-nav-height)); }
