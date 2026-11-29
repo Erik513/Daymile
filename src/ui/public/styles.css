@@ -547,12 +547,13 @@ dialog > p { color: var(--quiet); }
 .sync-help { margin-top: .65rem; }
 .sync-help h4 { margin: 0; font-size: .88rem; }
 .sync-help .field-help { margin-top: .18rem; }
+#google-setup-link { margin-top: .45rem; }
+#drive-sync-guide summary { margin-top: .5rem; color: var(--accent-dark); cursor: pointer; font-size: .85rem; }
 .sync-steps { margin: .5rem 0 .65rem; padding-inline-start: 1.35rem; font-size: .85rem; }
 .sync-steps li + li { margin-top: .45rem; }
 .sync-steps strong { display: block; }
 .sync-steps span { color: var(--quiet); }
 .sync-steps .button { display: flex; width: fit-content; margin-top: .35rem; }
-.sync-steps .button:disabled { cursor: default; }
 .inline-form-controls { display: flex; align-items: flex-end; gap: .4rem; }
 .inline-form-controls input { flex: 1; width: auto; }
 .appearance-settings, #day-start-form, #due-soon-form, #task-retention-form {

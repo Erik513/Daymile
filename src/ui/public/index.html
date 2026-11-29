@@ -66,27 +66,32 @@
       <h2 id="workspace-title" data-de="Einstellungen">Settings</h2>
       <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
     </div>
-    <section class="storage-settings" aria-labelledby="storage-title">
+    <section class="storage-settings" id="storage-settings" tabindex="-1" aria-labelledby="storage-title">
       <h3 id="storage-title" data-de="Daten & Synchronisierung">Data & sync</h3>
-      <p id="drive-status" class="field-help" hidden></p>
       <div class="sync-help">
         <h4 data-de="Daymile am Handy">Daymile on your phone</h4>
         <p id="sync-help" class="field-help" hidden></p>
-        <ol class="sync-steps" id="drive-sync-steps" hidden>
-          <li>
-            <strong data-de="Am PC verbinden">Connect on your computer</strong>
-            <span data-de="Klicke auf „Google Drive verbinden“. Melde dich bei Google an und bestätige den Zugriff.">Choose “Connect Google Drive”. Sign in to Google and allow access.</span>
-            <button type="button" class="button primary" id="connect-drive" data-de="Google Drive verbinden" hidden disabled>Connect Google Drive</button>
-          </li>
-          <li>
-            <strong data-de="Am Handy verbinden">Connect on your phone</strong>
-            <span data-de="Öffne dieselbe Daymile-Adresse am Handy. Wähle „Google Drive verbinden“ und melde dich mit demselben Google-Konto an.">Open the same Daymile address on your phone. Choose “Connect Google Drive” and sign in with the same Google account.</span>
-          </li>
-          <li>
-            <strong data-de="Abgleich testen">Test the sync</strong>
-            <span data-de="Lege am PC eine Testaufgabe an. Tippe am Handy in den Einstellungen auf „Aktuellen Stand laden“. Die Testaufgabe sollte erscheinen.">Add a test task on your computer. On your phone, open Settings and choose “Reload latest data”. The test task should appear.</span>
-          </li>
-        </ol>
+        <a class="button secondary" id="google-setup-link" href="https://console.cloud.google.com/auth/overview"
+          target="_blank" rel="noopener noreferrer" data-de="Google-Einrichtung öffnen" hidden>Open Google setup</a>
+        <details id="drive-sync-guide" hidden>
+          <summary data-de="Anleitung für die Online-Version">Guide for the online version</summary>
+          <ol class="sync-steps" id="drive-sync-steps">
+            <li>
+              <strong data-de="Am PC verbinden">Connect on your computer</strong>
+              <span id="connect-instructions" data-de="Klicke auf „Google Drive verbinden“. Melde dich bei Google an und bestätige den Zugriff.">Choose “Connect Google Drive”. Sign in to Google and allow access.</span>
+              <span id="drive-status" hidden></span>
+              <button type="button" class="button primary" id="connect-drive" data-de="Google Drive verbinden" hidden disabled>Connect Google Drive</button>
+            </li>
+            <li>
+              <strong data-de="Am Handy verbinden">Connect on your phone</strong>
+              <span data-de="Öffne dieselbe Daymile-Adresse am Handy. Wähle „Google Drive verbinden“ und melde dich mit demselben Google-Konto an.">Open the same Daymile address on your phone. Choose “Connect Google Drive” and sign in with the same Google account.</span>
+            </li>
+            <li>
+              <strong data-de="Abgleich testen">Test the sync</strong>
+              <span data-de="Lege am PC eine Testaufgabe an. Tippe am Handy in den Einstellungen auf „Aktuellen Stand laden“. Die Testaufgabe sollte erscheinen.">Add a test task on your computer. On your phone, open Settings and choose “Reload latest data”. The test task should appear.</span>
+            </li>
+          </ol>
+        </details>
       </div>
       <div class="workspace-actions">
         <button type="button" class="button secondary" id="refresh-workspace" data-de="Aktuellen Stand laden" disabled>Reload latest data</button>

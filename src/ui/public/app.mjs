@@ -56,7 +56,10 @@ const importFile = workspace.querySelector('#import-file');
 const storageFeedback = workspace.querySelector('#storage-feedback');
 const driveStatus = workspace.querySelector('#drive-status');
 const syncHelp = workspace.querySelector('#sync-help');
-const driveSyncSteps = workspace.querySelector('#drive-sync-steps');
+const driveSyncGuide = workspace.querySelector('#drive-sync-guide');
+const syncSection = workspace.querySelector('#storage-settings');
+const googleSetupLink = workspace.querySelector('#google-setup-link');
+const connectInstructions = workspace.querySelector('#connect-instructions');
 const localPreview = !drive && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 const themeOptions = ['system', 'light', 'dark'];
@@ -149,22 +152,28 @@ function status(mode) {
 
 function renderStorage() {
   const connected = drive?.connected();
+  const available = Boolean(drive?.configured);
+  googleSetupLink.hidden = !localPreview;
+  refreshButton.hidden = localPreview || Boolean(drive && !connected);
   refreshButton.disabled = storageBusy || Boolean(pending) || Boolean(drive && !connected);
   driveStatus.hidden = !connected;
   driveStatus.textContent = t('Connected to Google Drive.', 'Mit Google Drive verbunden.');
-  driveSyncSteps.hidden = !drive && !localPreview;
-  syncHelp.hidden = Boolean(drive?.configured);
+  driveSyncGuide.hidden = !drive && !localPreview;
+  driveSyncGuide.querySelector('summary').hidden = available;
+  if (available) driveSyncGuide.open = true;
+  connectInstructions.hidden = Boolean(connected);
+  syncHelp.hidden = available;
   if (localPreview) {
-    syncHelp.textContent = t('PC preview: the button becomes available in the published app once Google Drive is set up.',
-      'PC-Vorschau. Der Button wird in der veröffentlichten App aktiv, sobald Google Drive eingerichtet ist.');
+    syncHelp.textContent = t('Your entries are stored on this PC. Phone sync needs the online version with Google Drive enabled.',
+      'Deine Einträge bleiben auf diesem PC. Für den Handy-Abgleich braucht es die Online-Version mit Google Drive.');
   } else if (drive) {
-    syncHelp.textContent = t('Follow these steps once Google Drive is enabled for Daymile.',
-      'Die Schritte gelten, sobald Google Drive für Daymile freigeschaltet ist.');
+    syncHelp.textContent = t('Phone sync becomes available once Google Drive is enabled for this version.',
+      'Der Handy-Abgleich wird verfügbar, sobald Google Drive für diese Version freigeschaltet ist.');
   } else {
     syncHelp.textContent = t('Use the same sign-in on both devices.', 'Melde dich auf beiden Geräten mit denselben Zugangsdaten an.');
   }
-  connectButton.hidden = (!drive && !localPreview) || connected;
-  connectButton.disabled = !drive?.configured || storageBusy || Boolean(pending);
+  connectButton.hidden = !available || connected;
+  connectButton.disabled = !available || storageBusy || Boolean(pending);
   disconnectButton.hidden = !connected;
   backupTools.hidden = !connected || !data;
   for (const button of [disconnectButton, importButton, exportButton]) {
@@ -1190,6 +1199,16 @@ function openSettings() {
 }
 settingsButton.addEventListener('click', openSettings);
 
+function openSyncSettings() {
+  if (!workspace.open) openSettings();
+  syncSection.focus({ preventScroll: true });
+  syncSection.scrollIntoView({ block: 'start' });
+}
+
+workspace.addEventListener('close', () => {
+  if (location.hash === '#sync') history.replaceState(history.state, '', '#today');
+});
+
 function storageMessage(message, failed = false) {
   storageFeedback.textContent = message;
   storageFeedback.dataset.error = String(failed);
@@ -1301,6 +1320,7 @@ document.addEventListener('click', (event) => {
   });
 });
 window.addEventListener('hashchange', () => {
+  if (location.hash === '#sync') return openSyncSettings();
   if (location.hash === '#content') return;
   filter = 'offen';
   expandedEntry = undefined;
@@ -1335,4 +1355,5 @@ workspaceLanguage.addEventListener('change', () => {
   applyLanguage();
 });
 applyLanguage();
+if (location.hash === '#sync') openSyncSettings();
 refresh();
