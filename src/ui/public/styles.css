@@ -527,10 +527,13 @@ dialog > p { color: var(--quiet); }
 .workspace-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .inline-form-controls { display: flex; align-items: flex-end; gap: .4rem; }
 .inline-form-controls input { flex: 1; width: auto; }
-.appearance-settings, #day-start-form, #due-soon-form { padding-block: .9rem; border-bottom: 1px solid var(--line); }
+.appearance-settings, #day-start-form, #due-soon-form, #task-retention-form {
+  padding-block: .9rem;
+  border-bottom: 1px solid var(--line);
+}
 .appearance-settings { margin-top: 1rem; border-top: 1px solid var(--line); }
 #day-start-form input { max-width: 10rem; }
-#due-soon-form input { max-width: 5rem; }
+#due-soon-form input, #task-retention-form input { max-width: 5rem; }
 .threshold-unit { align-self: center; margin: .2rem .32rem 0 0; color: var(--quiet); }
 .field-help, .form-note { margin-top: .45rem; color: var(--quiet); font-size: .85rem; }
 .form-note[data-error="true"] { color: var(--danger-ink); }

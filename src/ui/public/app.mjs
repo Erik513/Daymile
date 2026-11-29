@@ -70,7 +70,9 @@ const workspaceSettings = [
   { selector: '#day-start-form', key: 'dayStart', action: 'saveDayStart', initial: '00:00',
     saved: () => t('Day start saved.', 'Tageswechsel gespeichert.') },
   { selector: '#due-soon-form', key: 'dueSoon', action: 'saveDueSoon', initial: 25,
-    saved: () => t('Threshold saved.', 'Schwellenwert gespeichert.') }
+    saved: () => t('Threshold saved.', 'Schwellenwert gespeichert.') },
+  { selector: '#task-retention-form', key: 'taskRetentionDays', action: 'saveTaskRetention', initial: 0,
+    saved: () => t('Retention period saved.', 'Aufbewahrungsdauer gespeichert.') }
 ].map((setting) => {
   const form = document.querySelector(setting.selector);
   return { ...setting, form, input: form.elements[setting.key], feedback: form.querySelector('.form-note') };

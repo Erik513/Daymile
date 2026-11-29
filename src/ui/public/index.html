@@ -106,6 +106,16 @@
       <p class="field-help" id="due-soon-help" data-de="Prozent der Zeit zwischen Start und Fälligkeit, die noch übrig sind.">Percentage of the time between start and deadline that is still left.</p>
       <p class="form-note" role="status" hidden></p>
     </form>
+    <form id="task-retention-form" hidden>
+      <label for="task-retention" data-de="Erledigte Aufgaben löschen nach">Delete completed tasks after</label>
+      <div class="inline-form-controls">
+        <input type="number" id="task-retention" name="taskRetentionDays" min="0" max="3650" step="1" value="0" required aria-describedby="retention-help">
+        <span class="threshold-unit" aria-hidden="true" data-de="Tagen">days</span>
+        <button type="submit" class="button primary" data-de="Speichern" aria-label="Save retention period" data-de-aria="Aufbewahrungsdauer speichern">Save</button>
+      </div>
+      <p class="field-help" id="retention-help" data-de="0 schaltet die Funktion aus. Es gilt dein eingestellter Tageswechsel. Beim Speichern werden bereits ältere erledigte Aufgaben endgültig gelöscht.">0 turns this off. Uses your planner's day start. Saving permanently deletes completed tasks that are already older than this setting allows.</p>
+      <p class="form-note" role="status" hidden></p>
+    </form>
     <div class="workspace-actions">
       <button type="button" class="button secondary" id="manage-categories" data-de="Kategorien verwalten" disabled>Manage categories</button>
       <button type="button" class="button secondary" id="clear-examples" data-de="Beispiele entfernen">Remove examples</button>

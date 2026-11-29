@@ -14,9 +14,9 @@ if (!snapshot || !Number.isSafeInteger(snapshot.revision) || snapshot.revision <
   throw new Error('This file is not a Daymile workspace snapshot.');
 }
 
-const { dayStart, dueSoon, categories } = snapshot;
+const { dayStart, dueSoon, taskRetentionDays, categories } = snapshot;
 const content = {
-  dayStart, dueSoon, categories,
+  dayStart, dueSoon, taskRetentionDays, categories,
   tasks: snapshot.tasks.map(({ status, ...task }) => task),
   routines: snapshot.routines.map(({ status, schedule, ...routine }) => routine),
   goals: snapshot.goals.map(({ status, ratio, ...goal }) => goal)

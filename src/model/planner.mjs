@@ -1,6 +1,7 @@
 const dayInMs = 86_400_000;
 const defaultDayStart = '00:00';
 const defaultDueSoon = 25;
+const maxTaskRetentionDays = 3650;
 const quantityScale = 1000;
 const maxQuantity = 100_000 * quantityScale;
 const plannerClock = new Intl.DateTimeFormat('en-CA', {
@@ -220,7 +221,8 @@ function examples(today) {
 }
 
 function snapshot(workspace, now) {
-  const { dayStart = defaultDayStart, dueSoon = defaultDueSoon, categories = [], tasks, routines, goals } = workspace.content;
+  const { dayStart = defaultDayStart, dueSoon = defaultDueSoon, taskRetentionDays = 0,
+    categories = [], tasks, routines, goals } = workspace.content;
   const today = plannerToday(now, dayStart);
   const instant = now.getTime();
   return {
@@ -228,6 +230,7 @@ function snapshot(workspace, now) {
     today,
     dayStart,
     dueSoon,
+    taskRetentionDays,
     categories,
     tasks: tasks.map((task) => ({ ...task, status: datedStatus(task, task.completedOn, instant, dayStart, dueSoon) })),
     routines: routines.map((routine) => {
@@ -449,6 +452,16 @@ function applyCategoryChange(state, command) {
   else addCategory(categories, name);
 }
 
+function removeExpiredTasks(state, today) {
+  const days = state.taskRetentionDays;
+  if (!Number.isInteger(days) || days < 1 || days > maxTaskRetentionDays) return false;
+  const cutoff = addDays(today, -days);
+  const remaining = state.tasks.filter(({ completedOn }) => !completedOn || completedOn > cutoff);
+  if (remaining.length === state.tasks.length) return false;
+  state.tasks = remaining;
+  return true;
+}
+
 function applyChange(state, command, today) {
   if (!command || typeof command !== 'object') throw new PlannerError('Invalid change.', 'Ungültige Änderung.');
   if (command.action === 'saveDayStart') {
@@ -457,6 +470,12 @@ function applyChange(state, command, today) {
   }
   if (command.action === 'saveDueSoon') {
     state.dueSoon = fieldNumber(command.dueSoon, 1, 99, ['The remaining-time threshold', 'Der Schwellenwert für die Restzeit']);
+    return;
+  }
+  if (command.action === 'saveTaskRetention') {
+    state.taskRetentionDays = fieldNumber(command.taskRetentionDays, 0, maxTaskRetentionDays,
+      ['The retention period', 'Die Aufbewahrungsdauer']);
+    removeExpiredTasks(state, today);
     return;
   }
   state.categories ??= [];
@@ -571,6 +590,14 @@ export function plannerService(repository, now = () => new Date()) {
     async read(userId) {
       const instant = now();
       return snapshot(await load(userId, instant), instant);
+    },
+    async pruneCompletedTasks(userId) {
+      const instant = now();
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const workspace = await repository.find(userId);
+        if (!workspace || !removeExpiredTasks(workspace.content, plannerToday(instant, workspace.content.dayStart))) return;
+        if (await repository.update(userId, workspace.revision, workspace.content)) return;
+      }
     },
     async change(userId, command) {
       const instant = now();

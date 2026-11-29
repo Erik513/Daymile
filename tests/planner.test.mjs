@@ -463,6 +463,54 @@ test('quick goal changes use the saved decimal step in either direction', async 
     fields: { ...fields, step: 0 } }), { status: 400 });
 });
 
+test('completed tasks expire at the configured planner-day boundary', async () => {
+  const { repository } = fixture();
+  let instant = '2026-11-24T18:00:00Z';
+  const planner = plannerService(repository, () => new Date(instant));
+  const change = (command) => planner.change('me', command);
+  const read = () => planner.read('me');
+  const retention = (taskRetentionDays) => change({ action: 'saveTaskRetention', taskRetentionDays });
+  await change({ action: 'clearExamples' });
+  await change({ action: 'saveDayStart', dayStart: '04:00' });
+  const task = async (title) => (await change({ action: 'save', kind: 'task', fields: { title, date: '' } })).tasks.at(-1);
+  const complete = (entry, done) => change({ action: 'complete', kind: 'task', id: entry.id, done });
+  const old = await task('Old');
+  await complete(old, true);
+  const goal = await change({ action: 'save', kind: 'goal', fields: { title: 'Goal', date: '', target: 1, progress: 1 } });
+  const routine = await change({ action: 'save', kind: 'routine',
+    fields: { title: 'Routine', start: '2026-11-24', unit: 'days' } });
+  await change({ action: 'complete', kind: 'routine', id: routine.routines[0].id, occurrence: '2026-11-24', done: true });
+
+  instant = '2026-11-25T18:00:00Z';
+  const recent = await task('Recent');
+  const open = await task('Open');
+  await complete(recent, true);
+  await complete(open, true);
+  await complete(open, false);
+  await planner.pruneCompletedTasks('me');
+  assert.equal((await read()).tasks.length, 3);
+  assert.equal((await read()).taskRetentionDays, 0);
+  await assert.rejects(retention(1.5), { status: 400 });
+
+  const enabled = await retention(1);
+  assert.deepEqual(enabled.tasks.map(({ id }) => id), [recent.id, open.id]);
+  instant = '2026-11-26T02:59:00Z';
+  await planner.pruneCompletedTasks('me');
+  assert.equal((await read()).revision, enabled.revision);
+  instant = '2026-11-26T03:00:00Z';
+  await planner.pruneCompletedTasks('me');
+  const cleaned = await read();
+  assert.deepEqual(cleaned.tasks.map(({ id }) => id), [open.id]);
+  assert.equal(cleaned.goals[0].id, goal.goals[0].id);
+  assert.equal(cleaned.routines[0].lastDone, '2026-11-24');
+
+  await retention(0);
+  await complete(open, true);
+  instant = '2026-12-01T12:00:00Z';
+  await planner.pruneCompletedTasks('me');
+  assert.equal((await read()).tasks[0].id, open.id);
+});
+
 test('increasing decimal goals preserve a current value beyond the target', async () => {
   const { open } = fixture();
   const planner = open();

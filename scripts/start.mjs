@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { localDatabasePath, openLocalDatabase, ownerWorkspace } from '../src/data/local.mjs';
 import { workspaceRepository } from '../src/data/workspace.mjs';
+import { plannerService } from '../src/model/planner.mjs';
 import { createPlannerServer } from '../src/ui/node.mjs';
 import { loadAssets } from './assets.mjs';
 
@@ -31,5 +32,10 @@ const assets = await loadAssets();
 process.umask(0o077);
 const database = await openLocalDatabase(localDatabasePath());
 const repository = workspaceRepository(database);
+const planner = plannerService(repository);
+const prune = () => planner.pruneCompletedTasks(ownerWorkspace)
+  .catch((error) => console.error('Daymile task cleanup', error));
+await prune();
+setInterval(prune, 60_000).unref();
 createPlannerServer({ assets: () => assets, origin, userId: ownerWorkspace, repository, authorized })
   .listen(port, hostname, () => console.log('Daymile listening on ' + localOrigin + ' for ' + origin.origin));

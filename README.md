@@ -38,6 +38,8 @@ Open an entry's three-dot menu to edit its settings. Use the checkbox to complet
 
 The planner day starts at midnight by default. Change **My workspace → Day starts at** to keep late-night completions on the previous day. The setting applies across devices and follows the Europe/Berlin time zone. On clock-change days, an ambiguous cutoff uses the first occurrence. A cutoff in the spring gap moves forward by the length of the gap.
 
+Under **My workspace → Delete completed tasks after**, set how many planner days to keep completed tasks. At the chosen day start, tasks whose completion date is that many days ago become eligible for permanent deletion. For example, with 7 days, a task completed on Monday is deleted at the following Monday's planner day start. Enter 0 to turn this off. Saving an active setting also removes tasks that are already old enough. The server checks at startup and every minute, including when your browser is closed.
+
 Entry status starts as **Open** (green), becomes **Due soon** (yellow) when the remaining part of its time window reaches the threshold, and becomes **Overdue** (red) at the deadline. Completion shows **Done** (blue). Change the default 25% threshold under **My workspace**. A dated task or goal defaults to the full due day when its start is blank. An optional deadline time makes a routine overdue within its active interval, on the last planner day. Each new interval has its own status.
 
 The goal editor shows the start and target dates. Open **Adjust times** to set more precise hours.
