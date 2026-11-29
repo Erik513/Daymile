@@ -1,0 +1,209 @@
+/**
+ * Quick actions for one entry: postpone, skip, pause/resume, edit and delete.
+ * Opened from the ⋯ button of every task, routine and goal.
+ */
+import { addDaysTo, formatDate, html, raw, weekdayName } from './format.mjs';
+import { displayEntry, t } from './i18n.mjs';
+import { icon } from './icons.mjs';
+import { change, store } from './store.mjs';
+import { confirmAction, notify } from './dialogs.mjs';
+import { openEditor } from './editor.mjs';
+import { KIND_LIST } from './views.mjs';
+
+const dialog = document.querySelector('#actions');
+const body = dialog.querySelector('.dialog-body');
+const title = dialog.querySelector('#actions-title');
+const errorText = dialog.querySelector('#actions-error');
+let current;
+
+const entryNow = () => store.data?.[KIND_LIST[current.kind]]?.find(({ id }) => id === current.id);
+
+function routineMode(routine) {
+  if (routine.weekdays?.length) return 'weekdays';
+  return routine.repeat === 'afterCompletion' ? 'relative' : 'fixed';
+}
+
+function dayChoices(name = 'days', options = [1, 2, 3, 7]) {
+  return html`<div class="chips" role="radiogroup" aria-label="${t('Days', 'Tage')}">${raw(options.map((days, index) =>
+    html`<label class="chip"><input type="radio" name="${name}" value="${days}"${raw(index === 0 ? ' checked' : '')}><span>${days === 7 ? t('1 week', '1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
+    <label class="chip custom"><input type="radio" name="${name}" value="custom"><span>${t('Other', 'Andere')}</span></label>
+    <input class="custom-days" type="number" name="${name}Custom" min="1" max="365" inputmode="numeric" placeholder="${t('days', 'Tage')}" aria-label="${t('Number of days', 'Anzahl Tage')}" hidden>
+  </div>`;
+}
+
+function postponeSection(kind, entry) {
+  if (kind !== 'routine') {
+    if (!entry.date) return '';
+    return html`<form class="action-section" data-form="postpone">
+      <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
+      <p class="hint">${t('Currently due ', 'Aktuell fällig am ') + formatDate(entry.date)}</p>
+      ${raw(dayChoices())}
+      <button type="submit" class="button secondary">${t('Postpone', 'Verschieben')}</button>
+    </form>`;
+  }
+  const { schedule } = entry;
+  const occurrence = schedule.current ?? schedule.next;
+  if (!occurrence || schedule.ended || schedule.paused || (schedule.current && schedule.done)) return '';
+  const mode = routineMode(entry);
+  const date = schedule.current ? schedule.dueOn : occurrence;
+  let hint;
+  let scope = '';
+  if (mode === 'weekdays') {
+    hint = t('Date: ', 'Termin: ') + weekdayName(isoDay(occurrence), 'long') + ', ' + formatDate(occurrence);
+    scope = html`<fieldset class="field"><legend>${t('What should move?', 'Was soll verschoben werden?')}</legend>
+      <div class="choice-cards compact">
+        <label class="choice"><input type="radio" name="scope" value="once" checked><span><strong>${t('Only this date', 'Nur diesen Termin')}</strong><small>${t('The rest of the plan stays.', 'Der restliche Plan bleibt.')}</small></span></label>
+        <label class="choice"><input type="radio" name="scope" value="week"><span><strong>${t('Rest of this week', 'Rest dieser Woche')}</strong><small>${t('All remaining dates this week move. Next week is normal again.', 'Alle übrigen Termine dieser Woche rücken mit. Nächste Woche ist wieder normal.')}</small></span></label>
+        <label class="choice"><input type="radio" name="scope" value="following"><span><strong>${t('All following dates', 'Alle folgenden Termine')}</strong><small>${t('Changes your weekdays permanently.', 'Ändert deine Wochentage dauerhaft.')}</small></span></label>
+      </div></fieldset>`;
+  } else if (mode === 'fixed') {
+    hint = t('Due ', 'Fällig am ') + formatDate(date) + '. ' +
+      t('Postponing moves this date and the whole rhythm after it.', 'Verschieben verlegt diesen Termin und den Rhythmus danach.');
+  } else {
+    hint = t('Due ', 'Fällig am ') + formatDate(date) + '. ' + t('Postponing gives you more time for this round.', 'Verschieben gibt dir mehr Zeit für diese Runde.');
+  }
+  return html`<form class="action-section" data-form="postpone" data-occurrence="${occurrence}">
+    <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
+    <p class="hint">${hint}</p>
+    ${raw(dayChoices('days', mode === 'weekdays' ? [1, 2, 3] : [1, 2, 3, 7]))}
+    ${raw(scope)}
+    <button type="submit" class="button secondary">${t('Postpone', 'Verschieben')}</button>
+  </form>`;
+}
+
+const isoDay = (date) => ((Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000) + 3) % 7 + 7) % 7 + 1;
+
+function skipSection(entry) {
+  const { schedule } = entry;
+  const occurrence = schedule.current ?? schedule.next;
+  if (routineMode(entry) === 'relative' || !occurrence || schedule.ended || schedule.paused || schedule.done) return '';
+  const skipped = Boolean(schedule.skipped);
+  return html`<div class="action-section inline">
+    <div><h3>${raw(icon('sparkle'))}${skipped ? t('Skipped', 'Übersprungen') : t('Skip this date', 'Diesen Termin auslassen')}</h3>
+      <p class="hint">${skipped ? t('This date does not count. Your streak is safe.', 'Dieser Termin zählt nicht. Deine Serie bleibt erhalten.') :
+        t('Counts as neither done nor missed.', 'Zählt weder als erledigt noch als verpasst.')}</p></div>
+    <button type="button" class="button secondary" data-quick="skip" data-occurrence="${occurrence}" data-skip="${!skipped}">${skipped ? t('Undo', 'Rückgängig') : t('Skip', 'Auslassen')}</button>
+  </div>`;
+}
+
+function pauseSection(entry) {
+  if (entry.schedule.ended) return '';
+  const today = store.data.today;
+  const active = entry.pauses?.find(({ from, to }) => from <= today && today <= to);
+  const upcoming = entry.pauses?.find(({ from }) => from > today);
+  const shown = active ?? upcoming;
+  const status = shown ? html`<div class="action-section inline">
+      <div><h3>${raw(icon('clock'))}${active ? t('Paused', 'Pausiert') : t('Pause planned', 'Pause geplant')}</h3>
+        <p class="hint">${formatDate(shown.from) + ' – ' + formatDate(shown.to)}</p></div>
+      <button type="button" class="button secondary" data-quick="resume">${active ? t('End pause', 'Pause beenden') : t('Remove', 'Entfernen')}</button>
+    </div>` : '';
+  return status + html`<form class="action-section" data-form="pause">
+    <h3>${raw(icon('clock'))}${t('Pause, e.g. for a vacation', 'Pausieren, z. B. im Urlaub')}</h3>
+    <p class="hint">${t('Nothing is due during the pause and streaks continue afterwards.', 'In der Pause ist nichts fällig, Serien laufen danach weiter.')}</p>
+    <div class="grid-2">
+      <label class="field">${t('From', 'Von')}<input type="date" name="from" required value="${today}" min="${today}"></label>
+      <label class="field">${t('To', 'Bis')}<input type="date" name="to" required value="${addDaysTo(today, 6)}" min="${today}"></label>
+    </div>
+    <button type="submit" class="button secondary">${t('Pause', 'Pausieren')}</button>
+  </form>`;
+}
+
+function render() {
+  const entry = entryNow();
+  if (!entry) {
+    dialog.close();
+    return;
+  }
+  const { kind } = current;
+  title.textContent = displayEntry(entry).title;
+  const sections = kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry);
+  body.innerHTML = (sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`) +
+    html`<div class="action-footer">
+      <button type="button" class="button ghost danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
+      <button type="button" class="button primary" data-quick="edit">${raw(icon('edit'))}${t('Edit all details', 'Alle Details bearbeiten')}</button>
+    </div>`;
+}
+
+export function openActions(kind, entry) {
+  current = { kind, id: entry.id };
+  errorText.hidden = true;
+  render();
+  if (!dialog.open) dialog.showModal();
+}
+
+/** Keeps the dialog in sync when the data changes. */
+export function renderActions() {
+  if (dialog.open && current && !store.pending) render();
+}
+
+async function send(command, message) {
+  errorText.hidden = true;
+  try {
+    if (await change({ kind: current.kind, id: current.id, ...command })) {
+      notify(message);
+      dialog.close();
+    }
+  } catch (error) {
+    errorText.textContent = error.message;
+    errorText.hidden = false;
+  }
+}
+
+function chosenDays(form) {
+  const choice = form.querySelector('input[name="days"]:checked')?.value;
+  return choice === 'custom' ? form.elements.daysCustom.valueAsNumber : Number(choice);
+}
+
+body.addEventListener('change', (event) => {
+  if (event.target.name !== 'days') return;
+  const custom = event.target.form.elements.daysCustom;
+  custom.hidden = event.target.value !== 'custom';
+  custom.required = !custom.hidden;
+  if (!custom.hidden) custom.focus();
+});
+
+body.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const submit = form.querySelector('[type="submit"]');
+  submit.disabled = true;
+  try {
+    if (form.dataset.form === 'postpone') {
+      const days = chosenDays(form);
+      const scope = form.elements.scope ? form.querySelector('input[name="scope"]:checked').value : undefined;
+      await send({ action: 'postpone', occurrence: form.dataset.occurrence, days, scope },
+        t('Postponed by ', 'Verschoben um ') + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage')));
+    }
+    if (form.dataset.form === 'pause') {
+      await send({ action: 'pause', from: form.elements.from.value, to: form.elements.to.value }, t('Paused', 'Pausiert'));
+    }
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+body.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-quick]');
+  if (!button) return;
+  const entry = entryNow();
+  const { quick } = button.dataset;
+  if (quick === 'edit') {
+    dialog.close();
+    openEditor(current.kind, entry);
+  } else if (quick === 'delete') {
+    const { title: name } = displayEntry(entry);
+    confirmAction({
+      command: { action: 'delete', kind: current.kind, id: entry.id },
+      title: t('Delete entry?', 'Eintrag löschen?'),
+      text: t('“' + name + '” will be permanently removed.', '„' + name + '“ wird endgültig gelöscht.'),
+      confirmLabel: t('Delete', 'Löschen'),
+      closeAfter: dialog,
+      done: t('Deleted', 'Gelöscht')
+    });
+  } else if (quick === 'skip') {
+    const skip = button.dataset.skip === 'true';
+    send({ action: 'skip', occurrence: button.dataset.occurrence, skip }, skip ? t('Date skipped', 'Termin ausgelassen') : t('Date restored', 'Termin wiederhergestellt'));
+  } else if (quick === 'resume') {
+    send({ action: 'resume' }, t('Pause ended', 'Pause beendet'));
+  }
+});

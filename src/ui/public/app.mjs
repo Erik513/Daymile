@@ -1,5 +1,6 @@
 /** Daymile browser app: wires routing, rendering and user input together. */
 import { notify, setupDialogs } from './app/dialogs.mjs';
+import { openActions, renderActions } from './app/actions.mjs';
 import { openEditor } from './app/editor.mjs';
 import { formatDate, formatPercent, html, raw } from './app/format.mjs';
 import { t, translateStatic } from './app/i18n.mjs';
@@ -135,6 +136,7 @@ const actions = {
   'connect-drive': () => connectDrive(),
   new: ({ kind }) => store.data && openEditor(kind),
   edit: ({ kind }, entry) => entry && openEditor(kind, entry),
+  menu: ({ kind }, entry) => entry && openActions(kind, entry),
   expand({ kind, id }, entry) {
     if (!entry) return;
     view.expanded = view.expanded?.kind === kind && view.expanded.id === id ? undefined : { kind, id };
@@ -253,6 +255,7 @@ function applyLanguage() {
 onChange(() => {
   render();
   renderSettings();
+  renderActions();
 });
 onStatus(renderStatus);
 onPreferenceChange((_preferences, key) => {

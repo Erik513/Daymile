@@ -5,6 +5,7 @@
  * Workspace commands: { action, ...payload }
  * Entry commands:     { action, kind: 'task' | 'routine' | 'goal', id?, ...payload }
  */
+import { addDays } from './calendar.mjs';
 import { categoryForEntry, deleteCategory, saveCategory } from './categories.mjs';
 import { ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateTaskCompletion } from './entries.mjs';
 import { conflict, notFound, PlannerError } from './errors.mjs';
@@ -12,7 +13,8 @@ import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
 import { setGoalProgress } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
-import { currentOccurrence, updateRoutineCompletion } from './routines.mjs';
+import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
+  updateRoutineCompletion } from './routines.mjs';
 import { saveSettings } from './settings.mjs';
 
 const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
@@ -55,8 +57,8 @@ const entryCommands = {
     routine(entry, command, { today }) {
       const schedule = currentOccurrence(entry, today, command.occurrence,
         ['The due date changed. Please try again.', 'Die Fälligkeit hat sich geändert. Bitte versuche es erneut.']);
-      entry.lastDone = command.done ? schedule.current : null;
-      entry.completedOn = command.done ? (schedule.completedOn ?? today) : null;
+      if (command.done) markRoutineDone(entry, schedule, today);
+      else markRoutineOpen(entry, schedule);
     }
   },
   adjustTask: {
@@ -85,12 +87,34 @@ const entryCommands = {
       setGoalProgress(entry, next / field.QUANTITY_SCALE, today);
     }
   },
+  postpone: {
+    routine: (entry, command, { today }) => postponeOccurrence(entry, command, today),
+    task: (entry, command) => postponeDated(entry, command),
+    goal: (entry, command) => postponeDated(entry, command)
+  },
+  skip: {
+    routine: (entry, command, { today }) => skipOccurrence(entry, command, today)
+  },
+  pause: {
+    routine: (entry, command, { today }) => pauseRoutine(entry, command, today)
+  },
+  resume: {
+    routine: (entry, _command, { today }) => resumeRoutine(entry, today)
+  },
   setGoalProgress: {
     goal(entry, command, { today }) {
       setGoalProgress(entry, field.decimal(command.progress, ['The current value', 'Der aktuelle Stand'], 0), today);
     }
   }
 };
+
+/** Moves the deadline (and start) of a task or goal by `days`. */
+function postponeDated(entry, { days }) {
+  field.integer(days, 1, 365, ['The number of days', 'Die Anzahl der Tage']);
+  if (!entry.date) throw new PlannerError('This entry has no due date.', 'Dieser Eintrag hat kein Fälligkeitsdatum.');
+  entry.date = addDays(entry.date, days);
+  if (entry.start) entry.start = addDays(entry.start, days);
+}
 
 /** Applies `command` to the workspace content `state`. Throws a `PlannerError` for invalid commands. */
 export function applyChange(state, command, context) {

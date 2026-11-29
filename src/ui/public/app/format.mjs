@@ -37,9 +37,25 @@ export function intervalLabel(routine) {
     if (routine.weekdays.join() === '1,2,3,4,5') return t('Weekdays', 'Werktags');
     return routine.weekdays.map((day) => weekdayName(day)).join(', ');
   }
-  if (routine.every === 1) return routine.unit === 'weeks' ? t('Weekly', 'Wöchentlich') : t('Daily', 'Täglich');
-  return t('Every ', 'Alle ') + routine.every + ' ' + (routine.unit === 'weeks' ? t('weeks', 'Wochen') : t('days', 'Tage'));
+  const single = { days: t('Daily', 'Täglich'), weeks: t('Weekly', 'Wöchentlich'),
+    months: t('Monthly', 'Monatlich'), years: t('Yearly', 'Jährlich') };
+  const label = routine.every === 1 ? single[routine.unit] :
+    t('Every ', 'Alle ') + routine.every + ' ' + unitLabel(routine.unit, routine.every);
+  return routine.repeat === 'afterCompletion' ? label + t(' after completion', ' nach Erledigung') : label;
 }
+
+export function unitLabel(unit, count = 2) {
+  const plural = count !== 1;
+  return {
+    days: plural ? t('days', 'Tage') : t('day', 'Tag'),
+    weeks: plural ? t('weeks', 'Wochen') : t('week', 'Woche'),
+    months: plural ? t('months', 'Monate') : t('month', 'Monat'),
+    years: plural ? t('years', 'Jahre') : t('year', 'Jahr')
+  }[unit];
+}
+
+/** ISO date `days` after `date`. */
+export const addDaysTo = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Parses a decimal typed with either a point or a comma. */
 export const parseDecimal = (value) => Number(String(value).trim().replace(',', '.'));

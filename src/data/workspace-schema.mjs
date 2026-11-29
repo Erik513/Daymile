@@ -45,8 +45,18 @@ const isCategory = (category) => hasId(category) && typeof category.name === 'st
 
 const isTask = (entry) => isEntry(entry) && isMeasurement(entry.measurement);
 
+const isDateList = (value) => value === undefined || (Array.isArray(value) && value.every(isDate));
+const isRange = (key1, key2) => (value) => value && isDate(value[key1]) && isDate(value[key2]);
+const isList = (check) => (value) => value === undefined || (Array.isArray(value) && value.every(check));
+const isExtension = (value) => value === undefined ||
+  (value && isDate(value.occurrence) && isDate(value.dueOn) && (value.shift === undefined || Number.isInteger(value.shift)));
+
 const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
-  Number.isInteger(entry.every) && entry.every > 0 && ['days', 'weeks'].includes(entry.unit) &&
+  Number.isInteger(entry.every) && entry.every > 0 && ['days', 'weeks', 'months', 'years'].includes(entry.unit) &&
+  (entry.repeat === undefined || ['fixed', 'afterCompletion'].includes(entry.repeat)) &&
+  isList(isRange('from', 'to'))(entry.pauses) && isList(isRange('from', 'to'))(entry.moves) &&
+  isDateList(entry.skips) && isExtension(entry.extension) &&
+  ['anchor', 'previousDone'].every((key) => optional(isDate)(entry[key])) &&
   (entry.weekdays == null || (Array.isArray(entry.weekdays) &&
     entry.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7))) &&
   isMeasurement(entry.measurement) && isMilestoneList(entry.milestones) &&

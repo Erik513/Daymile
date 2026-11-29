@@ -22,7 +22,9 @@ function datedStatus(entry, done, now, calendar, dueSoon) {
 
 function routineStatus(routine, schedule, now, calendar, dueSoon) {
   if (schedule.ended) return routineSchedule(routine, schedule.endedOn ?? routine.end).done ? 'done' : 'overdue';
+  if (schedule.paused) return 'paused';
   if (schedule.done) return 'done';
+  if (schedule.skipped) return 'skipped';
   if (!schedule.current) return 'open';
   const time = routine.dueTime === calendar.dayStart ? '' : routine.dueTime;
   return windowStatus(now, calendar.dayBegins(schedule.current), calendar.deadline(schedule.dueOn, time), dueSoon);

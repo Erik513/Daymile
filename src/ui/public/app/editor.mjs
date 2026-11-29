@@ -1,5 +1,5 @@
 /** Dialog for creating and editing tasks, routines and goals. */
-import { decimalInputValue, html, orderedWeekdays, parseDecimal, raw, weekdayName } from './format.mjs';
+import { decimalInputValue, html, orderedWeekdays, parseDecimal, raw, unitLabel, weekdayName } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -56,15 +56,42 @@ function cadenceFields(entry) {
   return html`<div class="grid-2" id="routine-cadence">
       <div class="field"><label for="routine-unit">${t('Repeats', 'Wiederholung')}</label>
         <select id="routine-unit" name="cadence">
-          <option value="days"${selected(cadence === 'days')}>${t('Daily', 'Täglich')}</option>
-          <option value="weeks"${selected(cadence === 'weeks')}>${t('Weekly', 'Wöchentlich')}</option>
+          <option value="days"${selected(cadence === 'days')}>${t('Daily / every few days', 'Täglich / alle X Tage')}</option>
+          <option value="weeks"${selected(cadence === 'weeks')}>${t('Weekly / every few weeks', 'Wöchentlich / alle X Wochen')}</option>
+          <option value="months"${selected(cadence === 'months')}>${t('Monthly / every few months', 'Monatlich / alle X Monate')}</option>
+          <option value="years"${selected(cadence === 'years')}>${t('Yearly / every few years', 'Jährlich / alle X Jahre')}</option>
           <option value="weekdays"${selected(cadence === 'weekdays')}>${t('On selected weekdays', 'An festen Wochentagen')}</option>
         </select></div>
       <label class="field" id="routine-count"${raw(fixed ? ' hidden' : '')}>${t('Every', 'Alle')}
-        <input name="every" type="number" min="1" max="365" inputmode="numeric" required value="${entry?.every ?? 1}"${disabled(fixed)}></label>
+        <span class="input-unit"><input name="every" type="number" min="1" max="365" inputmode="numeric" required value="${entry?.every ?? 1}"${disabled(fixed)}><span id="every-unit">${unitLabel(fixed ? 'days' : cadence, entry?.every ?? 1)}</span></span></label>
     </div>
+    <fieldset class="field" id="routine-repeat"${raw(fixed ? ' hidden' : '')}><legend>${t('Next date', 'Nächster Termin')}</legend>
+      <div class="choice-cards">
+        <label class="choice"><input type="radio" name="repeat" value="fixed"${checked(entry?.repeat !== 'afterCompletion')}${disabled(fixed)}>
+          <span><strong>${t('Fixed rhythm', 'Fester Rhythmus')}</strong><small>${t('Counted from the start date, e.g. bins every 2 weeks.', 'Ab dem Startdatum gezählt, z. B. Mülltonne alle 2 Wochen.')}</small></span></label>
+        <label class="choice"><input type="radio" name="repeat" value="afterCompletion"${checked(entry?.repeat === 'afterCompletion')}${disabled(fixed)}>
+          <span><strong>${t('After completion', 'Nach Erledigung')}</strong><small>${t('Restarts when you finish it, e.g. change a filter 14 days after the last time.', 'Startet neu, sobald du sie erledigst, z. B. Filter 14 Tage nach dem letzten Mal.')}</small></span></label>
+      </div></fieldset>
     <fieldset class="field" id="routine-weekdays"${raw(fixed ? '' : ' hidden')}><legend>${t('Weekdays', 'Wochentage')}</legend>
       <div class="chips">${raw(days)}</div></fieldset>`;
+}
+
+function pauseRow(pause) {
+  return html`<div class="pause-row">
+    <label class="field">${t('From', 'Von')}<input name="pauseFrom" type="date" required value="${pause?.from ?? store.data.today}"></label>
+    <label class="field">${t('To', 'Bis')}<input name="pauseTo" type="date" required value="${pause?.to ?? ''}"></label>
+    <button type="button" class="icon-button" data-remove-pause aria-label="${t('Remove pause', 'Pause entfernen')}">${raw(icon('remove'))}</button>
+  </div>`;
+}
+
+function pauseFields(entry) {
+  const pauses = entry?.pauses ?? [];
+  return html`<details class="panel disclosure"${raw(pauses.length ? ' open' : '')}>
+    <summary>${t('Pauses & vacations', 'Pausen & Urlaub')}${raw(pauses.length ? '<span class="count">' + pauses.length + '</span>' : '')}</summary>
+    <p class="hint">${t('Nothing is due while paused, and streaks continue afterwards.', 'Während einer Pause ist nichts fällig, Serien laufen danach weiter.')}</p>
+    <div class="pause-rows">${raw(pauses.map(pauseRow).join(''))}</div>
+    <button type="button" class="add-row" data-add-pause>${raw(icon('plus'))}${t('Add pause', 'Pause hinzufügen')}</button>
+  </details>`;
 }
 
 function milestoneRow(milestone, routine) {
@@ -146,7 +173,7 @@ function fieldsFor(kind, entry) {
   const category = categoryField(entry);
   if (kind === 'routine') {
     return title + cadenceFields(entry) + routineDateFields(entry) + category +
-      measurementFields(entry?.measurement, milestoneFields(entry, true)) + notes;
+      measurementFields(entry?.measurement, milestoneFields(entry, true)) + pauseFields(entry) + notes;
   }
   if (kind === 'task') return title + dateFields(kind, entry) + category + measurementFields(entry?.measurement) + notes;
   return title + goalValueFields(entry) + milestoneFields(entry) + dateFields(kind, entry) + category + notes;
@@ -171,11 +198,16 @@ function toggleFields(container, enabled) {
 
 const changeHandlers = {
   direction(target) { toggleFields(dialog.querySelector('#goal-baseline'), target.value === 'decrease'); },
-  every(target) { if (!target.value || target.valueAsNumber < 1) target.value = '1'; },
+  every(target) {
+    if (!target.value || target.valueAsNumber < 1) target.value = '1';
+    updateEveryUnit();
+  },
   cadence(target) {
     const fixed = target.value === 'weekdays';
     toggleFields(dialog.querySelector('#routine-count'), !fixed);
+    toggleFields(dialog.querySelector('#routine-repeat'), !fixed);
     toggleFields(dialog.querySelector('#routine-weekdays'), fixed);
+    updateEveryUnit();
   },
   trackQuantity(target) { toggleFields(dialog.querySelector('#measurement-fields'), target.checked); },
   start(target) {
@@ -193,6 +225,13 @@ const changeHandlers = {
   }
 };
 
+function updateEveryUnit() {
+  const label = dialog.querySelector('#every-unit');
+  if (label) label.textContent = unitLabel(form.elements.cadence.value, form.elements.every.valueAsNumber);
+}
+
+dialog.addEventListener('input', (event) => { if (event.target.name === 'every') updateEveryUnit(); });
+
 dialog.addEventListener('change', (event) => changeHandlers[event.target.name]?.(event.target));
 
 dialog.addEventListener('click', (event) => {
@@ -200,6 +239,18 @@ dialog.addEventListener('click', (event) => {
     const rows = dialog.querySelector('.milestone-rows');
     rows.insertAdjacentHTML('beforeend', milestoneRow(undefined, editing.kind === 'routine'));
     rows.lastElementChild.querySelector('input').focus();
+    return;
+  }
+  if (event.target.closest('[data-add-pause]')) {
+    const rows = dialog.querySelector('.pause-rows');
+    rows.insertAdjacentHTML('beforeend', pauseRow());
+    rows.lastElementChild.querySelector('[name="pauseTo"]').focus();
+    return;
+  }
+  const removePause = event.target.closest('[data-remove-pause]');
+  if (removePause) {
+    removePause.closest('.pause-row').remove();
+    dialog.querySelector('[data-add-pause]').focus();
     return;
   }
   const remove = event.target.closest('[data-remove-milestone]');
@@ -214,7 +265,12 @@ function readFields(kind) {
   const formData = new FormData(form);
   const fields = Object.fromEntries(formData);
   if (kind === 'routine') {
-    fields.unit = fields.cadence === 'weeks' ? 'weeks' : 'days';
+    fields.unit = fields.cadence === 'weekdays' ? 'days' : fields.cadence;
+    const pauseTo = formData.getAll('pauseTo');
+    fields.pauses = formData.getAll('pauseFrom').map((from, index) => ({ from, to: pauseTo[index] }));
+    delete fields.pauseFrom;
+    delete fields.pauseTo;
+    if (!fields.repeat) fields.repeat = 'fixed';
     fields.weekdays = fields.cadence === 'weekdays' ? formData.getAll('weekdays').map(Number) : null;
     fields.every = fields.every || 1;
     delete fields.cadence;

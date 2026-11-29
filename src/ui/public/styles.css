@@ -577,3 +577,32 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ----- Quick actions & recurrence controls ----- */
+.badge[data-status="paused"] { background: var(--blue-soft); color: var(--blue); }
+.badge[data-status="skipped"] { background: var(--surface-hover); color: var(--text-subtle); }
+.row[data-status="paused"] .entry-title, .row[data-status="skipped"] .entry-title { color: var(--text-muted); }
+.sheet-frame { display: flex; flex-direction: column; max-height: calc(100dvh - 2rem); }
+.dialog-error { padding: 0 1.25rem 1rem; }
+.action-section { display: grid; gap: .6rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.action-section h3 { display: flex; align-items: center; gap: .5rem; font-size: .95rem; font-weight: 650; }
+.action-section h3 .icon { width: 1rem; height: 1rem; color: var(--accent); }
+.action-section > .button { justify-self: start; }
+.action-section.inline { grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: var(--surface-sunken); }
+.action-footer { display: flex; justify-content: space-between; gap: .5rem; padding-top: .25rem; }
+.chips .custom-days { width: 6rem; min-height: 2.3rem; }
+.choice-cards { display: grid; gap: .5rem; margin-top: .35rem; }
+.choice { position: relative; display: flex; gap: .65rem; align-items: flex-start; padding: .7rem .8rem; border: 1px solid var(--border-strong);
+  border-radius: var(--radius); background: var(--surface); cursor: pointer; font-weight: 400; }
+.choice input { margin-top: .2rem; min-height: 0; width: auto; accent-color: var(--accent); }
+.choice strong { display: block; font-size: .9rem; }
+.choice small { display: block; color: var(--text-muted); font-size: .8rem; }
+.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choice:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.choice-cards.compact .choice { padding: .55rem .7rem; }
+@media (min-width: 40rem) { #routine-repeat .choice-cards { grid-template-columns: 1fr 1fr; } }
+.field .input-unit { margin-top: .35rem; }
+.field .input-unit input { margin-top: 0; }
+.pause-rows { display: grid; gap: .6rem; }
+.pause-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: .6rem; }
+@media (max-width: 30rem) { .pause-row { grid-template-columns: 1fr 1fr; } .pause-row .icon-button { grid-column: 2; justify-self: end; } }

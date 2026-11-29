@@ -22,7 +22,7 @@ On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom
 Use Node.js 24 or newer. The project uses JavaScript modules and has no external packages.
 
 ```sh
-npm run dev      # preview at http://127.0.0.1:4321 with a sample workspace in .daymile/preview.sqlite
+npm run dev      # restarts on code changes; preview at http://127.0.0.1:4321 with a sample workspace in .daymile/preview.sqlite
 npm test         # node --test
 ```
 
@@ -44,13 +44,22 @@ The code is split into three layers. Each layer only depends on the one below it
 
 ### Commands
 
-`POST /api/planner` accepts one JSON command. Workspace commands: `saveSettings { settings: { timeZone?, dayStart?, dueSoon?, taskRetentionDays? } }`, `saveCategory { id?, name, color? }`, `deleteCategory { id }`, `clearExamples`. Entry commands take `kind` (`task`, `routine`, `goal`) and `id`: `save { fields }`, `delete`, `complete { done, occurrence? }`, `adjustTask`, `adjustRoutine { occurrence, amount, direction }`, `adjustGoal { direction }`, `setGoalProgress { progress }`.
+`POST /api/planner` accepts one JSON command. Workspace commands: `saveSettings { settings: { timeZone?, dayStart?, dueSoon?, taskRetentionDays? } }`, `saveCategory { id?, name, color? }`, `deleteCategory { id }`, `clearExamples`. Entry commands take `kind` (`task`, `routine`, `goal`) and `id`: `save { fields }`, `delete`, `complete { done, occurrence? }`, `adjustTask`, `adjustRoutine { occurrence, amount, direction }`, `adjustGoal { direction }`, `setGoalProgress { progress }`, `postpone { days, occurrence?, scope? }`, and for routines `skip { occurrence, skip }`, `pause { from, to }`, `resume`.
 
 ## Planner rules
 
 Routines repeat from their selected start date. An incomplete occurrence stays due until the next one begins. Each new interval opens the routine again. With an optional end date, a routine can be checked off through that planner day and remains in the routines list as ended afterward. Use **Settings → About** to remove the built-in examples.
 
-Choose **Daily**, **Weekly** or **Selected weekdays**. Daily and weekly intervals start at 1. With selected weekdays, each chosen planner day has its own occurrence and quantity progress. A missed weekday ends at the planner day boundary.
+Choose an interval in days, weeks, months or years, or **On selected weekdays**. Monthly dates that do not exist in a shorter month fall on its last day (January 31 → February 28). For intervals, pick how the next date is set:
+
+- **Fixed rhythm** counts from the start date, like bins every two weeks. The occurrence is due on the last day of its period.
+- **After completion** opens the next occurrence the day after you finish it and makes it due one interval later. If you change a filter every 14 days and do it on day 2, it is due again on day 16. An unfinished occurrence stays due until you do it.
+
+Open an entry’s ⋯ menu for quick changes:
+
+- **Postpone** a task or goal by days. For routines on selected weekdays, move **only this date**, the **rest of this week** (next week is normal again) or **all following dates** (changes the weekdays). For a fixed rhythm, the current date and the rhythm after it move. For after-completion routines, the deadline is extended.
+- **Skip** a routine date. It counts as neither done nor missed and does not break milestone streaks.
+- **Pause** a routine, for example for a vacation. Nothing is due while it is paused, streaks continue afterwards, and after-completion deadlines are extended by the paused days. End a pause early from the same menu. Pauses can also be planned in the routine editor under **Pauses & vacations**.
 
 Open an entry's three-dot menu to edit its settings. Use the checkbox to complete a simple task or routine. Select the title of a goal, a measured task or an active measured routine to expand its progress controls and notes. To log a task or routine in portions, enable **Track an amount** in its settings and enter a target, step size and optional unit. You can add or subtract the preset step or a custom amount. The entry counts as done once the target is reached. Task progress persists across planner days, while a routine starts at zero in its next interval.
 

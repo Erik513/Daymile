@@ -12,6 +12,24 @@ export const DEFAULT_DAY_START = '00:00';
 
 export const dayNumber = (date) => Math.floor(Date.parse(date + 'T00:00:00Z') / DAY_MS);
 export const addDays = (date, days) => new Date((dayNumber(date) + days) * DAY_MS).toISOString().slice(0, 10);
+/** Adds calendar months, clamping to the last day of shorter months (Jan 31 + 1 month = Feb 28/29). */
+export function addMonths(date, months) {
+  const [year, month, day] = date.split('-').map(Number);
+  const total = year * 12 + month - 1 + months;
+  const targetYear = Math.floor(total / 12);
+  const targetMonth = total - targetYear * 12 + 1;
+  const lastDay = new Date(Date.UTC(2000, targetMonth, 0)).getUTCDate() +
+    (targetMonth === 2 && isLeapYear(targetYear) ? 1 : 0) - (targetMonth === 2 ? 1 : 0);
+  return String(targetYear).padStart(4, '0') + '-' + String(targetMonth).padStart(2, '0') + '-' +
+    String(Math.min(day, lastDay)).padStart(2, '0');
+}
+const isLeapYear = (year) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+/** Whole calendar months from `from` to `to` (ignoring the day of month). */
+export const monthsBetween = (from, to) =>
+  (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+/** Number of days from `from` to `to`. */
+export const daysBetween = (from, to) => dayNumber(to) - dayNumber(from);
+
 /** ISO weekday: 1 = Monday … 7 = Sunday. */
 export const isoWeekday = (date) => (((dayNumber(date) + 3) % 7) + 7) % 7 + 1;
 

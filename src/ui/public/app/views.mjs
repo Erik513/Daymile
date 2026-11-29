@@ -34,7 +34,8 @@ const expandedAttributes = (kind, id) => raw(' aria-expanded="' + isExpanded(kin
   (isExpanded(kind, id) ? ' aria-controls="details-' + escapeHtml(id) + '"' : ''));
 
 const statusLabels = () => ({
-  overdue: t('Overdue', 'Überfällig'), dueSoon: t('Due soon', 'Bald fällig'), open: t('Open', 'Offen'), done: t('Done', 'Erledigt')
+  overdue: t('Overdue', 'Überfällig'), dueSoon: t('Due soon', 'Bald fällig'), open: t('Open', 'Offen'), done: t('Done', 'Erledigt'),
+  paused: t('Paused', 'Pausiert'), skipped: t('Skipped', 'Ausgelassen')
 });
 
 export function statusBadge(status) {
@@ -99,7 +100,7 @@ function entryTitle(entry, kind, expandable) {
 }
 
 function editButton(entry, kind) {
-  return html`<button type="button" class="icon-button"${actionAttributes('edit', kind, entry.id)} aria-label="${t('Edit ', 'Bearbeiten: ') + entry.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('more'))}</button>`;
+  return html`<button type="button" class="icon-button"${actionAttributes('menu', kind, entry.id)} aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + entry.title}" title="${t('Postpone, pause, edit …', 'Verschieben, pausieren, bearbeiten …')}">${raw(icon('more'))}</button>`;
 }
 
 const recordedAmount = (entry) => entry.schedule?.amount ?? entry.measurement.amount;
@@ -205,20 +206,26 @@ function routineRow(data, entry, upcoming = false) {
   const routine = displayEntry(entry);
   const { schedule } = routine;
   const { today } = data;
-  let date = schedule.dueOn === today ? t('Due today', 'Heute fällig') : schedule.current === today ? t('Today', 'Heute') : '';
-  if (schedule.ended) date = t('Ended ', 'Beendet am ') + formatDate(schedule.endedOn ?? routine.end);
+  let date = schedule.dueOn === today ? t('Due today', 'Heute fällig') :
+    schedule.current && schedule.dueOn ? t('Due ', 'Fällig am ') + formatDate(schedule.dueOn) : '';
+  if (schedule.paused) date = t('Paused until ', 'Pausiert bis ') + formatDate(schedule.pausedUntil);
+  else if (schedule.ended) date = t('Ended ', 'Beendet am ') + formatDate(schedule.endedOn ?? routine.end);
   else if (upcoming) date = formatDate(schedule.next);
   else if (schedule.done) {
     date = schedule.completedOn === today ? t('Done today', 'Heute erledigt') :
       schedule.dueOn === today ? t('Done on ', 'Erledigt am ') + formatDate(schedule.completedOn) :
+        schedule.nextDueOn ? t('Next due ', 'Nächste Fälligkeit ') + formatDate(schedule.nextDueOn) :
         schedule.next ? t('Next ', 'Nächster Termin ') + formatDate(schedule.next) : t('Done', 'Erledigt');
-  } else if (!date) date = t('Since ', 'Seit ') + formatDate(schedule.current);
+  } else if (schedule.skipped) date = t('Skipped this time', 'Diesmal ausgelassen');
+  else if (!date) date = t('Since ', 'Seit ') + formatDate(schedule.current);
+  const moved = routine.moves?.find(({ to }) => to === (schedule.current ?? schedule.next));
+  if (moved) date += t(' · moved from ', ' · verschoben vom ') + formatDate(moved.from);
   const end = routine.end && !schedule.ended ? ' · ' + t('Ends ', 'Endet am ') + formatDate(routine.end) : '';
   const amount = routine.measurement && !upcoming && schedule.current ? ' · ' + measurementSummary(routine) : '';
   return listRow(data, routine, 'routine', {
     meta: intervalLabel(routine) + ' · ' + date + amount + end,
     done: !upcoming && schedule.done,
-    checkable: !upcoming && !schedule.ended,
+    checkable: !upcoming && !schedule.ended && !schedule.paused && !schedule.skipped,
     extra: !upcoming && schedule.current ? milestoneSummary(routine, true) : ''
   });
 }
@@ -269,8 +276,9 @@ export function todayEntries(data) {
   const prefs = preferences();
   const tasks = data.tasks.filter(({ date }) => date === data.today);
   const routines = data.routines.filter(({ schedule }) => schedule.dueOn === data.today);
-  const done = tasks.filter((task) => task.completedOn).length + routines.filter(({ schedule }) => schedule.done).length;
-  const total = tasks.length + routines.length;
+  const counted = routines.filter(({ schedule }) => !schedule.skipped);
+  const done = tasks.filter((task) => task.completedOn).length + counted.filter(({ schedule }) => schedule.done).length;
+  const total = tasks.length + counted.length;
   const overdue = data.tasks.filter((task) => task.status === 'overdue' && task.date !== data.today);
   const upcoming = data.routines.filter(({ schedule }) => schedule.dueOn !== data.today && schedule.next &&
     (!schedule.current || (schedule.done && schedule.completedOn < data.today)))
@@ -373,6 +381,6 @@ export const renderPage = (key, data) => ({ today: todayPage, tasks: tasksPage, 
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {
   if (key === 'today') return todayEntries(data);
-  const entries = data[key].filter((entry) => key !== 'routines' || entry.schedule.current);
+  const entries = data[key].filter((entry) => key !== 'routines' || (entry.schedule.current && !entry.schedule.skipped));
   return { total: entries.length, done: entries.filter((entry) => entry.status === 'done').length };
 }
