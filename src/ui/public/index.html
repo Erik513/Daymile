@@ -32,7 +32,6 @@
       <div class="topbar-inner">
         <span class="topbar-title" data-de="Arbeitsbereich">Workspace</span>
         <span class="topbar-date" id="topbar-date"></span>
-        <button type="button" class="button secondary language-button" id="language-button" aria-label="Switch to German">DE</button>
         <button type="button" class="mobile-account avatar" id="mobile-account" aria-label="Workspace" data-de-aria="Arbeitsbereich">M</button>
       </div>
     </header>
@@ -70,6 +69,13 @@
       <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
     </div>
     <p data-de="Öffne Daymile am PC und am Handy mit demselben Konto. Änderungen erscheinen automatisch auf beiden Geräten.">Open Daymile on your computer and phone with the same account. Changes appear automatically on both devices.</p>
+    <div class="language-setting">
+      <label for="workspace-language" data-de="Sprache">Language</label>
+      <select id="workspace-language">
+        <option value="en" lang="en">English</option>
+        <option value="de" lang="de">Deutsch</option>
+      </select>
+    </div>
     <form id="day-start-form" hidden>
       <label for="day-start" data-de="Tageswechsel">Day starts at</label>
       <div class="inline-form-controls">

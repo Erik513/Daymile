@@ -128,7 +128,6 @@ svg { display: block; width: 1.2rem; height: 1.2rem; flex: none; }
 }
 .topbar-title { font-size: .9rem; font-weight: 650; }
 .topbar-date { display: flex; align-items: center; gap: .45rem; margin-left: auto; color: var(--quiet); font-size: .88rem; }
-.button.language-button { min-height: 2.25rem; padding: .3rem .56rem; font-size: .8rem; }
 .topbar-date svg { width: 1rem; height: 1rem; }
 .mobile-account { display: none; }
 main {
@@ -424,8 +423,8 @@ dialog > p { color: var(--quiet); }
 .workspace-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .inline-form-controls { display: flex; align-items: flex-end; gap: .4rem; }
 .inline-form-controls input { flex: 1; width: auto; }
-#day-start-form, #due-soon-form { padding-block: .9rem; border-bottom: 1px solid var(--line); }
-#day-start-form { margin-top: 1rem; border-top: 1px solid var(--line); }
+.language-setting, #day-start-form, #due-soon-form { padding-block: .9rem; border-bottom: 1px solid var(--line); }
+.language-setting { margin-top: 1rem; border-top: 1px solid var(--line); }
 #day-start-form input { max-width: 10rem; }
 #due-soon-form input { max-width: 5rem; }
 .threshold-unit { align-self: center; margin: .2rem .32rem 0 0; color: var(--quiet); }

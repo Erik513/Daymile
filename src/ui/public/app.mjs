@@ -42,6 +42,7 @@ const viewContent = main.querySelector('#view-content');
 const navigation = document.querySelector('#navigation');
 const editor = document.querySelector('#editor');
 const workspace = document.querySelector('#workspace');
+const workspaceLanguage = workspace.querySelector('#workspace-language');
 const workspaceSettings = [
   { selector: '#day-start-form', key: 'dayStart', action: 'saveDayStart', initial: '00:00',
     saved: () => t('Day start saved.', 'Tageswechsel gespeichert.') },
@@ -980,7 +981,6 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('focus', refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 setInterval(() => { if (!document.hidden) refresh(); }, 10000);
-const languageButton = document.querySelector('#language-button');
 const staticCopy = [...document.querySelectorAll('[data-de], [data-de-aria]')].map((element) => ({
   element, text: element.textContent, label: element.getAttribute('aria-label')
 }));
@@ -989,8 +989,7 @@ function applyLanguage() {
   const description = document.querySelector('meta[name="description"]');
   description.content = t('Your personal planner for tasks, routines and goals.',
     'Dein persönlicher Planer für Aufgaben, Routinen und Ziele.');
-  languageButton.textContent = t('DE', 'EN');
-  languageButton.setAttribute('aria-label', t('Switch to German', 'Auf Englisch wechseln'));
+  workspaceLanguage.value = language;
   for (const { element, text, label } of staticCopy) {
     if (element.dataset.de) element.textContent = t(text, element.dataset.de);
     if (element.dataset.deAria) element.setAttribute('aria-label', t(label, element.dataset.deAria));
@@ -999,8 +998,8 @@ function applyLanguage() {
   status(syncMode);
   render();
 }
-languageButton.addEventListener('click', () => {
-  language = t('de', 'en');
+workspaceLanguage.addEventListener('change', () => {
+  language = workspaceLanguage.value;
   try { localStorage.setItem('daymile-language', language); } catch { /* Continue without persistence. */ }
   applyLanguage();
 });
