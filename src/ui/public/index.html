@@ -4,192 +4,83 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f5f7fc">
+  <meta name="theme-color" content="#f6f7f9">
   <meta name="description" content="Your personal planner for tasks, routines and goals.">
   <title>Daymile</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./boot.js"></script>
   <script src="./app.mjs" type="module"></script>
 </head>
 <body>
-  <a class="skip" href="#content" data-de="Zum Inhalt">Skip to content</a>
-  <div class="sidebar">
-    <div class="brand-row">
-      <a class="brand" href="#today">
-        <img src="./mark.svg" width="40" height="40" alt="">
-        <span>Daymile</span>
-      </a>
-      <button class="workspace-button" id="workspace-button" type="button" aria-labelledby="workspace-button-label" aria-haspopup="dialog">
-        <span class="settings-icon" aria-hidden="true"></span>
-        <span><strong id="workspace-button-label" data-de="Einstellungen">Settings</strong><small id="sync-status" role="status">Connecting</small></span>
-      </button>
-    </div>
+  <a class="skip-link" href="#content" data-de="Zum Inhalt">Skip to content</a>
+  <aside class="sidebar">
+    <a class="brand" href="#today"><img src="./mark.svg" width="32" height="32" alt=""><span>Daymile</span></a>
     <nav id="navigation" aria-label="Main navigation" data-de-aria="Hauptnavigation"></nav>
-  </div>
-  <div class="app">
-    <header class="topbar">
-      <div class="topbar-inner">
-        <span class="topbar-title" data-de="Arbeitsbereich">Workspace</span>
-        <span class="topbar-date" id="topbar-date"></span>
-      </div>
-    </header>
-    <main id="content" tabindex="-1">
-      <div class="page-controls">
-        <div class="summary-wrap">
-          <section class="page-summary" aria-labelledby="page-title"></section>
-        </div>
-      </div>
-      <div id="view-scroll" class="view-scroll" tabindex="0" role="region" aria-label="Planner content" data-de-aria="Planungsinhalt">
-        <div id="view-content" class="view-content">
-          <p class="loading" role="status" data-de="Daymile wird geladen …">Loading Daymile …</p>
-        </div>
-      </div>
-    </main>
-  </div>
-  <dialog id="editor" aria-labelledby="editor-title">
-    <form id="editor-form">
-      <div class="dialog-head">
+    <button type="button" class="settings-button" id="settings-button" aria-haspopup="dialog">
+      <span class="icon-slot" aria-hidden="true"></span>
+      <span class="settings-copy"><strong data-de="Einstellungen">Settings</strong></span>
+    </button>
+  </aside>
+  <main id="content" tabindex="-1">
+    <header class="page-header" id="page-header"></header>
+    <div id="view-scroll" class="view-scroll" tabindex="-1">
+      <div id="view-content" class="view-content"></div>
+    </div>
+  </main>
+
+  <dialog id="editor" class="sheet" aria-labelledby="editor-title">
+    <form>
+      <header class="dialog-head">
         <h2 id="editor-title"></h2>
         <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
-      </div>
-      <div id="editor-fields"></div>
-      <p class="form-error" id="editor-error" role="alert" hidden></p>
-      <div class="dialog-actions">
-        <button type="button" id="delete-entry" class="button danger" data-de="Entfernen" hidden>Remove</button>
-        <button type="button" class="button secondary" data-close data-de="Abbrechen">Cancel</button>
+      </header>
+      <div class="dialog-body" id="editor-fields"></div>
+      <footer class="dialog-foot">
+        <p class="form-error" id="editor-error" role="alert" hidden></p>
+        <button type="button" id="delete-entry" class="button danger" data-de="Löschen" hidden>Delete</button>
+        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
         <button type="submit" class="button primary" data-de="Speichern">Save</button>
-      </div>
+      </footer>
     </form>
   </dialog>
-  <dialog id="workspace" aria-labelledby="workspace-title">
-    <div class="dialog-head">
-      <h2 id="workspace-title" data-de="Einstellungen">Settings</h2>
-      <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
-    </div>
-    <section class="storage-settings" id="storage-settings" tabindex="-1" aria-labelledby="storage-title">
-      <h3 id="storage-title" data-de="Daten & Synchronisierung">Data & sync</h3>
-      <div class="sync-help">
-        <h4 data-de="Daymile am Handy">Daymile on your phone</h4>
-        <p id="sync-help" class="field-help" hidden></p>
-        <a class="button secondary" id="google-setup-link" href="./setup.html"
-          target="_blank" rel="noopener noreferrer" data-de="Online-Einrichtung öffnen" hidden>Open online setup</a>
-        <details id="drive-sync-guide" hidden>
-          <summary data-de="Anleitung für die Online-Version">Guide for the online version</summary>
-          <ol class="sync-steps" id="drive-sync-steps">
-            <li>
-              <strong data-de="Am PC verbinden">Connect on your computer</strong>
-              <span id="connect-instructions" data-de="Klicke auf „Google Drive verbinden“. Melde dich bei Google an und bestätige den Zugriff.">Choose “Connect Google Drive”. Sign in to Google and allow access.</span>
-              <span id="drive-status" hidden></span>
-              <button type="button" class="button primary" id="connect-drive" data-de="Google Drive verbinden" hidden disabled>Connect Google Drive</button>
-            </li>
-            <li>
-              <strong data-de="Am Handy verbinden">Connect on your phone</strong>
-              <span data-de="Öffne dieselbe Daymile-Adresse am Handy. Wähle „Google Drive verbinden“ und melde dich mit demselben Google-Konto an.">Open the same Daymile address on your phone. Choose “Connect Google Drive” and sign in with the same Google account.</span>
-            </li>
-            <li>
-              <strong data-de="Abgleich testen">Test the sync</strong>
-              <span data-de="Lege am PC eine Testaufgabe an. Tippe am Handy in den Einstellungen auf „Aktuellen Stand laden“. Die Testaufgabe sollte erscheinen.">Add a test task on your computer. On your phone, open Settings and choose “Reload latest data”. The test task should appear.</span>
-            </li>
-          </ol>
-        </details>
-      </div>
-      <div class="workspace-actions">
-        <button type="button" class="button secondary" id="refresh-workspace" data-de="Aktuellen Stand laden" disabled>Reload latest data</button>
-        <button type="button" class="button secondary" id="disconnect-drive" data-de="Verbindung trennen" hidden>Disconnect</button>
-      </div>
-      <p class="form-note" id="storage-feedback" role="status" hidden></p>
-      <details class="storage-guide" id="backup-tools" hidden>
-        <summary data-de="Sicherungen">Backups</summary>
-        <div class="workspace-actions">
-          <button type="button" class="button secondary" id="import-workspace" data-de="Sicherung einspielen">Restore backup</button>
-          <button type="button" class="button secondary" id="export-workspace" data-de="Sicherung herunterladen">Download backup</button>
-          <input type="file" id="import-file" accept=".json,application/json" hidden>
-        </div>
-      </details>
-    </section>
-    <div class="legal-links" id="public-legal-links" hidden>
-      <a class="subtle-link" href="./privacy.html" data-de="Datenschutz">Privacy</a>
-      <a class="subtle-link" href="./terms.html" data-de="Nutzungsbedingungen">Terms of use</a>
-    </div>
-    <div class="appearance-settings form-grid">
-      <div>
-        <label for="workspace-language" data-de="Sprache">Language</label>
-        <select id="workspace-language">
-          <option value="en" lang="en">English</option>
-          <option value="de" lang="de">Deutsch</option>
-        </select>
-      </div>
-      <div>
-        <label for="workspace-theme" data-de="Design">Appearance</label>
-        <select id="workspace-theme">
-          <option value="system">System</option>
-          <option value="light" data-de="Hell">Light</option>
-          <option value="dark" data-de="Dunkel">Dark</option>
-        </select>
-      </div>
-    </div>
-    <form id="day-start-form" hidden>
-      <label for="day-start" data-de="Tageswechsel">Day starts at</label>
-      <div class="inline-form-controls">
-        <input type="time" id="day-start" name="dayStart" value="00:00" required aria-describedby="day-start-help">
-        <button type="submit" class="button primary" data-de="Speichern" aria-label="Save day start" data-de-aria="Tageswechsel speichern">Save</button>
-      </div>
-      <p class="field-help" id="day-start-help" data-de="Bis zu dieser Uhrzeit zählen erledigte Aufgaben und Routinen zum Vortag. Es gilt die Berliner Ortszeit.">Until this time, completed tasks and routines count toward the previous day. Uses Berlin time.</p>
-      <p id="day-start-feedback" class="form-note" role="status" hidden></p>
-    </form>
-    <form id="due-soon-form" hidden>
-      <label for="due-soon" data-de="Restzeit für „Bald fällig“">Remaining time for “Due soon”</label>
-      <div class="inline-form-controls">
-        <input type="number" id="due-soon" name="dueSoon" min="1" max="99" step="1" value="25" required aria-describedby="due-soon-help">
-        <span class="threshold-unit" aria-hidden="true">%</span>
-        <button type="submit" class="button primary" data-de="Speichern" aria-label="Save due soon threshold" data-de-aria="Schwellenwert speichern">Save</button>
-      </div>
-      <p class="field-help" id="due-soon-help" data-de="Prozent der Zeit zwischen Start und Fälligkeit, die noch übrig sind.">Percentage of the time between start and deadline that is still left.</p>
-      <p class="form-note" role="status" hidden></p>
-    </form>
-    <form id="task-retention-form" hidden>
-      <label for="task-retention" data-de="Erledigte Aufgaben löschen nach">Delete completed tasks after</label>
-      <div class="inline-form-controls">
-        <input type="number" id="task-retention" name="taskRetentionDays" min="0" max="3650" step="1" value="0" required aria-describedby="retention-help">
-        <span class="threshold-unit" aria-hidden="true" data-de="Tagen">days</span>
-        <button type="submit" class="button primary" data-de="Speichern" aria-label="Save retention period" data-de-aria="Aufbewahrungsdauer speichern">Save</button>
-      </div>
-      <p class="field-help" id="retention-help" data-de="0 schaltet die Funktion aus. Es gilt dein eingestellter Tageswechsel. Beim Speichern werden bereits ältere erledigte Aufgaben endgültig gelöscht.">0 turns this off. Uses your planner's day start. Saving permanently deletes completed tasks that are already older than this setting allows.</p>
-      <p class="form-note" role="status" hidden></p>
-    </form>
-    <div class="workspace-actions">
-      <button type="button" class="button secondary" id="manage-categories" data-de="Kategorien verwalten" disabled>Manage categories</button>
-      <button type="button" class="button secondary" id="clear-examples" data-de="Beispiele entfernen" hidden>Remove examples</button>
+
+  <dialog id="actions" class="sheet" aria-labelledby="actions-title">
+    <div class="sheet-frame">
+      <header class="dialog-head">
+        <h2 id="actions-title"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body"></div>
+      <p class="form-error dialog-error" id="actions-error" role="alert" hidden></p>
     </div>
   </dialog>
-  <dialog id="categories" aria-labelledby="categories-title">
-    <div class="dialog-head">
-      <h2 id="categories-title" data-de="Kategorien">Categories</h2>
-      <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
-    </div>
-    <form id="category-form">
-      <label for="category-name" data-de="Kategoriename">Category name</label>
-      <div class="inline-form-controls">
-        <input id="category-name" name="name" required maxlength="48">
-        <button type="button" class="button secondary" id="cancel-category-edit" data-de="Abbrechen" hidden>Cancel</button>
-        <button type="submit" class="button primary" id="save-category">Add category</button>
+
+  <dialog id="settings" class="settings" aria-labelledby="settings-title">
+    <div class="settings-frame">
+      <header class="dialog-head">
+        <h2 id="settings-title" data-de="Einstellungen">Settings</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="settings-layout">
+        <div class="settings-nav" role="tablist" aria-orientation="vertical"></div>
+        <section class="settings-panels" role="tabpanel"></section>
       </div>
-      <p class="form-error" id="category-error" role="alert" hidden></p>
-    </form>
-    <div id="category-list"></div>
+    </div>
   </dialog>
-  <dialog id="confirmation" aria-labelledby="confirm-title">
-    <div class="dialog-head">
+
+  <dialog id="confirmation" class="alert" aria-labelledby="confirm-title">
+    <div class="dialog-frame">
       <h2 id="confirm-title"></h2>
-      <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
-    </div>
-    <p id="confirm-text"></p>
-    <p class="form-error" id="confirm-error" role="alert" hidden></p>
-    <div class="dialog-actions">
-      <button type="button" class="button secondary" data-close data-de="Abbrechen">Cancel</button>
-      <button type="button" class="button danger-fill" id="confirm-action" data-de="Entfernen">Remove</button>
+      <p id="confirm-text"></p>
+      <p class="form-error" id="confirm-error" role="alert" hidden></p>
+      <footer class="dialog-foot">
+        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
+        <button type="button" class="button danger-fill" id="confirm-action">Remove</button>
+      </footer>
     </div>
   </dialog>
+
   <div class="toast" id="toast" role="status" hidden></div>
 </body>
 </html>

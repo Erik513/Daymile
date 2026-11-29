@@ -1,24 +1,18 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { workspaceRepository } from '../src/data/workspace.mjs';
-import { plannerService } from '../src/model/planner.mjs';
-import { servePlanner } from '../src/ui/server.mjs';
+import { browserRepository } from '../src/data/browser-repository.mjs';
+import { PlannerError, plannerService } from '../src/model/planner.mjs';
+import { memoryStorage } from './memory-storage.mjs';
 
-const schema = readFileSync(new URL('../drizzle/0000_workspace.sql', import.meta.url), 'utf8');
-
-function fixture() {
-  const database = new DatabaseSync(':memory:');
-  database.exec(schema);
-  const repository = workspaceRepository(database);
+async function fixture() {
+  const repository = browserRepository(memoryStorage());
   let day = '2026-10-23';
   const open = () => plannerService(repository, () => new Date(day + 'T12:00:00Z'));
   return { repository, open, setDay: (date) => { day = date; } };
 }
 
 test('an interval stays due through daylight saving time and opens again after fourteen calendar days', async () => {
-  const { open, setDay } = fixture();
+  const { open, setDay } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const { routines: [routine] } = await planner.change('me', {
@@ -46,7 +40,7 @@ test('an interval stays due through daylight saving time and opens again after f
 });
 
 test('blank daily and weekly intervals default to one', async () => {
-  const { open } = fixture();
+  const { open } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const save = (title, unit) => planner.change('me', {
@@ -63,7 +57,7 @@ test('blank daily and weekly intervals default to one', async () => {
 });
 
 test('selected weekdays have distinct progress, skip off days, and stop at the last selected day', async () => {
-  const { open, setDay } = fixture();
+  const { open, setDay } = await fixture();
   const planner = open();
   setDay('2026-11-24');
   await planner.change('me', { action: 'clearExamples' });
@@ -104,11 +98,11 @@ test('selected weekdays have distinct progress, skip off days, and stop at the l
 });
 
 test('a selected weekday follows the configured planner rollover instead of the next selected date', async () => {
-  const { repository } = fixture();
+  const { repository } = await fixture();
   let time = new Date('2026-11-25T19:00:00Z');
   const planner = plannerService(repository, () => time);
   await planner.change('me', { action: 'clearExamples' });
-  await planner.change('me', { action: 'saveDayStart', dayStart: '04:00' });
+  await planner.change('me', { action: 'saveSettings', settings: { dayStart: '04:00' } });
   const { routines: [routine] } = await planner.change('me', {
     action: 'save', kind: 'routine', fields: { title: 'Practice', start: '2026-11-25', weekdays: [3, 5] }
   });
@@ -124,7 +118,7 @@ test('a selected weekday follows the configured planner rollover instead of the 
 });
 
 test('daily routines roll over at midnight in the workspace time zone', async () => {
-  const { repository } = fixture();
+  const { repository } = await fixture();
   let time = new Date('2026-11-27T22:59:59Z');
   const planner = plannerService(repository, () => time);
   const before = await planner.read('me');
@@ -137,7 +131,7 @@ test('daily routines roll over at midnight in the workspace time zone', async ()
 });
 
 test('routine end dates include the final day and suppress later occurrences', async () => {
-  const { open, setDay } = fixture();
+  const { open, setDay } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const fields = { title: 'Train', every: 2, unit: 'weeks', start: '2026-10-23' };
@@ -171,7 +165,7 @@ test('routine end dates include the final day and suppress later occurrences', a
 });
 
 test('measured routines accumulate exact portions, reopen after a correction, and start fresh next interval', async () => {
-  const { open, setDay } = fixture();
+  const { open, setDay } = await fixture();
   const desktop = open();
   const phone = open();
   await desktop.change('me', { action: 'clearExamples' });
@@ -200,7 +194,7 @@ test('measured routines accumulate exact portions, reopen after a correction, an
 });
 
 test('quantity settings keep recorded amounts and recompute completion when the target changes', async () => {
-  const { open } = fixture();
+  const { open } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const fields = { title: 'Drink water', start: '2026-10-23', every: 1, unit: 'days' };
@@ -224,7 +218,7 @@ test('quantity settings keep recorded amounts and recompute completion when the 
 });
 
 test('measured tasks keep amounts across days and derive completion and status from the target', async () => {
-  const { open, setDay } = fixture();
+  const { open, setDay } = await fixture();
   const desktop = open();
   const phone = open();
   await desktop.change('me', { action: 'clearExamples' });
@@ -261,12 +255,12 @@ test('measured tasks keep amounts across days and derive completion and status f
 });
 
 test('a shared cutoff counts post-midnight completions toward the previous day', async () => {
-  const { repository } = fixture();
+  const { repository } = await fixture();
   let time = new Date('2026-11-27T22:50:00Z');
   const desktop = plannerService(repository, () => time);
   const phone = plannerService(repository, () => time);
   await desktop.change('me', { action: 'clearExamples' });
-  await desktop.change('me', { action: 'saveDayStart', dayStart: '04:00' });
+  await desktop.change('me', { action: 'saveSettings', settings: { dayStart: '04:00' } });
   const { routines: [routine] } = await desktop.change('me', {
     action: 'save', kind: 'routine', fields: { title: 'Train', every: 1, unit: 'days', start: '2026-11-27' }
   });
@@ -282,7 +276,6 @@ test('a shared cutoff counts post-midnight completions toward the previous day',
   const completed = await desktop.read('me');
   assert.equal(completed.routines[0].schedule.completedOn, '2026-11-27');
   assert.equal(completed.tasks[0].completedOn, '2026-11-27');
-  assert.equal((await phone.read('another account')).today, '2026-11-28');
 
   time = new Date('2026-11-28T03:00:00Z');
   const nextDay = await phone.read('me');
@@ -300,15 +293,15 @@ test('a shared cutoff counts post-midnight completions toward the previous day',
   time = new Date('2026-11-28T03:00:00Z');
   assert.equal((await phone.read('me')).routines[0].schedule.ended, true);
 
-  await assert.rejects(phone.change('me', { action: 'saveDayStart', dayStart: '24:00' }), { status: 400 });
+  await assert.rejects(phone.change('me', { action: 'saveSettings', settings: { dayStart: '24:00' } }), { status: 400 });
   assert.equal((await desktop.read('me')).dayStart, '04:00');
 });
 
 test('a cutoff within the Berlin clock change rolls over only once', async () => {
-  const { repository } = fixture();
+  const { repository } = await fixture();
   let time = new Date('2026-03-29T01:29:59Z');
   const planner = plannerService(repository, () => time);
-  const springBefore = await planner.change('me', { action: 'saveDayStart', dayStart: '02:30' });
+  const springBefore = await planner.change('me', { action: 'saveSettings', settings: { dayStart: '02:30' } });
   assert.equal(springBefore.today, '2026-03-28');
   time = new Date('2026-03-29T01:30:00Z');
   assert.equal((await planner.read('me')).today, '2026-03-29');
@@ -322,7 +315,7 @@ test('a cutoff within the Berlin clock change rolls over only once', async () =>
 });
 
 test('dated status changes at the remaining-time threshold and deadline without a write', async () => {
-  const { repository } = fixture();
+  const { repository } = await fixture();
   let time = new Date('2026-11-29T07:00:00Z');
   const planner = plannerService(repository, () => time);
   await planner.change('me', { action: 'clearExamples' });
@@ -346,29 +339,29 @@ test('dated status changes at the remaining-time threshold and deadline without 
 });
 
 test('the shared warning percentage applies to goals and supports open-ended entries', async () => {
-  const { repository } = fixture();
+  const { repository } = await fixture();
   const planner = plannerService(repository, () => new Date('2026-11-29T11:00:00Z'));
   await planner.change('me', { action: 'clearExamples' });
   const goal = { title: 'Read', start: '2026-11-29', startTime: '08:00', date: '2026-11-29',
     dueTime: '16:00', target: 10, progress: 0 };
   const created = await planner.change('me', { action: 'save', kind: 'goal', fields: goal });
   assert.equal(created.goals[0].status, 'open');
-  const warned = await planner.change('me', { action: 'saveDueSoon', dueSoon: 50 });
+  const warned = await planner.change('me', { action: 'saveSettings', settings: { dueSoon: 50 } });
   assert.equal(warned.goals[0].status, 'dueSoon');
   assert.equal(warned.dueSoon, 50);
   const done = await planner.change('me', { action: 'setGoalProgress', kind: 'goal', id: created.goals[0].id, progress: 10 });
   assert.equal(done.goals[0].status, 'done');
   const noDeadline = await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Research', date: '' } });
   assert.equal(noDeadline.tasks[0].status, 'open');
-  await assert.rejects(planner.change('me', { action: 'saveDueSoon', dueSoon: 100 }), { status: 400 });
+  await assert.rejects(planner.change('me', { action: 'saveSettings', settings: { dueSoon: 100 } }), { status: 400 });
 });
 
 test('routine deadlines can become overdue before the configured late-night rollover', async () => {
-  const { repository } = fixture();
+  const { repository } = await fixture();
   let time = new Date('2026-11-29T03:00:00Z');
   const planner = plannerService(repository, () => time);
   await planner.change('me', { action: 'clearExamples' });
-  await planner.change('me', { action: 'saveDayStart', dayStart: '04:00' });
+  await planner.change('me', { action: 'saveSettings', settings: { dayStart: '04:00' } });
   const { routines: [routine] } = await planner.change('me', {
     action: 'save', kind: 'routine', fields: { title: 'Train', start: '2026-11-29', every: 1, unit: 'days', dueTime: '01:00' }
   });
@@ -387,8 +380,8 @@ test('routine deadlines can become overdue before the configured late-night roll
   assert.equal((await planner.read('me')).routines[0].status, 'open');
 });
 
-test('two clients can save concurrently and share the result while other accounts stay separate', async () => {
-  const { open } = fixture();
+test('two open tabs can save concurrently and share the result', async () => {
+  const { open } = await fixture();
   const desktop = open();
   const phone = open();
   await desktop.change('me', { action: 'clearExamples' });
@@ -399,16 +392,15 @@ test('two clients can save concurrently and share the result while other account
   const desktopState = await desktop.read('me');
   assert.deepEqual(await phone.read('me'), desktopState);
   assert.deepEqual(desktopState.tasks.map((entry) => entry.title).sort(), ['Am Handy erstellt', 'Am PC erstellt']);
-  assert.ok((await phone.read('other')).tasks.every((entry) => entry.sample));
 });
 
 test('a goal can be created, progressed, edited, and removed', async () => {
-  const { open } = fixture();
+  const { open } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const fields = { title: 'Bücher lesen', date: '', target: 3, progress: 0, unit: 'Bücher' };
   const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields });
-  const { goals: [increased] } = await planner.change('me', { action: 'increment', kind: 'goal', id: goal.id });
+  const { goals: [increased] } = await planner.change('me', { action: 'adjustGoal', kind: 'goal', id: goal.id, direction: 1 });
   assert.equal(increased.progress, 1);
   const { goals: [fromDetails] } = await planner.change('me', {
     action: 'setGoalProgress', kind: 'goal', id: goal.id, progress: 3
@@ -424,7 +416,7 @@ test('a goal can be created, progressed, edited, and removed', async () => {
 });
 
 test('decreasing decimal goals retain their baseline and reopen if the current value rises again', async () => {
-  const { open } = fixture();
+  const { open } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const fields = { title: 'Weight goal', direction: 'decrease', target: 80, progress: 84.5, unit: 'kg', date: '' };
@@ -450,7 +442,7 @@ test('decreasing decimal goals retain their baseline and reopen if the current v
 });
 
 test('quick goal changes use the saved decimal step in either direction', async () => {
-  const { open } = fixture();
+  const { open } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const fields = { title: 'Weight', date: '', direction: 'decrease', target: 84, progress: 84.5 };
@@ -472,14 +464,14 @@ test('quick goal changes use the saved decimal step in either direction', async 
 });
 
 test('completed tasks expire at the configured planner-day boundary', async () => {
-  const { repository } = fixture();
+  const { repository } = await fixture();
   let instant = '2026-11-24T18:00:00Z';
   const planner = plannerService(repository, () => new Date(instant));
   const change = (command) => planner.change('me', command);
   const read = () => planner.read('me');
-  const retention = (taskRetentionDays) => change({ action: 'saveTaskRetention', taskRetentionDays });
+  const retention = (taskRetentionDays) => change({ action: 'saveSettings', settings: { taskRetentionDays } });
   await change({ action: 'clearExamples' });
-  await change({ action: 'saveDayStart', dayStart: '04:00' });
+  await change({ action: 'saveSettings', settings: { dayStart: '04:00' } });
   const task = async (title) => (await change({ action: 'save', kind: 'task', fields: { title, date: '' } })).tasks.at(-1);
   const complete = (entry, done) => change({ action: 'complete', kind: 'task', id: entry.id, done });
   const old = await task('Old');
@@ -520,7 +512,7 @@ test('completed tasks expire at the configured planner-day boundary', async () =
 });
 
 test('goal milestones count consecutive planner days and unlock in order', async () => {
-  const { open, setDay } = fixture();
+  const { open, setDay } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const fields = { title: 'Daily steps', date: '', target: 10000, progress: 5500, step: 500,
@@ -557,7 +549,7 @@ test('goal milestones count consecutive planner days and unlock in order', async
 });
 
 test('decreasing goals require milestones from the start value toward the final target', async () => {
-  const { open } = fixture();
+  const { open } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const fields = { title: 'Weight', date: '', direction: 'decrease', startValue: 90, progress: 87, target: 80 };
@@ -573,7 +565,7 @@ test('decreasing goals require milestones from the start value toward the final 
 });
 
 test('a measured routine uses its active milestone target until the next occurrence', async () => {
-  const { open, setDay } = fixture();
+  const { open, setDay } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const fields = { title: 'Daily steps', start: '2026-10-23', every: 1, unit: 'days',
@@ -612,7 +604,7 @@ test('a measured routine uses its active milestone target until the next occurre
 });
 
 test('routine milestone streaks follow selected occurrences and break when one is missed', async () => {
-  const { open, setDay } = fixture();
+  const { open, setDay } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const fields = { title: 'Scheduled practice', start: '2026-10-26', weekdays: [1, 3],
@@ -629,7 +621,7 @@ test('routine milestone streaks follow selected occurrences and break when one i
 });
 
 test('increasing decimal goals preserve a current value beyond the target', async () => {
-  const { open } = fixture();
+  const { open } = await fixture();
   const planner = open();
   await planner.change('me', { action: 'clearExamples' });
   const { goals: [goal] } = await planner.change('me', {
@@ -637,43 +629,23 @@ test('increasing decimal goals preserve a current value beyond the target', asyn
   });
   assert.equal(goal.direction, 'increase');
   assert.equal(goal.status, 'done');
-  const { goals: [kept] } = await planner.change('me', { action: 'increment', kind: 'goal', id: goal.id });
+  const { goals: [kept] } = await planner.change('me', {
+    action: 'save', kind: 'goal', id: goal.id, fields: { title: 'Distance', date: '', target: 2.5, progress: 3.25, unit: 'km' }
+  });
   assert.equal(kept.progress, 3.25);
 });
 
-test('the API requires a workspace identity and accepts changes only from the app origin', async () => {
-  const { repository } = fixture();
-  const url = 'https://test.invalid/api/planner';
-  assert.equal((await servePlanner(new Request(url), {}, null, repository)).status, 401);
-  const write = (origin) => new Request(url, {
-    method: 'POST',
-    headers: { origin, 'content-type': 'application/json' },
-    body: JSON.stringify({ action: 'clearExamples' })
-  });
-  assert.equal((await servePlanner(write('https://other.invalid'), {}, 'me', repository)).status, 403);
-  assert.equal((await servePlanner(write('https://test.invalid'), {}, 'me', repository)).status, 200);
-  const response = await servePlanner(new Request(url), {}, 'me', repository);
-  assert.deepEqual((await response.json()).tasks, []);
-});
-
-test('validation messages follow the selected UI language', async () => {
-  const { repository } = fixture();
-  const validate = async (language) => {
-    const request = new Request('https://test.invalid/api/planner', {
-      method: 'POST',
-      headers: { 'accept-language': language, 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'save', kind: 'task', fields: { title: '', date: '' } })
-    });
-    const response = await servePlanner(request, {}, 'me', repository);
-    assert.equal(response.status, 400);
-    return (await response.json()).message;
-  };
-  assert.match(await validate('en'), /^The title must contain/);
-  assert.match(await validate('de'), /^Der Titel darf/);
+test('validation messages carry an English and a German text', async () => {
+  const { open } = await fixture();
+  const error = await open().change('me', { action: 'save', kind: 'task', fields: { title: '', date: '' } }).catch((caught) => caught);
+  assert.ok(error instanceof PlannerError);
+  assert.equal(error.status, 400);
+  assert.match(error.message, /^The title must contain/);
+  assert.match(error.germanMessage, /^Der Titel darf/);
 });
 
 test('categories work with legacy workspaces and are shared by all three entry types', async () => {
-  const { open, repository } = fixture();
+  const { open, repository } = await fixture();
   await repository.create('me', { tasks: [], routines: [], goals: [] });
   const planner = open();
   assert.deepEqual((await planner.read('me')).categories, []);
@@ -713,7 +685,7 @@ test('categories work with legacy workspaces and are shared by all three entry t
 });
 
 test('invalid entries and duplicate category names leave the shared workspace intact', async () => {
-  const { open } = fixture();
+  const { open } = await fixture();
   const planner = open();
   await assert.rejects(planner.change('me', {
     action: 'save', kind: 'task', fields: { title: '', date: '', newCategoryName: 'Health' }
@@ -722,5 +694,4 @@ test('invalid entries and duplicate category names leave the shared workspace in
   await planner.change('me', { action: 'saveCategory', name: 'Health' });
   await assert.rejects(planner.change('me', { action: 'saveCategory', name: 'HEALTH' }), { status: 409 });
   assert.equal((await planner.read('me')).categories.length, 1);
-  assert.deepEqual((await planner.read('another account')).categories, []);
 });

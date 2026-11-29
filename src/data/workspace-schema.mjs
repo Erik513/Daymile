@@ -1,0 +1,78 @@
+/**
+ * Structural validation of stored workspace content.
+ *
+ * This only checks the shape that the model layer relies on when it reads a
+ * document from storage or from a backup file. Business rules (such as the
+ * order of milestone targets) are enforced by the model when saving changes.
+ */
+
+export const MAX_MILESTONES = 12;
+export const CATEGORY_COLORS = Object.freeze(['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'violet']);
+
+const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  Number.isFinite(Date.parse(value + 'T00:00:00Z'));
+const isTime = (value) => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+const optional = (check) => (value) => value == null || value === '' || check(value);
+const isAmount = (value) => Number.isFinite(value) && value >= 0;
+const hasId = (entry) => entry && typeof entry.id === 'string' && entry.id.length > 0;
+
+export function isTimeZone(value) {
+  if (typeof value !== 'string' || !value) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const isMeasurement = (value) => value == null || (isAmount(value.amount) && isAmount(value.target) &&
+  isAmount(value.step) && typeof value.unit === 'string' && optional(isDate)(value.occurrence));
+
+const isEntry = (entry) => hasId(entry) && typeof entry.title === 'string' &&
+  ['start', 'date', 'end', 'completedOn', 'lastDone'].every((key) => optional(isDate)(entry[key])) &&
+  ['startTime', 'dueTime'].every((key) => optional(isTime)(entry[key]));
+
+const isMilestone = (value) => value && isAmount(value.target) && Number.isInteger(value.days) &&
+  value.days > 0 && value.days <= 365 && Number.isInteger(value.streak) && value.streak >= 0 &&
+  value.streak <= value.days && optional(isDate)(value.lastQualifiedOn) && optional(isDate)(value.reachedOn);
+
+const isMilestoneList = (value) => value === undefined ||
+  (Array.isArray(value) && value.length <= MAX_MILESTONES && value.every(isMilestone));
+
+const isCategory = (category) => hasId(category) && typeof category.name === 'string' &&
+  (category.color === undefined || CATEGORY_COLORS.includes(category.color));
+
+const isTask = (entry) => isEntry(entry) && isMeasurement(entry.measurement);
+
+const isDateList = (value) => value === undefined || (Array.isArray(value) && value.every(isDate));
+const isRange = (key1, key2) => (value) => value && isDate(value[key1]) && isDate(value[key2]);
+const isList = (check) => (value) => value === undefined || (Array.isArray(value) && value.every(check));
+const isExtension = (value) => value === undefined ||
+  (value && isDate(value.occurrence) && isDate(value.dueOn) && (value.shift === undefined || Number.isInteger(value.shift)));
+
+const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
+  Number.isInteger(entry.every) && entry.every > 0 && ['days', 'weeks', 'months', 'years'].includes(entry.unit) &&
+  (entry.repeat === undefined || ['fixed', 'afterCompletion'].includes(entry.repeat)) &&
+  isList(isRange('from', 'to'))(entry.pauses) && isList(isRange('from', 'to'))(entry.moves) &&
+  isDateList(entry.skips) && isExtension(entry.extension) &&
+  ['anchor', 'previousDone'].every((key) => optional(isDate)(entry[key])) &&
+  (entry.weekdays == null || (Array.isArray(entry.weekdays) &&
+    entry.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7))) &&
+  isMeasurement(entry.measurement) && isMilestoneList(entry.milestones) &&
+  (!entry.milestones?.length || Boolean(entry.measurement));
+
+const isGoal = (entry) => isEntry(entry) && isAmount(entry.target) && isAmount(entry.progress) &&
+  optional(isAmount)(entry.startValue) && optional(isAmount)(entry.step) && isMilestoneList(entry.milestones);
+
+export function isWorkspaceContent(content) {
+  return Boolean(content) && typeof content === 'object' &&
+    optional(isTime)(content.dayStart) &&
+    (content.timeZone === undefined || isTimeZone(content.timeZone)) &&
+    (content.categories === undefined || (Array.isArray(content.categories) && content.categories.every(isCategory))) &&
+    Array.isArray(content.tasks) && content.tasks.every(isTask) &&
+    Array.isArray(content.routines) && content.routines.every(isRoutine) &&
+    Array.isArray(content.goals) && content.goals.every(isGoal);
+}
+
+export { isDate, isTime };

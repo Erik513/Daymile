@@ -1,14 +1,14 @@
 {
   "name": "daymile",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "start": "node --env-file-if-exists=.env scripts/start.mjs",
-    "import": "node --env-file-if-exists=.env scripts/import.mjs",
-    "build:pages": "node scripts/build-pages.mjs",
+    "build": "node scripts/build.mjs",
+    "dev": "node --watch-path=src --watch-path=scripts scripts/build.mjs",
     "test": "node --test"
   }
 }

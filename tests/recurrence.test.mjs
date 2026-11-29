@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { browserRepository } from '../src/data/browser-repository.mjs';
+import { addMonths } from '../src/model/calendar.mjs';
+import { plannerService } from '../src/model/planner.mjs';
+import { memoryStorage } from './memory-storage.mjs';
+
+async function setup(day) {
+  const repository = browserRepository(memoryStorage());
+  let current = day;
+  const planner = plannerService(repository, () => new Date(current + 'T12:00:00Z'));
+  await planner.change('me', { action: 'clearExamples' });
+  const routine = async () => (await planner.read('me')).routines[0];
+  const create = async (fields) => (await planner.change('me', { action: 'save', kind: 'routine', fields })).routines[0];
+  const run = async (action, extra = {}) => {
+    const { id, schedule } = await routine();
+    return (await planner.change('me', { action, kind: 'routine', id, occurrence: schedule.current ?? schedule.next, ...extra })).routines[0];
+  };
+  return { planner, routine, create, run, setDay: (date) => { current = date; } };
+}
+
+test('months clamp to the last day and do not drift', () => {
+  assert.equal(addMonths('2026-01-31', 1), '2026-02-28');
+  assert.equal(addMonths('2028-01-31', 1), '2028-02-29');
+  assert.equal(addMonths('2026-01-31', 2), '2026-03-31');
+  assert.equal(addMonths('2026-11-15', 14), '2028-01-15');
+});
+
+test('monthly and yearly routines follow the calendar', async () => {
+  const { create, routine, setDay } = await setup('2026-01-31');
+  const monthly = await create({ title: 'Pay rent', every: 1, unit: 'months', start: '2026-01-31' });
+  assert.equal(monthly.schedule.dueOn, '2026-02-27');
+  setDay('2026-03-05');
+  const march = await routine();
+  assert.equal(march.schedule.current, '2026-02-28');
+  assert.equal(march.schedule.next, '2026-03-31');
+  const { create: createYearly } = await setup('2026-06-01');
+  const yearly = await createYearly({ title: 'Renew passport', every: 1, unit: 'years', start: '2026-06-01' });
+  assert.equal(yearly.schedule.dueOn, '2027-05-31');
+});
+
+test('a routine that repeats after completion restarts from the completion day', async () => {
+  const { create, routine, run, setDay } = await setup('2026-11-01');
+  await create({ title: 'Change filter', every: 14, unit: 'days', start: '2026-11-01', repeat: 'afterCompletion' });
+  assert.equal((await routine()).schedule.dueOn, '2026-11-14');
+  setDay('2026-11-02');
+  const done = await run('complete', { done: true });
+  assert.equal(done.schedule.done, true);
+  assert.equal(done.schedule.nextDueOn, '2026-11-16');
+  setDay('2026-11-03');
+  const reopened = await routine();
+  assert.equal(reopened.schedule.current, '2026-11-03');
+  assert.equal(reopened.schedule.dueOn, '2026-11-16');
+  assert.equal(reopened.status, 'open');
+
+  setDay('2026-11-20');
+  const late = await routine();
+  assert.equal(late.status, 'overdue');
+  assert.equal(late.schedule.current, '2026-11-03', 'an unfinished occurrence stays due');
+  const lateDone = await run('complete', { done: true });
+  assert.equal(lateDone.completedOn, '2026-11-20');
+  setDay('2026-11-21');
+  assert.equal((await routine()).schedule.dueOn, '2026-12-04');
+
+  // Undoing a completion reopens the same occurrence.
+  setDay('2026-11-20');
+  const undone = await run('complete', { done: false });
+  assert.equal(undone.schedule.current, '2026-11-03');
+  assert.equal(undone.schedule.done, false);
+});
+
+test('postponing extends the deadline of an after-completion routine', async () => {
+  const { create, run } = await setup('2026-11-01');
+  await create({ title: 'Clean windows', every: 1, unit: 'weeks', start: '2026-11-01', repeat: 'afterCompletion' });
+  const postponed = await run('postpone', { days: 3 });
+  assert.equal(postponed.schedule.dueOn, '2026-11-10');
+  await assert.rejects(run('skip', { skip: true }), { status: 400 });
+});
+
+test('a fixed rhythm can be postponed without losing the current date', async () => {
+  const { create, routine, run, setDay } = await setup('2026-11-01');
+  await create({ title: 'Water plants', every: 14, unit: 'days', start: '2026-11-01' });
+  setDay('2026-11-02');
+  const postponed = await run('postpone', { days: 3 });
+  assert.equal(postponed.schedule.current, '2026-11-01');
+  assert.equal(postponed.schedule.dueOn, '2026-11-17');
+  assert.equal(postponed.schedule.next, '2026-11-18');
+  setDay('2026-11-18');
+  const next = await routine();
+  assert.equal(next.schedule.current, '2026-11-18');
+  assert.equal(next.schedule.dueOn, '2026-12-01');
+});
+
+test('weekday dates can be moved once, for the rest of the week, or permanently', async () => {
+  // Monday 2026-11-23. Training on Tuesday, Thursday and Saturday.
+  const { create, routine, run, setDay } = await setup('2026-11-23');
+  await create({ title: 'Training', start: '2026-11-23', weekdays: [2, 4, 6] });
+  assert.equal((await routine()).schedule.next, '2026-11-24');
+
+  const once = await run('postpone', { days: 1, scope: 'once' });
+  assert.deepEqual(once.moves, [{ from: '2026-11-24', to: '2026-11-25' }]);
+  assert.equal(once.schedule.next, '2026-11-25');
+  setDay('2026-11-24');
+  assert.equal((await routine()).schedule.current, null);
+  setDay('2026-11-25');
+  assert.equal((await routine()).schedule.current, '2026-11-25');
+  assert.equal((await routine()).schedule.next, '2026-11-26');
+
+  // Thursday cannot be moved onto Saturday's date, but the rest of the week can move together.
+  setDay('2026-11-26');
+  await assert.rejects(run('postpone', { days: 2, scope: 'once' }), { status: 400 });
+  const week = await run('postpone', { days: 1, scope: 'week' });
+  assert.equal(week.schedule.current, null);
+  assert.equal(week.schedule.next, '2026-11-27');
+  setDay('2026-11-29');
+  assert.equal((await routine()).schedule.current, '2026-11-29');
+  setDay('2026-12-01');
+  assert.equal((await routine()).schedule.current, '2026-12-01', 'next week is back to Tuesday');
+
+  setDay('2026-11-30');
+  const following = await run('postpone', { days: 1, scope: 'following' });
+  assert.deepEqual(following.weekdays, [3, 5, 7]);
+  assert.equal(following.schedule.next, '2026-12-02');
+});
+
+test('skipped dates count as neither done nor missed and keep streaks alive', async () => {
+  const { create, routine, run, setDay } = await setup('2026-10-26');
+  await create({ title: 'Practice', start: '2026-10-26', weekdays: [1, 3, 5],
+    measurement: { target: 30, step: 15, unit: 'min' }, milestones: [{ target: 15, days: 3 }] });
+  const log = async () => (await run('adjustRoutine', { amount: 15, direction: 1 })).schedule.activeMilestone.streak;
+  assert.equal(await log(), 1);
+  setDay('2026-10-28');
+  const skipped = await run('skip', { skip: true });
+  assert.equal(skipped.status, 'skipped');
+  assert.equal((await run('skip', { skip: false })).status, 'open');
+  await run('skip', { skip: true });
+  setDay('2026-10-30');
+  assert.equal(await log(), 2);
+  setDay('2026-11-02');
+  assert.equal(await log(), 3);
+  assert.equal((await routine()).milestones[0].reachedOn, '2026-11-02');
+});
+
+test('pauses suspend a routine, keep streaks and can be ended early', async () => {
+  const { create, routine, run, setDay } = await setup('2026-11-02');
+  await create({ title: 'Run', start: '2026-11-02', every: 1, unit: 'days',
+    measurement: { target: 5, step: 1, unit: 'km' }, milestones: [{ target: 3, days: 3 }] });
+  await run('adjustRoutine', { amount: 3, direction: 1 });
+  const paused = await run('pause', { from: '2026-11-03', to: '2026-11-09' });
+  assert.equal(paused.pauses.length, 1);
+  setDay('2026-11-05');
+  const during = await routine();
+  assert.equal(during.status, 'paused');
+  assert.equal(during.schedule.pausedUntil, '2026-11-09');
+  assert.equal(during.schedule.next, '2026-11-10');
+  setDay('2026-11-10');
+  const after = await run('adjustRoutine', { amount: 3, direction: 1 });
+  assert.equal(after.schedule.activeMilestone.streak, 2, 'paused days do not break the streak');
+
+  setDay('2026-11-12');
+  await run('pause', { from: '2026-11-12', to: '2026-11-20' });
+  const resumed = await run('resume');
+  assert.equal(resumed.pauses.length, 1, 'the ongoing pause is removed');
+  assert.equal(resumed.status, 'open');
+});
+
+test('pauses extend the deadline of an after-completion routine', async () => {
+  const { create, routine, setDay, run } = await setup('2026-11-01');
+  await create({ title: 'Deep clean', every: 14, unit: 'days', start: '2026-11-01', repeat: 'afterCompletion' });
+  await run('pause', { from: '2026-11-05', to: '2026-11-11' });
+  setDay('2026-11-12');
+  assert.equal((await routine()).schedule.dueOn, '2026-11-21');
+});
+
+test('tasks and goals can be postponed by days', async () => {
+  const { planner } = await setup('2026-11-01');
+  const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task',
+    fields: { title: 'Call', date: '2026-11-03', start: '2026-11-01' } });
+  const { tasks: [moved] } = await planner.change('me', { action: 'postpone', kind: 'task', id: task.id, days: 7 });
+  assert.equal(moved.date, '2026-11-10');
+  assert.equal(moved.start, '2026-11-08');
+  const { tasks: [undated] } = await planner.change('me', { action: 'save', kind: 'task', id: task.id,
+    fields: { title: 'Call', date: '' } });
+  await assert.rejects(planner.change('me', { action: 'postpone', kind: 'task', id: undated.id, days: 1 }), { status: 400 });
+});
