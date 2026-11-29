@@ -560,6 +560,12 @@ dialog > p { color: var(--quiet); }
 .setup-steps code { display: block; margin-bottom: .45rem; padding: .35rem; background: var(--canvas); overflow-wrap: anywhere; user-select: all; }
 .setup-steps .button { white-space: normal; text-align: center; }
 .setup-links { display: flex; flex-wrap: wrap; gap: .35rem; }
+.branding-values { margin-block: .65rem; }
+.branding-values dt { font-size: .85rem; font-weight: 650; }
+.branding-values dd { margin: .15rem 0 .48rem; }
+.legal-links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: .8rem; }
+.legal-page h2 { margin-top: 1rem; font-size: 1rem; }
+.legal-page p { margin-top: .35rem; }
 #drive-sync-guide summary { margin-top: .5rem; color: var(--accent-dark); cursor: pointer; font-size: .85rem; }
 .sync-steps { margin: .5rem 0 .65rem; padding-inline-start: 1.35rem; font-size: .85rem; }
 .sync-steps li + li { margin-top: .45rem; }

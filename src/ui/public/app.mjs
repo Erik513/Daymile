@@ -59,6 +59,7 @@ const syncHelp = workspace.querySelector('#sync-help');
 const driveSyncGuide = workspace.querySelector('#drive-sync-guide');
 const syncSection = workspace.querySelector('#storage-settings');
 const googleSetupLink = workspace.querySelector('#google-setup-link');
+const publicLegalLinks = workspace.querySelector('#public-legal-links');
 const connectInstructions = workspace.querySelector('#connect-instructions');
 const localPreview = !drive && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
@@ -153,6 +154,7 @@ function status(mode) {
 function renderStorage() {
   const connected = drive?.connected();
   const available = Boolean(drive?.configured);
+  publicLegalLinks.hidden = !drive;
   googleSetupLink.hidden = !localPreview;
   refreshButton.hidden = localPreview || Boolean(drive && !connected);
   refreshButton.disabled = storageBusy || Boolean(pending) || Boolean(drive && !connected);
@@ -690,8 +692,11 @@ function render() {
       const message = drive.configured ?
         t('Sign in to open your planner.', 'Melde dich an, um deinen Planer zu öffnen.') :
         t('Google Drive is not ready yet.', 'Google Drive ist noch nicht eingerichtet.');
-      viewContent.innerHTML = '<div class="card drive-welcome"><p>' + message + '</p>' +
-        (connect ? '<div class="workspace-actions">' + connect + '</div>' : '') + '</div>';
+      viewContent.innerHTML = '<div class="card drive-welcome"><p>' +
+        t('Daymile helps you plan tasks, routines and goals.', 'Mit Daymile planst du Aufgaben, Routinen und Ziele.') +
+        '</p><p>' + message + '</p>' + (connect ? '<div class="workspace-actions">' + connect + '</div>' : '') +
+        '<div class="legal-links"><a class="subtle-link" href="./privacy.html">' + t('Privacy', 'Datenschutz') +
+        '</a><a class="subtle-link" href="./terms.html">' + t('Terms of use', 'Nutzungsbedingungen') + '</a></div></div>';
       return;
     }
     renderSummary(loadError ? { ...page, description: t('Your workspace is unavailable.',

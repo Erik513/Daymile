@@ -20,7 +20,7 @@ const html = await readFile(new URL('index.html', publicDirectory), 'utf8');
 await Promise.all(['data/', 'model/'].map((directory) => mkdir(new URL(directory, destination), { recursive: true })));
 const modules = ['data/drive.mjs', 'model/planner.mjs', 'model/snapshot.mjs'];
 await Promise.all([
-  ...['app.mjs', 'drive.mjs', 'mark.svg', 'styles.css', 'setup.html', 'setup.mjs'].map((file) =>
+  ...['app.mjs', 'drive.mjs', 'mark.svg', 'styles.css', 'setup.html', 'setup.mjs', 'privacy.html', 'terms.html'].map((file) =>
     copyFile(new URL(file, publicDirectory), new URL(file, destination))),
   ...modules.map((path) => copyFile(new URL('src/' + path, root), new URL(path, destination))),
   writeFile(new URL('index.html', destination), html.replace(/<head>\r?\n/, '<head>\n' + configuration)),
