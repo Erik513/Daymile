@@ -241,7 +241,8 @@ function fieldsFor(kind, entry) {
   const placeholder = { task: t('e.g. Plan the week', 'z. B. Woche planen'),
     routine: t('e.g. Water the plants', 'z. B. Pflanzen gießen'), goal: t('e.g. Read 12 books', 'z. B. 12 Bücher lesen') }[kind];
   const title = html`<label class="field">${t('Title', 'Titel')}<input name="title" required maxlength="110" placeholder="${placeholder}" value="${entry?.title ?? ''}"></label>`;
-  const notes = html`<label class="field">${t('Notes', 'Notizen')}${raw(optional())}<textarea name="notes" maxlength="1000" rows="3">${entry?.notes ?? ''}</textarea></label>`;
+  const important = html`<label class="switch important-switch"><input type="checkbox" name="important"${checked(entry?.important)}><span>${raw(icon('flag'))}${t('Important', 'Wichtig')}</span></label>`;
+  const notes = important + html`<label class="field">${t('Notes', 'Notizen')}${raw(optional())}<textarea name="notes" maxlength="1000" rows="3">${entry?.notes ?? ''}</textarea></label>`;
   const category = categoryField(entry);
   if (kind === 'routine') {
     return title + cadenceFields(entry) + routineDateFields(entry) + category +
@@ -360,6 +361,7 @@ function readFields(kind) {
     fields.every = fields.every || 1;
     delete fields.cadence;
   }
+  fields.important = formData.has('important');
   if (kind === 'task') {
     const ids = formData.getAll('checklistId');
     fields.checklist = formData.getAll('checklistTitle').map((title, index) => ids[index] ? { id: ids[index], title } : { title });

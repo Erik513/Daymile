@@ -90,5 +90,9 @@ export function entryFields(kind, input, entry, today, calendar) {
     title: field.text(input.title, 110, ['The title', 'Der Titel'], true),
     notes: field.text(input.notes ?? '', 1000, ['The note', 'Die Notiz'])
   };
-  return builders[kind](common, input, entry, today, calendar);
+  const important = Object.hasOwn(input, 'important') ? input.important : Boolean(entry?.important);
+  if (typeof important !== 'boolean') throw new PlannerError('Choose whether the entry is important.', 'Wähle, ob der Eintrag wichtig ist.');
+  const result = builders[kind](common, input, entry, today, calendar);
+  if (important) result.important = true;
+  return result;
 }

@@ -36,3 +36,16 @@ test('editing a checklist keeps ticked items and rejects mixing with an amount',
     checklist: [{ title: 'a' }], measurement: { target: 2, step: 1, unit: '' } } }), { status: 400 });
   await assert.rejects(planner.change('me', { action: 'save', kind: 'task', fields: { title: 'x', date: '', checklist: [{ title: ' ' }] } }), { status: 400 });
 });
+
+test('entries can be marked important in the editor or with a quick toggle', async () => {
+  const planner = await setup();
+  const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Tax return', date: '', important: true } });
+  assert.equal(task.important, true);
+  const { tasks: [kept] } = await planner.change('me', { action: 'save', kind: 'task', id: task.id, fields: { title: 'Tax return', date: '' } });
+  assert.equal(kept.important, true, 'editing without the field keeps the flag');
+  const { tasks: [cleared] } = await planner.change('me', { action: 'setImportant', kind: 'task', id: task.id, important: false });
+  assert.equal(Object.hasOwn(cleared, 'important'), false);
+  const { routines: [routine] } = await planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'Pills', start: '2026-12-01', every: 1, unit: 'days' } });
+  assert.equal((await planner.change('me', { action: 'setImportant', kind: 'routine', id: routine.id, important: true })).routines[0].important, true);
+  await assert.rejects(planner.change('me', { action: 'setImportant', kind: 'routine', id: routine.id, important: 'yes' }), { status: 400 });
+});

@@ -31,7 +31,8 @@ const isMeasurement = (value) => value == null || (isAmount(value.amount) && isA
 
 const isEntry = (entry) => hasId(entry) && typeof entry.title === 'string' &&
   ['start', 'date', 'end', 'completedOn', 'lastDone'].every((key) => optional(isDate)(entry[key])) &&
-  ['startTime', 'dueTime'].every((key) => optional(isTime)(entry[key]));
+  ['startTime', 'dueTime'].every((key) => optional(isTime)(entry[key])) &&
+  (entry.important === undefined || typeof entry.important === 'boolean');
 
 const isMilestone = (value) => value && isAmount(value.target) && Number.isInteger(value.days) &&
   value.days > 0 && value.days <= 365 && Number.isInteger(value.streak) && value.streak >= 0 &&

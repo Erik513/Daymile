@@ -119,7 +119,11 @@ function render() {
   }
   const { kind } = current;
   title.textContent = displayEntry(entry).title;
-  const sections = kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry);
+  const importance = html`<div class="action-section inline">
+      <div><h3>${raw(icon('flag'))}${t('Important', 'Wichtig')}</h3><p class="hint">${t('Important entries are listed first.', 'Wichtige Einträge stehen oben.')}</p></div>
+      <label class="switch"><input type="checkbox" data-important${raw(entry.important ? ' checked' : '')}><span class="sr-only">${t('Important', 'Wichtig')}</span></label>
+    </div>`;
+  const sections = importance + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry));
   body.innerHTML = (sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`) +
     html`<div class="action-footer">
       <button type="button" class="button ghost danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
@@ -162,6 +166,11 @@ function chosenDays(form) {
 }
 
 body.addEventListener('change', (event) => {
+  if (event.target.matches('[data-important]')) {
+    const important = event.target.checked;
+    send({ action: 'setImportant', important }, important ? t('Marked as important', 'Als wichtig markiert') : t('No longer important', 'Nicht mehr wichtig'));
+    return;
+  }
   if (event.target.name !== 'days') return;
   const custom = event.target.form.elements.daysCustom;
   custom.hidden = event.target.value !== 'custom';

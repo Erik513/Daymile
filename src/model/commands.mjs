@@ -111,6 +111,13 @@ const entryCommands = {
       updateChecklistCompletion(entry, today);
     }
   },
+  setImportant: {
+    '*'(entry, command) {
+      if (typeof command.important !== 'boolean') throw invalid();
+      if (command.important) entry.important = true;
+      else delete entry.important;
+    }
+  },
   undoMilestone: {
     goal: (entry) => undoGoalMilestone(entry),
     routine: (entry) => undoRoutineMilestone(entry)

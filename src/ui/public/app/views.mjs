@@ -182,6 +182,11 @@ function entryDetails(entry, kind) {
   return html`<div class="entry-details" id="details-${entry.id}">${raw(body)}${raw(milestoneList(entry, kind === 'routine'))}${raw(notes)}</div>`;
 }
 
+const importantFlag = (entry) => entry.important ?
+  html`<span class="important-flag" title="${t('Important', 'Wichtig')}">${raw(icon('flag'))}<span class="sr-only">${t('Important', 'Wichtig')}</span></span>` : '';
+/** Sorts important entries first. */
+export const byImportance = (a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important));
+
 const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${kind === 'task' ? t('Task', 'Aufgabe') : t('Routine', 'Routine')}">${raw(icon(kind))}</span>`;
 
 /** A filled badge for open entries due today, so they stand out from the rest. */
@@ -196,7 +201,7 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', 
     ${raw(check)}
     <div class="row-body">
       ${raw(entryTitle(entry, kind, measured))}
-      <div class="row-meta">${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry.categoryId))}</div>
+      <div class="row-meta">${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry.categoryId))}</div>
       ${raw(checklist ? miniProgress(checklist.filter(({ done }) => done).length, checklist.length, checklist.filter(({ done }) => done).length + '/' + checklist.length, t('Checklist for ', 'Checkliste für ') + entry.title) :
         measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
       ${raw(extra)}
@@ -279,7 +284,7 @@ function goalCard(data, entry) {
   return html`<article class="card goal-card${raw(goal.status === 'done' ? ' is-done' : '')}">
     <header class="goal-head">
       <span class="tile-icon goal">${raw(icon('goal'))}</span>
-      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(statusBadge(goal.status))}${raw(due)}${raw(categoryBadge(data, goal.categoryId))}</div></div>
+      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(categoryBadge(data, goal.categoryId))}</div></div>
       ${raw(editButton(goal, 'goal'))}
     </header>
     <div class="goal-progress">
@@ -318,8 +323,9 @@ export function todayEntries(data) {
   const isOverdue = (item) => item.entry.status === 'overdue';
   const open = items.filter((item) => !item.done);
   const now = open.filter((item) => isOverdue(item) || item.dueToday)
-    .sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || byDeadline(a, b));
-  const soon = open.filter((item) => !now.includes(item) && item.entry.status === 'dueSoon').sort(byDeadline);
+    .sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || byImportance(a.entry, b.entry) || byDeadline(a, b));
+  const soon = open.filter((item) => !now.includes(item) && item.entry.status === 'dueSoon')
+    .sort((a, b) => byImportance(a.entry, b.entry) || byDeadline(a, b));
   const later = open.filter((item) => !now.includes(item) && !soon.includes(item)).sort(byDeadline);
   const upcoming = data.routines.filter(({ schedule }) => !schedule.current && schedule.next && !schedule.paused)
     .sort((a, b) => a.schedule.next.localeCompare(b.schedule.next)).slice(0, 3);
@@ -413,7 +419,7 @@ function tasksPage(data) {
   const filter = view.taskFilter;
   const tasks = data.tasks.filter(matchesFilters)
     .filter((task) => filter === 'all' || Boolean(task.completedOn) === (filter === 'done'))
-    .sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)) ||
+    .sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)) || byImportance(a, b) ||
       (a.date || '9999').localeCompare(b.date || '9999') || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
   const counts = { open: data.tasks.filter((task) => !task.completedOn).length, done: data.tasks.filter((task) => task.completedOn).length };
   counts.all = data.tasks.length;
@@ -442,7 +448,7 @@ function routinesPage(data) {
 }
 
 function goalsPage(data) {
-  const goals = data.goals.filter(matchesFilters);
+  const goals = data.goals.filter(matchesFilters).sort(byImportance);
   const filtered = view.search || view.categoryFilter;
   return toolbar(data, 'goal') + (goals.length ?
     '<div class="goal-grid">' + goals.map((goal) => goalCard(data, goal)).join('') + '</div>' :
