@@ -3,9 +3,16 @@
 const listeners = new Set();
 let deferredPrompt;
 
-/** Registers the service worker when Daymile is served over http(s); a local file cannot use one. */
+/**
+ * Registers the service worker when Daymile is served over http(s); a local file cannot use one.
+ * The development version (npm run dev) never caches, so it always shows the latest build.
+ */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js').catch(() => { /* Daymile still works online. */ });
+  if (globalThis.DAYMILE_DEV) {
+    navigator.serviceWorker.getRegistrations().then((registrations) => registrations.forEach((registration) => registration.unregister()));
+  } else {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* Daymile still works online. */ });
+  }
 }
 
 window.addEventListener('beforeinstallprompt', (event) => {

@@ -656,3 +656,30 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .confetti { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; pointer-events: none; }
 .toast[data-tone="warning"] { background: var(--amber); color: #1f1600; }
 .reminder-note { margin-top: .6rem; }
+
+/* ----- Compact progress ----- */
+.mini-progress { display: flex; align-items: center; gap: .6rem; margin-top: .2rem; }
+.mini-progress progress { flex: 1; height: .35rem; min-width: 3rem; }
+.mini-value { flex: none; color: var(--text-muted); font-size: .78rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.mini-progress.is-full .mini-value { color: var(--green); }
+.mini-progress.is-full progress::-webkit-progress-value { background: var(--green); }
+.mini-progress.is-full progress::-moz-progress-bar { background: var(--green); }
+.goal-progress { display: flex; align-items: center; gap: .4rem; }
+.goal-progress .mini-progress { flex: 1; margin: 0; }
+.goal-progress .button.small { min-height: 1.9rem; padding: .15rem .55rem; }
+.progress-editor { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.progress-editor .divider { width: 1px; height: 1.4rem; margin-inline: .2rem; background: var(--border-strong); }
+.progress-editor input { flex: 1 1 6rem; width: 6rem; min-height: 2rem; padding-block: .2rem; }
+.progress-editor .button.small { min-height: 2rem; }
+.icon-button.solid { background: var(--accent); color: var(--on-accent); }
+.icon-button.solid:hover { background: var(--accent-hover); color: var(--on-accent); }
+.entry-details { gap: .5rem; padding: .55rem .65rem; }
+.goal-card .amount-form { flex-wrap: nowrap; }
+.goal-card .amount-form input { flex: 1; width: auto; }
+@media (max-width: 30rem) {
+  .progress-editor { flex-wrap: nowrap; gap: .25rem; }
+  .progress-editor .divider { display: none; }
+  .progress-editor input { flex: 1 1 3rem; width: 3rem; min-width: 0; padding-inline: .4rem; }
+  .progress-editor .button.small { padding-inline: .45rem; }
+  .progress-editor .icon-button { width: 2.2rem; height: 2.2rem; }
+}

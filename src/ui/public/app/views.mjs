@@ -1,6 +1,6 @@
 /** Page rendering. Every function returns an HTML string built from the current snapshot. */
 import { displayEntry, t } from './i18n.mjs';
-import { escapeHtml, formatAmount, formatDate, formatDecimal, formatPercent, html, intervalLabel, raw } from './format.mjs';
+import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw } from './format.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 
@@ -105,34 +105,35 @@ function editButton(entry, kind) {
 
 const recordedAmount = (entry) => entry.schedule?.amount ?? entry.measurement.amount;
 const measuredTarget = (entry) => entry.schedule?.target ?? entry.measurement.target;
-const measurementSummary = (entry) =>
-  formatAmount(recordedAmount(entry)) + ' / ' + formatAmount(measuredTarget(entry), entry.measurement.unit);
+/** A compact progress line: the bar on the left, the value (e.g. "1/2 L") on the right. */
+function miniProgress(value, max, label, name) {
+  const done = value >= max;
+  return html`<div class="mini-progress${raw(done ? ' is-full' : '')}"><progress value="${Math.min(value, max)}" max="${max}" aria-label="${name}"></progress><span class="mini-value">${label}</span></div>`;
+}
 
+const amountFraction = (entry) => formatDecimal(recordedAmount(entry) / 1000) + '/' + formatAmount(measuredTarget(entry), entry.measurement.unit);
+
+/** Progress editor in one line: quick ± step, then a free amount to add or subtract. */
 function measuredProgress(entry, kind) {
   const { id, measurement: { step, unit } } = entry;
   const amount = recordedAmount(entry);
-  const target = measuredTarget(entry);
   const portion = formatAmount(step, unit);
   const quick = (direction, label, text) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', kind, id)} data-direction="${direction}" aria-label="${label}"${raw(direction < 0 && amount === 0 ? ' disabled' : '')}>${text}</button>`;
-  return html`
-    <div class="progress-head"><strong>${measurementSummary(entry)}</strong><span>${formatPercent(Math.min(1, amount / target))}</span></div>
-    <progress value="${Math.min(amount, target)}" max="${target}" aria-label="${t('Progress', 'Fortschritt')}"></progress>
-    <div class="progress-actions">
-      ${raw(quick(-1, t('Subtract ', 'Abziehen ') + portion, '−' + portion))}
-      ${raw(quick(1, t('Add ', 'Hinzufügen ') + portion, '+' + portion))}
-      <form class="amount-form" data-progress-form="${kind}" data-id="${id}">
-        <label class="sr-only" for="progress-${id}">${t('Amount', 'Menge')}</label>
-        <input id="progress-${id}" name="amount" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" placeholder="${t('Amount', 'Menge') + (unit ? ' (' + unit + ')' : '')}" required>
-        <button type="submit" class="button secondary small" value="1">${t('Add', 'Hinzufügen')}</button>
-        <button type="submit" class="button ghost small" value="-1">${t('Subtract', 'Abziehen')}</button>
-      </form>
-    </div>`;
+  return html`<form class="progress-editor" data-progress-form="${kind}" data-id="${id}">
+    ${raw(quick(-1, t('Subtract ', 'Abziehen ') + portion, '−' + portion))}
+    ${raw(quick(1, t('Add ', 'Hinzufügen ') + portion, '+' + portion))}
+    <span class="divider" aria-hidden="true"></span>
+    <label class="sr-only" for="progress-${id}">${t('Amount', 'Menge')}</label>
+    <input id="progress-${id}" name="amount" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" placeholder="${t('Amount', 'Menge') + (unit ? ' ' + unit : '')}" required>
+    <button type="submit" class="icon-button solid" value="1" aria-label="${t('Add amount', 'Menge hinzufügen')}" title="${t('Add', 'Hinzufügen')}">${raw(icon('plus'))}</button>
+    <button type="submit" class="icon-button" value="-1" aria-label="${t('Subtract amount', 'Menge abziehen')}" title="${t('Subtract', 'Abziehen')}">${raw(icon('minus'))}</button>
+  </form>`;
 }
 
 function goalProgressForm(goal) {
   return html`<form class="amount-form" data-progress-form="goal" data-id="${goal.id}">
-    <label for="progress-${goal.id}">${t('Current value', 'Aktueller Stand')}</label>
-    <input id="progress-${goal.id}" name="amount" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${String(goal.progress).replace('.', t('.', ','))}" required>
+    <label class="sr-only" for="progress-${goal.id}">${t('Current value', 'Aktueller Stand')}</label>
+    <input id="progress-${goal.id}" name="amount" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${String(goal.progress).replace('.', t('.', ','))}" placeholder="${t('Current value', 'Aktueller Stand')}" required>
     <button type="submit" class="button primary small">${t('Save', 'Speichern')}</button>
   </form>`;
 }
@@ -185,6 +186,7 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', 
     <div class="row-body">
       ${raw(entryTitle(entry, kind, measured))}
       <div class="row-meta">${raw(showKind ? kindIcon(kind) : '')}${raw(statusBadge(entry.status))}<span class="row-text">${meta}</span>${raw(categoryBadge(data, entry.categoryId))}</div>
+      ${raw(measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
       ${raw(extra)}
     </div>
     ${raw(editButton(entry, kind))}
@@ -200,7 +202,7 @@ function taskDate(data, task) {
 
 function taskRow(data, entry, showKind = false) {
   const task = displayEntry(entry);
-  const details = task.measurement ? measurementSummary(task) : task.notes;
+  const details = task.measurement ? '' : task.notes;
   return listRow(data, task, 'task', { meta: taskDate(data, task) + (details ? ' · ' + details : ''), done: Boolean(task.completedOn), showKind });
 }
 
@@ -223,9 +225,8 @@ function routineRow(data, entry, upcoming = false, showKind = false) {
   const moved = routine.moves?.find(({ to }) => to === (schedule.current ?? schedule.next));
   if (moved) date += t(' · moved from ', ' · verschoben vom ') + formatDate(moved.from);
   const end = routine.end && !schedule.ended ? ' · ' + t('Ends ', 'Endet am ') + formatDate(routine.end) : '';
-  const amount = routine.measurement && !upcoming && schedule.current ? ' · ' + measurementSummary(routine) : '';
   return listRow(data, routine, 'routine', {
-    meta: intervalLabel(routine) + ' · ' + date + amount + end,
+    meta: intervalLabel(routine) + ' · ' + date + end,
     done: !upcoming && schedule.done,
     checkable: !upcoming && !schedule.ended && !schedule.paused && !schedule.skipped,
     extra: !upcoming && schedule.current ? milestoneSummary(routine, true) : '',
@@ -250,9 +251,10 @@ function goalCard(data, entry) {
   const goal = displayEntry(entry);
   const unit = goal.unit ? ' ' + goal.unit : '';
   const meter = goalMeter(goal);
-  const values = goal.direction === 'decrease' ?
-    formatDecimal(goal.progress) + unit + t(' · target ', ' · Ziel ') + formatDecimal(goal.target) + unit :
-    formatDecimal(goal.progress) + ' / ' + formatDecimal(goal.target) + unit;
+  const milestone = goal.activeMilestone && goal.milestones[goal.activeMilestone.index];
+  const values = milestone?.days > 1 ? goal.activeMilestone.streak + '/' + milestone.days + ' ' + t('days', 'Tage') :
+    goal.direction === 'decrease' ? formatDecimal(goal.progress) + ' → ' + formatDecimal(goal.target) + unit :
+    formatDecimal(goal.progress) + '/' + formatDecimal(goal.target) + unit;
   const step = formatDecimal(goal.step ?? 1);
   const stepButton = (direction, label, disabled) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', 'goal', goal.id)} data-direction="${direction}" aria-label="${label}"${raw(disabled ? ' disabled' : '')}>${(direction < 0 ? '−' : '+') + step}</button>`;
   const due = goal.date ? html`<span class="row-text">${t('By ', 'Bis ') + formatDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '')}</span>` : '';
@@ -262,13 +264,12 @@ function goalCard(data, entry) {
       <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(statusBadge(goal.status))}${raw(due)}${raw(categoryBadge(data, goal.categoryId))}</div></div>
       ${raw(editButton(goal, 'goal'))}
     </header>
-    <div class="goal-value"><strong>${values}</strong><span>${formatPercent(meter.value / meter.max)}</span></div>
-    <progress value="${meter.value}" max="${meter.max}" aria-label="${t('Progress for ', 'Fortschritt für ') + goal.title}"></progress>
-    ${raw(milestoneSummary(goal))}
-    <div class="goal-actions">
+    <div class="goal-progress">
+      ${raw(miniProgress(meter.value, meter.max, values, t('Progress for ', 'Fortschritt für ') + goal.title))}
       ${raw(stepButton(-1, t('Decrease by ', 'Senken um ') + step, goal.progress === 0))}
       ${raw(stepButton(1, t('Increase by ', 'Erhöhen um ') + step, goal.progress >= 100000))}
     </div>
+    ${raw(milestoneSummary(goal))}
     ${raw(entryDetails(goal, 'goal'))}
   </article>`;
 }

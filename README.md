@@ -32,10 +32,13 @@ On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom
 Use Node.js 24 or newer. The project uses JavaScript modules and has no external packages.
 
 ```sh
+npm run dev      # development version at http://localhost:4321, always up to date
+npm run dev:lan  # the same, also reachable from a phone in the same Wi-Fi
 npm test
 npm run build    # writes the web app to dist/
-npm run dev      # rebuilds whenever a file in src/ changes
 ```
+
+The development version rebuilds whenever a file in `src/` changes and reloads open pages by itself. It is marked **DEV**, never caches through the service worker and keeps its data apart from the published app, so you can try things without touching your real planner. In Windows PowerShell, use `npm.cmd` (e.g. `npm.cmd run dev`) if running scripts is disabled.
 
 `dist/index.html` also opens directly from disk for a quick look; offline support and installing need the hosted version.
 

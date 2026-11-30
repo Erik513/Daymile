@@ -7,8 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:lan": "node scripts/dev.mjs --lan",
     "build": "node scripts/build.mjs",
-    "dev": "node --watch-path=src --watch-path=scripts scripts/build.mjs",
     "test": "node --test"
   }
 }

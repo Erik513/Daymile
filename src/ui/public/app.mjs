@@ -87,7 +87,7 @@ function preserveInteraction(renderContent) {
 function render() {
   const key = currentPage();
   renderNavigation();
-  document.title = pageInfo(key).title + ' · Daymile';
+  document.title = (globalThis.DAYMILE_DEV ? 'DEV · ' : '') + pageInfo(key).title + ' · Daymile';
   renderHeader(key);
   if (!store.data) {
     viewContent.innerHTML = store.loadError ?
