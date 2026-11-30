@@ -298,3 +298,27 @@ test('invalid repeat rules are rejected', async () => {
   await assert.rejects(save({ weekdays: [1], every: 60 }), { status: 400 });
   await assert.rejects(save({ monthDays: [31], end: '2026-12-15' }), { status: 400 });
 });
+
+test('a goal can take its progress from a measured routine', async () => {
+  const { planner, setDay } = await setup('2026-12-01');
+  const { routines: [run] } = await planner.change('me', { action: 'save', kind: 'routine', fields: {
+    title: 'Run', start: '2026-12-01', every: 1, unit: 'days', measurement: { target: 5, step: 1, unit: 'km' } } });
+  const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields: {
+    title: '100 km', date: '', progress: 10, target: 100, linkedRoutineId: run.id } });
+  assert.equal(goal.linkedRoutineId, run.id);
+  const log = (amount, direction = 1, occurrence = '2026-12-01') => planner.change('me', { action: 'adjustRoutine', kind: 'routine', id: run.id, occurrence, amount, direction });
+  assert.equal((await log(5.5)).goals[0].progress, 15.5);
+  assert.equal((await log(1, -1)).goals[0].progress, 14.5, 'subtracting on the routine lowers the goal');
+  setDay('2026-12-02');
+  assert.equal((await log(3, 1, '2026-12-02')).goals[0].progress, 17.5, 'a new occurrence adds again');
+
+  await assert.rejects(planner.change('me', { action: 'save', kind: 'goal', fields: {
+    title: 'Weight', date: '', direction: 'decrease', progress: 90, target: 80, linkedRoutineId: run.id } }), { status: 400 });
+  const plain = (await planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'Plain', start: '2026-12-01', every: 1, unit: 'days' } })).routines.at(-1);
+  await assert.rejects(planner.change('me', { action: 'save', kind: 'goal', fields: {
+    title: 'x', date: '', progress: 0, target: 1, linkedRoutineId: plain.id } }), { status: 400 });
+
+  const { goals: [unlinked] } = await planner.change('me', { action: 'delete', kind: 'routine', id: run.id });
+  assert.equal(Object.hasOwn(unlinked, 'linkedRoutineId'), false);
+  assert.equal(unlinked.progress, 17.5, 'progress stays when the routine is deleted');
+});

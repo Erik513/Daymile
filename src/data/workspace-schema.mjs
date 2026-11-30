@@ -72,7 +72,8 @@ const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
   (!entry.milestones?.length || Boolean(entry.measurement));
 
 const isGoal = (entry) => isEntry(entry) && isAmount(entry.target) && isAmount(entry.progress) &&
-  optional(isAmount)(entry.startValue) && optional(isAmount)(entry.step) && isMilestoneList(entry.milestones);
+  optional(isAmount)(entry.startValue) && optional(isAmount)(entry.step) && isMilestoneList(entry.milestones) &&
+  (entry.linkedRoutineId === undefined || typeof entry.linkedRoutineId === 'string');
 
 export function isWorkspaceContent(content) {
   return Boolean(content) && typeof content === 'object' &&

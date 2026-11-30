@@ -189,9 +189,19 @@ function milestoneFields(entry, routine = false) {
   </details>`;
 }
 
+function linkedRoutineField(entry) {
+  const routines = store.data.routines.filter((routine) => routine.measurement);
+  const options = routines.map((routine) => html`<option value="${routine.id}"${selected(routine.id === entry?.linkedRoutineId)}>${displayEntry(routine).title + (routine.measurement.unit ? ' (' + routine.measurement.unit + ')' : '')}</option>`).join('');
+  return html`<label class="field" id="goal-link"${raw(entry?.direction === 'decrease' ? ' hidden' : '')}>${t('Progress from a routine', 'Fortschritt aus Routine')}${raw(optional())}
+    <select name="linkedRoutineId"${disabled(!routines.length || entry?.direction === 'decrease')}>
+      <option value="">${routines.length ? t('Enter progress myself', 'Fortschritt selbst eintragen') : t('No routine tracks an amount yet', 'Noch keine Routine erfasst eine Menge')}</option>${raw(options)}
+    </select>
+    <span class="hint">${t('Every amount you log on the routine is added to this goal, e.g. km run toward 100 km.', 'Jede bei der Routine eingetragene Menge zählt auf dieses Ziel, z. B. gelaufene km auf 100 km.')}</span></label>`;
+}
+
 function goalValueFields(entry) {
   const decreasing = entry?.direction === 'decrease';
-  return html`<div class="grid-2">
+  return linkedRoutineField(entry) + html`<div class="grid-2">
       <div class="field"><label for="goal-direction">${t('Direction', 'Richtung')}</label>
         <select id="goal-direction" name="direction"><option value="increase">${t('Increase a value', 'Wert steigern')}</option>
           <option value="decrease"${selected(decreasing)}>${t('Decrease a value', 'Wert senken')}</option></select></div>
@@ -270,7 +280,17 @@ function toggleFields(container, enabled) {
 }
 
 const changeHandlers = {
-  direction(target) { toggleFields(dialog.querySelector('#goal-baseline'), target.value === 'decrease'); },
+  direction(target) {
+    toggleFields(dialog.querySelector('#goal-baseline'), target.value === 'decrease');
+    const link = dialog.querySelector('#goal-link');
+    toggleFields(link, target.value !== 'decrease');
+    if (target.value === 'decrease') link.querySelector('select').value = '';
+  },
+  linkedRoutineId(target) {
+    // Take over the routine unit when the goal has none yet.
+    const routine = store.data.routines.find(({ id }) => id === target.value);
+    if (routine?.measurement?.unit && !form.elements.unit.value) form.elements.unit.value = routine.measurement.unit;
+  },
   every(target) {
     if (!target.value || target.valueAsNumber < 1) target.value = '1';
     updateEveryUnit();
@@ -362,6 +382,7 @@ function readFields(kind) {
     delete fields.cadence;
   }
   fields.important = formData.has('important');
+  if (kind === 'goal') fields.linkedRoutineId = formData.get('linkedRoutineId') ?? '';
   if (kind === 'task') {
     const ids = formData.getAll('checklistId');
     fields.checklist = formData.getAll('checklistTitle').map((title, index) => ids[index] ? { id: ids[index], title } : { title });

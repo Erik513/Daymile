@@ -114,6 +114,8 @@ In the goal editor, add **Milestones** in order toward the final target. Each mi
 
 For recurring goals, enable **Track an amount** in the routine editor, then open **Milestones**. The routine is done for the current occurrence once you reach the current milestone amount. When you reach it for the configured number of consecutive occurrences, the next amount applies to the following occurrence. For a daily routine this means consecutive days. For selected weekdays or intervals, only scheduled occurrences count.
 
+A goal that increases a value can take its progress from a routine that tracks an amount: choose the routine under **Progress from a routine** in the goal editor. Every amount you add or subtract on the routine is added to the goal, e.g. km run toward a 100 km goal. Deleting the routine keeps the goal and its progress.
+
 Mark a task, routine or goal as **Important** in the editor or with the switch in its ⋯ menu. It gets a red flag and is listed first within its group (on Today right after overdue entries).
 
 Assign a category when editing a task, routine or goal. Create one in the entry editor or open **Settings → Categories** to add, rename, recolor or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the search field and category filter in each list to find related entries.

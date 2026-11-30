@@ -280,11 +280,13 @@ function goalCard(data, entry) {
     formatDecimal(goal.progress) + '/' + formatDecimal(goal.target) + unit;
   const step = formatDecimal(goal.step ?? 1);
   const stepButton = (direction, label, disabled) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', 'goal', goal.id)} data-direction="${direction}" aria-label="${label}"${raw(disabled ? ' disabled' : '')}>${(direction < 0 ? '−' : '+') + step}</button>`;
+  const source = goal.linkedRoutineId && data.routines.find(({ id }) => id === goal.linkedRoutineId);
+  const linked = source ? html`<span class="linked-source" title="${t('Progress comes from this routine', 'Der Fortschritt kommt aus dieser Routine')}">${raw(icon('routine'))}${displayEntry(source).title}</span>` : '';
   const due = goal.date ? html`<span class="row-text">${t('By ', 'Bis ') + formatDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '')}</span>` : '';
   return html`<article class="card goal-card${raw(goal.status === 'done' ? ' is-done' : '')}">
     <header class="goal-head">
       <span class="tile-icon goal">${raw(icon('goal'))}</span>
-      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(categoryBadge(data, goal.categoryId))}</div></div>
+      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(linked)}${raw(categoryBadge(data, goal.categoryId))}</div></div>
       ${raw(editButton(goal, 'goal'))}
     </header>
     <div class="goal-progress">

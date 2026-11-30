@@ -37,6 +37,31 @@ function checkLimit(entries) {
   }
 }
 
+/** Validates the routine a goal takes its progress from (`linkedRoutineId`, '' for none). */
+function linkRoutine(state, goal, input, entry) {
+  const id = Object.hasOwn(input, 'linkedRoutineId') ? input.linkedRoutineId : (entry?.linkedRoutineId ?? '');
+  if (id === '' || id === null) return;
+  const routine = state.routines.find((candidate) => candidate.id === id);
+  if (!routine?.measurement) {
+    throw new PlannerError('Choose a routine that tracks an amount.', 'Wähle eine Routine, die eine Menge erfasst.');
+  }
+  if (goal.direction === 'decrease') {
+    throw new PlannerError('Only goals that increase a value can take progress from a routine.',
+      'Nur Ziele, die einen Wert steigern, können Fortschritt aus einer Routine übernehmen.');
+  }
+  goal.linkedRoutineId = id;
+}
+
+/** Adds a change of a routine's recorded amount (in thousandths) to every goal linked to it. */
+function feedLinkedGoals(state, routine, delta, today) {
+  if (!delta) return;
+  for (const goal of state.goals) {
+    if (goal.linkedRoutineId !== routine.id) continue;
+    const progress = Math.max(0, Math.round(goal.progress * field.QUANTITY_SCALE) + delta) / field.QUANTITY_SCALE;
+    setGoalProgress(goal, Math.min(progress, field.MAX_QUANTITY / field.QUANTITY_SCALE), today);
+  }
+}
+
 function save(state, entries, entry, command, { today, calendar }) {
   if (!entry) checkLimit(entries);
   if (!command.fields || typeof command.fields !== 'object') {
@@ -45,6 +70,7 @@ function save(state, entries, entry, command, { today, calendar }) {
   const next = entryFields(command.kind, command.fields, entry, today, calendar);
   const categoryId = categoryForEntry(state.categories, command.fields, entry);
   if (categoryId) next.categoryId = categoryId;
+  if (command.kind === 'goal') linkRoutine(state, next, command.fields, entry);
   if (entry) entries[entries.indexOf(entry)] = next;
   else entries.push(next);
 }
@@ -52,7 +78,11 @@ function save(state, entries, entry, command, { today, calendar }) {
 /** Commands on an existing entry, keyed by `action`, then by `kind` (or `*` for all kinds). */
 const entryCommands = {
   delete: {
-    '*': (entry, _command, _context, entries) => { entries.splice(entries.indexOf(entry), 1); }
+    '*'(entry, command, { state }, entries) {
+      entries.splice(entries.indexOf(entry), 1);
+      // Goals fed by a deleted routine keep their progress but stop following it.
+      if (command.kind === 'routine') for (const goal of state.goals) if (goal.linkedRoutineId === entry.id) delete goal.linkedRoutineId;
+    }
   },
   complete: {
     task(entry, command, { today }) {
@@ -75,13 +105,14 @@ const entryCommands = {
     }
   },
   adjustRoutine: {
-    routine(entry, command, { today }) {
+    routine(entry, command, { today, state }) {
       const changed = ['This routine changed. Open its progress again.', 'Diese Routine wurde geändert. Öffne ihren Fortschritt erneut.'];
       if (!entry.measurement) throw conflict(...changed);
       const schedule = currentOccurrence(entry, today, command.occurrence, changed);
       entry.measurement.occurrence = schedule.current;
       entry.measurement.amount = adjustedAmount(schedule.amount, command);
       updateRoutineCompletion(entry, schedule, today);
+      feedLinkedGoals(state, entry, entry.measurement.amount - schedule.amount, today);
     }
   },
   adjustGoal: {
@@ -171,6 +202,6 @@ export function applyChange(state, command, context) {
       throw conflict('Use the progress controls for this entry.', 'Nutze für diesen Eintrag die Fortschrittsanzeige.');
     }
   }
-  handler(entry, command, context, entries);
+  handler(entry, command, { ...context, state }, entries);
   if (command.action !== 'delete') adoptExample(entry);
 }
