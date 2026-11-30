@@ -689,3 +689,15 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
 .month-days .chip span { min-width: 0; min-height: 2.1rem; padding: 0; font-size: .8rem; }
 .month-days .chip:last-child { grid-column: span 2; }
+
+/* ----- Due today ----- */
+.badge.due-today { gap: .25rem; background: var(--accent); color: var(--on-accent); padding-inline: .5rem; }
+.badge.due-today .icon { width: .8rem; height: .8rem; stroke-width: 2.2; }
+.row.is-due-today .entry-title { font-weight: 650; }
+.row.is-due-today .check-box { border-color: var(--accent); border-width: 2px; }
+.hero-progress { display: flex; align-items: center; gap: .7rem; max-width: 30rem; }
+.hero-progress progress { flex: 1; height: .55rem; }
+.hero-fraction { font: 700 .95rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.hero-percent { padding: .15rem .5rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+  color: var(--text-muted); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.today-hero[data-state="done"] .hero-percent { color: var(--green); border-color: var(--green); }

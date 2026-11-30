@@ -180,15 +180,18 @@ function entryDetails(entry, kind) {
 
 const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${kind === 'task' ? t('Task', 'Aufgabe') : t('Routine', 'Routine')}">${raw(icon(kind))}</span>`;
 
-function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', showKind = false }) {
+/** A filled badge for open entries due today, so they stand out from the rest. */
+const dueTodayBadge = (time) => html`<span class="badge due-today">${raw(icon('today'))}${t('Due today', 'Heute fällig') + (time ? ' · ' + time : '')}</span>`;
+
+function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', showKind = false, dueToday = false, dueTime = '' }) {
   const measured = checkable && Boolean(entry.measurement);
   const check = checkable ? html`<button type="button" class="check${raw(done ? ' is-done' : '')}"${actionAttributes(measured ? 'expand' : 'toggle', kind, entry.id)} data-control="check" aria-label="${(measured ? t('Progress for ', 'Fortschritt für ') : '') + entry.title}"${raw(measured ? expandedAttributes(kind, entry.id) : ' aria-pressed="' + done + '"')}><span class="check-box">${raw(done ? icon('check') : measured ? icon('plus') : '')}</span></button>` :
     html`<span class="check placeholder">${raw(icon('calendar'))}</span>`;
-  return html`<li class="row${raw(done ? ' is-done' : '')}" data-status="${entry.status}">
+  return html`<li class="row${raw(done ? ' is-done' : '')}${raw(dueToday && !done ? ' is-due-today' : '')}" data-status="${entry.status}">
     ${raw(check)}
     <div class="row-body">
       ${raw(entryTitle(entry, kind, measured))}
-      <div class="row-meta">${raw(showKind ? kindIcon(kind) : '')}${raw(statusBadge(entry.status))}<span class="row-text">${meta}</span>${raw(categoryBadge(data, entry.categoryId))}</div>
+      <div class="row-meta">${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry.categoryId))}</div>
       ${raw(measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
       ${raw(extra)}
     </div>
@@ -206,7 +209,10 @@ function taskDate(data, task) {
 function taskRow(data, entry, showKind = false) {
   const task = displayEntry(entry);
   const details = task.measurement ? '' : task.notes;
-  return listRow(data, task, 'task', { meta: taskDate(data, task) + (details ? ' · ' + details : ''), done: Boolean(task.completedOn), showKind });
+  const dueToday = task.date === data.today;
+  const when = dueToday ? '' : taskDate(data, task);
+  return listRow(data, task, 'task', { meta: [when, details].filter(Boolean).join(' · '), done: Boolean(task.completedOn), showKind,
+    dueToday, dueTime: task.dueTime });
 }
 
 function routineRow(data, entry, upcoming = false, showKind = false) {
@@ -228,8 +234,11 @@ function routineRow(data, entry, upcoming = false, showKind = false) {
   const moved = routine.moves?.find(({ to }) => to === (schedule.current ?? schedule.next));
   if (moved) date += t(' · moved from ', ' · verschoben vom ') + formatDate(moved.from);
   const end = routine.end && !schedule.ended ? ' · ' + t('Ends ', 'Endet am ') + formatDate(routine.end) : '';
+  const dueToday = !upcoming && Boolean(schedule.current) && schedule.dueOn === today && !schedule.done;
+  if (dueToday) date = '';
   return listRow(data, routine, 'routine', {
-    meta: intervalLabel(routine) + ' · ' + date + end,
+    dueToday, dueTime: routine.dueTime,
+    meta: [intervalLabel(routine), date].filter(Boolean).join(' · ') + end,
     done: !upcoming && schedule.done,
     checkable: !upcoming && !schedule.ended && !schedule.paused && !schedule.skipped,
     extra: !upcoming && schedule.current ? milestoneSummary(routine, true) : '',
@@ -329,8 +338,11 @@ function todayHero(entries) {
     fact('accent', remaining - entries.overdue, t('due today', 'heute fällig')) +
     fact('done', doneCount, t('done', 'erledigt')) +
     fact('soon', entries.soon.length, t('due soon', 'bald fällig'));
-  const progress = entries.total ?
-    html`<progress value="${doneCount}" max="${entries.total}" aria-label="${t('Progress today', 'Fortschritt heute')}"></progress>` : '';
+  const percent = entries.total ? Math.round(doneCount / entries.total * 100) : 0;
+  const progress = entries.total ? html`<div class="hero-progress">
+      <progress value="${doneCount}" max="${entries.total}" aria-label="${t('Progress today', 'Fortschritt heute')}"></progress>
+      <span class="hero-fraction">${doneCount + '/' + entries.total}</span><span class="hero-percent">${percent + ' %'}</span>
+    </div>` : '';
   return html`<section class="today-hero" data-state="${state}">
     <div class="hero-count" aria-hidden="true">${raw(state === 'todo' ? String(remaining) : icon(state === 'done' ? 'check' : 'today'))}</div>
     <div class="hero-copy">
