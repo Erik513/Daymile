@@ -76,3 +76,15 @@ test('duplicating copies settings but not progress', async () => {
   const { goals: [, goalCopy] } = await planner.change('me', { action: 'duplicate', kind: 'goal', id: goal.id });
   assert.equal(goalCopy.progress, 90, 'a decreasing goal restarts at its start value');
 });
+
+test('each entry type holds up to 1000 entries', async () => {
+  const planner = await setup();
+  // Fill the list up to the limit through the normal save command.
+  for (let i = 0; i < 1000; i++) {
+    await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Task ' + i, date: '' } });
+  }
+  const { tasks } = await planner.read('me');
+  assert.equal(tasks.length, 1000);
+  await assert.rejects(planner.change('me', { action: 'save', kind: 'task', fields: { title: 'One too many', date: '' } }), { status: 400 });
+  await assert.rejects(planner.change('me', { action: 'duplicate', kind: 'task', id: tasks[0].id }), { status: 400 });
+});

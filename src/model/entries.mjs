@@ -7,7 +7,8 @@ import { measurementConfig } from './measurement.mjs';
 import { routineFields } from './routines.mjs';
 
 export const ENTRY_KINDS = Object.freeze({ task: 'tasks', routine: 'routines', goal: 'goals' });
-export const MAX_ENTRIES_PER_KIND = 100;
+/** Generous for daily use and still far below the browser storage limit (about 5 MB). */
+export const MAX_ENTRIES_PER_KIND = 1000;
 
 /** Validates an optional start and a due date/time window. */
 function dateWindow(input, entry, calendar, dateLabel) {
