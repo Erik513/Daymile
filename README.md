@@ -1,6 +1,8 @@
 # Daymile
 
-Daymile is a personal planner for one-time tasks, daily and recurring routines, and goals. It is a single HTML file. Open it in a browser on your phone or computer; there is no server and no account. Your planner is stored only in that browser, so every device keeps its own data.
+[Open Daymile](https://erik513.github.io/Daymile/)
+
+Daymile is a personal planner for one-time tasks, daily and recurring routines, and goals. It is an installable web app on GitHub Pages that also works offline. There is no account and no server that stores data: your planner stays in the browser of each device, so your phone and computer keep separate data.
 
 ## Settings
 
@@ -19,30 +21,40 @@ Keyboard shortcuts: <kbd>n</kbd> new entry, <kbd>/</kbd> search, <kbd>1</kbd>–
 
 On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom navigation. **Today** counts only tasks and routines due on the current planner day. A fixed-rhythm routine is due on the last day of its current interval, or on its end date if that ends the interval early. An after-completion routine is due one interval after its last completion. Routines on selected weekdays are due on those days. Entries completed early count as done on their due day.
 
-## Build and open
+## Use it on your phone
 
-Use Node.js 24 or newer to build. The project uses JavaScript modules and has no external packages.
+1. Open [erik513.github.io/Daymile](https://erik513.github.io/Daymile/) in the phone’s browser.
+2. Add it to the home screen: in Chrome choose **Install app** or **Add to Home screen**, on iPhone choose **Share → Add to Home Screen**. **Settings → About → Install as app** shows the same hint or an install button.
+3. Daymile now opens like an app and starts without a connection. Updates load automatically the next time you open it online.
+
+## Build and test
+
+Use Node.js 24 or newer. The project uses JavaScript modules and has no external packages.
 
 ```sh
-npm run build    # writes dist/Daymile.html
-npm run dev      # rebuilds whenever a file in src/ changes
 npm test
+npm run build    # writes the web app to dist/
+npm run dev      # rebuilds whenever a file in src/ changes
 ```
 
-Open `dist/Daymile.html` by double-clicking it. To use Daymile on your phone, copy `Daymile.html` to the phone and open it in the browser there. On Android, Firefox opens local HTML files reliably; Chrome may refuse files from the Downloads folder. iPhones only run local HTML files in limited ways, so a phone may need a hosted copy later.
+`dist/index.html` also opens directly from disk for a quick look; offline support and installing need the hosted version.
+
+## Publishing
+
+The workflow `.github/workflows/pages.yml` runs the tests on every push and pull request and publishes `main` to GitHub Pages. In the repository settings, **Pages → Source** must be **GitHub Actions**. On the free GitHub plan, Pages requires a public repository; the repository contains only code, never planner data.
 
 ## Your data
 
-Everything you enter is saved in the browser’s local storage, immediately and only on this device. It never leaves the device.
+Everything you enter is saved in the browser’s local storage, immediately and only on this device. It never leaves the device. Other apps on erik513.github.io share the same browser storage area; Daymile only uses its own `daymile-` keys.
 
-- Data is tied to the browser and, in some browsers, to the file’s location. Keep `Daymile.html` in the same place and open it with the same browser.
+- Data is tied to the browser and the address. The installed app and the website in the same browser share it.
 - Clearing the browser’s site data deletes the planner. Download a backup now and then under **Settings → Data → Download backup**.
 - To move to another device or browser, download a backup there, copy the file over and choose **Settings → Data → Restore backup**. Restoring replaces everything in that browser.
 - If the saved data is ever damaged, Daymile shows an error with a button to restore a backup.
 
 ## Architecture
 
-The code is split into three layers. Each layer only depends on the one below it. `scripts/build.mjs` bundles all modules, the stylesheet and the icon into `dist/Daymile.html`, because browsers do not load JavaScript modules from local files.
+The code is split into three layers. Each layer only depends on the one below it. `scripts/build.mjs` bundles all modules, the stylesheet and the logo into `dist/index.html` and adds the service worker (`public/sw.js`), the manifest and the icons for the web app.
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
@@ -54,7 +66,7 @@ The code is split into three layers. Each layer only depends on the one below it
 
 **Model** – `planner.mjs` is the entry point (`plannerService(repository).read/change`). `commands.mjs` maps each command to a handler, `snapshot.mjs` derives what the UI shows (today, status, schedules, progress). Calendar math lives in `calendar.mjs`; entry rules in `entries.mjs`, `routines.mjs`, `goals.mjs`, `milestones.mjs`, `measurement.mjs`, `categories.mjs` and `settings.mjs`.
 
-**UI** – `public/app.mjs` wires routing and input; `public/app/` holds the store (runs the model against browser storage), views, entry editor, quick actions, settings dialog, i18n and device preferences.
+**UI** – `public/app.mjs` wires routing and input; `public/app/` holds the store (runs the model against browser storage), views, entry editor, quick actions, settings dialog, install support, i18n and device preferences.
 
 ### Commands
 

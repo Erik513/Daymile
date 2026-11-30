@@ -1,17 +1,21 @@
 /**
- * Builds Daymile into one self-contained file: dist/Daymile.html.
+ * Builds Daymile into dist/ for GitHub Pages (or any static web host):
  *
- * Browsers do not load JavaScript modules from file:// pages, so this script
- * bundles every module (UI, model, data) into one classic script and inlines
- * the stylesheet and icon. Open the result directly in a browser, no server needed.
+ *   index.html            the whole app: every module (UI, model, data) bundled into one
+ *                         classic script, with the stylesheet and logo inlined, so it also
+ *                         opens directly from disk
+ *   sw.js                 service worker for offline use, versioned with a hash of the app
+ *   manifest.webmanifest  web app manifest ("Add to Home screen")
+ *   icons/                app icons
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const publicDirectory = new URL('src/ui/public/', root);
 const entry = new URL('app.mjs', publicDirectory);
-const output = new URL('dist/Daymile.html', root);
+const output = new URL('dist/', root);
 
 const relative = (url) => url.href.slice(root.href.length);
 
@@ -96,6 +100,14 @@ replaceTag(/\s*<script src="\.\/app\.mjs" type="module"><\/script>/, '');
 html = html.replaceAll('src="./mark.svg"', `src="${mark}"`);
 html = html.replace('</body>', () => `<script>\n${safe(script)}\n</script>\n</body>`);
 
-await mkdir(new URL('./', output), { recursive: true });
-await writeFile(output, html);
-console.log('Built ' + fileURLToPath(output) + ' (' + Math.round(html.length / 1024) + ' KB). Open it in a browser.');
+const version = createHash('sha256').update(html).digest('hex').slice(0, 12);
+await rm(output, { recursive: true, force: true });
+await mkdir(new URL('icons/', output), { recursive: true });
+await writeFile(new URL('index.html', output), html);
+await writeFile(new URL('sw.js', output), (await read('sw.js')).replaceAll('__VERSION__', version));
+await copyFile(new URL('manifest.webmanifest', publicDirectory), new URL('manifest.webmanifest', output));
+for (const icon of (await readdir(new URL('icons/', publicDirectory))).filter((name) => name.endsWith('.png'))) {
+  await copyFile(new URL('icons/' + icon, publicDirectory), new URL('icons/' + icon, output));
+}
+await writeFile(new URL('.nojekyll', output), '');
+console.log('Built ' + fileURLToPath(output) + ' (index.html ' + Math.round(html.length / 1024) + ' KB, version ' + version + ').');

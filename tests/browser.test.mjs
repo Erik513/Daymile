@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Script } from 'node:vm';
 import { browserRepository, STORAGE_KEY } from '../src/data/browser-repository.mjs';
@@ -29,9 +29,15 @@ test('damaged data is reported and can be replaced by a backup', async () => {
   assert.equal((await planner.read('owner')).tasks.length, backup.tasks.length);
 });
 
-test('the build produces one self-contained HTML file', () => {
+test('the build produces a self-contained page and an offline-ready web app', () => {
   execFileSync(process.execPath, ['scripts/build.mjs'], { stdio: 'pipe' });
-  const html = readFileSync('dist/Daymile.html', 'utf8');
+  const html = readFileSync('dist/index.html', 'utf8');
+  assert.ok(html.includes('<link rel="manifest" href="./manifest.webmanifest">'));
+  const worker = readFileSync('dist/sw.js', 'utf8');
+  assert.doesNotMatch(worker, /__VERSION__/);
+  new Script(worker);
+  const manifest = JSON.parse(readFileSync('dist/manifest.webmanifest', 'utf8'));
+  for (const { src } of manifest.icons) assert.ok(existsSync('dist/' + src), src);
   assert.doesNotMatch(html, /<script[^>]+src=|<link rel="stylesheet"|type="module"/);
   const scripts = [...html.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g)].map((match) => match[1]);
   assert.equal(scripts.length, 2);

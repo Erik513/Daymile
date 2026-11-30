@@ -7,6 +7,7 @@ import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { PREFERENCE_OPTIONS, preferences, resetPreferences, setPreference } from './preferences.mjs';
 import { change, restoreBackup, store } from './store.mjs';
+import { install, installState, onInstallChange } from './install.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
 import { pageInfo, sortedCategories } from './views.mjs';
 
@@ -138,10 +139,23 @@ function dataPanel() {
     restore + status;
 }
 
+function installRow() {
+  const state = installState();
+  if (state === 'installed') return '';
+  const control = state === 'available' ?
+    html`<button type="button" class="button primary" data-install>${raw(icon('download'))}${t('Install', 'Installieren')}</button>` : '';
+  const hint = state === 'available' ?
+    t('Adds Daymile to your home screen and lets it start offline.', 'Legt Daymile auf den Startbildschirm und startet auch offline.') :
+    t('In your browser menu, choose “Add to Home screen” or “Install app”. On iPhone: Share → Add to Home Screen.',
+      'Wähle im Browser-Menü „Zum Startbildschirm hinzufügen“ oder „App installieren“. Auf dem iPhone: Teilen → Zum Home-Bildschirm.');
+  return settingRow(t('Install as app', 'Als App installieren'), hint, control);
+}
+
 function aboutPanel() {
   const examples = store.data && ['tasks', 'routines', 'goals'].some((list) => store.data[list].some((entry) => entry.sample));
   return html`<div class="about-brand"><img src="./mark.svg" width="48" height="48" alt=""><div><strong>Daymile</strong>
       <p class="hint">${t('Personal planner for tasks, routines and goals.', 'Persönlicher Planer für Aufgaben, Routinen und Ziele.')}</p></div></div>
+    ${raw(installRow())}
     ${raw(examples ? settingRow(t('Example entries', 'Beispieleinträge'), t('Remove the built-in examples. Edited examples are kept.', 'Entfernt die mitgelieferten Beispiele. Bearbeitete bleiben erhalten.'),
       html`<button type="button" class="button secondary" data-clear-examples>${t('Remove examples', 'Beispiele entfernen')}</button>`) : '')}
     ${raw(settingRow(t('Reset this device', 'Gerät zurücksetzen'), t('Restore language, appearance and layout defaults in this browser.', 'Setzt Sprache, Darstellung und Layout in diesem Browser zurück.'),
@@ -223,6 +237,7 @@ panels.addEventListener('click', (event) => {
     return;
   }
   if ('export' in target.dataset) return downloadBackup();
+  if ('install' in target.dataset) return install();
   if ('restore' in target.dataset) return panels.querySelector('#restore-file').click();
   if (useDeviceZone) {
     const select = panels.querySelector('#setting-timeZone');
@@ -352,3 +367,5 @@ panels.addEventListener('change', async (event) => {
     status.hidden = false;
   }
 });
+
+onInstallChange(() => renderSettings());
