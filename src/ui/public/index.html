@@ -22,10 +22,15 @@
   <aside class="sidebar">
     <a class="brand" href="#today"><img src="./mark.svg" width="32" height="32" alt=""><span>Daymile</span></a>
     <nav id="navigation" aria-label="Main navigation" data-de-aria="Hauptnavigation"></nav>
-    <button type="button" class="settings-button" id="settings-button" aria-haspopup="dialog">
-      <span class="icon-slot" aria-hidden="true"></span>
-      <span class="settings-copy"><strong data-de="Einstellungen">Settings</strong></span>
-    </button>
+    <div class="sidebar-actions">
+      <button type="button" class="install-button" id="install-button" aria-haspopup="dialog" hidden>
+        <span class="icon-slot" aria-hidden="true"></span><span data-de="App installieren">Install app</span>
+      </button>
+      <button type="button" class="settings-button" id="settings-button" aria-haspopup="dialog">
+        <span class="icon-slot" aria-hidden="true"></span>
+        <span class="settings-copy"><strong data-de="Einstellungen">Settings</strong></span>
+      </button>
+    </div>
   </aside>
   <main id="content" tabindex="-1">
     <header class="page-header" id="page-header"></header>
@@ -58,6 +63,16 @@
       </header>
       <div class="dialog-body"></div>
       <p class="form-error dialog-error" id="actions-error" role="alert" hidden></p>
+    </div>
+  </dialog>
+
+  <dialog id="install-guide" class="sheet" aria-labelledby="install-title">
+    <div class="sheet-frame">
+      <header class="dialog-head">
+        <h2 id="install-title" data-de="App installieren">Install app</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body install-guide"></div>
     </div>
   </dialog>
 

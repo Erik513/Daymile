@@ -7,7 +7,8 @@ import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { PREFERENCE_OPTIONS, preferences, resetPreferences, setPreference } from './preferences.mjs';
 import { change, restoreBackup, store } from './store.mjs';
-import { install, installState, onInstallChange } from './install.mjs';
+import { installState, onInstallChange } from './install.mjs';
+import { openInstallGuide } from './install-guide.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
 import { pageInfo, sortedCategories } from './views.mjs';
 
@@ -142,13 +143,10 @@ function dataPanel() {
 function installRow() {
   const state = installState();
   if (state === 'installed') return '';
-  const control = state === 'available' ?
-    html`<button type="button" class="button primary" data-install>${raw(icon('download'))}${t('Install', 'Installieren')}</button>` : '';
-  const hint = state === 'available' ?
-    t('Adds Daymile to your home screen and lets it start offline.', 'Legt Daymile auf den Startbildschirm und startet auch offline.') :
-    t('In your browser menu, choose “Add to Home screen” or “Install app”. On iPhone: Share → Add to Home Screen.',
-      'Wähle im Browser-Menü „Zum Startbildschirm hinzufügen“ oder „App installieren“. Auf dem iPhone: Teilen → Zum Home-Bildschirm.');
-  return settingRow(t('Install as app', 'Als App installieren'), hint, control);
+  return settingRow(t('Install as app', 'Als App installieren'),
+    t('Start Daymile from your home screen, even offline. Step-by-step for Android, iPhone and computer.',
+      'Daymile vom Startbildschirm starten, auch offline. Schritt für Schritt für Android, iPhone und Computer.'),
+    html`<button type="button" class="button primary" data-install>${raw(icon('download'))}${t('Show guide', 'Anleitung')}</button>`);
 }
 
 function aboutPanel() {
@@ -237,7 +235,7 @@ panels.addEventListener('click', (event) => {
     return;
   }
   if ('export' in target.dataset) return downloadBackup();
-  if ('install' in target.dataset) return install();
+  if ('install' in target.dataset) return openInstallGuide();
   if ('restore' in target.dataset) return panels.querySelector('#restore-file').click();
   if (useDeviceZone) {
     const select = panels.querySelector('#setting-timeZone');

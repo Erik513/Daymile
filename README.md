@@ -24,7 +24,7 @@ On phones, **Today**, **Tasks**, **Routines** and **Goals** appear in the bottom
 ## Use it on your phone
 
 1. Open [erik513.github.io/Daymile](https://erik513.github.io/Daymile/) in the phone’s browser.
-2. Add it to the home screen: in Chrome choose **Install app** or **Add to Home screen**, on iPhone choose **Share → Add to Home Screen**. **Settings → About → Install as app** shows the same hint or an install button.
+2. Tap **Install app** at the top (on a computer: in the sidebar). The guide shows the steps for Android, iPhone/iPad and computers and offers a one-tap install where the browser supports it. It is also under **Settings → About → Install as app**.
 3. Daymile now opens like an app and starts without a connection. Updates load automatically the next time you open it online.
 
 ## Build and test

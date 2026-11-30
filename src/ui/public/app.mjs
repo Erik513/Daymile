@@ -1,6 +1,8 @@
 /** Daymile browser app: wires routing, rendering and user input together. */
 import { notify, setupDialogs } from './app/dialogs.mjs';
 import { openActions, renderActions } from './app/actions.mjs';
+import { openInstallGuide } from './app/install-guide.mjs';
+import { installState, onInstallChange } from './app/install.mjs';
 import { openEditor } from './app/editor.mjs';
 import { formatDate, formatPercent, html, raw } from './app/format.mjs';
 import { t, translateStatic } from './app/i18n.mjs';
@@ -200,6 +202,12 @@ document.addEventListener('keydown', (event) => {
 });
 
 document.querySelector('#settings-button').addEventListener('click', () => openSettings());
+const installButton = document.querySelector('#install-button');
+installButton.addEventListener('click', openInstallGuide);
+// The install button disappears once Daymile runs as an installed app (or from a local file).
+const updateInstallButton = () => { installButton.hidden = installState() === 'installed' || !location.protocol.startsWith('http'); };
+onInstallChange(updateInstallButton);
+updateInstallButton();
 
 window.addEventListener('hashchange', () => {
   if (location.hash === '#content') return;
@@ -240,6 +248,7 @@ onPreferenceChange((_preferences, key) => {
 });
 
 document.querySelector('#settings-button .icon-slot').innerHTML = icon('settings');
+document.querySelector('#install-button .icon-slot').innerHTML = icon('download');
 setupDialogs();
 applyAppearance();
 applyLanguage();

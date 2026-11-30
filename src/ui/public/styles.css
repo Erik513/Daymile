@@ -160,8 +160,15 @@ body {
   color: var(--text-muted); font-size: .75rem; font-weight: 600; line-height: 1.4rem; text-align: center; }
 [aria-current="page"] .nav-count { background: var(--surface); color: var(--accent-text); }
 
+.sidebar-actions { margin-top: auto; display: grid; gap: .5rem; }
+.install-button {
+  display: flex; align-items: center; gap: .65rem; width: 100%; padding: .45rem .6rem;
+  border: 1px dashed var(--accent); border-radius: var(--radius); background: var(--accent-soft);
+  color: var(--accent-text); font-size: .9rem; font-weight: 600; text-align: left;
+}
+.install-button .icon-slot { background: var(--surface); color: var(--accent); }
+.install-button:hover { background: var(--surface); }
 .settings-button {
-  margin-top: auto;
   display: flex; align-items: center; gap: .65rem;
   width: 100%; padding: .55rem .6rem;
   border: 1px solid var(--border); border-radius: var(--radius);
@@ -252,7 +259,7 @@ input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent)
   color: var(--text-muted); font-size: .875rem; font-weight: 600;
 }
 .segmented button:hover { color: var(--text); }
-.segmented [aria-pressed="true"], .segmented [aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.segmented [aria-pressed="true"], .segmented [aria-checked="true"], .segmented [aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
 .count { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: var(--surface-sunken);
   color: var(--text-subtle); font-size: .72rem; font-weight: 700; line-height: 1.3rem; text-align: center; }
 
@@ -500,7 +507,10 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   body { grid-template: "top" auto "main" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
   .sidebar { display: contents; }
   .brand { grid-area: top; padding: calc(.7rem + env(safe-area-inset-top, 0px)) var(--gutter) .2rem; background: var(--surface-sunken); }
-  .settings-button { grid-area: top; justify-self: end; align-self: end; width: auto; margin: 0 var(--gutter) 0 0; padding: .3rem; border: 0; background: none; }
+  .sidebar-actions { grid-area: top; justify-self: end; align-self: end; display: flex; align-items: center; gap: .35rem; margin: 0 var(--gutter) 0 0; }
+  .settings-button { width: auto; padding: .3rem; border: 0; background: none; }
+  .install-button { width: auto; padding: .3rem .6rem .3rem .3rem; font-size: .8rem; }
+  .install-button .icon-slot { width: 1.6rem; height: 1.6rem; }
   .settings-copy { display: none; }
   #navigation {
     grid-area: nav; grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -574,3 +584,14 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .pause-rows { display: grid; gap: .6rem; }
 .pause-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: .6rem; }
 @media (max-width: 30rem) { .pause-row { grid-template-columns: 1fr 1fr; } .pause-row .icon-button { grid-column: 2; justify-self: end; } }
+
+/* ----- Install guide ----- */
+.install-guide p { color: var(--text-muted); }
+.install-tabs { width: 100%; }
+.install-tabs button { flex: 1; justify-content: center; }
+.install-auto { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; }
+.install-steps { display: grid; gap: .6rem; margin: 0; padding-inline-start: 1.4rem; }
+.install-steps li { padding-left: .2rem; }
+.install-steps li::marker { color: var(--accent); font-weight: 700; }
+.inline-icon { display: inline-block; width: 1.05rem; height: 1.05rem; vertical-align: -.2rem; color: var(--accent); }
+.install-done { display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem; border-radius: var(--radius); background: var(--green-soft); color: var(--green) !important; font-weight: 600; }
