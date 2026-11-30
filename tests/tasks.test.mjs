@@ -49,3 +49,30 @@ test('entries can be marked important in the editor or with a quick toggle', asy
   assert.equal((await planner.change('me', { action: 'setImportant', kind: 'routine', id: routine.id, important: true })).routines[0].important, true);
   await assert.rejects(planner.change('me', { action: 'setImportant', kind: 'routine', id: routine.id, important: 'yes' }), { status: 400 });
 });
+
+test('duplicating copies settings but not progress', async () => {
+  const planner = await setup();
+  const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task', fields: {
+    title: 'Pack', date: '2026-12-05', important: true, checklist: [{ title: 'Shirts' }, { title: 'Shoes' }] } });
+  await planner.change('me', { action: 'toggleChecklistItem', kind: 'task', id: task.id, itemId: task.checklist[0].id, done: true });
+  const { tasks } = await planner.change('me', { action: 'duplicate', kind: 'task', id: task.id, title: 'Pack (copy)' });
+  const [original, copy] = tasks;
+  assert.equal(copy.title, 'Pack (copy)');
+  assert.notEqual(copy.id, original.id);
+  assert.equal(copy.date, '2026-12-05');
+  assert.equal(copy.important, true);
+  assert.deepEqual(copy.checklist.map(({ title, done }) => [title, done]), [['Shirts', false], ['Shoes', false]]);
+  assert.notEqual(copy.checklist[0].id, original.checklist[0].id);
+
+  const { routines: [routine] } = await planner.change('me', { action: 'save', kind: 'routine', fields: {
+    title: 'Run', start: '2026-12-01', every: 1, unit: 'days', measurement: { target: 5, step: 1, unit: 'km' }, milestones: [{ target: 3 }] } });
+  await planner.change('me', { action: 'adjustRoutine', kind: 'routine', id: routine.id, occurrence: '2026-12-01', amount: 5, direction: 1 });
+  const { routines: [, routineCopy] } = await planner.change('me', { action: 'duplicate', kind: 'routine', id: routine.id });
+  assert.equal(routineCopy.schedule.done, false);
+  assert.equal(routineCopy.schedule.amount, 0);
+  assert.equal(routineCopy.milestones[0].reachedOn, null);
+
+  const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields: { title: 'Weight', date: '', direction: 'decrease', progress: 85, startValue: 90, target: 80 } });
+  const { goals: [, goalCopy] } = await planner.change('me', { action: 'duplicate', kind: 'goal', id: goal.id });
+  assert.equal(goalCopy.progress, 90, 'a decreasing goal restarts at its start value');
+});

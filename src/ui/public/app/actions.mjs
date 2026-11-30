@@ -127,6 +127,7 @@ function render() {
   body.innerHTML = (sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`) +
     html`<div class="action-footer">
       <button type="button" class="button ghost danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
+      <button type="button" class="button secondary" data-quick="duplicate">${raw(icon('copy'))}${t('Duplicate', 'Duplizieren')}</button>
       <button type="button" class="button primary" data-quick="edit">${raw(icon('edit'))}${t('Edit all details', 'Alle Details bearbeiten')}</button>
     </div>`;
 }
@@ -154,6 +155,25 @@ async function send(command, message) {
       notify(message);
       dialog.close();
     }
+  } catch (error) {
+    errorText.textContent = error.message;
+    errorText.hidden = false;
+  }
+}
+
+/** Copies the entry, then opens the copy in the editor so it can be adjusted right away. */
+async function duplicate(entry) {
+  const { kind } = current;
+  const list = KIND_LIST[kind];
+  const title = displayEntry(entry).title + t(' (copy)', ' (Kopie)');
+  errorText.hidden = true;
+  try {
+    if (!await change({ action: 'duplicate', kind, id: entry.id, title: title.slice(0, 110) })) return;
+    const entries = store.data[list];
+    const copy = entries[entries.findIndex(({ id }) => id === entry.id) + 1];
+    dialog.close();
+    notify(t('Duplicated', 'Dupliziert'));
+    if (copy) openEditor(kind, copy);
   } catch (error) {
     errorText.textContent = error.message;
     errorText.hidden = false;
@@ -216,6 +236,8 @@ body.addEventListener('click', (event) => {
       closeAfter: dialog,
       done: t('Deleted', 'Gelöscht')
     });
+  } else if (quick === 'duplicate') {
+    duplicate(entry);
   } else if (quick === 'skip') {
     const skip = button.dataset.skip === 'true';
     send({ action: 'skip', occurrence: button.dataset.occurrence, skip }, skip ? t('Date skipped', 'Termin ausgelassen') : t('Date restored', 'Termin wiederhergestellt'));

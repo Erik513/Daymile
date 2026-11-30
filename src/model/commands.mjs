@@ -7,7 +7,7 @@
  */
 import { addDays } from './calendar.mjs';
 import { categoryForEntry, deleteCategory, saveCategory } from './categories.mjs';
-import { ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateChecklistCompletion, updateTaskCompletion } from './entries.mjs';
+import { duplicateEntry, ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateChecklistCompletion, updateTaskCompletion } from './entries.mjs';
 import { conflict, notFound, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
@@ -30,11 +30,15 @@ const workspaceCommands = {
   }
 };
 
-function save(state, entries, entry, command, { today, calendar }) {
-  if (!entry && entries.length >= MAX_ENTRIES_PER_KIND) {
+function checkLimit(entries) {
+  if (entries.length >= MAX_ENTRIES_PER_KIND) {
     throw new PlannerError('Each entry type is limited to ' + MAX_ENTRIES_PER_KIND + ' entries.',
       'Pro Eintragstyp sind bis zu ' + MAX_ENTRIES_PER_KIND + ' Einträge möglich.');
   }
+}
+
+function save(state, entries, entry, command, { today, calendar }) {
+  if (!entry) checkLimit(entries);
   if (!command.fields || typeof command.fields !== 'object') {
     throw new PlannerError('The entry details are missing.', 'Die Angaben fehlen.');
   }
@@ -109,6 +113,12 @@ const entryCommands = {
       }
       item.done = command.done;
       updateChecklistCompletion(entry, today);
+    }
+  },
+  duplicate: {
+    '*'(entry, command, _context, entries) {
+      checkLimit(entries);
+      entries.splice(entries.indexOf(entry) + 1, 0, duplicateEntry(command.kind, entry, command.title));
     }
   },
   setImportant: {

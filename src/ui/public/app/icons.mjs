@@ -21,6 +21,7 @@ const paths = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   download: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
   upload: '<path d="M12 20V9m-5 5 5-5 5 5M5 4h14"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   flag: '<path d="M5 21V4m0 0h11l-2 4 2 4H5"/>',
   filter: '<path d="M4 5h16l-6 8v5l-4 2v-7z"/>',
   empty: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8"/>',

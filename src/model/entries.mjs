@@ -24,6 +24,31 @@ function dateWindow(input, entry, calendar, dateLabel) {
 
 export const MAX_CHECKLIST_ITEMS = 30;
 
+const freshMilestones = (milestones) => milestones?.map(({ target, days }) => ({ target, days, streak: 0, lastQualifiedOn: null, reachedOn: null }));
+
+/** A copy of `entry` with the same settings but no recorded progress. */
+export function duplicateEntry(kind, entry, title) {
+  const copy = structuredClone(entry);
+  copy.id = newId();
+  copy.title = field.text(title ?? entry.title, 110, ['The title', 'Der Titel'], true);
+  delete copy.sample;
+  delete copy.sampleCopy;
+  if (copy.milestones) copy.milestones = freshMilestones(copy.milestones);
+  if (kind === 'task') {
+    copy.completedOn = null;
+    if (copy.measurement) copy.measurement.amount = 0;
+    if (copy.checklist) copy.checklist = copy.checklist.map((item) => ({ ...item, id: newId(), done: false }));
+  } else if (kind === 'routine') {
+    copy.lastDone = null;
+    copy.completedOn = null;
+    for (const key of ['anchor', 'previousDone', 'extension', 'moves', 'skips']) delete copy[key];
+    if (copy.measurement) Object.assign(copy.measurement, { amount: 0, occurrence: null });
+  } else {
+    copy.progress = copy.direction === 'decrease' ? (copy.startValue ?? copy.progress) : 0;
+  }
+  return copy;
+}
+
 /** Validates checklist input; keeps the ticked state of items that keep their id. */
 function checklistItems(input, entry) {
   const requested = Object.hasOwn(input, 'checklist') ? input.checklist : entry?.checklist;
