@@ -9,7 +9,7 @@ import { PREFERENCE_OPTIONS, preferences, resetPreferences, setPreference } from
 import { change, restoreBackup, store } from './store.mjs';
 import { installState, onInstallChange } from './install.mjs';
 import { openInstallGuide } from './install-guide.mjs';
-import { confirmAction, notify } from './dialogs.mjs';
+import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { pageInfo, sortedCategories } from './views.mjs';
 
 const dialog = document.querySelector('#settings');
@@ -66,7 +66,9 @@ function generalPanel() {
     settingRow(t('Show “Up next”', '„Als Nächstes“ anzeigen'), t('Preview the next upcoming routine.', 'Zeigt die nächste anstehende Routine.'),
       preferenceSwitch('showUpcoming')) +
     settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Keep finished items visible on Today.', 'Erledigtes bleibt auf „Heute“ sichtbar.'),
-      preferenceSwitch('showCompletedToday'));
+      preferenceSwitch('showCompletedToday')) +
+    settingRow(t('Celebrate a finished day', 'Erledigten Tag feiern'), t('Confetti when everything for today is done.', 'Konfetti, wenn alles für heute erledigt ist.'),
+      preferenceSwitch('celebrate'));
 }
 
 function appearancePanel() {
@@ -171,8 +173,12 @@ function renderPanel() {
   panels.innerHTML = html`<h3 class="panel-title">${section.title}</h3>` + panelRenderers[activeSection]();
 }
 
-/** Re-renders the visible settings, keeping unsaved planner form input. */
+/** Re-renders the visible settings, keeping unsaved planner form input and never replacing a field in use. */
 export function renderSettings() {
+  if (dialog.open) renderWhenIdle();
+}
+
+const renderWhenIdle = deferWhileEditing(panels, () => {
   if (!dialog.open) return;
   const plannerForm = panels.querySelector('#planner-settings');
   const dirty = plannerForm && [...plannerForm.elements].some((element) => element.name && element.value !== element.defaultValue);
@@ -182,7 +188,7 @@ export function renderSettings() {
   renderNav();
   renderPanel();
   if (focusKey) panels.querySelector(`[data-preference="${focusKey}"]`)?.focus();
-}
+});
 
 export function openSettings(section = activeSection) {
   activeSection = section;

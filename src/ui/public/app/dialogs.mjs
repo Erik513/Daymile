@@ -56,3 +56,51 @@ export function setupDialogs() {
     });
   }
 }
+
+const EDITABLE = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select';
+
+/** True while the user types or picks a value in a field inside `container` (device preference controls excluded). */
+export function isEditing(container) {
+  const active = document.activeElement;
+  return Boolean(active && container.contains(active) && active.matches(EDITABLE) && !active.dataset.preference);
+}
+
+const TEXT_FIELDS = 'input[name]:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), textarea[name]';
+const fieldKey = (field) => (field.form?.id ?? '') + '|' + field.name;
+
+/** Renders, then puts back text the user typed but has not saved yet. */
+function renderKeepingInput(container, render) {
+  const drafts = new Map([...container.querySelectorAll(TEXT_FIELDS)]
+    .filter((field) => field.value !== field.defaultValue && !field.dataset.preference)
+    .map((field) => [fieldKey(field), field.value]));
+  render();
+  for (const field of container.querySelectorAll(TEXT_FIELDS)) {
+    if (drafts.has(fieldKey(field))) field.value = drafts.get(fieldKey(field));
+  }
+}
+
+/**
+ * Wraps a render function so it never replaces a field while the user is using it.
+ * An update that arrives while typing waits until focus leaves `container`;
+ * unsaved text is carried over into the re-rendered fields.
+ */
+export function deferWhileEditing(container, render) {
+  let pending = false;
+  container.addEventListener('focusout', (event) => {
+    if (!pending || container.contains(event.relatedTarget)) return;
+    setTimeout(() => {
+      if (pending && !container.contains(document.activeElement)) {
+        pending = false;
+        renderKeepingInput(container, render);
+      }
+    }, 0);
+  });
+  return () => {
+    if (isEditing(container)) {
+      pending = true;
+      return;
+    }
+    pending = false;
+    renderKeepingInput(container, render);
+  };
+}

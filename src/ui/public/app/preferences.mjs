@@ -13,7 +13,8 @@ export const PREFERENCE_OPTIONS = Object.freeze({
   weekStart: [1, 7],
   todayGoals: [0, 1, 2, 3, 4, 6],
   showUpcoming: [true, false],
-  showCompletedToday: [true, false]
+  showCompletedToday: [true, false],
+  celebrate: [true, false]
 });
 
 const systemLanguage = () => /^de\b/i.test(navigator.language ?? '') ? 'de' : 'en';
@@ -21,7 +22,7 @@ const systemLanguage = () => /^de\b/i.test(navigator.language ?? '') ? 'de' : 'e
 function defaults() {
   return {
     language: systemLanguage(), theme: 'system', accent: 'blue', density: 'comfortable', startPage: 'today',
-    weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true
+    weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true, celebrate: true
   };
 }
 

@@ -1,6 +1,7 @@
 /** Daymile browser app: wires routing, rendering and user input together. */
 import { notify, setupDialogs } from './app/dialogs.mjs';
 import { openActions, renderActions } from './app/actions.mjs';
+import { celebrate } from './app/celebrate.mjs';
 import { openInstallGuide } from './app/install-guide.mjs';
 import { installState, onInstallChange } from './app/install.mjs';
 import { openEditor } from './app/editor.mjs';
@@ -10,7 +11,7 @@ import { icon } from './app/icons.mjs';
 import { applyAppearance, onPreferenceChange, preferences } from './app/preferences.mjs';
 import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, onChange, refresh, store } from './app/store.mjs';
-import { KIND_LIST, PAGES, pageInfo, pageProgress, renderPage, view } from './app/views.mjs';
+import { KIND_LIST, PAGES, pageInfo, pageProgress, renderPage, todayEntries, view } from './app/views.mjs';
 
 const main = document.querySelector('main');
 const navigation = document.querySelector('#navigation');
@@ -39,7 +40,8 @@ function renderHeader(key) {
   const { title, description } = pageInfo(key);
   const date = store.data ? formatDate(store.data.today, 'full') : '';
   let progress = '';
-  if (store.data) {
+  // Today shows its own summary card instead of the header ring.
+  if (store.data && key !== 'today') {
     const { done, total } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
     const message = !total ? (key === 'today' ? t('Nothing due today', 'Heute steht nichts an') : t('No entries yet', 'Noch keine Einträge')) :
@@ -235,7 +237,18 @@ function applyLanguage() {
   renderSettings();
 }
 
+/** Celebrates the moment the last entry due today gets done (not when opening an already finished day). */
+let remainingToday;
+function celebrateFinishedDay() {
+  if (!store.data) return;
+  const { now, done } = todayEntries(store.data);
+  const finished = remainingToday > 0 && now.length === 0 && done.length > 0;
+  remainingToday = now.length;
+  if (finished && preferences().celebrate) celebrate();
+}
+
 onChange(() => {
+  celebrateFinishedDay();
   render();
   renderSettings();
   renderActions();

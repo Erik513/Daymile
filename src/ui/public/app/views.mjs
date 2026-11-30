@@ -174,7 +174,9 @@ function entryDetails(entry, kind) {
   return html`<div class="entry-details" id="details-${entry.id}">${raw(body)}${raw(milestoneList(entry, kind === 'routine'))}${raw(notes)}</div>`;
 }
 
-function listRow(data, entry, kind, { meta, done, checkable = true, extra = '' }) {
+const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${kind === 'task' ? t('Task', 'Aufgabe') : t('Routine', 'Routine')}">${raw(icon(kind))}</span>`;
+
+function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', showKind = false }) {
   const measured = checkable && Boolean(entry.measurement);
   const check = checkable ? html`<button type="button" class="check${raw(done ? ' is-done' : '')}"${actionAttributes(measured ? 'expand' : 'toggle', kind, entry.id)} data-control="check" aria-label="${(measured ? t('Progress for ', 'Fortschritt für ') : '') + entry.title}"${raw(measured ? expandedAttributes(kind, entry.id) : ' aria-pressed="' + done + '"')}><span class="check-box">${raw(done ? icon('check') : measured ? icon('plus') : '')}</span></button>` :
     html`<span class="check placeholder">${raw(icon('calendar'))}</span>`;
@@ -182,7 +184,7 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '' }
     ${raw(check)}
     <div class="row-body">
       ${raw(entryTitle(entry, kind, measured))}
-      <div class="row-meta">${raw(statusBadge(entry.status))}<span class="row-text">${meta}</span>${raw(categoryBadge(data, entry.categoryId))}</div>
+      <div class="row-meta">${raw(showKind ? kindIcon(kind) : '')}${raw(statusBadge(entry.status))}<span class="row-text">${meta}</span>${raw(categoryBadge(data, entry.categoryId))}</div>
       ${raw(extra)}
     </div>
     ${raw(editButton(entry, kind))}
@@ -196,13 +198,13 @@ function taskDate(data, task) {
   return date + (task.dueTime ? t(' at ', ' um ') + task.dueTime : '');
 }
 
-function taskRow(data, entry) {
+function taskRow(data, entry, showKind = false) {
   const task = displayEntry(entry);
   const details = task.measurement ? measurementSummary(task) : task.notes;
-  return listRow(data, task, 'task', { meta: taskDate(data, task) + (details ? ' · ' + details : ''), done: Boolean(task.completedOn) });
+  return listRow(data, task, 'task', { meta: taskDate(data, task) + (details ? ' · ' + details : ''), done: Boolean(task.completedOn), showKind });
 }
 
-function routineRow(data, entry, upcoming = false) {
+function routineRow(data, entry, upcoming = false, showKind = false) {
   const routine = displayEntry(entry);
   const { schedule } = routine;
   const { today } = data;
@@ -226,7 +228,8 @@ function routineRow(data, entry, upcoming = false) {
     meta: intervalLabel(routine) + ' · ' + date + amount + end,
     done: !upcoming && schedule.done,
     checkable: !upcoming && !schedule.ended && !schedule.paused && !schedule.skipped,
-    extra: !upcoming && schedule.current ? milestoneSummary(routine, true) : ''
+    extra: !upcoming && schedule.current ? milestoneSummary(routine, true) : '',
+    showKind
   });
 }
 
@@ -272,30 +275,108 @@ function goalCard(data, entry) {
 
 /* ----- Pages ----- */
 
+/**
+ * Groups everything relevant for today by urgency:
+ *  - now:   overdue, or due today (tasks dated today, routines due today)
+ *  - soon:  "due soon" but not due today
+ *  - later: everything else that is open, plus upcoming routines
+ *  - done:  completed today
+ */
 export function todayEntries(data) {
-  const prefs = preferences();
-  const tasks = data.tasks.filter(({ date }) => date === data.today);
-  const routines = data.routines.filter(({ schedule }) => schedule.dueOn === data.today);
-  const counted = routines.filter(({ schedule }) => !schedule.skipped);
-  const done = tasks.filter((task) => task.completedOn).length + counted.filter(({ schedule }) => schedule.done).length;
-  const total = tasks.length + counted.length;
-  const overdue = data.tasks.filter((task) => task.status === 'overdue' && task.date !== data.today);
-  const upcoming = data.routines.filter(({ schedule }) => schedule.dueOn !== data.today && schedule.next &&
-    (!schedule.current || (schedule.done && schedule.completedOn < data.today)))
-    .sort((a, b) => a.schedule.next.localeCompare(b.schedule.next));
-  const byDone = (isDone) => (a, b) => Number(isDone(a)) - Number(isDone(b));
-  const visible = (isDone) => (entry) => prefs.showCompletedToday || !isDone(entry);
-  const taskDone = (task) => Boolean(task.completedOn);
-  const routineDone = (routine) => routine.schedule.done;
-  return {
-    done, total, overdue, upcoming,
-    tasks: tasks.filter(visible(taskDone)).sort(byDone(taskDone)),
-    routines: routines.filter(visible(routineDone)).sort(byDone(routineDone))
-  };
+  const { today } = data;
+  const items = [];
+  for (const task of data.tasks) {
+    items.push({ kind: 'task', entry: task, done: Boolean(task.completedOn), doneToday: task.completedOn === today,
+      due: task.date || '9999-12-31', time: task.dueTime || '99:99', dueToday: task.date === today });
+  }
+  for (const routine of data.routines) {
+    const { schedule } = routine;
+    if (!schedule.current || schedule.paused || schedule.skipped || schedule.ended) continue;
+    items.push({ kind: 'routine', entry: routine, done: schedule.done, doneToday: schedule.done && schedule.completedOn === today,
+      due: schedule.dueOn ?? '9999-12-31', time: routine.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= today });
+  }
+  const byDeadline = (a, b) => a.due.localeCompare(b.due) || a.time.localeCompare(b.time) || a.entry.title.localeCompare(b.entry.title);
+  const isOverdue = (item) => item.entry.status === 'overdue';
+  const open = items.filter((item) => !item.done);
+  const now = open.filter((item) => isOverdue(item) || item.dueToday)
+    .sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || byDeadline(a, b));
+  const soon = open.filter((item) => !now.includes(item) && item.entry.status === 'dueSoon').sort(byDeadline);
+  const later = open.filter((item) => !now.includes(item) && !soon.includes(item)).sort(byDeadline);
+  const upcoming = data.routines.filter(({ schedule }) => !schedule.current && schedule.next && !schedule.paused)
+    .sort((a, b) => a.schedule.next.localeCompare(b.schedule.next)).slice(0, 3);
+  const done = items.filter((item) => item.doneToday);
+  return { now, soon, later, upcoming, done, overdue: now.filter(isOverdue).length, total: done.length + now.length };
 }
 
-function statTile(label, value, tone, iconName) {
-  return html`<div class="stat" data-tone="${tone}"><span class="stat-icon">${raw(icon(iconName))}</span><div><span class="stat-value">${value}</span><span class="stat-label">${label}</span></div></div>`;
+const todayRow = (data, { kind, entry }) => kind === 'task' ? taskRow(data, entry, true) : routineRow(data, entry, false, true);
+
+function todayHero(entries) {
+  const remaining = entries.now.length;
+  const doneCount = entries.done.length;
+  const state = remaining ? 'todo' : doneCount ? 'done' : 'empty';
+  const headline = {
+    todo: remaining === 1 ? t('1 thing left for today', 'Noch 1 Sache für heute') :
+      t(remaining + ' things left for today', 'Noch ' + remaining + ' Dinge für heute'),
+    done: t('Everything for today is done!', 'Alles für heute erledigt!'),
+    empty: t('Nothing is due today', 'Heute steht nichts an')
+  }[state];
+  const fact = (tone, count, label) => count ? html`<span class="fact" data-tone="${tone}">${count + ' ' + label}</span>` : '';
+  const facts = fact('overdue', entries.overdue, t('overdue', 'überfällig')) +
+    fact('accent', remaining - entries.overdue, t('due today', 'heute fällig')) +
+    fact('done', doneCount, t('done', 'erledigt')) +
+    fact('soon', entries.soon.length, t('due soon', 'bald fällig'));
+  const progress = entries.total ?
+    html`<progress value="${doneCount}" max="${entries.total}" aria-label="${t('Progress today', 'Fortschritt heute')}"></progress>` : '';
+  return html`<section class="today-hero" data-state="${state}">
+    <div class="hero-count" aria-hidden="true">${raw(state === 'todo' ? String(remaining) : icon(state === 'done' ? 'check' : 'today'))}</div>
+    <div class="hero-copy">
+      <h2>${headline}</h2>
+      ${raw(facts ? '<div class="hero-facts">' + facts + '</div>' : '')}
+      ${raw(progress)}
+    </div>
+    <div class="hero-actions">
+      <button type="button" class="button secondary small" data-action="new" data-kind="task">${raw(icon('plus'))}${t('Task', 'Aufgabe')}</button>
+      <button type="button" class="button secondary small" data-action="new" data-kind="routine">${raw(icon('plus'))}${t('Routine', 'Routine')}</button>
+    </div>
+  </section>`;
+}
+
+function todaySection(tone, title, hint, rows) {
+  if (!rows.length) return '';
+  return html`<section class="card today-section" data-tone="${tone}">
+    <header class="section-title"><span class="tone-dot"></span><h2>${title}</h2><span class="count">${rows.length}</span><span class="hint">${hint}</span></header>
+    <ul class="rows">${raw(rows.join(''))}</ul>
+  </section>`;
+}
+
+function todayDisclosure(tone, title, rows) {
+  if (!rows.length) return '';
+  return html`<details class="card today-section disclosure-card" data-tone="${tone}">
+    <summary class="section-title"><span class="tone-dot"></span><h2>${title}</h2><span class="count">${rows.length}</span></summary>
+    <ul class="rows">${raw(rows.join(''))}</ul>
+  </details>`;
+}
+
+function todayPage(data) {
+  const entries = todayEntries(data);
+  const prefs = preferences();
+  const rows = (items) => items.map((item) => todayRow(data, item));
+  const link = (hash, text) => html`<a class="link" href="#${hash}">${text}</a>`;
+  const laterRows = rows(entries.later)
+    .concat(prefs.showUpcoming ? entries.upcoming.map((routine) => routineRow(data, routine, true, true)) : []);
+  const openGoals = data.goals.filter((goal) => goal.status !== 'done');
+  const goals = prefs.todayGoals ? html`<section class="section">
+      <header class="section-head"><h2>${t('Goals', 'Ziele')}</h2>${raw(link('goals', t('All goals', 'Alle Ziele')))}</header>
+      ${raw(data.goals.length ? '<div class="goal-grid">' + openGoals.concat(data.goals.filter((goal) => goal.status === 'done'))
+        .slice(0, prefs.todayGoals).map((goal) => goalCard(data, goal)).join('') + '</div>' :
+        '<div class="card">' + emptyState(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
+    </section>` : '';
+  return todayHero(entries) +
+    todaySection('now', t('Do today', 'Heute erledigen'), t('Overdue and due today', 'Überfällig und heute fällig'), rows(entries.now)) +
+    todaySection('soon', t('Due soon', 'Bald fällig'), t('Not today, but soon', 'Nicht heute, aber bald'), rows(entries.soon)) +
+    todayDisclosure('later', t('Later', 'Später'), laterRows) +
+    (prefs.showCompletedToday ? todayDisclosure('done', t('Done today', 'Heute erledigt'), rows(entries.done)) : '') +
+    goals;
 }
 
 function listCard(kind, title, link, items, empty, footer = '') {
@@ -304,35 +385,6 @@ function listCard(kind, title, link, items, empty, footer = '') {
     ${raw(items.length ? '<ul class="rows">' + items.join('') + '</ul>' : emptyState(empty))}
     ${raw(footer)}
   </section>`;
-}
-
-function todayPage(data) {
-  const entries = todayEntries(data);
-  const prefs = preferences();
-  const openGoals = data.goals.filter((goal) => goal.status !== 'done');
-  const stats = html`<div class="stats">
-    ${raw(statTile(t('Due today', 'Heute fällig'), entries.total, 'accent', 'today'))}
-    ${raw(statTile(t('Completed', 'Erledigt'), entries.done, 'done', 'check'))}
-    ${raw(statTile(t('Overdue tasks', 'Überfällige Aufgaben'), entries.overdue.length, entries.overdue.length ? 'overdue' : 'neutral', 'clock'))}
-    ${raw(statTile(t('Active goals', 'Aktive Ziele'), openGoals.length, 'goal', 'goal'))}
-  </div>`;
-  const link = (hash, text) => html`<a class="link" href="#${hash}">${text}</a>`;
-  const overdue = entries.overdue.length ? listCard('task', t('Overdue', 'Überfällig'), link('tasks', t('All tasks', 'Alle Aufgaben')),
-    entries.overdue.map((task) => taskRow(data, task)), '') : '';
-  const upcoming = prefs.showUpcoming && entries.upcoming.length ?
-    html`<div class="upcoming"><span class="eyebrow">${t('Up next', 'Als Nächstes')}</span><ul class="rows">${raw(routineRow(data, entries.upcoming[0], true))}</ul></div>` : '';
-  const goals = prefs.todayGoals ? html`<section class="section">
-      <header class="section-head"><h2>${t('Goals', 'Ziele')}</h2>${raw(link('goals', t('All goals', 'Alle Ziele')))}</header>
-      ${raw(data.goals.length ? '<div class="goal-grid">' + openGoals.concat(data.goals.filter((goal) => goal.status === 'done'))
-        .slice(0, prefs.todayGoals).map((goal) => goalCard(data, goal)).join('') + '</div>' :
-        '<div class="card">' + emptyState(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
-    </section>` : '';
-  return stats + html`<div class="columns">
-    ${raw(listCard('task', t('Tasks', 'Aufgaben'), link('tasks', t('All tasks', 'Alle Aufgaben')),
-      entries.tasks.map((task) => taskRow(data, task)), t('No tasks due today.', 'Heute sind keine Aufgaben fällig.'), addRow('task')))}
-    ${raw(listCard('routine', t('Routines', 'Routinen'), link('routines', t('All routines', 'Alle Routinen')),
-      entries.routines.map((routine) => routineRow(data, routine)), t('No routines due today.', 'Heute sind keine Routinen fällig.'), upcoming + addRow('routine')))}
-  </div>` + overdue + goals;
 }
 
 function tasksPage(data) {
@@ -380,7 +432,10 @@ export const renderPage = (key, data) => ({ today: todayPage, tasks: tasksPage, 
 
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {
-  if (key === 'today') return todayEntries(data);
+  if (key === 'today') {
+    const { done, total } = todayEntries(data);
+    return { done: done.length, total };
+  }
   const entries = data[key].filter((entry) => key !== 'routines' || (entry.schedule.current && !entry.schedule.skipped));
   return { total: entries.length, done: entries.filter((entry) => entry.status === 'done').length };
 }

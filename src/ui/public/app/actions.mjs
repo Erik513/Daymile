@@ -6,7 +6,7 @@ import { addDaysTo, formatDate, html, raw, weekdayName } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { change, store } from './store.mjs';
-import { confirmAction, notify } from './dialogs.mjs';
+import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { openEditor } from './editor.mjs';
 import { KIND_LIST } from './views.mjs';
 
@@ -133,8 +133,12 @@ export function openActions(kind, entry) {
 
 /** Keeps the dialog in sync when the data changes. */
 export function renderActions() {
-  if (dialog.open && current && !store.pending) render();
+  if (dialog.open && current && !store.pending) renderWhenIdle();
 }
+
+const renderWhenIdle = deferWhileEditing(body, () => {
+  if (dialog.open && current) render();
+});
 
 async function send(command, message) {
   errorText.hidden = true;
