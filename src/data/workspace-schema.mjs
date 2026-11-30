@@ -62,6 +62,9 @@ const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
   isDateList(entry.skips) && isExtension(entry.extension) &&
   ['anchor', 'previousDone'].every((key) => optional(isDate)(entry[key])) &&
   (entry.due === undefined || ['end', 'start'].includes(entry.due)) &&
+  (entry.times === undefined || (Array.isArray(entry.times) && entry.times.every(isTime))) &&
+  (entry.timesDone === undefined || (entry.timesDone && isDate(entry.timesDone.occurrence) &&
+    Array.isArray(entry.timesDone.done) && entry.timesDone.done.every(isTime))) &&
   (entry.monthDays === undefined || (Array.isArray(entry.monthDays) &&
     entry.monthDays.every((day) => Number.isInteger(day) && (day === -1 || (day >= 1 && day <= 31))))) &&
   (entry.monthWeekday === undefined || (entry.monthWeekday && [1, 2, 3, 4, -1].includes(entry.monthWeekday.nth) &&

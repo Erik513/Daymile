@@ -226,6 +226,16 @@ function taskRow(data, entry, showKind = false) {
     dueToday, dueTime: task.dueTime });
 }
 
+/** Tickable chips for routines that repeat several times per day. */
+function timeSlots(routine) {
+  const ticked = routine.schedule.timesDone ?? [];
+  const chips = routine.times.map((time) => {
+    const done = ticked.includes(time);
+    return html`<button type="button" class="time-slot${raw(done ? ' is-done' : '')}"${actionAttributes('check-time', 'routine', routine.id)} data-time="${time}" aria-pressed="${done}">${raw(done ? icon('check') : icon('clock'))}${time}</button>`;
+  }).join('');
+  return html`<div class="time-slots">${raw(chips)}</div>`;
+}
+
 function routineRow(data, entry, upcoming = false, showKind = false) {
   const routine = displayEntry(entry);
   const { schedule } = routine;
@@ -252,7 +262,7 @@ function routineRow(data, entry, upcoming = false, showKind = false) {
     meta: [intervalLabel(routine), date].filter(Boolean).join(' · ') + end,
     done: !upcoming && schedule.done,
     checkable: !upcoming && !schedule.ended && !schedule.paused && !schedule.skipped,
-    extra: !upcoming && schedule.current ? milestoneSummary(routine, true) : '',
+    extra: !upcoming && schedule.current ? (routine.times?.length && !schedule.paused && !schedule.skipped ? timeSlots(routine) : '') + milestoneSummary(routine, true) : '',
     showKind
   });
 }

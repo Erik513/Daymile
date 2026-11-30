@@ -720,3 +720,15 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .important-switch .icon { width: 1rem; height: 1rem; color: var(--red); }
 .linked-source { display: inline-flex; align-items: center; gap: .25rem; padding: .05rem .45rem; border-radius: 999px; background: var(--teal-soft); color: var(--teal); font-size: .72rem; font-weight: 600; white-space: nowrap; }
 .linked-source .icon { width: .75rem; height: .75rem; }
+
+/* ----- Several times a day ----- */
+.time-slots { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
+.time-slot { display: inline-flex; align-items: center; gap: .3rem; min-height: 1.9rem; padding: .15rem .6rem; border: 1px solid var(--border-strong);
+  border-radius: 999px; background: var(--surface); color: var(--text); font-size: .8rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.time-slot .icon { width: .85rem; height: .85rem; color: var(--text-subtle); }
+.time-slot:hover { border-color: var(--accent); background: var(--accent-soft); }
+.time-slot.is-done { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+.time-slot.is-done .icon { color: var(--green); stroke-width: 2.4; }
+.time-rows { display: grid; gap: .45rem; }
+.time-row { display: flex; align-items: center; gap: .4rem; }
+.time-row input { width: 9rem; }

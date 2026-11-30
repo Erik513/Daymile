@@ -148,6 +148,23 @@ function checklistFields(entry) {
   </details>`;
 }
 
+function timeRow(time) {
+  return html`<div class="time-row">
+    <input name="timeOfDay" type="time" required value="${time ?? ''}" aria-label="${t('Time of day', 'Uhrzeit')}">
+    <button type="button" class="icon-button" data-remove-time aria-label="${t('Remove time', 'Uhrzeit entfernen')}">${raw(icon('remove'))}</button>
+  </div>`;
+}
+
+function timesFields(entry) {
+  const times = entry?.times ?? [];
+  return html`<details class="panel disclosure"${raw(times.length ? ' open' : '')}>
+    <summary>${t('Several times a day', 'Mehrmals am Tag')}${raw(times.length ? '<span class="count">' + times.length + '</span>' : '')}</summary>
+    <p class="hint">${t('Tick each time separately, e.g. pills at 08:00 and 20:00. Done once all are ticked. Use either this or an amount.', 'Jede Uhrzeit wird einzeln abgehakt, z. B. Tabletten um 08:00 und 20:00. Erledigt, wenn alle abgehakt sind. Entweder Uhrzeiten oder Menge.')}</p>
+    <div class="time-rows">${raw(times.map(timeRow).join(''))}</div>
+    <button type="button" class="add-row" data-add-time>${raw(icon('plus'))}${t('Add time', 'Uhrzeit hinzufügen')}</button>
+  </details>`;
+}
+
 function pauseRow(pause) {
   return html`<div class="pause-row">
     <label class="field">${t('From', 'Von')}<input name="pauseFrom" type="date" required value="${pause?.from ?? store.data.today}"></label>
@@ -256,7 +273,7 @@ function fieldsFor(kind, entry) {
   const category = categoryField(entry);
   if (kind === 'routine') {
     return title + cadenceFields(entry) + routineDateFields(entry) + category +
-      measurementFields(entry?.measurement, milestoneFields(entry, true)) + pauseFields(entry) + notes;
+      timesFields(entry) + measurementFields(entry?.measurement, milestoneFields(entry, true)) + pauseFields(entry) + notes;
   }
   if (kind === 'task') return title + dateFields(kind, entry) + category + checklistFields(entry) + measurementFields(entry?.measurement) + notes;
   return title + goalValueFields(entry) + milestoneFields(entry) + dateFields(kind, entry) + category + notes;
@@ -329,6 +346,18 @@ dialog.addEventListener('click', (event) => {
     rows.lastElementChild.querySelector('input').focus();
     return;
   }
+  if (event.target.closest('[data-add-time]')) {
+    const rows = dialog.querySelector('.time-rows');
+    rows.insertAdjacentHTML('beforeend', timeRow());
+    rows.lastElementChild.querySelector('input').focus();
+    return;
+  }
+  const removeTime = event.target.closest('[data-remove-time]');
+  if (removeTime) {
+    removeTime.closest('.time-row').remove();
+    dialog.querySelector('[data-add-time]').focus();
+    return;
+  }
   if (event.target.closest('[data-add-checklist]')) {
     const rows = dialog.querySelector('.checklist-rows');
     rows.insertAdjacentHTML('beforeend', checklistRow());
@@ -374,6 +403,8 @@ function readFields(kind) {
     fields.repeat = interval ? (fields.repeat || 'fixed') : 'fixed';
     fields.due = interval && fields.repeat === 'fixed' ? (fields.due || 'end') : 'end';
     for (const key of ['monthNth', 'monthWeekdayDay']) delete fields[key];
+    fields.times = formData.getAll('timeOfDay').filter(Boolean);
+    delete fields.timeOfDay;
     const pauseTo = formData.getAll('pauseTo');
     fields.pauses = formData.getAll('pauseFrom').map((from, index) => ({ from, to: pauseTo[index] }));
     delete fields.pauseFrom;

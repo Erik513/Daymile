@@ -33,6 +33,7 @@ const HISTORY_DAYS = 60;
 const SCAN_LIMIT = 400;
 
 export const DUE_MODES = ['end', 'start'];
+export const MAX_TIMES = 8;
 const MONTH_LAST_DAY = -1;
 
 /** Routines whose occurrences are single days picked by a rule (weekdays or month rules). */
@@ -181,6 +182,7 @@ function occurrence(routine, current, next, dueOn) {
   const done = routine.lastDone === current;
   const schedule = { current, next, dueOn, done, completedOn: done ? (routine.completedOn ?? routine.lastDone) : null };
   if (skipped(routine, current)) schedule.skipped = true;
+  if (routine.times?.length) schedule.timesDone = routine.timesDone?.occurrence === current ? [...routine.timesDone.done] : [];
   if (routine.measurement) {
     schedule.amount = routine.measurement.occurrence === current ? routine.measurement.amount : 0;
     if (routine.milestones?.length) {
@@ -350,6 +352,15 @@ function validPauses(value, today) {
 
 const recent = (date, today) => daysBetween(date, today) <= HISTORY_DAYS;
 
+/** Several times per day, e.g. ['08:00', '20:00']; null for none. */
+function validTimes(value) {
+  if (value === null || value === undefined || (Array.isArray(value) && !value.length)) return null;
+  if (!Array.isArray(value) || value.length > MAX_TIMES) {
+    throw new PlannerError('You can add up to ' + MAX_TIMES + ' times per day.', 'Du kannst bis zu ' + MAX_TIMES + ' Uhrzeiten pro Tag eintragen.');
+  }
+  return [...new Set(value.map((time) => field.time(time, ['A time of day', 'Eine Uhrzeit'], true)))].sort();
+}
+
 function validMonthDays(value) {
   if (value === null || value === undefined) return null;
   if (!Array.isArray(value) || !value.length || value.length > 32 ||
@@ -432,8 +443,45 @@ export function routineFields(common, input, entry, today) {
     if (moves?.length) routine.moves = moves;
     if (skips?.length) routine.skips = skips;
   }
+  const times = validTimes(Object.hasOwn(input, 'times') ? input.times : (entry?.times ?? null));
+  if (times) {
+    if (Object.hasOwn(input, 'measurement') ? input.measurement : entry?.measurement) {
+      throw new PlannerError('Use either several times per day or an amount.', 'Nutze entweder mehrere Uhrzeiten oder eine Menge.');
+    }
+    routine.times = times;
+    const ticked = sameSchedule && entry.timesDone ? entry.timesDone.done.filter((time) => times.includes(time)) : [];
+    if (ticked.length) routine.timesDone = { occurrence: entry.timesDone.occurrence, done: ticked };
+    syncTimesCompletion(routine, routineSchedule(routine, today), today);
+  }
   configureMeasurement(routine, input, entry, sameSchedule, today);
   return routine;
+}
+
+/** A routine with several times per day is done once every time of the occurrence is ticked. */
+function syncTimesCompletion(routine, schedule, today) {
+  if (!schedule.current) return;
+  const done = routine.times.every((time) => schedule.timesDone?.includes(time) ||
+    (routine.timesDone?.occurrence === schedule.current && routine.timesDone.done.includes(time)));
+  if (done && !schedule.done) markRoutineDone(routine, schedule, today);
+  if (!done && schedule.done) markRoutineOpen(routine, schedule);
+}
+
+/** Ticks or unticks one time of the current occurrence. */
+export function toggleRoutineTime(routine, { occurrence, time, done }, today) {
+  const changed = ['This routine changed. Please try again.', 'Diese Routine wurde geändert. Bitte versuche es erneut.'];
+  const schedule = currentOccurrence(routine, today, occurrence, changed);
+  if (!routine.times?.includes(time) || typeof done !== 'boolean') throw conflict(...changed);
+  const ticked = new Set(schedule.timesDone);
+  if (done) ticked.add(time);
+  else ticked.delete(time);
+  routine.timesDone = { occurrence: schedule.current, done: [...ticked].sort() };
+  syncTimesCompletion(routine, { ...schedule, timesDone: routine.timesDone.done }, today);
+}
+
+/** Ticks or unticks all times of the current occurrence at once (the main check button). */
+export function completeAllTimes(routine, schedule, done, today) {
+  routine.timesDone = { occurrence: schedule.current, done: done ? [...routine.times] : [] };
+  syncTimesCompletion(routine, { ...schedule, timesDone: routine.timesDone.done }, today);
 }
 
 /** Throws unless `occurrence` is still the active occurrence of the routine. */

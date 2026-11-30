@@ -322,3 +322,28 @@ test('a goal can take its progress from a measured routine', async () => {
   assert.equal(Object.hasOwn(unlinked, 'linkedRoutineId'), false);
   assert.equal(unlinked.progress, 17.5, 'progress stays when the routine is deleted');
 });
+
+test('a routine with several times per day is done once every time is ticked', async () => {
+  const { create, run, setDay, routine } = await setup('2026-12-01');
+  const pills = await create({ title: 'Pills', start: '2026-12-01', every: 1, unit: 'days', times: ['20:00', '08:00', '08:00'] });
+  assert.deepEqual(pills.times, ['08:00', '20:00'], 'sorted without duplicates');
+  assert.deepEqual(pills.schedule.timesDone, []);
+  const morning = await run('toggleTime', { time: '08:00', done: true });
+  assert.deepEqual(morning.schedule.timesDone, ['08:00']);
+  assert.equal(morning.schedule.done, false);
+  const evening = await run('toggleTime', { time: '20:00', done: true });
+  assert.equal(evening.schedule.done, true);
+  assert.equal((await run('toggleTime', { time: '20:00', done: false })).schedule.done, false, 'unticking reopens');
+  assert.deepEqual((await run('complete', { done: true })).schedule.timesDone, ['08:00', '20:00'], 'the main check ticks all times');
+  setDay('2026-12-02');
+  assert.deepEqual((await routine()).schedule.timesDone, [], 'a new day starts unticked');
+  await assert.rejects(run('toggleTime', { time: '12:00', done: true }), { status: 409 });
+});
+
+test('several times per day cannot be combined with an amount', async () => {
+  const { planner } = await setup('2026-12-01');
+  await assert.rejects(planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'x', start: '2026-12-01', every: 1, unit: 'days',
+    times: ['08:00', '20:00'], measurement: { target: 2, step: 1, unit: '' } } }), { status: 400 });
+  await assert.rejects(planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'x', start: '2026-12-01', every: 1, unit: 'days',
+    times: ['25:00'] } }), { status: 400 });
+});

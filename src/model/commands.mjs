@@ -14,7 +14,7 @@ import * as field from './fields.mjs';
 import { setGoalProgress, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
-  undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
+  completeAllTimes, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
 import { saveSettings } from './settings.mjs';
 
 const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
@@ -91,7 +91,8 @@ const entryCommands = {
     routine(entry, command, { today }) {
       const schedule = currentOccurrence(entry, today, command.occurrence,
         ['The due date changed. Please try again.', 'Die Fälligkeit hat sich geändert. Bitte versuche es erneut.']);
-      if (command.done) markRoutineDone(entry, schedule, today);
+      if (entry.times?.length) completeAllTimes(entry, schedule, command.done, today);
+      else if (command.done) markRoutineDone(entry, schedule, today);
       else markRoutineOpen(entry, schedule);
     }
   },
@@ -135,6 +136,9 @@ const entryCommands = {
   },
   resume: {
     routine: (entry, _command, { today }) => resumeRoutine(entry, today)
+  },
+  toggleTime: {
+    routine: (entry, command, { today }) => toggleRoutineTime(entry, command, today)
   },
   toggleChecklistItem: {
     task(entry, command, { today }) {

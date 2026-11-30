@@ -79,7 +79,7 @@ function preserveInteraction(renderContent) {
     main.querySelector('#category-filter')?.focus({ preventScroll: true });
   } else if (focus?.action) {
     const match = [...main.querySelectorAll('[data-action]')].find((element) =>
-      ['action', 'kind', 'id', 'filter', 'direction', 'control', 'item'].every((key) => element.dataset[key] === focus[key]));
+      ['action', 'kind', 'id', 'filter', 'direction', 'control', 'item', 'time'].every((key) => element.dataset[key] === focus[key]));
     match?.focus({ preventScroll: true });
   }
 }
@@ -131,6 +131,9 @@ const actions = {
     if (kind === 'goal') return change({ action: 'adjustGoal', kind, id, direction: Number(direction) }, true);
     if (entry.measurement) return adjustMeasurement(entry, kind, entry.measurement.step / 1000, Number(direction));
   },
+  'check-time': ({ kind, id, time }, entry) => entry && change({
+    action: 'toggleTime', kind, id, occurrence: entry.schedule.current, time, done: !entry.schedule.timesDone?.includes(time)
+  }, true),
   'check-item': ({ kind, id, item }, entry) => {
     const current = entry?.checklist?.find((candidate) => candidate.id === item);
     return current && change({ action: 'toggleChecklistItem', kind, id, itemId: item, done: !current.done }, true);
