@@ -130,6 +130,24 @@ function applyCadence() {
   updateEveryUnit();
 }
 
+function checklistRow(item) {
+  return html`<div class="checklist-row">
+    <input type="hidden" name="checklistId" value="${item?.id ?? ''}">
+    <input name="checklistTitle" maxlength="110" required placeholder="${t('e.g. Pack boxes', 'z. B. Kartons packen')}" value="${item?.title ?? ''}" aria-label="${t('Checklist item', 'Punkt der Checkliste')}">
+    <button type="button" class="icon-button" data-remove-checklist aria-label="${t('Remove item', 'Punkt entfernen')}">${raw(icon('remove'))}</button>
+  </div>`;
+}
+
+function checklistFields(entry) {
+  const items = entry?.checklist ?? [];
+  return html`<details class="panel disclosure"${raw(items.length ? ' open' : '')}>
+    <summary>${t('Checklist', 'Checkliste')}${raw(items.length ? '<span class="count">' + items.length + '</span>' : '')}</summary>
+    <p class="hint">${t('Sub-steps to tick off. The task is done when all are ticked. Use either this or an amount.', 'Teilschritte zum Abhaken. Die Aufgabe ist erledigt, wenn alle abgehakt sind. Entweder Checkliste oder Menge.')}</p>
+    <div class="checklist-rows">${raw(items.map(checklistRow).join(''))}</div>
+    <button type="button" class="add-row" data-add-checklist>${raw(icon('plus'))}${t('Add item', 'Punkt hinzufügen')}</button>
+  </details>`;
+}
+
 function pauseRow(pause) {
   return html`<div class="pause-row">
     <label class="field">${t('From', 'Von')}<input name="pauseFrom" type="date" required value="${pause?.from ?? store.data.today}"></label>
@@ -229,7 +247,7 @@ function fieldsFor(kind, entry) {
     return title + cadenceFields(entry) + routineDateFields(entry) + category +
       measurementFields(entry?.measurement, milestoneFields(entry, true)) + pauseFields(entry) + notes;
   }
-  if (kind === 'task') return title + dateFields(kind, entry) + category + measurementFields(entry?.measurement) + notes;
+  if (kind === 'task') return title + dateFields(kind, entry) + category + checklistFields(entry) + measurementFields(entry?.measurement) + notes;
   return title + goalValueFields(entry) + milestoneFields(entry) + dateFields(kind, entry) + category + notes;
 }
 
@@ -290,6 +308,18 @@ dialog.addEventListener('click', (event) => {
     rows.lastElementChild.querySelector('input').focus();
     return;
   }
+  if (event.target.closest('[data-add-checklist]')) {
+    const rows = dialog.querySelector('.checklist-rows');
+    rows.insertAdjacentHTML('beforeend', checklistRow());
+    rows.lastElementChild.querySelector('[name="checklistTitle"]').focus();
+    return;
+  }
+  const removeItem = event.target.closest('[data-remove-checklist]');
+  if (removeItem) {
+    removeItem.closest('.checklist-row').remove();
+    dialog.querySelector('[data-add-checklist]').focus();
+    return;
+  }
   if (event.target.closest('[data-add-pause]')) {
     const rows = dialog.querySelector('.pause-rows');
     rows.insertAdjacentHTML('beforeend', pauseRow());
@@ -329,6 +359,12 @@ function readFields(kind) {
     delete fields.pauseTo;
     fields.every = fields.every || 1;
     delete fields.cadence;
+  }
+  if (kind === 'task') {
+    const ids = formData.getAll('checklistId');
+    fields.checklist = formData.getAll('checklistTitle').map((title, index) => ids[index] ? { id: ids[index], title } : { title });
+    delete fields.checklistId;
+    delete fields.checklistTitle;
   }
   if (kind === 'task' || kind === 'routine') {
     const { trackQuantity, targetAmount, stepAmount, measurementUnit } = fields;

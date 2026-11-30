@@ -7,7 +7,7 @@
  */
 import { addDays } from './calendar.mjs';
 import { categoryForEntry, deleteCategory, saveCategory } from './categories.mjs';
-import { ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateTaskCompletion } from './entries.mjs';
+import { ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateChecklistCompletion, updateTaskCompletion } from './entries.mjs';
 import { conflict, notFound, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
@@ -101,6 +101,16 @@ const entryCommands = {
   resume: {
     routine: (entry, _command, { today }) => resumeRoutine(entry, today)
   },
+  toggleChecklistItem: {
+    task(entry, command, { today }) {
+      const item = entry.checklist?.find(({ id }) => id === command.itemId);
+      if (!item || typeof command.done !== 'boolean') {
+        throw conflict('This checklist changed. Please try again.', 'Diese Checkliste wurde geändert. Bitte versuche es erneut.');
+      }
+      item.done = command.done;
+      updateChecklistCompletion(entry, today);
+    }
+  },
   undoMilestone: {
     goal: (entry) => undoGoalMilestone(entry),
     routine: (entry) => undoRoutineMilestone(entry)
@@ -140,7 +150,7 @@ export function applyChange(state, command, context) {
   if (!handler) throw invalid();
   if (command.action === 'complete') {
     if (typeof command.done !== 'boolean' || !['task', 'routine'].includes(command.kind)) throw invalid();
-    if (entry.measurement) {
+    if (entry.measurement || entry.checklist?.length) {
       throw conflict('Use the progress controls for this entry.', 'Nutze für diesen Eintrag die Fortschrittsanzeige.');
     }
   }

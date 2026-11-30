@@ -171,9 +171,13 @@ function milestoneList(entry, routine) {
   }).join(''))}</ol>`;
 }
 
+function checklistDetails(task) {
+  return html`<ul class="checklist">${raw(task.checklist.map((item) => html`<li><button type="button" class="check small${raw(item.done ? ' is-done' : '')}"${actionAttributes('check-item', 'task', task.id)} data-item="${item.id}" aria-pressed="${item.done}"><span class="check-box">${raw(item.done ? icon('check') : '')}</span><span class="checklist-title">${item.title}</span></button></li>`).join(''))}</ul>`;
+}
+
 function entryDetails(entry, kind) {
   if (!isExpanded(kind, entry.id)) return '';
-  const body = kind === 'goal' ? goalProgressForm(entry) : measuredProgress(entry, kind);
+  const body = kind === 'goal' ? goalProgressForm(entry) : entry.checklist?.length ? checklistDetails(entry) : measuredProgress(entry, kind);
   const notes = entry.notes ? html`<p class="entry-notes">${entry.notes}</p>` : '';
   return html`<div class="entry-details" id="details-${entry.id}">${raw(body)}${raw(milestoneList(entry, kind === 'routine'))}${raw(notes)}</div>`;
 }
@@ -184,7 +188,8 @@ const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${kind ==
 const dueTodayBadge = (time) => html`<span class="badge due-today">${raw(icon('today'))}${t('Due today', 'Heute fällig') + (time ? ' · ' + time : '')}</span>`;
 
 function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', showKind = false, dueToday = false, dueTime = '' }) {
-  const measured = checkable && Boolean(entry.measurement);
+  const checklist = checkable && entry.checklist?.length ? entry.checklist : null;
+  const measured = checkable && (Boolean(entry.measurement) || Boolean(checklist));
   const check = checkable ? html`<button type="button" class="check${raw(done ? ' is-done' : '')}"${actionAttributes(measured ? 'expand' : 'toggle', kind, entry.id)} data-control="check" aria-label="${(measured ? t('Progress for ', 'Fortschritt für ') : '') + entry.title}"${raw(measured ? expandedAttributes(kind, entry.id) : ' aria-pressed="' + done + '"')}><span class="check-box">${raw(done ? icon('check') : measured ? icon('plus') : '')}</span></button>` :
     html`<span class="check placeholder">${raw(icon('calendar'))}</span>`;
   return html`<li class="row${raw(done ? ' is-done' : '')}${raw(dueToday && !done ? ' is-due-today' : '')}" data-status="${entry.status}">
@@ -192,7 +197,8 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', 
     <div class="row-body">
       ${raw(entryTitle(entry, kind, measured))}
       <div class="row-meta">${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry.categoryId))}</div>
-      ${raw(measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
+      ${raw(checklist ? miniProgress(checklist.filter(({ done }) => done).length, checklist.length, checklist.filter(({ done }) => done).length + '/' + checklist.length, t('Checklist for ', 'Checkliste für ') + entry.title) :
+        measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
       ${raw(extra)}
     </div>
     ${raw(editButton(entry, kind))}

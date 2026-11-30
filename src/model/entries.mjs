@@ -22,6 +22,30 @@ function dateWindow(input, entry, calendar, dateLabel) {
   return { date, start, startTime, dueTime };
 }
 
+export const MAX_CHECKLIST_ITEMS = 30;
+
+/** Validates checklist input; keeps the ticked state of items that keep their id. */
+function checklistItems(input, entry) {
+  const requested = Object.hasOwn(input, 'checklist') ? input.checklist : entry?.checklist;
+  if (requested === undefined || requested === null) return [];
+  if (!Array.isArray(requested) || requested.length > MAX_CHECKLIST_ITEMS) {
+    throw new PlannerError('A checklist can have up to ' + MAX_CHECKLIST_ITEMS + ' items.',
+      'Eine Checkliste kann bis zu ' + MAX_CHECKLIST_ITEMS + ' Punkte haben.');
+  }
+  const previous = new Map((entry?.checklist ?? []).map((item) => [item.id, item]));
+  return requested.map((item) => {
+    const title = field.text(item?.title, 110, ['A checklist item', 'Ein Punkt der Checkliste'], true);
+    const kept = typeof item?.id === 'string' ? previous.get(item.id) : undefined;
+    return { id: kept?.id ?? newId(), title, done: typeof item?.done === 'boolean' ? item.done : Boolean(kept?.done) };
+  });
+}
+
+/** A task with a checklist is done once every item is ticked. */
+export function updateChecklistCompletion(task, today) {
+  const done = task.checklist.every((item) => item.done);
+  task.completedOn = done ? (task.completedOn ?? today) : null;
+}
+
 export function updateTaskCompletion(task, today) {
   task.completedOn = task.measurement.amount >= task.measurement.target ? (task.completedOn ?? today) : null;
 }
@@ -34,9 +58,17 @@ function taskFields(common, input, entry, today, calendar) {
   };
   const previous = entry?.measurement;
   const config = measurementConfig(input, previous);
+  const checklist = checklistItems(input, entry);
+  if (config && checklist.length) {
+    throw new PlannerError('Use either an amount or a checklist.', 'Nutze entweder eine Menge oder eine Checkliste.');
+  }
   if (config) {
     task.measurement = { ...config, amount: previous?.amount ?? (task.completedOn ? config.target : 0) };
     updateTaskCompletion(task, today);
+  }
+  if (checklist.length) {
+    task.checklist = checklist;
+    updateChecklistCompletion(task, today);
   }
   return task;
 }
