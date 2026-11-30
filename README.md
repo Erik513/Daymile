@@ -1,6 +1,6 @@
 # Daymile
 
-[Open Daymile](https://erik513.github.io/Daymile/)
+**Live:** https://erik513.github.io/Daymile/ – open it on your phone and add it to the home screen.
 
 Daymile is a personal planner for one-time tasks, daily and recurring routines, and goals. It is an installable web app on GitHub Pages that also works offline. There is no account and no server that stores data: your planner stays in the browser of each device, so your phone and computer keep separate data.
 
