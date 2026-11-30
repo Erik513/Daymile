@@ -7,12 +7,12 @@ const toast = document.querySelector('#toast');
 const confirmation = document.querySelector('#confirmation');
 let toastTimer;
 
-export function notify(message, tone = 'info') {
+export function notify(message, tone = 'info', duration = 4200) {
   clearTimeout(toastTimer);
   toast.textContent = message;
   toast.dataset.tone = tone;
   toast.hidden = false;
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, duration);
 }
 
 /** Asks for confirmation, then sends `command`. */

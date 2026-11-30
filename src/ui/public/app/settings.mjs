@@ -9,6 +9,7 @@ import { PREFERENCE_OPTIONS, preferences, resetPreferences, setPreference } from
 import { change, restoreBackup, store } from './store.mjs';
 import { installState, onInstallChange } from './install.mjs';
 import { openInstallGuide } from './install-guide.mjs';
+import { appBadgeSupported } from './reminders.mjs';
 import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { pageInfo, sortedCategories } from './views.mjs';
 
@@ -33,6 +34,8 @@ const deviceNote = () => html`<p class="scope-note">${raw(icon('info'))}${t('Sav
 const plannerNote = () => html`<p class="scope-note">${raw(icon('info'))}${t('Saved with your planner data.', 'Wird mit deinen Planer-Daten gespeichert.')}</p>`;
 
 function settingRow(label, hint, control, id) {
+  // Switches carry their own id, so the visible label names them for screen readers.
+  id ??= /id="(pref-[\w-]+)"/.exec(control)?.[1];
   return html`<div class="setting-row"><div class="setting-copy"><label${raw(id ? ' for="' + id + '"' : '')}>${label}</label>${raw(hint ? '<p class="hint">' + escapeHtml(hint) + '</p>' : '')}</div><div class="setting-control">${raw(control)}</div></div>`;
 }
 
@@ -49,7 +52,7 @@ function preferenceSegments(key, labels) {
 }
 
 function preferenceSwitch(key) {
-  return html`<label class="switch"><input type="checkbox" data-preference="${key}"${raw(preferences()[key] ? ' checked' : '')}><span class="sr-only">${key}</span></label>`;
+  return html`<label class="switch"><input type="checkbox" id="pref-${key}" data-preference="${key}"${raw(preferences()[key] ? ' checked' : '')}></label>`;
 }
 
 function generalPanel() {
@@ -68,7 +71,14 @@ function generalPanel() {
     settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Keep finished items visible on Today.', 'Erledigtes bleibt auf „Heute“ sichtbar.'),
       preferenceSwitch('showCompletedToday')) +
     settingRow(t('Celebrate a finished day', 'Erledigten Tag feiern'), t('Confetti when everything for today is done.', 'Konfetti, wenn alles für heute erledigt ist.'),
-      preferenceSwitch('celebrate'));
+      preferenceSwitch('celebrate')) +
+    html`<h3 class="settings-subhead">${t('Reminders', 'Erinnerungen')}</h3>` +
+    settingRow(t('Daily summary', 'Tagesübersicht'), t('A short overview the first time you open Daymile each day.', 'Eine kurze Übersicht, wenn du Daymile am Tag zum ersten Mal öffnest.'),
+      preferenceSwitch('dailySummary')) +
+    settingRow(t('Counter on the app icon', 'Zähler auf dem App-Symbol'), appBadgeSupported() ?
+      t('Shows how many entries are left for today on the installed app.', 'Zeigt auf der installierten App, wie viel heute noch offen ist.') :
+      t('Not supported by this browser.', 'Wird von diesem Browser nicht unterstützt.'), preferenceSwitch('appBadge')) +
+    html`<p class="hint reminder-note">${t('Notifications at a set time need a server and will follow later.', 'Benachrichtigungen zu einer festen Uhrzeit brauchen einen Server und kommen später.')}</p>`;
 }
 
 function appearancePanel() {

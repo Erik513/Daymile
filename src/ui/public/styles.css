@@ -654,3 +654,5 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .section-title .hint { display: none; }
 }
 .confetti { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; pointer-events: none; }
+.toast[data-tone="warning"] { background: var(--amber); color: #1f1600; }
+.reminder-note { margin-top: .6rem; }

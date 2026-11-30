@@ -2,6 +2,7 @@
 import { notify, setupDialogs } from './app/dialogs.mjs';
 import { openActions, renderActions } from './app/actions.mjs';
 import { celebrate } from './app/celebrate.mjs';
+import { showDailySummary, updateAppBadge } from './app/reminders.mjs';
 import { openInstallGuide } from './app/install-guide.mjs';
 import { installState, onInstallChange } from './app/install.mjs';
 import { openEditor } from './app/editor.mjs';
@@ -249,11 +250,14 @@ function celebrateFinishedDay() {
 
 onChange(() => {
   celebrateFinishedDay();
+  updateAppBadge(store.data);
+  showDailySummary(store.data);
   render();
   renderSettings();
   renderActions();
 });
 onPreferenceChange((_preferences, key) => {
+  if (key === 'appBadge' || key === null) updateAppBadge(store.data);
   applyAppearance();
   if (key === null || key === 'language') applyLanguage();
   else render();
