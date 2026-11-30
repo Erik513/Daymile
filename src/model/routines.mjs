@@ -18,7 +18,7 @@ import { addDays, addMonths, daysBetween, isoWeekday, monthsBetween, nearestWeek
 import { conflict, PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { measurementConfig } from './measurement.mjs';
-import { activeMilestone, configureMilestones, recordMilestone } from './milestones.mjs';
+import { activeMilestone, configureMilestones, recordMilestone, undoLastMilestone } from './milestones.mjs';
 
 export const ROUTINE_UNITS = ['days', 'weeks', 'months', 'years'];
 export const REPEAT_MODES = ['fixed', 'afterCompletion'];
@@ -530,4 +530,9 @@ export function resumeRoutine(routine, today) {
   remaining.sort((a, b) => a.from.localeCompare(b.from));
   if (remaining.length) routine.pauses = remaining;
   else delete routine.pauses;
+}
+
+/** Takes back the last reached milestone of a measured routine (scheduled occurrences count). */
+export function undoRoutineMilestone(routine) {
+  undoLastMilestone(routine.milestones, (date) => previousOccurrence(routine, date));
 }

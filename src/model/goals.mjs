@@ -2,7 +2,7 @@
 import { addDays } from './calendar.mjs';
 import { PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
-import { activeMilestone, configureMilestones, recordMilestone } from './milestones.mjs';
+import { activeMilestone, configureMilestones, recordMilestone, undoLastMilestone } from './milestones.mjs';
 
 const valueReached = (goal, target = goal.target) =>
   goal.direction === 'decrease' ? goal.progress <= target : goal.progress >= target;
@@ -56,4 +56,9 @@ export function goalValues(input, entry, today) {
 export function setGoalProgress(goal, progress, today) {
   goal.progress = progress;
   recordGoalMilestone(goal, today);
+}
+
+/** Takes back the last reached milestone of a goal (planner days count as occurrences). */
+export function undoGoalMilestone(goal) {
+  undoLastMilestone(goal.milestones, (date) => addDays(date, -1));
 }

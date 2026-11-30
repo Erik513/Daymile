@@ -160,9 +160,12 @@ function milestoneSummary(entry, routine = false) {
 function milestoneList(entry, routine) {
   if (!entry.milestones?.length) return '';
   const active = routine ? entry.schedule.activeMilestone : entry.activeMilestone;
+  const lastReached = entry.milestones.findLastIndex(({ reachedOn }) => reachedOn);
+  const kind = routine ? 'routine' : 'goal';
+  const undo = html`<button type="button" class="link small undo-milestone"${actionAttributes('undo-milestone', kind, entry.id)} title="${t('Take back the last counted day', 'Den zuletzt gezählten Tag zurücknehmen')}">${t('Undo', 'Rückgängig')}</button>`;
   return html`<ol class="milestone-list">${raw(entry.milestones.map((milestone, index) => {
     const duration = milestone.days > 1 ? ' · ' + milestoneDuration(milestone.days, routine) : '';
-    const state = milestone.reachedOn ? statusBadge('done') :
+    const state = milestone.reachedOn ? statusBadge('done') + (index === lastReached ? undo : '') :
       index === active?.index ? html`<span class="badge" data-status="open">${t('Current', 'Aktuell')}</span>` : '';
     return html`<li><span>${formatDecimal(milestone.target) + milestoneUnit(entry) + duration}</span>${raw(state)}</li>`;
   }).join(''))}</ol>`;

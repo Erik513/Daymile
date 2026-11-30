@@ -11,10 +11,10 @@ import { ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateTaskCompletion } 
 import { conflict, notFound, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
-import { setGoalProgress } from './goals.mjs';
+import { setGoalProgress, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
-  updateRoutineCompletion } from './routines.mjs';
+  undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
 import { saveSettings } from './settings.mjs';
 
 const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
@@ -100,6 +100,10 @@ const entryCommands = {
   },
   resume: {
     routine: (entry, _command, { today }) => resumeRoutine(entry, today)
+  },
+  undoMilestone: {
+    goal: (entry) => undoGoalMilestone(entry),
+    routine: (entry) => undoRoutineMilestone(entry)
   },
   setGoalProgress: {
     goal(entry, command, { today }) {

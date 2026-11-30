@@ -131,6 +131,9 @@ const actions = {
     if (kind === 'goal') return change({ action: 'adjustGoal', kind, id, direction: Number(direction) }, true);
     if (entry.measurement) return adjustMeasurement(entry, kind, entry.measurement.step / 1000, Number(direction));
   },
+  'undo-milestone': async ({ kind, id }, entry) => {
+    if (entry && await change({ action: 'undoMilestone', kind, id })) notify(t('Milestone taken back', 'Zwischenziel zurückgenommen'));
+  },
   toggle: ({ kind, id }, entry) => entry && change({
     action: 'complete', kind, id, occurrence: entry.schedule?.current,
     done: kind === 'task' ? !entry.completedOn : !entry.schedule.done

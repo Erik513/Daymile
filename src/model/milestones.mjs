@@ -67,3 +67,22 @@ export function configureMilestones(input, entry, goal, keepProgress) {
     return preserve ? { ...existing } : { target, days, streak: 0, lastQualifiedOn: null, reachedOn: null };
   });
 }
+
+/**
+ * Takes back the last reached milestone: its final qualifying occurrence no longer
+ * counts, so the streak drops by one and the milestone is open again. Milestones
+ * reached after it build on it and are reset as well.
+ * `previousOf(date)` returns the occurrence before `date`.
+ */
+export function undoLastMilestone(milestones, previousOf) {
+  const index = milestones?.findLastIndex(({ reachedOn }) => reachedOn) ?? -1;
+  if (index < 0) {
+    throw new PlannerError('No milestone has been reached yet.', 'Es wurde noch kein Zwischenziel erreicht.', 409);
+  }
+  for (const later of milestones.slice(index + 1)) Object.assign(later, { streak: 0, lastQualifiedOn: null, reachedOn: null });
+  const milestone = milestones[index];
+  const streak = milestone.days - 1;
+  milestone.streak = streak;
+  milestone.lastQualifiedOn = streak ? previousOf(milestone.reachedOn) : null;
+  milestone.reachedOn = null;
+}

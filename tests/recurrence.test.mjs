@@ -183,3 +183,45 @@ test('tasks and goals can be postponed by days', async () => {
     fields: { title: 'Call', date: '' } });
   await assert.rejects(planner.change('me', { action: 'postpone', kind: 'task', id: undated.id, days: 1 }), { status: 400 });
 });
+
+test('a reached goal milestone can be taken back by one day', async () => {
+  const { planner, setDay } = await setup('2026-11-01');
+  const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields: {
+    title: 'Steps', date: '', progress: 0, target: 10000, milestones: [{ target: 6000, days: 2 }, { target: 8000 }]
+  } });
+  const log = async (progress) => (await planner.change('me', { action: 'setGoalProgress', kind: 'goal', id: goal.id, progress })).goals[0];
+  await log(6000);
+  setDay('2026-11-02');
+  assert.equal((await log(6500)).milestones[0].reachedOn, '2026-11-02');
+  setDay('2026-11-03');
+  const both = await log(8000);
+  assert.equal(both.milestones[1].reachedOn, '2026-11-03');
+
+  const undo = async () => (await planner.change('me', { action: 'undoMilestone', kind: 'goal', id: goal.id })).goals[0];
+  const second = await undo();
+  assert.equal(second.milestones[1].reachedOn, null, 'the last reached milestone opens again');
+  assert.equal(second.milestones[0].reachedOn, '2026-11-02', 'earlier milestones stay');
+  const first = await undo();
+  assert.deepEqual(first.milestones[0], { target: 6000, days: 2, streak: 1, lastQualifiedOn: '2026-11-01', reachedOn: null });
+  assert.equal(first.status, 'open');
+  await assert.rejects(undo(), { status: 409 }, 'nothing left to undo');
+});
+
+test('undoing an earlier routine milestone also resets later ones and follows scheduled occurrences', async () => {
+  const { create, run, setDay, routine } = await setup('2026-10-26');
+  await create({ title: 'Practice', start: '2026-10-26', weekdays: [1, 3],
+    measurement: { target: 60, step: 15, unit: 'min' }, milestones: [{ target: 15, days: 2 }, { target: 30 }] });
+  await run('adjustRoutine', { amount: 15, direction: 1 });
+  setDay('2026-10-28');
+  await run('adjustRoutine', { amount: 15, direction: 1 });
+  setDay('2026-11-02');
+  await run('adjustRoutine', { amount: 30, direction: 1 });
+  const before = await routine();
+  assert.ok(before.milestones.every(({ reachedOn }) => reachedOn));
+  // Undo twice: the second milestone first, then the first one with its streak back to 1.
+  await run('undoMilestone');
+  const after = await run('undoMilestone');
+  assert.deepEqual(after.milestones.map(({ reachedOn }) => reachedOn), [null, null]);
+  assert.equal(after.milestones[0].streak, 1);
+  assert.equal(after.milestones[0].lastQualifiedOn, '2026-10-26', 'the previous scheduled weekday, not the previous calendar day');
+});
