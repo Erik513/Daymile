@@ -57,6 +57,11 @@ const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
   isList(isRange('from', 'to'))(entry.pauses) && isList(isRange('from', 'to'))(entry.moves) &&
   isDateList(entry.skips) && isExtension(entry.extension) &&
   ['anchor', 'previousDone'].every((key) => optional(isDate)(entry[key])) &&
+  (entry.due === undefined || ['end', 'start'].includes(entry.due)) &&
+  (entry.monthDays === undefined || (Array.isArray(entry.monthDays) &&
+    entry.monthDays.every((day) => Number.isInteger(day) && (day === -1 || (day >= 1 && day <= 31))))) &&
+  (entry.monthWeekday === undefined || (entry.monthWeekday && [1, 2, 3, 4, -1].includes(entry.monthWeekday.nth) &&
+    Number.isInteger(entry.monthWeekday.weekday) && entry.monthWeekday.weekday >= 1 && entry.monthWeekday.weekday <= 7)) &&
   (entry.weekdays == null || (Array.isArray(entry.weekdays) &&
     entry.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7))) &&
   isMeasurement(entry.measurement) && isMilestoneList(entry.milestones) &&

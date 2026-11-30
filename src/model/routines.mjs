@@ -1,11 +1,15 @@
 /**
  * Routines repeat in one of three ways:
  *
- *  - Selected weekdays: one occurrence per selected weekday. Single
- *    occurrences can be moved to another day (`moves`) or skipped.
+ *  - Day rules: one occurrence per matching day, due that day. Either
+ *    selected weekdays every N weeks (`weekdays`), days of the month
+ *    (`monthDays`, -1 = last day) or the nth weekday of the month
+ *    (`monthWeekday`), every N months. Single occurrences can be moved to
+ *    another day (`moves`) or skipped.
  *  - Fixed rhythm ("every N days/weeks/months/years"): consecutive periods
  *    counted from the start date. The occurrence is due on the last day of
- *    its period. Periods can be skipped; postponing shifts the whole rhythm.
+ *    its period, or on its first day with `due: 'start'`. Periods can be
+ *    skipped; postponing shifts the whole rhythm.
  *  - After completion: the next occurrence opens the day after the last
  *    completion and is due one interval later. An unfinished occurrence
  *    stays due until it is done. Postponing extends its deadline.
@@ -14,7 +18,7 @@
  * paused, and paused or skipped occurrences do not break milestone streaks.
  * Each occurrence is identified by its start date (`schedule.current`).
  */
-import { addDays, addMonths, daysBetween, isoWeekday, monthsBetween, nearestWeekday } from './calendar.mjs';
+import { addDays, addMonths, daysBetween, isoWeekday, monthsBetween } from './calendar.mjs';
 import { conflict, PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { measurementConfig } from './measurement.mjs';
@@ -28,8 +32,13 @@ const MAX_ADJUSTMENTS = 60;
 const HISTORY_DAYS = 60;
 const SCAN_LIMIT = 400;
 
-const hasWeekdays = (routine) => Boolean(routine.weekdays?.length);
-const isRelative = (routine) => !hasWeekdays(routine) && routine.repeat === 'afterCompletion';
+export const DUE_MODES = ['end', 'start'];
+const MONTH_LAST_DAY = -1;
+
+/** Routines whose occurrences are single days picked by a rule (weekdays or month rules). */
+const isDayBased = (routine) => Boolean(routine.weekdays?.length || routine.monthDays?.length || routine.monthWeekday);
+const isRelative = (routine) => !isDayBased(routine) && routine.repeat === 'afterCompletion';
+const dueAtStart = (routine) => !isDayBased(routine) && !isRelative(routine) && routine.due === 'start';
 
 /* ----- Pauses ----- */
 
@@ -84,7 +93,26 @@ function periodIndex(routine, date) {
 
 const movedFrom = (routine, date) => routine.moves?.some(({ from }) => from === date);
 const movedTo = (routine, date) => routine.moves?.some(({ to }) => to === date);
-const naturalWeekday = (routine, date) => routine.weekdays.includes(isoWeekday(date));
+const mondayOf = (date) => addDays(date, 1 - isoWeekday(date));
+const lastDayOfMonth = (date) => Number(addDays(addMonths(date.slice(0, 8) + '01', 1), -1).slice(8));
+const matchesInterval = (offset, every) => ((offset % every) + every) % every === 0;
+
+/** Whether the day rule of the routine picks `date` (ignoring moves, start, end and pauses). */
+function naturalWeekday(routine, date) {
+  const every = routine.every ?? 1;
+  if (routine.weekdays?.length) {
+    return routine.weekdays.includes(isoWeekday(date)) &&
+      matchesInterval(daysBetween(mondayOf(routine.start), mondayOf(date)) / 7, every);
+  }
+  if (!matchesInterval(monthsBetween(routine.start, date), every)) return false;
+  const day = Number(date.slice(8));
+  const last = lastDayOfMonth(date);
+  if (routine.monthDays?.length) {
+    return routine.monthDays.some((monthDay) => monthDay === MONTH_LAST_DAY ? day === last : Math.min(monthDay, last) === day);
+  }
+  const { nth, weekday } = routine.monthWeekday;
+  return isoWeekday(date) === weekday && (nth === MONTH_LAST_DAY ? day + 7 > last : Math.ceil(day / 7) === nth);
+}
 
 /** Whether a weekday routine has an occurrence on `date` (ignoring start, end and pauses). */
 function weekdayOccurrence(routine, date) {
@@ -116,7 +144,7 @@ const skipped = (routine, occurrence) => routine.skips?.includes(occurrence);
 /** The occurrence before `current`, ignoring paused and skipped ones so they do not break a streak. */
 function previousOccurrence(routine, current) {
   if (isRelative(routine)) return routine.lastDone && routine.lastDone !== current ? routine.lastDone : (routine.previousDone ?? null);
-  if (hasWeekdays(routine)) {
+  if (isDayBased(routine)) {
     let day = addDays(current, -1);
     for (let n = 0; n < SCAN_LIMIT; n++, day = addDays(day, -1)) {
       if (weekdayOccurrence(routine, day) && !isPaused(routine, day) && !skipped(routine, day)) return day;
@@ -125,7 +153,7 @@ function previousOccurrence(routine, current) {
   }
   const { extension } = routine;
   // A postponed period keeps its original start while the rhythm after it moved by `extension.shift` days.
-  let index = extension?.occurrence === current ? periodIndex(routine, addDays(extension.dueOn, 1)) - 2 :
+  let index = extension?.occurrence === current ? periodIndex(routine, extension.dueOn) - 1 :
     periodIndex(routine, current) - 1;
   for (let n = 0; n < SCAN_LIMIT; n++, index--) {
     let start = periodStart(routine, index);
@@ -184,11 +212,14 @@ function weekdaySchedule(routine, today) {
 function fixedSchedule(routine, today) {
   if (routine.end && today > routine.end) return { ...waiting(null), ended: true };
   const { extension } = routine;
-  if (extension?.shift && extension.occurrence <= today && today <= extension.dueOn) {
-    const following = addDays(extension.dueOn, 1);
-    const next = routine.end && following > routine.end ? null : following;
-    if (isPaused(routine, today)) return paused(routine, today, next && afterPauses(routine, next));
-    return occurrence(routine, extension.occurrence, next, extension.dueOn);
+  if (extension?.shift && extension.occurrence <= today) {
+    // A postponed period runs until the first period of the shifted rhythm after it.
+    const following = periodStart(routine, periodIndex(routine, extension.dueOn) + 1);
+    if (today < following) {
+      const next = routine.end && following > routine.end ? null : following;
+      if (isPaused(routine, today)) return paused(routine, today, next && afterPauses(routine, next));
+      return occurrence(routine, extension.occurrence, next, extension.dueOn);
+    }
   }
   if (today < routine.start) return waiting(afterPauses(routine, routine.start));
   const index = periodIndex(routine, today);
@@ -196,7 +227,8 @@ function fixedSchedule(routine, today) {
   const following = periodStart(routine, index + 1);
   const next = routine.end && following > routine.end ? null : following;
   if (isPaused(routine, today)) return paused(routine, today, next && afterPauses(routine, next));
-  return occurrence(routine, current, next, next ? addDays(next, -1) : routine.end);
+  const dueOn = dueAtStart(routine) ? current : next ? addDays(next, -1) : routine.end;
+  return occurrence(routine, current, next, dueOn);
 }
 
 /** For after-completion routines: start of the open occurrence. */
@@ -242,7 +274,7 @@ function relativeSchedule(routine, today) {
  * measured routines `amount`, `target` and `activeMilestone`.
  */
 export function routineSchedule(routine, today) {
-  if (hasWeekdays(routine)) return weekdaySchedule(routine, today);
+  if (isDayBased(routine)) return weekdaySchedule(routine, today);
   return isRelative(routine) ? relativeSchedule(routine, today) : fixedSchedule(routine, today);
 }
 
@@ -318,12 +350,45 @@ function validPauses(value, today) {
 
 const recent = (date, today) => daysBetween(date, today) <= HISTORY_DAYS;
 
+function validMonthDays(value) {
+  if (value === null || value === undefined) return null;
+  if (!Array.isArray(value) || !value.length || value.length > 32 ||
+      value.some((day) => !Number.isInteger(day) || (day !== MONTH_LAST_DAY && (day < 1 || day > 31)))) {
+    throw new PlannerError('Choose at least one valid day of the month.', 'Wähle mindestens einen gültigen Tag im Monat.');
+  }
+  return [...new Set(value)].sort((a, b) => (a === MONTH_LAST_DAY ? 99 : a) - (b === MONTH_LAST_DAY ? 99 : b));
+}
+
+function validMonthWeekday(value) {
+  if (value === null || value === undefined) return null;
+  const valid = value && [1, 2, 3, 4, MONTH_LAST_DAY].includes(value.nth) && Number.isInteger(value.weekday) &&
+    value.weekday >= 1 && value.weekday <= 7;
+  if (!valid) throw new PlannerError('Choose which weekday of the month.', 'Wähle, welcher Wochentag im Monat.');
+  return { nth: value.nth, weekday: value.weekday };
+}
+
+/** First day from `from` to `to` that matches the day rule, or null. */
+function firstRuleDay(rule, from, to) {
+  for (let day = from, n = 0; day <= to && n < 800; day = addDays(day, 1), n++) {
+    if (naturalWeekday(rule, day)) return day;
+  }
+  return null;
+}
+
 /** Validates routine input and returns the routine to store. */
 export function routineFields(common, input, entry, today) {
-  const weekdays = field.weekdays(Object.hasOwn(input, 'weekdays') ? input.weekdays : (entry?.weekdays ?? null));
-  const every = weekdays ? 1 : field.integer(input.every === '' || input.every === undefined ? 1 : input.every,
-    1, 365, ['The interval', 'Das Intervall']);
-  const unit = weekdays ? 'days' : input.unit;
+  const supplied = (key) => Object.hasOwn(input, key) ? input[key] : (entry?.[key] ?? null);
+  const weekdays = field.weekdays(supplied('weekdays'));
+  const monthDays = validMonthDays(supplied('monthDays'));
+  const monthWeekday = validMonthWeekday(supplied('monthWeekday'));
+  if ([weekdays, monthDays, monthWeekday].filter(Boolean).length > 1) {
+    throw new PlannerError('Choose one way to repeat.', 'Wähle eine Art der Wiederholung.');
+  }
+  const dayRule = weekdays ? 'weeks' : (monthDays || monthWeekday) ? 'months' : null;
+  const maxEvery = dayRule === 'weeks' ? 52 : dayRule === 'months' ? 12 : 365;
+  const every = field.integer(input.every === '' || input.every === undefined ? 1 : input.every,
+    1, maxEvery, ['The interval', 'Das Intervall']);
+  const unit = weekdays ? 'days' : dayRule === 'months' ? 'months' : input.unit;
   if (!ROUTINE_UNITS.includes(unit)) {
     throw new PlannerError('Choose days, weeks, months or years for the interval.', 'Wähle Tage, Wochen, Monate oder Jahre als Intervall.');
   }
@@ -331,7 +396,9 @@ export function routineFields(common, input, entry, today) {
   if (!REPEAT_MODES.includes(requestedRepeat)) {
     throw new PlannerError('Choose how the routine repeats.', 'Wähle, wie sich die Routine wiederholt.');
   }
-  const repeat = weekdays ? 'fixed' : requestedRepeat;
+  const repeat = dayRule ? 'fixed' : requestedRepeat;
+  const due = Object.hasOwn(input, 'due') ? input.due : (entry?.due ?? 'end');
+  if (!DUE_MODES.includes(due)) throw new PlannerError('Choose when the routine is due.', 'Wähle, wann die Routine fällig ist.');
   const start = field.date(input.start, ['The start date', 'Das Startdatum'], true);
   const dueTime = field.time(field.entered(input, entry, 'dueTime'), ['The due time', 'Die Fälligkeitszeit']);
   const end = field.date(field.entered(input, entry, 'end'), ['The end date', 'Das Enddatum']);
@@ -339,18 +406,23 @@ export function routineFields(common, input, entry, today) {
     throw new PlannerError('The end date must be on or after the start date.',
       'Das Enddatum muss am oder nach dem Startdatum liegen.');
   }
-  if (weekdays && end && nearestWeekday(weekdays, start) > end) {
-    throw new PlannerError('There are no selected weekdays between the start and end dates.',
-      'Zwischen Start und Ende liegt keiner der ausgewählten Wochentage.');
+  if (dayRule && end && !firstRuleDay({ weekdays, monthDays, monthWeekday, every, start }, start, end)) {
+    throw new PlannerError('No date between the start and end matches this rule.',
+      'Zwischen Start und Ende passt kein Termin zu dieser Regel.');
   }
   const sameSchedule = entry?.every === every && entry.unit === unit && entry.start === start &&
-    (entry.repeat ?? 'fixed') === repeat && (entry.weekdays ?? []).join(',') === (weekdays ?? []).join(',');
+    (entry.repeat ?? 'fixed') === repeat && (entry.weekdays ?? []).join(',') === (weekdays ?? []).join(',') &&
+    (entry.monthDays ?? []).join(',') === (monthDays ?? []).join(',') &&
+    JSON.stringify(entry.monthWeekday ?? null) === JSON.stringify(monthWeekday);
   const routine = {
     ...common, every, unit, weekdays, start, end, dueTime,
     lastDone: sameSchedule ? entry.lastDone : null,
     completedOn: sameSchedule ? entry.completedOn : null
   };
   if (repeat === 'afterCompletion') routine.repeat = repeat;
+  if (monthDays) routine.monthDays = monthDays;
+  if (monthWeekday) routine.monthWeekday = monthWeekday;
+  if (!dayRule && repeat === 'fixed' && due === 'start') routine.due = due;
   const pauses = validPauses(Object.hasOwn(input, 'pauses') ? input.pauses : (entry?.pauses ?? []), today);
   if (pauses.length) routine.pauses = pauses;
   if (sameSchedule) {
@@ -464,7 +536,10 @@ export function postponeOccurrence(routine, { occurrence, days, scope = 'once' }
   const { schedule, active } = targetOccurrence(routine, today, occurrence);
   if (active && schedule.done) throw conflict('This date is already done.', 'Dieser Termin ist bereits erledigt.');
 
-  if (hasWeekdays(routine)) {
+  if (isDayBased(routine)) {
+    if (!routine.weekdays?.length && scope !== 'once') {
+      throw new PlannerError('Monthly dates can only be moved one at a time.', 'Monatliche Termine lassen sich nur einzeln verschieben.');
+    }
     if (scope === 'following') {
       routine.weekdays = [...new Set(routine.weekdays.map((day) => (day - 1 + days) % 7 + 1))].sort((a, b) => a - b);
       routine.start = addDays(occurrence, days);

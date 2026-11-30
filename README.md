@@ -79,9 +79,16 @@ The UI changes data only through `plannerService().change(userId, command)`. Wor
 
 Routines start on their selected start date. In a fixed rhythm, an incomplete occurrence stays due until the next one begins, and each new interval opens the routine again. With an optional end date, a routine can be checked off through that planner day and remains in the routines list as ended afterward. Use **Settings → About** to remove the built-in examples.
 
-Choose an interval in days, weeks, months or years, or **On selected weekdays**. Monthly dates that do not exist in a shorter month fall on its last day (January 31 → February 28). For intervals, pick how the next date is set:
+A routine repeats either at an interval or on set days:
 
-- **Fixed rhythm** counts from the start date, like bins every two weeks. The occurrence is due on the last day of its period.
+- **Interval:** every N days, weeks, months or years. Monthly dates that do not exist in a shorter month fall on its last day (January 31 → February 28).
+- **On weekdays:** e.g. Tuesday and Thursday, every week or every N weeks (bins every other Tuesday).
+- **On days of the month:** e.g. the 1st and 15th, or the last day; every month or every N months. Days a month does not have fall on its last day.
+- **On a weekday of the month:** the first, second, third, fourth or last Monday … Sunday, every month or every N months.
+
+Routines on set days are due on each of those days. For intervals, pick how the next date is set:
+
+- **Fixed rhythm** counts from the start date. Under **Due**, choose whether each date is due *any time until the end of its period* or *on the date itself* (rent on the 1st). A missed date stays overdue until the next one begins.
 - **After completion** opens the next occurrence the day after you finish it and makes it due one interval later. If you change a filter every 14 days and do it on day 2, it is due again on day 16. An unfinished occurrence stays due until you do it.
 
 Open an entry’s ⋯ menu for quick changes:

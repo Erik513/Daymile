@@ -20,6 +20,7 @@ const entryNow = () => store.data?.[KIND_LIST[current.kind]]?.find(({ id }) => i
 
 function routineMode(routine) {
   if (routine.weekdays?.length) return 'weekdays';
+  if (routine.monthDays?.length || routine.monthWeekday) return 'monthly';
   return routine.repeat === 'afterCompletion' ? 'relative' : 'fixed';
 }
 
@@ -48,7 +49,9 @@ function postponeSection(kind, entry) {
   const date = schedule.current ? schedule.dueOn : occurrence;
   let hint;
   let scope = '';
-  if (mode === 'weekdays') {
+  if (mode === 'monthly') {
+    hint = t('Date: ', 'Termin: ') + formatDate(occurrence) + '. ' + t('Moves only this date.', 'Verschiebt nur diesen Termin.');
+  } else if (mode === 'weekdays') {
     hint = t('Date: ', 'Termin: ') + weekdayName(isoDay(occurrence), 'long') + ', ' + formatDate(occurrence);
     scope = html`<fieldset class="field"><legend>${t('What should move?', 'Was soll verschoben werden?')}</legend>
       <div class="choice-cards compact">
@@ -65,7 +68,7 @@ function postponeSection(kind, entry) {
   return html`<form class="action-section" data-form="postpone" data-occurrence="${occurrence}">
     <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
     <p class="hint">${hint}</p>
-    ${raw(dayChoices('days', mode === 'weekdays' ? [1, 2, 3] : [1, 2, 3, 7]))}
+    ${raw(dayChoices('days', mode === 'weekdays' || mode === 'monthly' ? [1, 2, 3] : [1, 2, 3, 7]))}
     ${raw(scope)}
     <button type="submit" class="button secondary">${t('Postpone', 'Verschieben')}</button>
   </form>`;

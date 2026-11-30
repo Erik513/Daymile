@@ -225,3 +225,76 @@ test('undoing an earlier routine milestone also resets later ones and follows sc
   assert.equal(after.milestones[0].streak, 1);
   assert.equal(after.milestones[0].lastQualifiedOn, '2026-10-26', 'the previous scheduled weekday, not the previous calendar day');
 });
+
+test('a fixed rhythm can be due on the first day of its period', async () => {
+  // Rent on the 1st of every month, bins every other Tuesday.
+  const { create, routine, setDay } = await setup('2026-11-30');
+  const rent = await create({ title: 'Pay rent', every: 1, unit: 'months', start: '2026-12-01', due: 'start' });
+  assert.equal(rent.due, 'start');
+  setDay('2026-12-01');
+  assert.equal((await routine()).schedule.dueOn, '2026-12-01');
+  setDay('2026-12-02');
+  const late = await routine();
+  assert.equal(late.status, 'overdue', 'missed on the 1st, overdue until the next month');
+  setDay('2027-01-01');
+  assert.deepEqual([(await routine()).schedule.current, (await routine()).schedule.dueOn], ['2027-01-01', '2027-01-01']);
+});
+
+test('postponing a start-due rhythm moves the date and the rhythm after it', async () => {
+  const { create, run, routine, setDay } = await setup('2026-12-01');
+  await create({ title: 'Pay rent', every: 1, unit: 'months', start: '2026-12-01', due: 'start' });
+  const moved = await run('postpone', { days: 2 });
+  assert.equal(moved.schedule.current, '2026-12-01');
+  assert.equal(moved.schedule.dueOn, '2026-12-03');
+  setDay('2026-12-03');
+  assert.equal((await routine()).status !== 'overdue', true);
+  setDay('2027-01-03');
+  assert.equal((await routine()).schedule.dueOn, '2027-01-03');
+});
+
+test('selected weekdays can repeat every other week', async () => {
+  // Bins every second Tuesday, starting Tuesday 2026-12-01.
+  const { create, routine, setDay } = await setup('2026-11-30');
+  await create({ title: 'Bins', start: '2026-12-01', weekdays: [2], every: 2 });
+  assert.equal((await routine()).schedule.next, '2026-12-01');
+  setDay('2026-12-01');
+  assert.equal((await routine()).schedule.dueOn, '2026-12-01');
+  assert.equal((await routine()).schedule.next, '2026-12-15', 'the Tuesday in between is skipped');
+  setDay('2026-12-08');
+  assert.equal((await routine()).schedule.current, null);
+});
+
+test('month days include the last day and clamp to short months', async () => {
+  const { create, routine, setDay } = await setup('2027-02-01');
+  await create({ title: 'Check accounts', start: '2027-02-01', monthDays: [15, 31] });
+  setDay('2027-02-15');
+  assert.equal((await routine()).schedule.next, '2027-02-28', 'day 31 falls on the last day of February');
+  const { create: createLast, routine: last } = await setup('2027-02-01');
+  await createLast({ title: 'Month end', start: '2027-02-01', monthDays: [-1, 1] });
+  assert.equal((await last()).schedule.next, '2027-02-28');
+});
+
+test('the nth weekday of a month and every few months', async () => {
+  const { create, routine, setDay } = await setup('2026-12-01');
+  await create({ title: 'Team breakfast', start: '2026-12-01', monthWeekday: { nth: 1, weekday: 1 } });
+  assert.equal((await routine()).schedule.next, '2026-12-07', 'first Monday of December');
+  const { create: createLast, routine: lastFriday } = await setup('2026-12-01');
+  await createLast({ title: 'Payday', start: '2026-12-01', monthWeekday: { nth: -1, weekday: 5 } });
+  assert.equal((await lastFriday()).schedule.next, '2026-12-25');
+  const { create: createQuarterly, routine: quarterly, setDay: setQuarterDay } = await setup('2026-12-01');
+  await createQuarterly({ title: 'Quarterly review', start: '2026-12-01', monthDays: [1], every: 3 });
+  setQuarterDay('2026-12-02');
+  assert.equal((await quarterly()).schedule.next, '2027-03-01');
+  setDay('2026-12-07');
+  assert.equal((await routine()).schedule.dueOn, '2026-12-07');
+});
+
+test('invalid repeat rules are rejected', async () => {
+  const { planner } = await setup('2026-12-01');
+  const save = (fields) => planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'x', start: '2026-12-01', ...fields } });
+  await assert.rejects(save({ monthDays: [0] }), { status: 400 });
+  await assert.rejects(save({ monthWeekday: { nth: 5, weekday: 1 } }), { status: 400 });
+  await assert.rejects(save({ weekdays: [1], monthDays: [1] }), { status: 400 });
+  await assert.rejects(save({ weekdays: [1], every: 60 }), { status: 400 });
+  await assert.rejects(save({ monthDays: [31], end: '2026-12-15' }), { status: 400 });
+});

@@ -686,3 +686,6 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .milestone-list li > .badge + .undo-milestone { margin-left: .4rem; }
 .milestone-list li { gap: .4rem; }
 .undo-milestone { font-size: .78rem; }
+.month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
+.month-days .chip span { min-width: 0; min-height: 2.1rem; padding: 0; font-size: .8rem; }
+.month-days .chip:last-child { grid-column: span 2; }

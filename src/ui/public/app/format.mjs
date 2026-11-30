@@ -31,11 +31,31 @@ export function weekdayName(day, width = 'short') {
 /** Weekdays 1–7 (ISO) in display order for the chosen first day of the week. */
 export const orderedWeekdays = (weekStart) => weekStart === 7 ? [7, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7];
 
+/** "1st", "15th" / "1.", "15." */
+const englishSuffix = (day) => day % 100 >= 11 && day % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[day % 10] ?? 'th';
+const ordinal = (day) => t(day + englishSuffix(day), day + '.');
+
+/** "every 2 weeks: " / "every 3 months " prefix for day rules repeating less often than every week/month. */
+function everyPrefix(routine, unit) {
+  return routine.every > 1 ? t('Every ', 'Alle ') + routine.every + ' ' + unitLabel(unit, routine.every) + ': ' : '';
+}
+
 export function intervalLabel(routine) {
   if (routine.weekdays?.length) {
-    if (routine.weekdays.length === 7) return t('Every day', 'Jeden Tag');
-    if (routine.weekdays.join() === '1,2,3,4,5') return t('Weekdays', 'Werktags');
-    return routine.weekdays.map((day) => weekdayName(day)).join(', ');
+    const prefix = everyPrefix(routine, 'weeks');
+    if (routine.weekdays.length === 7) return prefix + t('Every day', 'Jeden Tag');
+    if (routine.weekdays.join() === '1,2,3,4,5') return prefix + t('Weekdays', 'Werktags');
+    return prefix + routine.weekdays.map((day) => weekdayName(day)).join(', ');
+  }
+  if (routine.monthDays?.length) {
+    const days = routine.monthDays.map((day) => day === -1 ? t('last day', 'letzten Tag') : ordinal(day));
+    const list = days.length > 1 ? days.slice(0, -1).join(', ') + t(' and ', ' und ') + days.at(-1) : days[0];
+    return (everyPrefix(routine, 'months') || t('Monthly ', 'Monatlich ')) + t('on the ', 'am ') + list;
+  }
+  if (routine.monthWeekday) {
+    const { nth, weekday } = routine.monthWeekday;
+    const which = nth === -1 ? t('last', 'letzten') : t(['first', 'second', 'third', 'fourth'][nth - 1], ['ersten', 'zweiten', 'dritten', 'vierten'][nth - 1]);
+    return everyPrefix(routine, 'months') + t('Every ', 'Jeden ') + which + ' ' + weekdayName(weekday, 'long') + t(' of the month', ' im Monat');
   }
   const single = { days: t('Daily', 'Täglich'), weeks: t('Weekly', 'Wöchentlich'),
     months: t('Monthly', 'Monatlich'), years: t('Yearly', 'Jährlich') };

@@ -48,32 +48,86 @@ function measurementFields(measurement, milestones = '') {
   </fieldset>`;
 }
 
+const INTERVAL_CADENCES = ['days', 'weeks', 'months', 'years'];
+
+/** Which cadence the editor shows for an existing routine. */
+function cadenceOf(entry) {
+  if (entry?.weekdays?.length) return 'weekdays';
+  if (entry?.monthDays?.length) return 'monthdays';
+  if (entry?.monthWeekday) return 'monthweekday';
+  return entry?.unit ?? 'days';
+}
+
+/** Unit shown next to "Every N" for a cadence. */
+const everyUnit = (cadence) => INTERVAL_CADENCES.includes(cadence) ? cadence : cadence === 'weekdays' ? 'weeks' : 'months';
+
 function cadenceFields(entry) {
-  const selection = entry?.weekdays ?? [];
-  const fixed = selection.length > 0;
-  const cadence = fixed ? 'weekdays' : (entry?.unit ?? 'days');
-  const days = orderedWeekdays(preferences().weekStart).map((day) => html`<label class="chip"><input type="checkbox" name="weekdays" value="${day}" aria-label="${weekdayName(day, 'long')}"${checked(selection.includes(day))}${disabled(!fixed)}><span aria-hidden="true">${weekdayName(day, 'short')}</span></label>`).join('');
+  const cadence = cadenceOf(entry);
+  const interval = INTERVAL_CADENCES.includes(cadence);
+  const every = entry?.every ?? 1;
+  const part = (name, shown) => raw(' data-cadence-part="' + name + '"' + (shown ? '' : ' hidden'));
+  const option = (value, label) => html`<option value="${value}"${selected(cadence === value)}>${label}</option>`;
+  const weekdayChips = orderedWeekdays(preferences().weekStart).map((day) => html`<label class="chip"><input type="checkbox" name="weekdays" value="${day}" aria-label="${weekdayName(day, 'long')}"${checked(entry?.weekdays?.includes(day))}${disabled(cadence !== 'weekdays')}><span aria-hidden="true">${weekdayName(day, 'short')}</span></label>`).join('');
+  const monthDays = entry?.monthDays ?? [];
+  const dayChips = [...Array.from({ length: 31 }, (_, index) => index + 1), -1].map((day) => html`<label class="chip day"><input type="checkbox" name="monthDays" value="${day}"${checked(monthDays.includes(day))}${disabled(cadence !== 'monthdays')}><span>${day === -1 ? t('Last', 'Letzter') : day + '.'}</span></label>`).join('');
+  const nth = entry?.monthWeekday?.nth ?? 1;
+  const nthOptions = [[1, t('First', 'Ersten')], [2, t('Second', 'Zweiten')], [3, t('Third', 'Dritten')], [4, t('Fourth', 'Vierten')], [-1, t('Last', 'Letzten')]]
+    .map(([value, label]) => html`<option value="${value}"${selected(nth === value)}>${label}</option>`).join('');
+  const weekdayOptions = orderedWeekdays(preferences().weekStart)
+    .map((day) => html`<option value="${day}"${selected((entry?.monthWeekday?.weekday ?? 1) === day)}>${weekdayName(day, 'long')}</option>`).join('');
+  const due = entry?.due ?? 'end';
   return html`<div class="grid-2" id="routine-cadence">
       <div class="field"><label for="routine-unit">${t('Repeats', 'Wiederholung')}</label>
         <select id="routine-unit" name="cadence">
-          <option value="days"${selected(cadence === 'days')}>${t('Daily / every few days', 'Täglich / alle X Tage')}</option>
-          <option value="weeks"${selected(cadence === 'weeks')}>${t('Weekly / every few weeks', 'Wöchentlich / alle X Wochen')}</option>
-          <option value="months"${selected(cadence === 'months')}>${t('Monthly / every few months', 'Monatlich / alle X Monate')}</option>
-          <option value="years"${selected(cadence === 'years')}>${t('Yearly / every few years', 'Jährlich / alle X Jahre')}</option>
-          <option value="weekdays"${selected(cadence === 'weekdays')}>${t('On selected weekdays', 'An festen Wochentagen')}</option>
+          <optgroup label="${t('Interval', 'Im Abstand')}">
+            ${raw(option('days', t('Daily / every few days', 'Täglich / alle X Tage')))}
+            ${raw(option('weeks', t('Weekly / every few weeks', 'Wöchentlich / alle X Wochen')))}
+            ${raw(option('months', t('Monthly / every few months', 'Monatlich / alle X Monate')))}
+            ${raw(option('years', t('Yearly / every few years', 'Jährlich / alle X Jahre')))}
+          </optgroup>
+          <optgroup label="${t('On set days', 'An festen Tagen')}">
+            ${raw(option('weekdays', t('On weekdays (e.g. Tue + Thu)', 'An Wochentagen (z. B. Di + Do)')))}
+            ${raw(option('monthdays', t('On days of the month (e.g. 1st and 15th)', 'An Monatstagen (z. B. 1. und 15.)')))}
+            ${raw(option('monthweekday', t('On a weekday of the month (e.g. 1st Monday)', 'An einem Wochentag im Monat (z. B. 1. Montag)')))}
+          </optgroup>
         </select></div>
-      <label class="field" id="routine-count"${raw(fixed ? ' hidden' : '')}>${t('Every', 'Alle')}
-        <span class="input-unit"><input name="every" type="number" min="1" max="365" inputmode="numeric" required value="${entry?.every ?? 1}"${disabled(fixed)}><span id="every-unit">${unitLabel(fixed ? 'days' : cadence, entry?.every ?? 1)}</span></span></label>
+      <label class="field" id="routine-count">${t('Every', 'Alle')}
+        <span class="input-unit"><input name="every" type="number" min="1" max="365" inputmode="numeric" required value="${every}"><span id="every-unit">${unitLabel(everyUnit(cadence), every)}</span></span></label>
     </div>
-    <fieldset class="field" id="routine-repeat"${raw(fixed ? ' hidden' : '')}><legend>${t('Next date', 'Nächster Termin')}</legend>
+    <fieldset class="field"${part('weekdays', cadence === 'weekdays')}><legend>${t('Weekdays', 'Wochentage')}</legend>
+      <div class="chips">${raw(weekdayChips)}</div></fieldset>
+    <fieldset class="field"${part('monthdays', cadence === 'monthdays')}><legend>${t('Days of the month', 'Tage im Monat')}</legend>
+      <div class="chips month-days">${raw(dayChips)}</div>
+      <span class="hint">${t('Days that a month does not have fall on its last day.', 'Tage, die ein Monat nicht hat, fallen auf seinen letzten Tag.')}</span></fieldset>
+    <div class="grid-2"${part('monthweekday', cadence === 'monthweekday')}>
+      <label class="field">${t('On the', 'Am')}<select name="monthNth"${disabled(cadence !== 'monthweekday')}>${raw(nthOptions)}</select></label>
+      <label class="field">${t('Weekday', 'Wochentag')}<select name="monthWeekdayDay"${disabled(cadence !== 'monthweekday')}>${raw(weekdayOptions)}</select></label>
+    </div>
+    <fieldset class="field"${part('interval', interval)}><legend>${t('Next date', 'Nächster Termin')}</legend>
       <div class="choice-cards">
-        <label class="choice"><input type="radio" name="repeat" value="fixed"${checked(entry?.repeat !== 'afterCompletion')}${disabled(fixed)}>
-          <span><strong>${t('Fixed rhythm', 'Fester Rhythmus')}</strong><small>${t('Counted from the start date, e.g. bins every 2 weeks.', 'Ab dem Startdatum gezählt, z. B. Mülltonne alle 2 Wochen.')}</small></span></label>
-        <label class="choice"><input type="radio" name="repeat" value="afterCompletion"${checked(entry?.repeat === 'afterCompletion')}${disabled(fixed)}>
+        <label class="choice"><input type="radio" name="repeat" value="fixed"${checked(entry?.repeat !== 'afterCompletion')}${disabled(!interval)}>
+          <span><strong>${t('Fixed rhythm', 'Fester Rhythmus')}</strong><small>${t('Counted from the start date, e.g. every 2 weeks.', 'Ab dem Startdatum gezählt, z. B. alle 2 Wochen.')}</small></span></label>
+        <label class="choice"><input type="radio" name="repeat" value="afterCompletion"${checked(entry?.repeat === 'afterCompletion')}${disabled(!interval)}>
           <span><strong>${t('After completion', 'Nach Erledigung')}</strong><small>${t('Restarts when you finish it, e.g. change a filter 14 days after the last time.', 'Startet neu, sobald du sie erledigst, z. B. Filter 14 Tage nach dem letzten Mal.')}</small></span></label>
       </div></fieldset>
-    <fieldset class="field" id="routine-weekdays"${raw(fixed ? '' : ' hidden')}><legend>${t('Weekdays', 'Wochentage')}</legend>
-      <div class="chips">${raw(days)}</div></fieldset>`;
+    <div class="field"${part('due', interval && entry?.repeat !== 'afterCompletion')}><label for="routine-due">${t('Due', 'Fällig')}</label>
+      <select id="routine-due" name="due"${disabled(!interval || entry?.repeat === 'afterCompletion')}>
+        <option value="end"${selected(due === 'end')}>${t('Any time until the end of each period', 'Irgendwann bis zum Ende des Zeitraums')}</option>
+        <option value="start"${selected(due === 'start')}>${t('On the date itself (e.g. rent on the 1st)', 'Am Stichtag selbst (z. B. Miete am 1.)')}</option>
+      </select></div>`;
+}
+
+/** Shows the fields that belong to the chosen cadence and repeat mode. */
+function applyCadence() {
+  const cadence = form.elements.cadence.value;
+  const interval = INTERVAL_CADENCES.includes(cadence);
+  const fixed = form.querySelector('input[name="repeat"][value="fixed"]').checked;
+  const shown = { weekdays: cadence === 'weekdays', monthdays: cadence === 'monthdays', monthweekday: cadence === 'monthweekday',
+    interval, due: interval && fixed };
+  for (const element of dialog.querySelectorAll('[data-cadence-part]')) toggleFields(element, shown[element.dataset.cadencePart]);
+  const every = form.elements.every;
+  every.max = cadence === 'weekdays' ? 52 : ['monthdays', 'monthweekday'].includes(cadence) ? 12 : 365;
+  updateEveryUnit();
 }
 
 function pauseRow(pause) {
@@ -162,7 +216,7 @@ function routineDateFields(entry) {
     </div>
     <label class="field">${t('Deadline time', 'Fälligkeitszeit')}${raw(optional())}
       <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}" aria-describedby="routine-deadline-help">
-      <span class="hint" id="routine-deadline-help">${t('Applies on the last day of each interval.', 'Gilt am letzten Tag jeder Wiederholung.')}</span></label>`;
+      <span class="hint" id="routine-deadline-help">${t('Applies on the day each date is due.', 'Gilt am Tag, an dem der Termin fällig ist.')}</span></label>`;
 }
 
 function fieldsFor(kind, entry) {
@@ -202,13 +256,8 @@ const changeHandlers = {
     if (!target.value || target.valueAsNumber < 1) target.value = '1';
     updateEveryUnit();
   },
-  cadence(target) {
-    const fixed = target.value === 'weekdays';
-    toggleFields(dialog.querySelector('#routine-count'), !fixed);
-    toggleFields(dialog.querySelector('#routine-repeat'), !fixed);
-    toggleFields(dialog.querySelector('#routine-weekdays'), fixed);
-    updateEveryUnit();
-  },
+  cadence: () => applyCadence(),
+  repeat: () => applyCadence(),
   trackQuantity(target) { toggleFields(dialog.querySelector('#measurement-fields'), target.checked); },
   start(target) {
     const end = form.elements.end;
@@ -227,7 +276,7 @@ const changeHandlers = {
 
 function updateEveryUnit() {
   const label = dialog.querySelector('#every-unit');
-  if (label) label.textContent = unitLabel(form.elements.cadence.value, form.elements.every.valueAsNumber);
+  if (label) label.textContent = unitLabel(everyUnit(form.elements.cadence.value), form.elements.every.valueAsNumber);
 }
 
 dialog.addEventListener('input', (event) => { if (event.target.name === 'every') updateEveryUnit(); });
@@ -265,13 +314,19 @@ function readFields(kind) {
   const formData = new FormData(form);
   const fields = Object.fromEntries(formData);
   if (kind === 'routine') {
-    fields.unit = fields.cadence === 'weekdays' ? 'days' : fields.cadence;
+    const { cadence } = fields;
+    const interval = INTERVAL_CADENCES.includes(cadence);
+    fields.unit = interval ? cadence : cadence === 'weekdays' ? 'days' : 'months';
+    fields.weekdays = cadence === 'weekdays' ? formData.getAll('weekdays').map(Number) : null;
+    fields.monthDays = cadence === 'monthdays' ? formData.getAll('monthDays').map(Number) : null;
+    fields.monthWeekday = cadence === 'monthweekday' ? { nth: Number(fields.monthNth), weekday: Number(fields.monthWeekdayDay) } : null;
+    fields.repeat = interval ? (fields.repeat || 'fixed') : 'fixed';
+    fields.due = interval && fields.repeat === 'fixed' ? (fields.due || 'end') : 'end';
+    for (const key of ['monthNth', 'monthWeekdayDay']) delete fields[key];
     const pauseTo = formData.getAll('pauseTo');
     fields.pauses = formData.getAll('pauseFrom').map((from, index) => ({ from, to: pauseTo[index] }));
     delete fields.pauseFrom;
     delete fields.pauseTo;
-    if (!fields.repeat) fields.repeat = 'fixed';
-    fields.weekdays = fields.cadence === 'weekdays' ? formData.getAll('weekdays').map(Number) : null;
     fields.every = fields.every || 1;
     delete fields.cadence;
   }
