@@ -1,6 +1,6 @@
 /** Page rendering. Every function returns an HTML string built from the current snapshot. */
 import { displayEntry, t } from './i18n.mjs';
-import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw } from './format.mjs';
+import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName } from './format.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 
@@ -27,6 +27,7 @@ export function pageInfo(key) {
 
 /** UI-only view state (not persisted). */
 export const view = {
+  todayMode: 'day',
   taskFilter: 'open',
   categoryFilter: '',
   search: '',
@@ -402,7 +403,64 @@ function todayDisclosure(tone, title, rows) {
   </details>`;
 }
 
+/* ----- Week ----- */
+
+function dayLabel(data, date, offset) {
+  if (offset === 0) return t('Today', 'Heute');
+  if (offset === 1) return t('Tomorrow', 'Morgen');
+  return weekdayName(isoWeekdayOf(date), 'long');
+}
+
+const isoWeekdayOf = (date) => ((Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000) + 3) % 7 + 7) % 7 + 1;
+
+/** A compact line for a routine occurrence on a later day (it cannot be ticked yet). */
+function upcomingRoutineRow(data, entry) {
+  const routine = displayEntry(entry);
+  const meta = [intervalLabel(routine), routine.dueTime].filter(Boolean).join(' · ');
+  return html`<li class="row agenda-row">
+    <span class="check placeholder">${raw(icon('routine'))}</span>
+    <div class="row-body"><span class="entry-title">${routine.title}</span>
+      <div class="row-meta">${raw(importantFlag(routine))}<span class="row-text">${meta}</span>${raw(categoryBadge(data, routine.categoryId))}</div></div>
+    ${raw(editButton(routine, 'routine'))}
+  </li>`;
+}
+
+function goalDeadlineRow(data, entry) {
+  const goal = displayEntry(entry);
+  return html`<li class="row agenda-row">
+    <span class="check placeholder">${raw(icon('goal'))}</span>
+    <div class="row-body"><span class="entry-title">${goal.title}</span>
+      <div class="row-meta">${raw(statusBadge(goal.status))}<span class="row-text">${t('Target date', 'Zieldatum') + (goal.dueTime ? ' · ' + goal.dueTime : '')}</span></div></div>
+    ${raw(editButton(goal, 'goal'))}
+  </li>`;
+}
+
+function weekPage(data) {
+  const byId = (list) => new Map(data[list].map((entry) => [entry.id, entry]));
+  const tasks = byId('tasks');
+  const routines = byId('routines');
+  const goals = byId('goals');
+  return '<div class="week">' + data.agenda.map((day, offset) => {
+    const rows = [
+      ...day.tasks.map((id) => taskRow(data, tasks.get(id), true)),
+      ...day.routines.map((id) => offset === 0 ? routineRow(data, routines.get(id), false, true) : upcomingRoutineRow(data, routines.get(id))),
+      ...day.goals.map((id) => goalDeadlineRow(data, goals.get(id)))
+    ];
+    return html`<section class="card week-day${raw(offset === 0 ? ' is-today' : '')}${raw(rows.length ? '' : ' is-empty')}">
+      <header class="section-title"><h2>${dayLabel(data, day.date, offset)}</h2><span class="hint">${formatDate(day.date)}</span>
+        ${raw(rows.length ? '<span class="count">' + rows.length + '</span>' : '')}</header>
+      ${raw(rows.length ? '<ul class="rows">' + rows.join('') + '</ul>' : html`<p class="hint">${t('Nothing planned', 'Nichts geplant')}</p>`)}
+    </section>`;
+  }).join('') + '</div>';
+}
+
+function todaySwitch() {
+  const option = (mode, label) => html`<button type="button" data-action="today-mode" data-mode="${mode}" aria-pressed="${view.todayMode === mode}">${label}</button>`;
+  return html`<div class="segmented today-switch" role="group" aria-label="${t('View', 'Ansicht')}">${raw(option('day', t('Day', 'Tag')))}${raw(option('week', t('Week', 'Woche')))}</div>`;
+}
+
 function todayPage(data) {
+  if (view.todayMode === 'week') return todaySwitch() + weekPage(data);
   const entries = todayEntries(data);
   const prefs = preferences();
   const rows = (items) => items.map((item) => todayRow(data, item));
@@ -416,7 +474,7 @@ function todayPage(data) {
         .slice(0, prefs.todayGoals).map((goal) => goalCard(data, goal)).join('') + '</div>' :
         '<div class="card">' + emptyState(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
     </section>` : '';
-  return todayHero(entries) +
+  return todaySwitch() + todayHero(entries) +
     todaySection('now', t('Do today', 'Heute erledigen'), t('Overdue and due today', 'Überfällig und heute fällig'), rows(entries.now)) +
     todaySection('soon', t('Due soon', 'Bald fällig'), t('Not today, but soon', 'Nicht heute, aber bald'), rows(entries.soon)) +
     todayDisclosure('later', t('Later', 'Später'), laterRows) +

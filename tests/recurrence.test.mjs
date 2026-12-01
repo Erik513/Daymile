@@ -347,3 +347,20 @@ test('several times per day cannot be combined with an amount', async () => {
   await assert.rejects(planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'x', start: '2026-12-01', every: 1, unit: 'days',
     times: ['25:00'] } }), { status: 400 });
 });
+
+test('the agenda lists what is due on each of the next seven days', async () => {
+  // Tuesday 2026-12-01.
+  const { planner } = await setup('2026-12-01');
+  await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Dentist', date: '2026-12-03' } });
+  await planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'Gym', start: '2026-12-01', weekdays: [2, 4] } });
+  await planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'Plants', start: '2026-12-01', every: 3, unit: 'days', due: 'start' } });
+  const { agenda, tasks, routines } = await planner.change('me', { action: 'save', kind: 'routine', fields: {
+    title: 'Paused', start: '2026-12-01', every: 1, unit: 'days', pauses: [{ from: '2026-12-02', to: '2026-12-05' }] } });
+  assert.equal(agenda.length, 7);
+  const titles = (day) => [...day.tasks.map((id) => tasks.find((t) => t.id === id).title), ...day.routines.map((id) => routines.find((r) => r.id === id).title)];
+  assert.deepEqual(titles(agenda[0]), ['Gym', 'Plants', 'Paused']);
+  assert.deepEqual(titles(agenda[1]), [], 'Wednesday: nothing, the daily routine is paused');
+  assert.deepEqual(titles(agenda[2]), ['Dentist', 'Gym']);
+  assert.deepEqual(titles(agenda[3]), ['Plants']);
+  assert.deepEqual(titles(agenda[5]), ['Paused'], 'back after the pause on Sunday');
+});

@@ -90,7 +90,7 @@ function preserveInteraction(renderContent) {
     main.querySelector('#category-filter')?.focus({ preventScroll: true });
   } else if (focus?.action) {
     const match = [...main.querySelectorAll('[data-action]')].find((element) =>
-      ['action', 'kind', 'id', 'filter', 'direction', 'control', 'item', 'time'].every((key) => element.dataset[key] === focus[key]));
+      ['action', 'kind', 'id', 'filter', 'direction', 'control', 'item', 'time', 'mode'].every((key) => element.dataset[key] === focus[key]));
     match?.focus({ preventScroll: true });
   }
 }
@@ -143,6 +143,10 @@ const actions = {
     if (entry.measurement) return adjustMeasurement(entry, kind, entry.measurement.step / 1000, Number(direction));
   },
   'more-menu': () => moreMenu.showModal(),
+  'today-mode': ({ mode }) => {
+    view.todayMode = mode;
+    render();
+  },
   'backup-now': () => {
     downloadBackup();
     notify(t('Backup downloaded', 'Sicherung heruntergeladen'));

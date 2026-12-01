@@ -4,6 +4,7 @@
  */
 import { isDate, isWorkspaceContent } from '../data/workspace-schema.mjs';
 import { activeGoalMilestone, goalRatio, goalReached } from './goals.mjs';
+import { addDays } from './calendar.mjs';
 import { routineSchedule } from './routines.mjs';
 import { calendarOf, settingsOf } from './settings.mjs';
 
@@ -28,6 +29,29 @@ function routineStatus(routine, schedule, now, calendar, dueSoon) {
   if (!schedule.current) return 'open';
   const time = routine.dueTime === calendar.dayStart ? '' : routine.dueTime;
   return windowStatus(now, calendar.dayBegins(schedule.current), calendar.deadline(schedule.dueOn, time), dueSoon);
+}
+
+export const AGENDA_DAYS = 7;
+
+/**
+ * What is due on each of the next days, as entry ids per day: tasks and goals by
+ * their date, routines by the occurrences their rule puts on that day (paused and
+ * skipped dates left out).
+ */
+function agenda(content, today) {
+  return Array.from({ length: AGENDA_DAYS }, (_, offset) => {
+    const date = addDays(today, offset);
+    const dueThatDay = (routine) => {
+      const schedule = routineSchedule(routine, date);
+      return Boolean(schedule.current) && !schedule.paused && !schedule.skipped && schedule.dueOn === date;
+    };
+    return {
+      date,
+      tasks: content.tasks.filter((task) => task.date === date).map(({ id }) => id),
+      routines: content.routines.filter(dueThatDay).map(({ id }) => id),
+      goals: content.goals.filter((goal) => goal.date === date).map(({ id }) => id)
+    };
+  });
 }
 
 /** Builds the UI snapshot: stored content plus derived `today`, statuses, schedules and progress. */
@@ -57,7 +81,8 @@ export function buildSnapshot(workspace, now) {
         ratio: goalRatio(goal, reached),
         status: datedStatus(goal, reached, instant, calendar, settings.dueSoon)
       };
-    })
+    }),
+    agenda: agenda(content, today)
   };
 }
 
