@@ -2,7 +2,7 @@
 
 **Live:** https://erik513.github.io/Daymile/ – open it on your phone and add it to the home screen.
 
-Daymile is a personal planner for one-time tasks, daily and recurring routines, goals and trips. It is an installable web app on GitHub Pages that also works offline. There is no account and no server that stores data: your planner stays in the browser of each device, so your phone and computer keep separate data.
+Daymile is a personal planner for one-time tasks, daily and recurring routines, goals, fitness and trips. It is an installable web app on GitHub Pages that also works offline. There is no account and no server that stores data: your planner stays in the browser of each device, so your phone and computer keep separate data.
 
 ## Settings
 
@@ -10,16 +10,27 @@ Open **Settings** at the bottom of the sidebar (top right on phones). Everything
 
 | Section | Stored | What you can change |
 | --- | --- | --- |
-| General | this browser | Language (English/Deutsch, defaults to the browser language), which areas are shown (Tasks, Routines, Goals, Trips; Today is always on), start page, first day of the week, how many goals, upcoming routines and completed entries appear on **Today**, confetti for a finished day, daily summary and app icon counter |
+| General | this browser | Language (English/Deutsch, defaults to the browser language), which areas are shown (Tasks, Routines, Goals, Fitness, Trips; Today is always on), start page, first day of the week, how many goals, upcoming routines and completed entries appear on **Today**, confetti for a finished day, daily summary and app icon counter |
 | Appearance | this browser | Theme (System, Light, Dark), accent color, comfortable or compact density |
 | Planner | this browser’s planner | Time zone, the time the planner day starts, the “Due soon” threshold, automatic deletion of completed tasks |
 | Categories | this browser’s planner | Add, rename, recolor and delete categories |
-| Data | – | Download a backup, or restore one to move your planner to another device |
+| Templates | this browser’s planner | See and delete the templates you saved from tasks, routines and goals |
+| Data | – | Download or share a backup, restore one to move your planner to another device, and the automatic copies of the last seven days |
 | About | – | Remove the built-in examples, reset this device’s preferences |
 
-Keyboard shortcuts: <kbd>n</kbd> new entry, <kbd>/</kbd> search, <kbd>1</kbd>–<kbd>9</kbd> switch page. In the installed app, pull down at the top of a page (or use **Settings → About → Reload app**) to reload and fetch the latest version.
+Keyboard shortcuts: <kbd>n</kbd> new entry (a training plan on Fitness), <kbd>/</kbd> search (the list’s filter field, or everything on other pages), <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> search everything, <kbd>1</kbd>–<kbd>9</kbd> switch page. In the installed app, pull down at the top of a page (or use **Settings → About → Reload app**) to reload and fetch the latest version.
 
 On phones, the areas appear in the bottom navigation; when there are more than four, the last ones move into **More**. Keys 1–9 open the visible areas in order. Switch **Today** between **Day** and **Week**. The week shows the next seven days with the tasks and goals dated on each day and the routine dates their rules put there (paused and skipped dates left out). **Today** is sorted by urgency: a summary card shows how much is left for today, then **Do today** lists everything overdue or due today (overdue first, then by time), **Due soon** what turns due shortly, and **Later** folds away below. Entries finished today stay at the bottom of **Do today**, so you can still add to them (e.g. more steps than the target). Dates show their weekday. When the last entry due today is done, Daymile celebrates with confetti (switch it off under **Settings → General**). The first time you open Daymile on a day, a short summary shows what is due, and the installed app shows the number of entries left for today on its icon where the system supports app badges. Both can be switched off under **Settings → General → Reminders**. Notifications at a set time need a server and will come with it. The daily progress counts tasks and routines due on the current planner day. A fixed-rhythm routine is due on the last day of its current interval, or on its end date if that ends the interval early. An after-completion routine is due one interval after its last completion. Routines on selected weekdays are due on those days. Entries completed early count as done on their due day.
+
+## Fitness
+
+**Fitness** keeps your training and your body weight in one place and connects them with the rest of Daymile. It is part of the planner data, so it is included in backups.
+
+- **Body weight:** log your weight per day (a date and kilograms). The area shows the latest value, the change over 30 days, a chart and the latest entries (delete a wrong one with the bin).
+- **Training plans:** build a plan of training days (e.g. Push, Pull, Legs), each with optional weekdays and a list of exercises (sets × repetitions or seconds, weight in kg). Start from a template (full body, push/pull/legs, home workout) and adjust it. Tick **Done today?** on a training day; the week counts how many trainings you did against how many the plan schedules (a day on two weekdays counts twice). Training days scheduled for today also appear on **Today**.
+- **Values per exercise:** the pencil on an exercise changes its weight (or repetitions and seconds for body-weight exercises). Every change is kept as the exercise’s history.
+- **Goals from your data:** *Set a goal* creates a goal that follows your body weight (down by 5 kg to start with, change it in the editor). The target icon on an exercise creates a goal for its weight (or repetitions) that follows every new value of that exercise. In the goal editor, **Progress from Fitness** shows what the goal follows and lets you release it; a goal follows either a routine or a fitness value.
+- **Routines from your plan:** *Routine* on a training day creates a routine on the day’s weekdays with the exercises in its notes. The routine icon on an exercise creates a routine that tracks its sets × repetitions in portions of one set. Both open in the editor first, so you can change anything before saving.
 
 ## Trips
 
@@ -59,6 +70,7 @@ Everything you enter is saved in the browser’s local storage, immediately and 
 - Data is tied to the browser and the address. The installed app and the website in the same browser share it.
 - Clearing the browser’s site data deletes the planner. Download a backup now and then under **Settings → Data → Download backup**. Once you have your own entries, **Today** reminds you when your last backup is older than 30 days (choose 7, 14, 30 days or off under **Settings → Data**); **Later** hides the reminder for a week.
 - To move to another device or browser, download a backup there, copy the file over and choose **Settings → Data → Restore backup**. Restoring replaces everything in that browser.
+- Daymile also keeps an **automatic copy** of the last seven days in this browser (updated a few seconds after each change). Under **Settings → Data** you can download or restore one, e.g. to undo a mistake. They live in the same browser, so clearing the browser data removes them too: they do not replace a downloaded backup. Where the device supports it (most phones), **Share** sends the backup to Files, a cloud drive or another app.
 - If the saved data is ever damaged, Daymile shows an error with a button to restore a backup.
 
 ## Architecture
@@ -68,7 +80,7 @@ The code is split into three layers. Each layer only depends on the one below it
 | Layer | Location | Responsibility |
 | --- | --- | --- |
 | UI | `src/ui/public/` | Browser app: pages, entry editor, quick actions, settings |
-| Model | `src/model/` | Planner rules: validation, calendar and time zones, routine schedules, goals, milestones, commands |
+| Model | `src/model/` | Planner rules: validation, calendar and time zones, routine schedules, goals, milestones, fitness, templates, commands |
 | Data | `src/data/` | Browser storage (localStorage) behind a small repository contract |
 
 **Data** – `repository.mjs` documents the contract (`find`, `create`, `update`, `import`). Every write passes the revision it read, so concurrent edits are detected and retried by the model. `browser-repository.mjs` keeps the workspace as one JSON document in localStorage, which also protects against two open tabs overwriting each other. `workspace-schema.mjs` validates stored documents and backups.
@@ -101,7 +113,12 @@ Open an entry’s ⋯ menu for quick changes:
 
 - **Postpone** a task or goal by days. For routines on selected weekdays, move **only this date**, the **rest of this week** (next week is normal again) or **all following dates** (changes the weekdays). For a fixed rhythm, the current date and the rhythm after it move. For after-completion routines, the deadline is extended.
 - **Delete** an entry right away; for a few seconds the message offers **Undo**, which puts it back in place with its progress (and, for a routine, the goals it fed).
-- See the **History** of a routine (its last 14 dates as done, partly done or missed, with streak, completion rate and average amount) or a goal (its value over time against the target). Daymile records from the moment a routine is created or first used after this update. The **Week** view starts with a summary of the last seven days.
+- See the **History** of a routine (its last 14 dates as done, partly done or missed, with streak, completion rate and average amount) or a goal (its value over time against the target). Daymile records from the moment a routine is created or first used after this update. The **Week** view starts with the weekly review (below).
+- **Weekly review:** switch **Today** to **Week** to see what happened in this or an earlier week (up to twelve weeks back): finished tasks, routine dates kept (with a strip of each routine’s dates, the strongest routine and the one that needs attention), changes of your goals, trainings and body weight.
+- **Amounts over time:** a routine that tracks an amount shows bars per date in its history (last 7 or 30 dates) with the target as a dashed line, plus total, average, best value and how often the target was reached. Expanded measured routines show a small chart of the last seven dates.
+- **Templates:** choose **Save as template** in the ⋯ menu of a task, routine or goal. When you create a new entry, **Start from a template** fills the editor with its settings (without progress and dates; routines start today). Manage them under **Settings → Templates**.
+- **Search everything:** the magnifier in the sidebar (top right on phones), <kbd>/</kbd> or <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> searches titles, notes, categories and training plans of all areas. The lists also have a **Important** filter next to the category filter.
+- **Trip reminder:** when a trip from the Trips area starts within two weeks (or is running), **Today** shows its destination, the countdown and how many to-do, shopping and packing items are still open.
 - **Duplicate** any entry: the copy keeps all settings but starts without progress (no ticks, amounts or milestone streaks) and opens in the editor.
 - **Skip** a routine date. It counts as neither done nor missed and does not break milestone streaks.
 - **Pause** a routine, for example for a vacation. Nothing is due while it is paused, streaks continue afterwards, and after-completion deadlines are extended by the paused days. End a pause early from the same menu. Pauses can also be planned in the routine editor under **Pauses & vacations**.

@@ -12,11 +12,13 @@ import { duplicateEntry, ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateC
 import { conflict, notFound, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
+import { fitnessCommands, validatedSource } from './fitness.mjs';
 import { setGoalProgress, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
   completeAllTimes, recordRoutineLog, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
 import { saveSettings } from './settings.mjs';
+import { templateCommands } from './templates.mjs';
 
 const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
 
@@ -42,6 +44,8 @@ const workspaceCommands = {
   saveSettings: (state, command, { now }) => saveSettings(state, command.settings, now),
   saveCategory: (state, command) => { saveCategory(state, command); },
   deleteCategory: (state, command) => deleteCategory(state, command),
+  ...fitnessCommands,
+  ...templateCommands,
   clearExamples(state) {
     for (const collection of Object.values(ENTRY_KINDS)) {
       state[collection] = state[collection].filter((entry) => !entry.sample);
@@ -71,6 +75,16 @@ function linkRoutine(state, goal, input, entry) {
   goal.linkedRoutineId = id;
 }
 
+/** Validates the fitness value a goal takes its progress from (`fitnessSource`, null for none). */
+function linkFitness(state, goal, input, entry) {
+  const source = validatedSource(state, Object.hasOwn(input, 'fitnessSource') ? input.fitnessSource : entry?.fitnessSource);
+  if (!source) return;
+  if (goal.linkedRoutineId) {
+    throw new PlannerError('A goal follows either a routine or a fitness value.', 'Ein Ziel folgt entweder einer Routine oder einem Fitness-Wert.');
+  }
+  goal.fitnessSource = source;
+}
+
 /** Adds a change of a routine's recorded amount (in thousandths) to every goal linked to it. */
 function feedLinkedGoals(state, routine, delta, today) {
   if (!delta) return;
@@ -88,7 +102,10 @@ function save(state, entries, entry, command, { today, calendar }) {
   }
   const next = entryFields(command.kind, command.fields, entry, today, calendar);
   setCategories(next, categoriesForEntry(state.categories, command.fields, entry));
-  if (command.kind === 'goal') linkRoutine(state, next, command.fields, entry);
+  if (command.kind === 'goal') {
+    linkRoutine(state, next, command.fields, entry);
+    linkFitness(state, next, command.fields, entry);
+  }
   if (entry) entries[entries.indexOf(entry)] = next;
   else entries.push(next);
 }

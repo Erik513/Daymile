@@ -9,7 +9,7 @@ import { change, store } from './store.mjs';
 import { deferWhileEditing, deleteWithUndo, notify } from './dialogs.mjs';
 import { openEditor } from './editor.mjs';
 import { KIND_LIST } from './views.mjs';
-import { goalHistorySection, routineHistorySection } from './history.mjs';
+import { goalHistorySection, routineHistorySection, setAmountRange } from './history.mjs';
 
 const dialog = document.querySelector('#actions');
 const body = dialog.querySelector('.dialog-body');
@@ -130,6 +130,7 @@ function render() {
     html`<div class="action-footer">
       <button type="button" class="button ghost danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
       <button type="button" class="button secondary" data-quick="duplicate">${raw(icon('copy'))}${t('Duplicate', 'Duplizieren')}</button>
+      <button type="button" class="button secondary" data-quick="template" title="${t('Save its settings as a template for new entries', 'Seine Einstellungen als Vorlage für neue Einträge speichern')}">${raw(icon('bookmark'))}${t('Save as template', 'Als Vorlage speichern')}</button>
       <button type="button" class="button primary" data-quick="edit">${raw(icon('edit'))}${t('Edit all details', 'Alle Details bearbeiten')}</button>
     </div>`;
 }
@@ -221,6 +222,12 @@ body.addEventListener('submit', async (event) => {
 });
 
 body.addEventListener('click', (event) => {
+  const range = event.target.closest('[data-history-range]');
+  if (range) {
+    setAmountRange(Number(range.dataset.historyRange));
+    render();
+    return;
+  }
   const button = event.target.closest('[data-quick]');
   if (!button) return;
   const entry = entryNow();
@@ -237,6 +244,8 @@ body.addEventListener('click', (event) => {
       });
   } else if (quick === 'duplicate') {
     duplicate(entry);
+  } else if (quick === 'template') {
+    send({ action: 'saveTemplate', name: displayEntry(entry).title.slice(0, 60) }, t('Saved as a template. Pick it when you create a new entry.', 'Als Vorlage gespeichert. Wähle sie beim Anlegen eines neuen Eintrags.'));
   } else if (quick === 'skip') {
     const skip = button.dataset.skip === 'true';
     send({ action: 'skip', occurrence: button.dataset.occurrence, skip }, skip ? t('Date skipped', 'Termin ausgelassen') : t('Date restored', 'Termin wiederhergestellt'));

@@ -10,7 +10,7 @@ import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { change, store } from './store.mjs';
-import { addLabel, sortedCategories } from './views.mjs';
+import { addLabel, fitnessSourceLabel, sortedCategories } from './views.mjs';
 import { deleteWithUndo, notify } from './dialogs.mjs';
 
 const dialog = document.querySelector('#editor');
@@ -230,11 +230,39 @@ function linkedRoutineOption(entry) {
   const routines = store.data.routines.filter((routine) => routine.measurement);
   const options = routines.map((routine) => html`<option value="${routine.id}"${selected(routine.id === entry?.linkedRoutineId)}>${displayEntry(routine).title + (routine.measurement.unit ? ' (' + routine.measurement.unit + ')' : '')}</option>`).join('');
   const option = optionRow('link', 'routine', t('Progress from a routine', 'Fortschritt aus Routine'), html`
-    <select name="linkedRoutineId" aria-label="${t('Routine', 'Routine')}"${disabled(!routines.length || entry?.direction === 'decrease')}>
+    <select name="linkedRoutineId" aria-label="${t('Routine', 'Routine')}"${disabled(!routines.length || entry?.direction === 'decrease' || entry?.fitnessSource)}>
       <option value="">${routines.length ? t('Enter progress myself', 'Fortschritt selbst eintragen') : t('No routine tracks an amount yet', 'Noch keine Routine erfasst eine Menge')}</option>${raw(options)}
     </select>
     <p class="hint">${t('Every amount you log on the routine is added to this goal, e.g. km run toward 100 km.', 'Jede bei der Routine eingetragene Menge zählt auf dieses Ziel, z. B. gelaufene km auf 100 km.')}</p>`, 'goal-link');
   return entry?.direction === 'decrease' ? option.replace('<details ', '<details hidden ') : option;
+}
+
+/** Shown for goals that follow a fitness value: keep or release the link. */
+function fitnessOption(entry) {
+  const source = entry?.fitnessSource;
+  if (!source) return '';
+  return optionRow('fitness', 'dumbbell', t('Progress from Fitness', 'Fortschritt aus Fitness'), html`
+    <input type="hidden" name="fitnessSource" value="${JSON.stringify(source)}">
+    <label class="switch"><input type="checkbox" name="keepFitnessSource" checked><span>${t('Follow ', 'Folgt: ') + fitnessSourceLabel(store.data, source)}</span></label>
+    <p class="hint">${t('Every new value in Fitness updates this goal. Switch off to enter progress yourself.', 'Jeder neue Wert in Fitness aktualisiert dieses Ziel. Schalte aus, um den Fortschritt selbst einzutragen.')}</p>`, 'goal-fitness');
+}
+
+/** New entries can start from a saved template. */
+function templatePicker(kind) {
+  const templates = (store.data.templates ?? []).filter((template) => template.kind === kind);
+  if (editing.entry || !templates.length) return '';
+  const options = templates.map((template) => html`<option value="${template.id}"${selected(template.id === editing.templateId)}>${template.name}</option>`).join('');
+  return html`<label class="field template-picker">${raw(icon('bookmark'))}<span>${t('Start from a template', 'Mit einer Vorlage starten')}</span>
+    <select id="template-picker"><option value="">${t('Empty', 'Leer')}</option>${raw(options)}</select></label>`;
+}
+
+/** The starting values of a template: its settings, dated from today. */
+function templateValues(template) {
+  const values = structuredClone(template.entry);
+  const existing = new Set(store.data.categories.map(({ id }) => id));
+  values.categoryIds = (values.categoryIds ?? []).filter((id) => existing.has(id));
+  if (template.kind === 'routine') values.start = store.data.today;
+  return values;
 }
 
 function goalValueFields(entry) {
@@ -288,7 +316,7 @@ const notesOption = (entry) => optionRow('notes', 'note', t('Notes', 'Notizen'),
   html`<textarea name="notes" maxlength="1000" rows="3" aria-label="${t('Notes', 'Notizen')}">${entry?.notes ?? ''}</textarea>`);
 
 function fieldsFor(kind, entry) {
-  const head = titleField(kind, entry);
+  const head = templatePicker(kind) + titleField(kind, entry);
   const category = categoryField(entry);
   if (kind === 'routine') {
     return head + cadenceFields(entry) + routineDateFields(entry) + category +
@@ -299,7 +327,7 @@ function fieldsFor(kind, entry) {
       optionList([startOption(entry), checklistOption(entry), measurementOption(entry?.measurement), notesOption(entry)]);
   }
   return head + goalValueFields(entry) + dueFields(kind, entry) + category +
-    optionList([linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Milestones', 'Zwischenziele'), milestoneBody(entry, false)), startOption(entry), notesOption(entry)]);
+    optionList([fitnessOption(entry), linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Milestones', 'Zwischenziele'), milestoneBody(entry, false)), startOption(entry), notesOption(entry)]);
 }
 
 /** Short current value of each option, shown while it is folded. */
@@ -311,6 +339,7 @@ const SUMMARIES = {
   checklist: () => count(form.querySelectorAll('[name="checklistTitle"]').length, t('item', 'Punkt'), t('items', 'Punkte')),
   milestones: () => count(form.querySelectorAll('[name="milestoneTarget"]').length, t('milestone', 'Zwischenziel'), t('milestones', 'Zwischenziele')),
   start: () => form.elements.start?.value ? formatDate(form.elements.start.value) + (form.elements.startTime.value ? ' ' + form.elements.startTime.value : '') : t('None', 'Keins'),
+  fitness: () => form.elements.keepFitnessSource?.checked ? fitnessSourceLabel(store.data, JSON.parse(form.elements.fitnessSource.value)) : t('Off', 'Aus'),
   link: () => form.elements.linkedRoutineId?.value ? form.elements.linkedRoutineId.selectedOptions[0].textContent : t('Myself', 'Selbst eintragen'),
   notes: () => form.elements.notes?.value.trim() || t('None', 'Keine')
 };
@@ -326,14 +355,18 @@ function updateSummaries() {
   }
 }
 
-export function openEditor(kind, entry) {
-  editing = { kind, entry };
+/**
+ * Opens the editor. `entry` edits an existing entry; without one the editor creates a new entry,
+ * optionally starting from `prefill` (values of a template or from Fitness) and `templateId`.
+ */
+export function openEditor(kind, entry, prefill, templateId) {
+  editing = { kind, entry, templateId };
   const titles = { task: t('Edit task', 'Aufgabe bearbeiten'), routine: t('Edit routine', 'Routine bearbeiten'), goal: t('Edit goal', 'Ziel bearbeiten') };
   dialog.querySelector('#editor-title').textContent = entry ? titles[kind] : addLabel(kind);
   dialog.dataset.kind = kind;
   errorText.hidden = true;
   dialog.querySelector('#delete-entry').hidden = !entry;
-  fieldsContainer.innerHTML = fieldsFor(kind, displayEntry(entry));
+  fieldsContainer.innerHTML = fieldsFor(kind, displayEntry(entry) ?? prefill);
   updateSummaries();
   if (!dialog.open) dialog.showModal();
   form.elements.title.focus();
@@ -385,6 +418,11 @@ dialog.addEventListener('input', (event) => {
 form.addEventListener('invalid', (event) => { event.target.closest('details')?.setAttribute('open', ''); }, true);
 
 dialog.addEventListener('change', (event) => {
+  if (event.target.id === 'template-picker') {
+    const template = (store.data.templates ?? []).find(({ id }) => id === event.target.value);
+    openEditor(editing.kind, undefined, template && templateValues(template), template?.id);
+    return;
+  }
   changeHandlers[event.target.name]?.(event.target);
   updateSummaries();
 });
@@ -472,6 +510,10 @@ function readFields(kind) {
     delete fields.cadence;
   }
   fields.important = formData.has('important');
+  if (kind === 'goal' && form.elements.fitnessSource) {
+    fields.fitnessSource = formData.has('keepFitnessSource') ? JSON.parse(formData.get('fitnessSource')) : null;
+    delete fields.keepFitnessSource;
+  }
   if (kind === 'goal') fields.linkedRoutineId = formData.get('linkedRoutineId') ?? '';
   if (kind === 'task') {
     const ids = formData.getAll('checklistId');

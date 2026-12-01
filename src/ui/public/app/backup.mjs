@@ -70,3 +70,26 @@ export function lastBackupLabel() {
   const date = lastBackup();
   return date ? t('Last backup: ', 'Letzte Sicherung: ') + formatDate(date) : t('No backup yet.', 'Noch keine Sicherung.');
 }
+
+/** Whether the device can hand a file to other apps (e.g. "Save to Files" or a cloud drive on a phone). */
+export function canShareBackup() {
+  if (typeof navigator.canShare !== 'function' || typeof navigator.share !== 'function') return false;
+  try {
+    return navigator.canShare({ files: [new File(['{}'], 'daymile.json', { type: 'application/json' })] });
+  } catch {
+    return false;
+  }
+}
+
+/** Opens the share sheet with the backup file; resolves true once it was handed over. */
+export async function shareBackup() {
+  const file = new File([JSON.stringify(store.data, null, 2)], 'daymile-' + store.data.today + '.json', { type: 'application/json' });
+  try {
+    await navigator.share({ files: [file], title: 'Daymile' });
+  } catch (error) {
+    if (error?.name === 'AbortError') return false;
+    throw error;
+  }
+  write(LAST_BACKUP, store.data.today);
+  return true;
+}

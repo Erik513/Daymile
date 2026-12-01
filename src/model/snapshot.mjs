@@ -7,6 +7,7 @@ import { activeGoalMilestone, goalRatio, goalReached } from './goals.mjs';
 import { addDays } from './calendar.mjs';
 import { categoryIdsOf } from './categories.mjs';
 import { routineSchedule } from './routines.mjs';
+import { fitnessOf } from './fitness.mjs';
 import { calendarOf, settingsOf } from './settings.mjs';
 
 function windowStatus(now, start, end, dueSoon) {
@@ -67,6 +68,8 @@ export function buildSnapshot(workspace, now) {
     today,
     ...settings,
     categories: content.categories ?? [],
+    templates: content.templates ?? [],
+    fitness: fitnessOf(content),
     tasks: content.tasks.map((task) => ({
       ...task, categoryIds: categoryIdsOf(task), status: datedStatus(task, task.completedOn, instant, calendar, settings.dueSoon)
     })),
@@ -101,9 +104,11 @@ export function contentFromSnapshot(snapshot) {
       !isDate(snapshot.today) || !isWorkspaceContent(snapshot)) {
     throw new Error('This file is not a Daymile workspace snapshot.');
   }
-  const { dayStart, timeZone, dueSoon, taskRetentionDays, categories } = snapshot;
+  const { dayStart, timeZone, dueSoon, taskRetentionDays, categories, templates, fitness } = snapshot;
   const content = {
     dayStart, timeZone, dueSoon, taskRetentionDays, categories: categories ?? [],
+    ...(templates?.length ? { templates } : {}),
+    ...(fitness ? { fitness } : {}),
     tasks: snapshot.tasks.map(({ status, ...task }) => withCategories(task)),
     routines: snapshot.routines.map(({ status, schedule, ...routine }) => withCategories(routine)),
     goals: snapshot.goals.map(({ status, ratio, activeMilestone, ...goal }) => withCategories(goal))

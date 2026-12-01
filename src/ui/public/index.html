@@ -26,6 +26,10 @@
       <button type="button" class="install-button" id="install-button" aria-haspopup="dialog" hidden>
         <span class="icon-slot" aria-hidden="true"></span><span data-de="App installieren">Install app</span>
       </button>
+      <button type="button" class="settings-button" id="search-button" aria-haspopup="dialog" aria-label="Search" data-de-aria="Suchen" title="Search (/)" data-de-title="Suchen (/)">
+        <span class="icon-slot" aria-hidden="true"></span>
+        <span class="settings-copy"><strong data-de="Suchen">Search</strong></span>
+      </button>
       <button type="button" class="settings-button" id="settings-button" aria-haspopup="dialog">
         <span class="icon-slot" aria-hidden="true"></span>
         <span class="settings-copy"><strong data-de="Einstellungen">Settings</strong></span>
@@ -53,6 +57,36 @@
         <button type="submit" class="button primary" data-de="Speichern">Save</button>
       </footer>
     </form>
+  </dialog>
+
+  <dialog id="plan-editor" class="sheet plan-sheet" aria-labelledby="plan-editor-title">
+    <form>
+      <header class="dialog-head">
+        <h2 id="plan-editor-title"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body" id="plan-editor-fields"></div>
+      <footer class="dialog-foot">
+        <p class="form-error" id="plan-editor-error" role="alert" hidden></p>
+        <button type="button" id="delete-plan" class="button danger" data-de="Löschen" hidden>Delete</button>
+        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
+        <button type="submit" class="button primary" data-de="Speichern">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="search-dialog" class="sheet search-sheet" aria-labelledby="search-title">
+    <div class="sheet-frame">
+      <header class="dialog-head">
+        <h2 id="search-title" data-de="Alles durchsuchen">Search everything</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body">
+        <label class="search-field wide"><span class="sr-only" data-de="Suchen">Search</span>
+          <input id="global-search" type="search" placeholder="Search tasks, routines, goals …" data-de-placeholder="Aufgaben, Routinen, Ziele … suchen" autocomplete="off"></label>
+        <div id="search-results" class="search-results" aria-live="polite"></div>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="actions" class="sheet" aria-labelledby="actions-title">

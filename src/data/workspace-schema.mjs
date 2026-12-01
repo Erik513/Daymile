@@ -80,9 +80,29 @@ const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
 const isLog = (value) => value === undefined || (value !== null && typeof value === 'object' && !Array.isArray(value) &&
   Object.entries(value).every(([date, amount]) => isDate(date) && isAmount(amount)));
 
+const isFitnessSource = (value) => value === undefined || (value && (value.type === 'bodyweight' ||
+  (value.type === 'exercise' && typeof value.id === 'string' && ['weight', 'reps'].includes(value.metric))));
+
 const isGoal = (entry) => isEntry(entry) && isAmount(entry.target) && isAmount(entry.progress) &&
   optional(isAmount)(entry.startValue) && optional(isAmount)(entry.step) && isMilestoneList(entry.milestones) &&
-  (entry.linkedRoutineId === undefined || typeof entry.linkedRoutineId === 'string') && isLog(entry.log);
+  (entry.linkedRoutineId === undefined || typeof entry.linkedRoutineId === 'string') && isLog(entry.log) &&
+  isFitnessSource(entry.fitnessSource);
+
+const isExercise = (value) => hasId(value) && typeof value.name === 'string' && Number.isInteger(value.sets) && value.sets > 0 &&
+  Number.isInteger(value.reps) && value.reps > 0 && ['reps', 'seconds'].includes(value.unit) && isAmount(value.weight) && isLog(value.log);
+
+const isTrainingDay = (value) => hasId(value) && typeof value.name === 'string' && Array.isArray(value.exercises) && value.exercises.every(isExercise) &&
+  (value.weekdays === undefined || (Array.isArray(value.weekdays) && value.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)));
+
+const isPlan = (value) => hasId(value) && typeof value.name === 'string' && Array.isArray(value.days) && value.days.every(isTrainingDay);
+
+const isFitness = (value) => value === undefined || (value && typeof value === 'object' && isLog(value.weights ?? {}) &&
+  (value.sessions === undefined || (typeof value.sessions === 'object' && Object.entries(value.sessions).every(([date, ids]) =>
+    isDate(date) && Array.isArray(ids) && ids.every((id) => typeof id === 'string')))) &&
+  (value.plans === undefined || (Array.isArray(value.plans) && value.plans.every(isPlan))));
+
+const isTemplate = (value) => hasId(value) && typeof value.name === 'string' && ['task', 'routine', 'goal'].includes(value.kind) &&
+  isEntryOfKind(value.kind, value.entry);
 
 /** Validates a single stored entry of `kind` ('task', 'routine' or 'goal'). */
 export function isEntryOfKind(kind, entry) {
@@ -96,7 +116,9 @@ export function isWorkspaceContent(content) {
     (content.categories === undefined || (Array.isArray(content.categories) && content.categories.every(isCategory))) &&
     Array.isArray(content.tasks) && content.tasks.every(isTask) &&
     Array.isArray(content.routines) && content.routines.every(isRoutine) &&
-    Array.isArray(content.goals) && content.goals.every(isGoal);
+    Array.isArray(content.goals) && content.goals.every(isGoal) &&
+    isFitness(content.fitness) &&
+    (content.templates === undefined || (Array.isArray(content.templates) && content.templates.every(isTemplate)));
 }
 
 export { isDate, isTime };

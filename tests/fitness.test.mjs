@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { browserRepository } from '../src/data/browser-repository.mjs';
+import { plannerService } from '../src/model/planner.mjs';
+import { contentFromSnapshot } from '../src/model/snapshot.mjs';
+import { memoryStorage } from './memory-storage.mjs';
+
+async function fixture() {
+  const repository = browserRepository(memoryStorage());
+  let day = '2026-12-01';
+  const planner = plannerService(repository, () => new Date(day + 'T12:00:00Z'));
+  await planner.change('me', { action: 'clearExamples' });
+  return { planner, setDay: (date) => { day = date; }, change: (command) => planner.change('me', command) };
+}
+
+const plan = {
+  name: 'Push Pull',
+  days: [
+    { name: 'Push', weekdays: [1, 4], exercises: [
+      { name: 'Bankdrücken', sets: 3, reps: 8, unit: 'reps', weight: 60 },
+      { name: 'Liegestütze', sets: 3, reps: 15, unit: 'reps', weight: 0 }] },
+    { name: 'Pull', exercises: [{ name: 'Klimmzüge', sets: 3, reps: 6, unit: 'reps', weight: 0 }] }
+  ]
+};
+
+test('body weight is logged per day, validated, and can be removed', async () => {
+  const { change, setDay } = await fixture();
+  let data = await change({ action: 'logWeight', weight: 82.4 });
+  assert.deepEqual(data.fitness.weights, { '2026-12-01': 82.4 });
+  setDay('2026-12-03');
+  data = await change({ action: 'logWeight', weight: 81.9 });
+  data = await change({ action: 'logWeight', date: '2026-12-02', weight: 82.1 });
+  assert.deepEqual(Object.keys(data.fitness.weights).sort(), ['2026-12-01', '2026-12-02', '2026-12-03']);
+  await assert.rejects(change({ action: 'logWeight', weight: 5 }), /between/);
+  await assert.rejects(change({ action: 'logWeight', date: '2026-12-09', weight: 80 }), /future/);
+  data = await change({ action: 'deleteWeight', date: '2026-12-03' });
+  assert.deepEqual(Object.keys(data.fitness.weights), ['2026-12-01', '2026-12-02']);
+});
+
+test('a goal that follows the body weight takes every new value', async () => {
+  const { change } = await fixture();
+  await change({ action: 'logWeight', weight: 85 });
+  let data = await change({ action: 'save', kind: 'goal', fields: {
+    title: 'Auf 80 kg', date: '', direction: 'decrease', progress: 85, startValue: 85, target: 80, unit: 'kg', fitnessSource: { type: 'bodyweight' } } });
+  assert.deepEqual(data.goals[0].fitnessSource, { type: 'bodyweight' });
+  data = await change({ action: 'logWeight', weight: 83.5 });
+  assert.equal(data.goals[0].progress, 83.5);
+  data = await change({ action: 'logWeight', weight: 82 });
+  assert.equal(data.goals[0].progress, 82);
+  // Editing the goal keeps the link unless it is switched off.
+  data = await change({ action: 'save', kind: 'goal', id: data.goals[0].id, fields: { title: 'Auf 79 kg', date: '', direction: 'decrease', progress: 82, target: 79 } });
+  assert.deepEqual(data.goals[0].fitnessSource, { type: 'bodyweight' });
+  data = await change({ action: 'save', kind: 'goal', id: data.goals[0].id, fields: { title: 'Auf 79 kg', date: '', direction: 'decrease', progress: 82, target: 79, fitnessSource: null } });
+  assert.equal(data.goals[0].fitnessSource, undefined);
+});
+
+test('a training plan keeps its exercises and history when edited', async () => {
+  const { change, setDay } = await fixture();
+  let data = await change({ action: 'savePlan', plan });
+  const [saved] = data.fitness.plans;
+  assert.equal(saved.days.length, 2);
+  assert.deepEqual(saved.days[0].weekdays, [1, 4]);
+  assert.equal(saved.days[1].weekdays, undefined);
+  const bench = saved.days[0].exercises[0];
+  assert.deepEqual(bench.log, { '2026-12-01': 60 });
+
+  setDay('2026-12-05');
+  const edited = structuredClone(saved);
+  edited.days[0].exercises[0].weight = 62.5;
+  edited.days[1].exercises.push({ name: 'Rudern', sets: 3, reps: 10, unit: 'reps', weight: 40 });
+  data = await change({ action: 'savePlan', id: saved.id, plan: edited });
+  const [bench2] = data.fitness.plans[0].days[0].exercises;
+  assert.equal(bench2.id, bench.id);
+  assert.deepEqual(bench2.log, { '2026-12-01': 60, '2026-12-05': 62.5 });
+  assert.equal(data.fitness.plans[0].days[1].exercises.length, 2);
+
+  await assert.rejects(change({ action: 'savePlan', plan: { name: 'Leer', days: [] } }), /training days/);
+  await assert.rejects(change({ action: 'savePlan', plan: { name: 'X', days: [{ name: 'A', exercises: [{ name: 'Y', sets: 0, reps: 5 }] }] } }), /sets/);
+});
+
+test('trainings are marked per day and can be taken back', async () => {
+  const { change } = await fixture();
+  let data = await change({ action: 'savePlan', plan });
+  const [{ id: planId, days: [push] }] = data.fitness.plans;
+  data = await change({ action: 'logSession', planId, dayId: push.id, done: true });
+  assert.deepEqual(data.fitness.sessions, { '2026-12-01': [push.id] });
+  data = await change({ action: 'logSession', planId, dayId: push.id, done: true });
+  assert.deepEqual(data.fitness.sessions['2026-12-01'], [push.id]);
+  data = await change({ action: 'logSession', planId, dayId: push.id, done: false });
+  assert.deepEqual(data.fitness.sessions, {});
+  await assert.rejects(change({ action: 'logSession', planId, dayId: 'nope', done: true }), /no longer exists/);
+});
+
+test('a goal from an exercise follows its weight and loses the link when the exercise goes', async () => {
+  const { change, setDay } = await fixture();
+  let data = await change({ action: 'savePlan', plan });
+  const [{ id: planId, days: [push] }] = data.fitness.plans;
+  const bench = push.exercises[0];
+  data = await change({ action: 'save', kind: 'goal', fields: {
+    title: 'Bankdrücken 80 kg', date: '', progress: 60, target: 80, unit: 'kg', fitnessSource: { type: 'exercise', id: bench.id, metric: 'weight' } } });
+  setDay('2026-12-08');
+  data = await change({ action: 'setExerciseValue', planId, dayId: push.id, exerciseId: bench.id, weight: 65 });
+  assert.equal(data.goals[0].progress, 65);
+  assert.equal(data.fitness.plans[0].days[0].exercises[0].weight, 65);
+  await assert.rejects(change({ action: 'save', kind: 'goal', fields: {
+    title: 'Kaputt', date: '', progress: 0, target: 5, fitnessSource: { type: 'exercise', id: 'missing', metric: 'weight' } } }), /where the progress comes from/);
+  const without = structuredClone(data.fitness.plans[0]);
+  without.days[0].exercises.shift();
+  data = await change({ action: 'savePlan', id: planId, plan: without });
+  assert.equal(data.goals[0].fitnessSource, undefined);
+  assert.equal(data.goals[0].progress, 65);
+});
+
+test('a goal cannot follow both a routine and a fitness value', async () => {
+  const { change } = await fixture();
+  let data = await change({ action: 'save', kind: 'routine', fields: { title: 'Laufen', start: '2026-12-01', every: 1, unit: 'days', measurement: { target: 5, step: 1, unit: 'km' } } });
+  await assert.rejects(change({ action: 'save', kind: 'goal', fields: {
+    title: 'Beides', date: '', progress: 0, target: 10, linkedRoutineId: data.routines[0].id, fitnessSource: { type: 'bodyweight' } } }), /either a routine or a fitness/);
+});
+
+test('templates keep an entry\'s settings without its progress or dates', async () => {
+  const { change } = await fixture();
+  let data = await change({ action: 'save', kind: 'routine', fields: {
+    title: 'Wasser trinken', start: '2026-12-01', end: '2027-01-01', every: 1, unit: 'days', measurement: { target: 2, step: 0.25, unit: 'l' } } });
+  const [routine] = data.routines;
+  await change({ action: 'adjustRoutine', kind: 'routine', id: routine.id, occurrence: routine.schedule.current, amount: 0.5, direction: 1 });
+  data = await change({ action: 'saveTemplate', kind: 'routine', id: routine.id, name: 'Wasser' });
+  const [template] = data.templates;
+  assert.equal(template.name, 'Wasser');
+  assert.equal(template.entry.title, 'Wasser trinken');
+  assert.equal(template.entry.end, undefined);
+  assert.equal(template.entry.measurement.amount, 0);
+  assert.equal(template.entry.measurement.target, 2000);
+  assert.notEqual(template.entry.id, routine.id);
+  // Templates survive a backup.
+  const restored = contentFromSnapshot(JSON.parse(JSON.stringify(data)));
+  assert.equal(restored.templates.length, 1);
+  data = await change({ action: 'deleteTemplate', id: template.id });
+  assert.deepEqual(data.templates, []);
+  await assert.rejects(change({ action: 'deleteTemplate', id: template.id }), /already been removed/);
+});
+
+test('fitness data survives a backup', async () => {
+  const { change } = await fixture();
+  await change({ action: 'savePlan', plan });
+  const data = await change({ action: 'logWeight', weight: 80 });
+  const restored = contentFromSnapshot(JSON.parse(JSON.stringify(data)));
+  assert.equal(restored.fitness.plans.length, 1);
+  assert.deepEqual(restored.fitness.weights, { '2026-12-01': 80 });
+});

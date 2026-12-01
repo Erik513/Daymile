@@ -5,16 +5,17 @@ export const language = () => preferences().language;
 export const locale = () => language() === 'de' ? 'de-DE' : 'en-US';
 export const t = (english, german) => language() === 'de' ? german : english;
 
-/** Translates static markup: `data-de` (text) and `data-de-aria` (aria-label). English is the markup default. */
+/** Translates static markup: `data-de` (text), `data-de-aria` (aria-label), `data-de-title` and `data-de-placeholder`. English is the markup default. */
 const originals = new WeakMap();
+const ATTRIBUTES = [['deAria', 'aria-label'], ['deTitle', 'title'], ['dePlaceholder', 'placeholder']];
 export function translateStatic(root = document) {
-  for (const element of root.querySelectorAll('[data-de], [data-de-aria]')) {
+  for (const element of root.querySelectorAll('[data-de], [data-de-aria], [data-de-title], [data-de-placeholder]')) {
     if (!originals.has(element)) {
-      originals.set(element, { text: element.textContent, label: element.getAttribute('aria-label') });
+      originals.set(element, { text: element.textContent, ...Object.fromEntries(ATTRIBUTES.map(([, name]) => [name, element.getAttribute(name)])) });
     }
-    const { text, label } = originals.get(element);
-    if (element.dataset.de) element.textContent = t(text, element.dataset.de);
-    if (element.dataset.deAria) element.setAttribute('aria-label', t(label, element.dataset.deAria));
+    const original = originals.get(element);
+    if (element.dataset.de) element.textContent = t(original.text, element.dataset.de);
+    for (const [key, name] of ATTRIBUTES) if (element.dataset[key]) element.setAttribute(name, t(original[name], element.dataset[key]));
   }
   document.documentElement.lang = language();
 }

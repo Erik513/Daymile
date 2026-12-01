@@ -9,7 +9,7 @@ export const PREFERENCE_OPTIONS = Object.freeze({
   theme: ['system', 'light', 'dark'],
   accent: ['blue', 'indigo', 'violet', 'teal', 'green', 'orange', 'rose', 'slate'],
   density: ['comfortable', 'compact'],
-  startPage: ['today', 'tasks', 'routines', 'goals'],
+  startPage: ['today', 'tasks', 'routines', 'goals', 'fitness'],
   weekStart: [1, 7],
   todayGoals: [0, 1, 2, 3, 4, 6],
   showUpcoming: [true, false],
@@ -21,6 +21,7 @@ export const PREFERENCE_OPTIONS = Object.freeze({
   pageTasks: [true, false],
   pageRoutines: [true, false],
   pageGoals: [true, false],
+  pageFitness: [true, false],
   pageTrips: [true, false],
   sortTasks: ['due', 'manual'],
   sortRoutines: ['due', 'manual'],
@@ -34,7 +35,7 @@ function defaults() {
     language: systemLanguage(), theme: 'system', accent: 'blue', density: 'comfortable', startPage: 'today',
     weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true, celebrate: true,
     appBadge: true, dailySummary: true, backupReminder: 30,
-    pageTasks: true, pageRoutines: true, pageGoals: true, pageTrips: true,
+    pageTasks: true, pageRoutines: true, pageGoals: true, pageFitness: true, pageTrips: true,
     sortTasks: 'due', sortRoutines: 'due', sortGoals: 'due'
   };
 }

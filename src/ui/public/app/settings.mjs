@@ -2,7 +2,7 @@
  * Settings dialog with sections for device preferences (stored in this
  * browser) and planner settings (stored with your planner data).
  */
-import { escapeHtml, html, raw, timeZoneLabel } from './format.mjs';
+import { escapeHtml, formatDate, html, raw, timeZoneLabel } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { reloadApp } from './refresh.mjs';
@@ -11,7 +11,8 @@ import { change, restoreBackup, store } from './store.mjs';
 import { installState, onInstallChange } from './install.mjs';
 import { openInstallGuide } from './install-guide.mjs';
 import { appBadgeSupported } from './reminders.mjs';
-import { downloadBackup, lastBackupLabel } from './backup.mjs';
+import { canShareBackup, downloadBackup, lastBackupLabel, shareBackup } from './backup.mjs';
+import { KEEP_DAYS, listAutoBackups, readAutoBackup } from './autobackup.mjs';
 import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { PAGE_PREFERENCE, pageInfo, sortedCategories, visiblePages } from './views.mjs';
 
@@ -28,6 +29,7 @@ const sections = () => [
   { key: 'appearance', icon: 'palette', title: t('Appearance', 'Darstellung') },
   { key: 'planner', icon: 'clock', title: t('Planner', 'Planer') },
   { key: 'categories', icon: 'tag', title: t('Categories', 'Kategorien') },
+  { key: 'templates', icon: 'bookmark', title: t('Templates', 'Vorlagen') },
   { key: 'data', icon: 'download', title: t('Data', 'Daten') },
   { key: 'about', icon: 'info', title: t('About', 'Über') }
 ];
@@ -142,6 +144,39 @@ function categoriesPanel() {
       html`<p class="hint">${t('Create categories to group tasks, routines and goals.', 'Lege Kategorien an, um Aufgaben, Routinen und Ziele zu gruppieren.')}</p>`)}`;
 }
 
+const KIND_NAMES = () => ({ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), goal: t('Goal', 'Ziel') });
+
+function templatesPanel() {
+  if (!store.data) return html`<p class="hint">${t('Connect your workspace to manage templates.', 'Verbinde deinen Arbeitsbereich, um Vorlagen zu verwalten.')}</p>`;
+  const names = KIND_NAMES();
+  const list = (store.data.templates ?? []).map((template) => html`<li>
+      <span class="kind-icon ${template.kind}">${raw(icon(template.kind))}</span><span class="category-name">${template.name}</span>
+      <span class="count">${names[template.kind]}</span>
+      <button type="button" class="icon-button danger" data-template-delete="${template.id}" aria-label="${t('Delete template ', 'Vorlage löschen: ') + template.name}">${raw(icon('remove'))}</button>
+    </li>`).join('');
+  return plannerNote() + html`<p class="hint">${t('Templates start new tasks, routines and goals with the same settings. Save one from the ⋯ menu of an entry; pick it when you create a new entry.',
+    'Vorlagen starten neue Aufgaben, Routinen und Ziele mit denselben Einstellungen. Speichere sie im ⋯-Menü eines Eintrags und wähle sie beim Anlegen eines neuen Eintrags.')}</p>` +
+    (list ? '<ul class="category-list template-list">' + list + '</ul>' : html`<p class="hint">${t('No templates yet.', 'Noch keine Vorlagen.')}</p>`);
+}
+
+/** Fills the list of automatic copies (read from the browser's database). */
+async function fillAutoBackups() {
+  const target = panels.querySelector('#auto-backups');
+  if (!target) return;
+  let copies = [];
+  try { copies = await listAutoBackups(); } catch { copies = null; }
+  if (!panels.contains(target)) return;
+  if (copies === null) {
+    target.innerHTML = html`<p class="hint">${t('Automatic copies are not available in this browser.', 'Automatische Kopien sind in diesem Browser nicht verfügbar.')}</p>`;
+    return;
+  }
+  target.innerHTML = copies.length ? '<ul class="auto-backup-list">' + copies.map(({ date, savedAt, size }) => html`<li>
+      <span><strong>${formatDate(date)}</strong> <span class="hint">${new Date(savedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) + ' · ' + Math.max(1, Math.round(size / 1024)) + ' KB'}</span></span>
+      <span class="auto-backup-actions"><button type="button" class="button secondary small" data-auto-download="${date}">${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>
+      <button type="button" class="button ghost small" data-auto-restore="${date}">${t('Restore', 'Wiederherstellen')}</button></span></li>`).join('') + '</ul>' :
+    html`<p class="hint">${t('The first copy appears a few seconds after your next change.', 'Die erste Kopie erscheint wenige Sekunden nach deiner nächsten Änderung.')}</p>`;
+}
+
 function dataPanel() {
   const note = html`<p class="scope-note">${raw(icon('info'))}${t('Your planner is stored only in this browser on this device. Clearing the browser data deletes it.',
     'Dein Planer ist nur in diesem Browser auf diesem Gerät gespeichert. Wer die Browserdaten löscht, löscht ihn mit.')}</p>`;
@@ -154,9 +189,15 @@ function dataPanel() {
   if (!store.data) return note + restore + status;
   return note + settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.') + ' ' + lastBackupLabel(),
     html`<button type="button" class="button secondary" data-export>${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>`) +
+    (canShareBackup() ? settingRow(t('Share backup', 'Sicherung teilen'), t('Send the backup to Files, a cloud drive or another app.', 'Schicke die Sicherung an Dateien, einen Cloud-Speicher oder eine andere App.'),
+      html`<button type="button" class="button secondary" data-share-backup>${raw(icon('upload'))}${t('Share', 'Teilen')}</button>`) : '') +
     restore +
     settingRow(t('Backup reminder', 'Sicherungs-Erinnerung'), t('A note on Today when your last backup is this old.', 'Ein Hinweis auf „Heute“, wenn die letzte Sicherung so alt ist.'),
       preferenceSelect('backupReminder', { 30: t('Every 30 days', 'Alle 30 Tage'), 14: t('Every 14 days', 'Alle 14 Tage'), 7: t('Every 7 days', 'Alle 7 Tage'), 0: t('Off', 'Aus') }), 'pref-backupReminder') +
+    html`<h3 class="settings-subhead">${t('Automatic copies', 'Automatische Kopien')}</h3>
+      <p class="hint">${t('Daymile keeps a copy of the last ' + KEEP_DAYS + ' days in this browser, e.g. to undo a mistake. They disappear when the browser data is cleared, so they do not replace a downloaded backup.',
+        'Daymile behält in diesem Browser eine Kopie der letzten ' + KEEP_DAYS + ' Tage, z. B. um einen Fehler rückgängig zu machen. Sie verschwinden, wenn die Browserdaten gelöscht werden, und ersetzen deshalb keine heruntergeladene Sicherung.')}</p>
+      <div id="auto-backups"></div>` +
     status;
 }
 
@@ -182,7 +223,7 @@ function aboutPanel() {
       html`<button type="button" class="button ghost" data-reset-preferences>${t('Reset', 'Zurücksetzen')}</button>`))}`;
 }
 
-const panelRenderers = { general: generalPanel, appearance: appearancePanel, planner: plannerPanel, categories: categoriesPanel, data: dataPanel, about: aboutPanel };
+const panelRenderers = { general: generalPanel, appearance: appearancePanel, planner: plannerPanel, categories: categoriesPanel, templates: templatesPanel, data: dataPanel, about: aboutPanel };
 
 function renderNav() {
   nav.innerHTML = sections().map(({ key, icon: name, title }) => html`<button type="button" role="tab" data-section="${key}" aria-selected="${key === activeSection}"${raw(key === activeSection ? '' : ' tabindex="-1"')}>${raw(icon(name))}<span>${title}</span></button>`).join('');
@@ -191,6 +232,7 @@ function renderNav() {
 function renderPanel() {
   const section = sections().find(({ key }) => key === activeSection);
   panels.innerHTML = html`<h3 class="panel-title">${section.title}</h3>` + panelRenderers[activeSection]();
+  if (activeSection === 'data') fillAutoBackups();
 }
 
 /** Re-renders the visible settings, keeping unsaved planner form input and never replacing a field in use. */
@@ -255,7 +297,7 @@ panels.addEventListener('change', (event) => {
 panels.addEventListener('click', (event) => {
   const target = event.target.closest('button');
   if (!target) return;
-  const { preference, value, categoryColor, categoryEdit, categoryDelete, useDeviceZone } = target.dataset;
+  const { preference, value, categoryColor, categoryEdit, categoryDelete, useDeviceZone, templateDelete, autoRestore, autoDownload } = target.dataset;
   if (preference && value !== undefined) {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
     return;
@@ -263,6 +305,32 @@ panels.addEventListener('click', (event) => {
   if ('export' in target.dataset) {
     downloadBackup();
     renderSettings();
+    return;
+  }
+  if (templateDelete) {
+    change({ action: 'deleteTemplate', id: templateDelete }).then(() => notify(t('Template deleted', 'Vorlage gelöscht'))).catch((error) => notify(error.message, 'error'));
+    return;
+  }
+  if ('shareBackup' in target.dataset) {
+    shareBackup().then((shared) => { if (shared) { notify(t('Backup shared', 'Sicherung geteilt')); renderSettings(); } }).catch(() => notify(t('Sharing is not possible here.', 'Teilen ist hier nicht möglich.'), 'error'));
+    return;
+  }
+  if (autoDownload || autoRestore) {
+    readAutoBackup(autoDownload || autoRestore).then(async (file) => {
+      if (!file) return;
+      if (autoDownload) {
+        const link = document.createElement('a');
+        link.download = file.name;
+        link.href = URL.createObjectURL(file);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        return;
+      }
+      if (!confirm(t('Replace all data in this browser with the copy of ' + formatDate(autoRestore) + '? This cannot be undone.',
+        'Alle Daten in diesem Browser durch die Kopie vom ' + formatDate(autoRestore) + ' ersetzen? Das lässt sich nicht rückgängig machen.'))) return;
+      await restoreBackup(file);
+      notify(t('Backup restored', 'Sicherung eingespielt'));
+    }).catch((error) => notify(error.message, 'error'));
     return;
   }
   if ('install' in target.dataset) return openInstallGuide();

@@ -3,11 +3,13 @@ import { displayEntry, t } from './i18n.mjs';
 import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName } from './format.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
-import { weekSummary } from './history.mjs';
+import { amountChart, weekReview } from './history.mjs';
+import { fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
+import { tripReminder } from './trip-reminder.mjs';
 
-export const PAGES = ['today', 'tasks', 'routines', 'goals', 'trips'];
+export const PAGES = ['today', 'tasks', 'routines', 'goals', 'fitness', 'trips'];
 /** Preference that switches an area on or off (Today is always shown). */
-export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', trips: 'pageTrips' };
+export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', fitness: 'pageFitness', trips: 'pageTrips' };
 export const visiblePages = () => PAGES.filter((key) => !PAGE_PREFERENCE[key] || preferences()[PAGE_PREFERENCE[key]]);
 /** Phones show this many areas in the bottom bar; the rest goes into "More". */
 export const BOTTOM_BAR_SLOTS = 4;
@@ -23,6 +25,8 @@ export function pageInfo(key) {
       description: t('Habits and chores that repeat on your schedule.', 'Gewohnheiten und Aufgaben im eigenen Rhythmus.') },
     goals: { icon: 'goal', title: t('Goals', 'Ziele'),
       description: t('Long-term targets and your progress toward them.', 'Langfristige Ziele und dein Fortschritt.') },
+    fitness: { icon: 'dumbbell', title: t('Fitness', 'Fitness'),
+      description: t('Training plans, body weight and goals from your workouts.', 'Trainingspläne, Körpergewicht und Ziele aus deinem Training.') },
     trips: { icon: 'trip', title: t('Trips', 'Reisen'),
       description: t('Plan a trip: route, to-dos, shopping and packing.', 'Plane eine Reise: Route, To-dos, Einkauf und Packliste.') }
   }[key];
@@ -33,7 +37,10 @@ export const view = {
   todayMode: 'day',
   taskFilter: 'open',
   categoryFilter: '',
+  importantOnly: false,
   search: '',
+  /** Weeks back shown in the weekly review (0 = this week). */
+  reviewOffset: 0,
   expanded: undefined,
   /** Folded sections on Today the user opened; they stay open when the page re-renders. */
   openSections: new Set(),
@@ -81,6 +88,7 @@ function emptyState(message, kind) {
 function matchesFilters(entry) {
   const { categoryFilter, search } = view;
   const ids = entry.categoryIds ?? [];
+  if (view.importantOnly && !entry.important) return false;
   if (categoryFilter === 'uncategorized' && ids.length) return false;
   if (categoryFilter && categoryFilter !== 'uncategorized' && !ids.includes(categoryFilter)) return false;
   if (!search) return true;
@@ -101,6 +109,7 @@ function toolbar(data, kind, extra = '') {
     <label class="search-field"><span class="sr-only">${t('Search', 'Suchen')}</span>
       <input id="search" type="search" placeholder="${t('Search …', 'Suchen …')}" value="${view.search}" autocomplete="off"></label>
     ${raw(categories)}
+    <button type="button" class="filter-chip" data-action="toggle-important" aria-pressed="${view.importantOnly}" title="${t('Show only important entries', 'Nur wichtige Einträge zeigen')}">${raw(icon('flag'))}<span>${t('Important', 'Wichtig')}</span></button>
     ${raw(sortSelect(kind))}
     <button type="button" class="button primary" data-action="new" data-kind="${kind}">${raw(icon('plus'))}<span>${addLabel(kind)}</span></button>
   </div>`;
@@ -216,11 +225,12 @@ function checklistDetails(task) {
   return html`<ul class="checklist">${raw(task.checklist.map((item) => html`<li><button type="button" class="check small${raw(item.done ? ' is-done' : '')}"${actionAttributes('check-item', 'task', task.id)} data-item="${item.id}" aria-pressed="${item.done}"><span class="check-box">${raw(item.done ? icon('check') : '')}</span><span class="checklist-title">${item.title}</span></button></li>`).join(''))}</ul>`;
 }
 
-function entryDetails(entry, kind) {
+function entryDetails(entry, kind, today) {
   if (!isExpanded(kind, entry.id)) return '';
   const body = kind === 'goal' ? goalProgressForm(entry) : entry.checklist?.length ? checklistDetails(entry) : measuredProgress(entry, kind);
   const notes = entry.notes ? html`<p class="entry-notes">${entry.notes}</p>` : '';
-  return html`<div class="entry-details" id="details-${entry.id}">${raw(body)}${raw(milestoneList(entry, kind === 'routine'))}${raw(notes)}</div>`;
+  const chart = kind === 'routine' && entry.measurement && today ? amountChart(entry, today, 7, true) : '';
+  return html`<div class="entry-details" id="details-${entry.id}">${raw(body)}${raw(chart)}${raw(milestoneList(entry, kind === 'routine'))}${raw(notes)}</div>`;
 }
 
 const importantFlag = (entry) => entry.important ?
@@ -248,7 +258,7 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', 
       ${raw(extra)}
     </div>
     ${raw(editButton(entry, kind))}
-    ${raw(measured ? entryDetails(entry, kind) : '')}
+    ${raw(measured ? entryDetails(entry, kind, data.today) : '')}
   </li>`;
 }
 
@@ -321,6 +331,13 @@ function goalMeter(goal) {
   return { value: range > 0 ? Math.max(0, Math.min(1, (goal.startValue - goal.progress) / range)) : 0, max: 1 };
 }
 
+/** "Body weight" or "Squats" for the fitness value a goal follows. */
+export function fitnessSourceLabel(data, source) {
+  if (source.type === 'bodyweight') return t('Body weight', 'Körpergewicht');
+  const exercise = data.fitness?.plans.flatMap((plan) => plan.days.flatMap((day) => day.exercises)).find(({ id }) => id === source.id);
+  return exercise?.name ?? t('Exercise', 'Übung');
+}
+
 function goalCard(data, entry) {
   const goal = displayEntry(entry);
   const unit = goal.unit ? ' ' + goal.unit : '';
@@ -333,11 +350,12 @@ function goalCard(data, entry) {
   const stepButton = (direction, label, disabled) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', 'goal', goal.id)} data-direction="${direction}" aria-label="${label}"${raw(disabled ? ' disabled' : '')}>${(direction < 0 ? '−' : '+') + step}</button>`;
   const source = goal.linkedRoutineId && data.routines.find(({ id }) => id === goal.linkedRoutineId);
   const linked = source ? html`<span class="linked-source" title="${t('Progress comes from this routine', 'Der Fortschritt kommt aus dieser Routine')}">${raw(icon('routine'))}${displayEntry(source).title}</span>` : '';
+  const fitnessSource = goal.fitnessSource ? html`<span class="linked-source" title="${t('Progress comes from Fitness', 'Der Fortschritt kommt aus Fitness')}">${raw(icon('dumbbell'))}${fitnessSourceLabel(data, goal.fitnessSource)}</span>` : '';
   const due = goal.date ? html`<span class="row-text">${t('By ', 'Bis ') + formatDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '')}</span>` : '';
   return html`<article class="card goal-card${raw(goal.status === 'done' ? ' is-done' : '')}">
     <header class="goal-head">
       <span class="tile-icon goal">${raw(icon('goal'))}</span>
-      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(linked)}${raw(categoryBadge(data, goal))}</div></div>
+      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(linked)}${raw(fitnessSource)}${raw(categoryBadge(data, goal))}</div></div>
       ${raw(editButton(goal, 'goal'))}
     </header>
     <div class="goal-progress">
@@ -346,7 +364,7 @@ function goalCard(data, entry) {
       ${raw(stepButton(1, t('Increase by ', 'Erhöhen um ') + step, goal.progress >= 100000))}
     </div>
     ${raw(milestoneSummary(goal))}
-    ${raw(entryDetails(goal, 'goal'))}
+    ${raw(entryDetails(goal, 'goal', data.today))}
   </article>`;
 }
 
@@ -495,7 +513,7 @@ function todaySwitch() {
 }
 
 function todayPage(data) {
-  if (view.todayMode === 'week') return todaySwitch() + weekSummary(data) + weekPage(data);
+  if (view.todayMode === 'week') return todaySwitch() + weekReview(data, view.reviewOffset) + weekPage(data);
   const entries = todayEntries(data);
   const prefs = preferences();
   const rows = (items) => items.map((item) => todayRow(data, item));
@@ -509,7 +527,9 @@ function todayPage(data) {
         .slice(0, prefs.todayGoals).map((goal) => goalCard(data, goal)).join('') + '</div>' :
         '<div class="card">' + emptyState(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
     </section>` : '';
-  return todaySwitch() + todayHero(entries) +
+  const trip = prefs.pageTrips ? tripReminder(data) : '';
+  const training = prefs.pageFitness ? trainingTodayCard(data) : '';
+  return todaySwitch() + trip + todayHero(entries) + training +
     // Entries finished today stay in "Do today", below the open ones, so they can still be adjusted.
     todaySection('now', t('Do today', 'Heute erledigen'),
       entries.now.length ? t('Overdue and due today', 'Überfällig und heute fällig') : t('All done', 'Alles erledigt'),
@@ -539,7 +559,7 @@ function tasksPage(data) {
   const labels = { open: t('Open', 'Offen'), done: t('Done', 'Erledigt'), all: t('All', 'Alle') };
   const tabs = html`<div class="segmented" role="group" aria-label="${t('Filter tasks', 'Aufgaben filtern')}">${raw(['open', 'done', 'all'].map((name) =>
     html`<button type="button" data-action="filter" data-filter="${name}" aria-pressed="${filter === name}">${labels[name]}<span class="count">${counts[name]}</span></button>`).join(''))}</div>`;
-  const filtered = view.search || view.categoryFilter;
+  const filtered = view.search || view.categoryFilter || view.importantOnly;
   const empty = filtered ? t('No tasks match these filters.', 'Keine Aufgaben entsprechen diesen Filtern.') :
     filter === 'done' ? t('Completed tasks appear here.', 'Hier erscheinen erledigte Aufgaben.') : t('No open tasks. Nice work!', 'Keine offenen Aufgaben. Stark!');
   return toolbar(data, 'task', tabs) + html`<section class="card list-card">${raw(tasks.length ?
@@ -552,7 +572,7 @@ function routinesPage(data) {
     .sort((a, b) => manualOrder('routine') ? 0 : byImportance(a, b) || dueKey(a).localeCompare(dueKey(b)));
   const daily = routines.filter(({ every, unit, weekdays }) => !weekdays?.length && every === 1 && unit === 'days');
   const other = routines.filter((entry) => !daily.includes(entry));
-  const filtered = view.search || view.categoryFilter;
+  const filtered = view.search || view.categoryFilter || view.importantOnly;
   const group = (entries, title, message) => listCard('routine', title, '',
     withReorder('routine', entries, () => entries.map((entry) => routineRow(data, entry, !entry.schedule.current))),
     filtered ? t('No routines match these filters.', 'Keine Routinen entsprechen diesen Filtern.') : message);
@@ -565,7 +585,7 @@ function routinesPage(data) {
 function goalsPage(data) {
   const goals = data.goals.filter(matchesFilters)
     .sort((a, b) => manualOrder('goal') ? 0 : byImportance(a, b) || (a.date || '9999').localeCompare(b.date || '9999'));
-  const filtered = view.search || view.categoryFilter;
+  const filtered = view.search || view.categoryFilter || view.importantOnly;
   return toolbar(data, 'goal') + (goals.length ?
     '<div class="goal-grid">' + withReorder('goal', goals, () => goals.map((goal) => goalCard(data, goal)).join('')) + '</div>' :
     '<div class="card">' + emptyState(filtered ? t('No goals match these filters.', 'Keine Ziele entsprechen diesen Filtern.') :
@@ -577,11 +597,12 @@ function tripsPage() {
   return html`<iframe class="trips-frame" src="./trips/index.html" title="${t('Trip planner', 'Reiseplaner')}"></iframe>`;
 }
 
-export const renderPage = (key, data) => ({ today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, trips: tripsPage })[key](data);
+export const renderPage = (key, data) => ({ today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, fitness: fitnessPage, trips: tripsPage })[key](data);
 
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {
   if (key === 'trips') return view.tripProgress;
+  if (key === 'fitness') return fitnessWeek(data);
   if (key === 'today') {
     const { done, total } = todayEntries(data);
     return { done: done.length, total };

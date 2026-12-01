@@ -2,13 +2,17 @@
 import { notify, setupDialogs } from './app/dialogs.mjs';
 import { openActions, renderActions } from './app/actions.mjs';
 import { backupNotice, downloadBackup, snoozeBackupReminder } from './app/backup.mjs';
+import { scheduleAutoBackup } from './app/autobackup.mjs';
 import { celebrate } from './app/celebrate.mjs';
+import { dayRoutinePrefill, exerciseGoalPrefill, exerciseRoutinePrefill, fitnessView, presetPlans, weightGoalPrefill } from './app/fitness.mjs';
 import { showDailySummary, updateAppBadge } from './app/reminders.mjs';
 import { openInstallGuide } from './app/install-guide.mjs';
 import { installState, onInstallChange } from './app/install.mjs';
 import { openEditor } from './app/editor.mjs';
+import { openPlanEditor } from './app/plan-editor.mjs';
+import { openSearch } from './app/search.mjs';
 import { setupPullToRefresh } from './app/refresh.mjs';
-import { formatDate, formatPercent, html, raw } from './app/format.mjs';
+import { formatDate, formatPercent, html, parseDecimal, raw } from './app/format.mjs';
 import { t, translateStatic } from './app/i18n.mjs';
 import { icon } from './app/icons.mjs';
 import { applyAppearance, onPreferenceChange, preferences, setPreference } from './app/preferences.mjs';
@@ -57,8 +61,10 @@ function renderHeader(key) {
   if (store.data && key !== 'today') {
     const { done, total } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
-    const message = !total ? (key === 'trips' ? t('Nothing planned yet', 'Noch nichts geplant') : t('No entries yet', 'Noch keine Einträge')) :
-      done === total ? t('All done', 'Alles erledigt') : t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
+    const message = !total ? (key === 'trips' ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
+      done === total ? t('All done', 'Alles erledigt') :
+      key === 'fitness' ? t(done + ' of ' + total + ' trainings this week', done + ' von ' + total + ' Trainings diese Woche') :
+      t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
     progress = html`<div class="header-progress">
       <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/><circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/></svg><span>${formatPercent(ratio)}</span></div>
       <span class="header-progress-text">${message}</span></div>`;
@@ -91,7 +97,7 @@ function preserveInteraction(renderContent) {
     main.querySelector('#category-filter')?.focus({ preventScroll: true });
   } else if (focus?.action) {
     const match = [...main.querySelectorAll('[data-action]')].find((element) =>
-      ['action', 'kind', 'id', 'filter', 'direction', 'control', 'item', 'time', 'mode', 'place'].every((key) => element.dataset[key] === focus[key]));
+      ['action', 'kind', 'id', 'filter', 'direction', 'control', 'item', 'time', 'mode', 'place', 'plan', 'day', 'exercise', 'date', 'offset', 'preset'].every((key) => element.dataset[key] === focus[key]));
     match?.focus({ preventScroll: true });
   }
 }
@@ -135,8 +141,51 @@ function adjustMeasurement(entry, kind, amount, direction) {
   return change({ action, kind, id: entry.id, occurrence: entry.schedule?.current, amount, direction }, true);
 }
 
+/** Finds a training day (and its plan) or one of its exercises from the data attributes of a fitness button. */
+function trainingOf({ plan, day, exercise }) {
+  const foundPlan = store.data.fitness.plans.find(({ id }) => id === plan);
+  const foundDay = foundPlan?.days.find(({ id }) => id === day);
+  return { plan: foundPlan, day: foundDay, exercise: foundDay?.exercises.find(({ id }) => id === exercise) };
+}
+
 const actions = {
   retry: () => refresh(),
+  'toggle-important'() {
+    view.importantOnly = !view.importantOnly;
+    render();
+  },
+  'review-week'({ offset }) {
+    view.reviewOffset = Math.min(0, Math.max(-12, Number(offset)));
+    render();
+  },
+  'fitness-session': (dataset) => change({ action: 'logSession', planId: dataset.plan, dayId: dataset.day, done: dataset.done === 'true' }, true),
+  'fitness-expand'({ exercise }) {
+    fitnessView.expanded = fitnessView.expanded === exercise ? undefined : exercise;
+    render();
+  },
+  'fitness-goal': () => store.data && openEditor('goal', undefined, weightGoalPrefill(store.data)),
+  'fitness-exercise-goal'(dataset) {
+    const { exercise } = trainingOf(dataset);
+    if (exercise) openEditor('goal', undefined, exerciseGoalPrefill(exercise));
+  },
+  'fitness-exercise-routine'(dataset) {
+    const { day, exercise } = trainingOf(dataset);
+    if (exercise) openEditor('routine', undefined, exerciseRoutinePrefill(exercise, day, store.data.today));
+  },
+  'fitness-day-routine'(dataset) {
+    const { plan, day } = trainingOf(dataset);
+    if (day) openEditor('routine', undefined, dayRoutinePrefill(plan, day, store.data.today));
+  },
+  'fitness-plan-new': () => openPlanEditor(),
+  'fitness-plan-edit'({ id }) {
+    const plan = store.data.fitness.plans.find((candidate) => candidate.id === id);
+    if (plan) openPlanEditor(plan);
+  },
+  async 'fitness-preset'({ preset }) {
+    const plan = presetPlans()[Number(preset)];
+    if (plan && await change({ action: 'savePlan', plan })) notify(t('Plan added. Adjust it to your needs.', 'Plan angelegt. Passe ihn an deine Bedürfnisse an.'));
+  },
+  'fitness-weight-delete': ({ date }) => change({ action: 'deleteWeight', date }, true),
   restore: () => openSettings('data'),
   new: ({ kind }) => store.data && openEditor(kind),
   edit: ({ kind }, entry) => entry && openEditor(kind, entry),
@@ -212,8 +261,34 @@ main.addEventListener('change', (event) => {
   render();
 });
 
+/** The weight and exercise forms on the Fitness page. */
+async function submitFitnessForm(form, event) {
+  event.preventDefault();
+  const button = event.submitter;
+  if (button) button.disabled = true;
+  try {
+    if (form.dataset.fitnessForm === 'weight') {
+      if (await change({ action: 'logWeight', date: form.elements.date.value, weight: parseDecimal(form.elements.weight.value) })) {
+        notify(t('Weight logged', 'Gewicht eingetragen'));
+        main.querySelector('.weight-form')?.reset();
+      }
+    } else if (await change({ action: 'setExerciseValue', planId: form.dataset.plan, dayId: form.dataset.day, exerciseId: form.dataset.exercise,
+      weight: parseDecimal(form.elements.weight.value), reps: Number(form.elements.reps.value) })) {
+      notify(t('Values saved', 'Werte gespeichert'));
+      fitnessView.expanded = undefined;
+      render();
+    }
+  } catch (error) {
+    notify(error.message, 'error');
+    refresh();
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 main.addEventListener('submit', async (event) => {
   const form = event.target;
+  if (form.dataset.fitnessForm) return submitFitnessForm(form, event);
   const { id, progressForm: kind } = form.dataset;
   if (!kind) return;
   event.preventDefault();
@@ -241,16 +316,24 @@ main.addEventListener('submit', async (event) => {
   }
 });
 
-/* Keyboard shortcuts: n = new entry, / = search, 1–4 = switch page. */
+/* Keyboard shortcuts: n = new entry, / = search, Ctrl+K = search everything, 1–9 = switch page. */
 document.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && store.data && !document.querySelector('dialog[open]')) {
+    openSearch();
+    event.preventDefault();
+    return;
+  }
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
   const page = currentPage();
   if (event.key === 'n' && store.data) {
-    openEditor({ today: 'task', tasks: 'task', routines: 'routine', goals: 'goal' }[page]);
+    if (page === 'fitness') openPlanEditor();
+    else openEditor({ today: 'task', tasks: 'task', routines: 'routine', goals: 'goal' }[page]);
     event.preventDefault();
-  } else if (event.key === '/' && main.querySelector('#search')) {
-    main.querySelector('#search').focus();
+  } else if (event.key === '/' && store.data) {
+    // Lists have their own filter field; everywhere else "/" searches everything.
+    if (main.querySelector('#search')) main.querySelector('#search').focus();
+    else openSearch();
     event.preventDefault();
   } else if (/^[1-9]$/.test(event.key) && visiblePages()[Number(event.key) - 1]) {
     location.hash = visiblePages()[Number(event.key) - 1];
@@ -258,6 +341,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 document.querySelector('#settings-button').addEventListener('click', () => openSettings());
+document.querySelector('#search-button').addEventListener('click', () => store.data && openSearch());
 const installButton = document.querySelector('#install-button');
 installButton.addEventListener('click', openInstallGuide);
 // The install button disappears once Daymile runs as an installed app (or from a local file).
@@ -271,6 +355,7 @@ window.addEventListener('hashchange', () => {
   if (location.hash === '#content') return;
   view.taskFilter = 'open';
   view.search = '';
+  view.importantOnly = false;
   view.expanded = undefined;
   render();
   viewScroll.scrollTop = 0;
@@ -304,6 +389,7 @@ function celebrateFinishedDay() {
 }
 
 onChange(() => {
+  scheduleAutoBackup(store.data);
   celebrateFinishedDay();
   updateAppBadge(store.data);
   showDailySummary(store.data);
@@ -339,6 +425,7 @@ onPreferenceChange((_preferences, key) => {
 });
 
 document.querySelector('#settings-button .icon-slot').innerHTML = icon('settings');
+document.querySelector('#search-button .icon-slot').innerHTML = icon('search');
 document.querySelector('#install-button .icon-slot').innerHTML = icon('download');
 setupDialogs();
 setupPullToRefresh(viewScroll);
