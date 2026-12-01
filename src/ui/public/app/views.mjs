@@ -95,6 +95,7 @@ function toolbar(data, kind, extra = '') {
     <label class="search-field"><span class="sr-only">${t('Search', 'Suchen')}</span>
       <input id="search" type="search" placeholder="${t('Search …', 'Suchen …')}" value="${view.search}" autocomplete="off"></label>
     ${raw(categories)}
+    ${raw(sortSelect(kind))}
     <button type="button" class="button primary" data-action="new" data-kind="${kind}">${raw(icon('plus'))}<span>${addLabel(kind)}</span></button>
   </div>`;
 }
@@ -106,8 +107,35 @@ function entryTitle(entry, kind, expandable) {
   return html`<button type="button" class="entry-title expandable"${actionAttributes('expand', kind, entry.id)}${expandedAttributes(kind, entry.id)}><span>${entry.title}</span>${raw(icon('chevron'))}</button>`;
 }
 
+const SORT_PREFERENCE = { task: 'sortTasks', routine: 'sortRoutines', goal: 'sortGoals' };
+const manualOrder = (kind) => preferences()[SORT_PREFERENCE[kind]] === 'manual';
+
+/** While a list page renders in manual order, the visible ids in order (for ↑/↓). */
+let reorderList = null;
+
+function moveButtons(entry, kind) {
+  if (reorderList?.kind !== kind) return '';
+  const index = reorderList.ids.indexOf(entry.id);
+  if (index < 0) return '';
+  const button = (direction, target, label, symbol) => html`<button type="button" class="icon-button move"${actionAttributes('move', kind, entry.id)} data-target="${target ?? ''}" data-place="${direction < 0 ? 'before' : 'after'}" aria-label="${label + ': ' + entry.title}" title="${label}"${raw(target ? '' : ' disabled')}>${raw(icon(symbol))}</button>`;
+  return html`<span class="move-buttons">${raw(button(-1, reorderList.ids[index - 1], t('Move up', 'Nach oben'), 'up'))}${raw(button(1, reorderList.ids[index + 1], t('Move down', 'Nach unten'), 'down'))}</span>`;
+}
+
+/** Renders `render()` with ↑/↓ buttons for the given entries when the list is in manual order. */
+function withReorder(kind, entries, render) {
+  reorderList = manualOrder(kind) && !view.search ? { kind, ids: entries.map(({ id }) => id) } : null;
+  try { return render(); } finally { reorderList = null; }
+}
+
+function sortSelect(kind) {
+  const key = SORT_PREFERENCE[kind];
+  const option = (value, label) => html`<option value="${value}"${raw(preferences()[key] === value ? ' selected' : '')}>${label}</option>`;
+  return html`<label class="select-field compact">${raw(icon('sort'))}<span class="sr-only">${t('Order', 'Reihenfolge')}</span>
+    <select class="sort-mode" data-preference-key="${key}">${raw(option('due', t('By due date', 'Nach Fälligkeit')))}${raw(option('manual', t('My own order', 'Eigene Reihenfolge')))}</select></label>`;
+}
+
 function editButton(entry, kind) {
-  return html`<button type="button" class="icon-button"${actionAttributes('menu', kind, entry.id)} aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + entry.title}" title="${t('Postpone, pause, edit …', 'Verschieben, pausieren, bearbeiten …')}">${raw(icon('more'))}</button>`;
+  return moveButtons(entry, kind) + html`<button type="button" class="icon-button"${actionAttributes('menu', kind, entry.id)} aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + entry.title}" title="${t('Postpone, pause, edit …', 'Verschieben, pausieren, bearbeiten …')}">${raw(icon('more'))}</button>`;
 }
 
 const recordedAmount = (entry) => entry.schedule?.amount ?? entry.measurement.amount;
@@ -495,8 +523,8 @@ function tasksPage(data) {
   const filter = view.taskFilter;
   const tasks = data.tasks.filter(matchesFilters)
     .filter((task) => filter === 'all' || Boolean(task.completedOn) === (filter === 'done'))
-    .sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)) || byImportance(a, b) ||
-      (a.date || '9999').localeCompare(b.date || '9999') || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
+    .sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)) || (manualOrder('task') ? 0 : byImportance(a, b) ||
+      (a.date || '9999').localeCompare(b.date || '9999') || (a.dueTime || '99').localeCompare(b.dueTime || '99')));
   const counts = { open: data.tasks.filter((task) => !task.completedOn).length, done: data.tasks.filter((task) => task.completedOn).length };
   counts.all = data.tasks.length;
   const labels = { open: t('Open', 'Offen'), done: t('Done', 'Erledigt'), all: t('All', 'Alle') };
@@ -506,16 +534,18 @@ function tasksPage(data) {
   const empty = filtered ? t('No tasks match these filters.', 'Keine Aufgaben entsprechen diesen Filtern.') :
     filter === 'done' ? t('Completed tasks appear here.', 'Hier erscheinen erledigte Aufgaben.') : t('No open tasks. Nice work!', 'Keine offenen Aufgaben. Stark!');
   return toolbar(data, 'task', tabs) + html`<section class="card list-card">${raw(tasks.length ?
-    '<ul class="rows">' + tasks.map((task) => taskRow(data, task)).join('') + '</ul>' : emptyState(empty, filtered ? '' : 'task'))}</section>`;
+    '<ul class="rows">' + withReorder('task', tasks, () => tasks.map((task) => taskRow(data, task)).join('')) + '</ul>' : emptyState(empty, filtered ? '' : 'task'))}</section>`;
 }
 
 function routinesPage(data) {
-  const routines = data.routines.filter(matchesFilters);
+  const dueKey = (routine) => routine.schedule.dueOn ?? routine.schedule.next ?? '9999';
+  const routines = data.routines.filter(matchesFilters)
+    .sort((a, b) => manualOrder('routine') ? 0 : byImportance(a, b) || dueKey(a).localeCompare(dueKey(b)));
   const daily = routines.filter(({ every, unit, weekdays }) => !weekdays?.length && every === 1 && unit === 'days');
   const other = routines.filter((entry) => !daily.includes(entry));
   const filtered = view.search || view.categoryFilter;
   const group = (entries, title, message) => listCard('routine', title, '',
-    entries.map((entry) => routineRow(data, entry, !entry.schedule.current)),
+    withReorder('routine', entries, () => entries.map((entry) => routineRow(data, entry, !entry.schedule.current))),
     filtered ? t('No routines match these filters.', 'Keine Routinen entsprechen diesen Filtern.') : message);
   return toolbar(data, 'routine') + html`<div class="columns">
     ${raw(group(daily, t('Daily', 'Täglich'), t('No daily routines yet.', 'Noch keine täglichen Routinen.')))}
@@ -524,10 +554,11 @@ function routinesPage(data) {
 }
 
 function goalsPage(data) {
-  const goals = data.goals.filter(matchesFilters).sort(byImportance);
+  const goals = data.goals.filter(matchesFilters)
+    .sort((a, b) => manualOrder('goal') ? 0 : byImportance(a, b) || (a.date || '9999').localeCompare(b.date || '9999'));
   const filtered = view.search || view.categoryFilter;
   return toolbar(data, 'goal') + (goals.length ?
-    '<div class="goal-grid">' + goals.map((goal) => goalCard(data, goal)).join('') + '</div>' :
+    '<div class="goal-grid">' + withReorder('goal', goals, () => goals.map((goal) => goalCard(data, goal)).join('')) + '</div>' :
     '<div class="card">' + emptyState(filtered ? t('No goals match these filters.', 'Keine Ziele entsprechen diesen Filtern.') :
       t('You have no goals yet.', 'Du hast noch keine Ziele.'), filtered ? '' : 'goal') + '</div>');
 }

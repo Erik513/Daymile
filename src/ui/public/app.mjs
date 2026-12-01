@@ -10,7 +10,7 @@ import { openEditor } from './app/editor.mjs';
 import { formatDate, formatPercent, html, raw } from './app/format.mjs';
 import { t, translateStatic } from './app/i18n.mjs';
 import { icon } from './app/icons.mjs';
-import { applyAppearance, onPreferenceChange, preferences } from './app/preferences.mjs';
+import { applyAppearance, onPreferenceChange, preferences, setPreference } from './app/preferences.mjs';
 import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, onChange, refresh, store } from './app/store.mjs';
 import { BOTTOM_BAR_SLOTS, KIND_LIST, pageInfo, pageProgress, renderPage, todayEntries, view, visiblePages } from './app/views.mjs';
@@ -90,7 +90,7 @@ function preserveInteraction(renderContent) {
     main.querySelector('#category-filter')?.focus({ preventScroll: true });
   } else if (focus?.action) {
     const match = [...main.querySelectorAll('[data-action]')].find((element) =>
-      ['action', 'kind', 'id', 'filter', 'direction', 'control', 'item', 'time', 'mode'].every((key) => element.dataset[key] === focus[key]));
+      ['action', 'kind', 'id', 'filter', 'direction', 'control', 'item', 'time', 'mode', 'place'].every((key) => element.dataset[key] === focus[key]));
     match?.focus({ preventScroll: true });
   }
 }
@@ -143,6 +143,7 @@ const actions = {
     if (entry.measurement) return adjustMeasurement(entry, kind, entry.measurement.step / 1000, Number(direction));
   },
   'more-menu': () => moreMenu.showModal(),
+  move: ({ kind, id, target, place }, entry) => entry && target && change({ action: 'reorder', kind, id, targetId: target, place }, true),
   'today-mode': ({ mode }) => {
     view.todayMode = mode;
     render();
@@ -189,6 +190,10 @@ main.addEventListener('input', (event) => {
 });
 
 main.addEventListener('change', (event) => {
+  if (event.target.matches('.sort-mode')) {
+    setPreference(event.target.dataset.preferenceKey, event.target.value);
+    return;
+  }
   if (event.target.id !== 'category-filter') return;
   view.categoryFilter = event.target.value;
   render();

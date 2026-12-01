@@ -174,6 +174,14 @@ const entryCommands = {
       entries.splice(entries.indexOf(entry) + 1, 0, duplicateEntry(command.kind, entry, command.title));
     }
   },
+  reorder: {
+    '*'(entry, command, _context, entries) {
+      const target = entries.find(({ id }) => id === command.targetId);
+      if (!target || target === entry || !['before', 'after'].includes(command.place)) throw invalid();
+      entries.splice(entries.indexOf(entry), 1);
+      entries.splice(entries.indexOf(target) + (command.place === 'after' ? 1 : 0), 0, entry);
+    }
+  },
   setImportant: {
     '*'(entry, command) {
       if (typeof command.important !== 'boolean') throw invalid();

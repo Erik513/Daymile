@@ -115,3 +115,14 @@ test('a deleted entry can be restored at its old position with its progress and 
   const { goals } = await planner.change('me', { action: 'restoreEntry', kind: 'routine', entry: storedRun, index: 0, linkedGoals: [goal.id] });
   assert.equal(goals[0].linkedRoutineId, run.id, 'the goal follows the restored routine again');
 });
+
+test('entries can be moved before or after another entry', async () => {
+  const planner = await setup();
+  for (const title of ['A', 'B', 'C']) await planner.change('me', { action: 'save', kind: 'task', fields: { title, date: '' } });
+  const ids = Object.fromEntries((await planner.read('me')).tasks.map(({ id, title }) => [title, id]));
+  const order = async (command) => (await planner.change('me', { action: 'reorder', kind: 'task', ...command })).tasks.map(({ title }) => title);
+  assert.deepEqual(await order({ id: ids.C, targetId: ids.A, place: 'before' }), ['C', 'A', 'B']);
+  assert.deepEqual(await order({ id: ids.C, targetId: ids.B, place: 'after' }), ['A', 'B', 'C']);
+  await assert.rejects(planner.change('me', { action: 'reorder', kind: 'task', id: ids.A, targetId: ids.A, place: 'after' }), { status: 400 });
+  await assert.rejects(planner.change('me', { action: 'reorder', kind: 'task', id: ids.A, targetId: ids.B, place: 'sideways' }), { status: 400 });
+});

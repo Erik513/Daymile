@@ -796,3 +796,9 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .category-chip input:checked + span { background: var(--tint); border-color: var(--swatch); color: var(--tint-text); box-shadow: inset 0 0 0 1px var(--swatch); font-weight: 700; }
 .category-chip input:checked + span::after { content: "✓"; font-weight: 800; }
 fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
+
+/* ----- Manual order ----- */
+.move-buttons { display: inline-flex; }
+.move-buttons .icon-button { width: 1.7rem; opacity: 1; }
+.row:has(.move-buttons) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.goal-head:has(.move-buttons) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
