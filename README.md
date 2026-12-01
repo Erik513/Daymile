@@ -23,7 +23,7 @@ On phones, the areas appear in the bottom navigation; when there are more than f
 
 ## Trips
 
-**Trips** is the former stand-alone trip planner, now part of Daymile: trip info and accommodation, route, to-dos, shopping and packing lists, sharing a trip by link or QR code, and export/import. It runs as its own page (`trips/index.html`) inside the Daymile window, follows Daymile’s language and theme, and works offline like the rest of the app. Its data stays separate from the planner (keys `trip-planner-…`) and is not part of the Daymile backup; use **Export** in the trip info to save or move a trip. Because the old trip planner ran on the same address (erik513.github.io), trips saved there in the same browser show up in Daymile automatically.
+**Trips** is the former stand-alone trip planner, now part of Daymile: trip info and accommodation, route, to-dos, shopping and packing lists, sharing a trip by link or QR code, and export/import. It runs as its own page (`trips/index.html`) inside the Daymile window, uses Daymile’s design (colours, fonts, theme, accent colour and density) and language, and works offline like the rest of the app. Its data stays separate from the planner (keys `trip-planner-…`) and is not part of the Daymile backup; use **Export** in the trip info to save or move a trip. Because the old trip planner ran on the same address (erik513.github.io), trips saved there in the same browser show up in Daymile automatically.
 
 ## Use it on your phone
 
@@ -63,7 +63,7 @@ Everything you enter is saved in the browser’s local storage, immediately and 
 
 ## Architecture
 
-The code is split into three layers. Each layer only depends on the one below it. `scripts/build.mjs` bundles all modules, the stylesheet and the logo into `dist/index.html` and adds the service worker (`public/sw.js`), the manifest and the icons for the web app. It also builds the trip planner (`src/trips/app.html`) into `dist/trips/index.html`, with its fonts and libraries from `src/trips/vendor/` inlined so it loads nothing from the internet.
+The code is split into three layers. Each layer only depends on the one below it. `scripts/build.mjs` bundles all modules, the stylesheet and the logo into `dist/index.html` and adds the service worker (`public/sw.js`), the manifest and the icons for the web app. It also builds the trip planner (`src/trips/app.html`) into `dist/trips/index.html`, with Daymile’s design tokens from `styles.css` and the libraries from `src/trips/vendor/` inlined, so it looks like the rest of the app and loads nothing from the internet.
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
@@ -130,4 +130,4 @@ Assign one or more categories (up to 10) when editing a task, routine or goal by
 
 ## Third-party components
 
-The Trips area includes [lz-string](https://github.com/pieroxy/lz-string) (MIT, compresses share links), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, QR codes) and the fonts Bricolage Grotesque, Figtree and JetBrains Mono (SIL Open Font License 1.1).
+The Trips area includes [lz-string](https://github.com/pieroxy/lz-string) (MIT, compresses share links) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, QR codes).

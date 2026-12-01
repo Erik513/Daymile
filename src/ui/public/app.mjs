@@ -115,6 +115,7 @@ function render() {
         localStorage.setItem('trip-planner-theme', document.documentElement.dataset.theme);
       } catch { /* The planner falls back to its own defaults. */ }
       viewContent.innerHTML = renderPage(key, store.data);
+      viewContent.querySelector('.trips-frame').addEventListener('load', syncTripsAppearance);
     }
     return;
   }
@@ -310,11 +311,21 @@ onChange(() => {
   renderSettings();
   renderActions();
 });
+/** The trip planner uses Daymile's design tokens; hand it the current theme, accent colour and density. */
+function syncTripsAppearance() {
+  const frame = viewContent.querySelector('.trips-frame')?.contentDocument?.documentElement;
+  if (!frame) return;
+  const { theme, accent, density } = document.documentElement.dataset;
+  Object.assign(frame.dataset, { theme, accent, density });
+  try { localStorage.setItem('trip-planner-theme', theme); } catch { /* Only used on the next start. */ }
+}
+
 onPreferenceChange((_preferences, key) => {
-  // Language and theme changes reach the trip planner by reloading its frame.
-  if (key === null || key === 'language' || key === 'theme') viewContent.querySelector('.trips-frame')?.remove();
+  // A language change reaches the trip planner by reloading its frame; appearance is handed over directly.
+  if (key === null || key === 'language') viewContent.querySelector('.trips-frame')?.remove();
   if (key === 'appBadge' || key === null) updateAppBadge(store.data);
   applyAppearance();
+  syncTripsAppearance();
   if (key === null || key === 'language') applyLanguage();
   else render();
   renderSettings();
