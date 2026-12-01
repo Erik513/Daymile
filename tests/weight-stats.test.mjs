@@ -88,3 +88,10 @@ test('the axis always covers the data on both sides', () => {
     assert.ok(ticks.length >= 2 && ticks.length <= 9, String(ticks.length));
   }
 });
+
+test('the axis ends even for unusable or extreme input', () => {
+  for (const [low, high] of [[NaN, 5], [1, NaN], [Infinity, Infinity], [-Infinity, 3], [5, 1], [1e16, 1e16 + 1], [1e300, 1e301], [0, 1e-12], [-1e9, 1e9]]) {
+    const { ticks } = axisTicks(low, high);
+    assert.ok(ticks.length >= 2 && ticks.length <= 101 && ticks.every(Number.isFinite), low + '…' + high + ' gave ' + ticks.length + ' ticks');
+  }
+});

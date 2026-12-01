@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, before, describe, test } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { browserPath, launch, serve } from './helpers/browser.mjs';
 
 const dist = mkdtempSync(join(tmpdir(), 'daymile-ui-dist-'));
@@ -32,6 +32,23 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await server?.close();
     rmSync(dist, { recursive: true, force: true });
   }, { timeout: 30000 });
+
+  // Progress goes to stderr right away, so a CI log shows where a run stands even when it never finishes.
+  let started = 0;
+  beforeEach(async (context) => {
+    started = Date.now();
+    process.stderr.write('[ui] start: ' + context.name + '\n');
+    // A page that does not answer within seconds fails the test now instead of making every later test wait.
+    let timer;
+    try {
+      await Promise.race([page.eval('return 1;'), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('the page does not respond')), 8000); })]);
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+  afterEach((context) => {
+    process.stderr.write('[ui] done: ' + context.name + ' (' + (Date.now() - started) + ' ms)\n');
+  });
 
   const click = (selector) => page.eval(`document.querySelector(${JSON.stringify(selector)}).click();`);
   const text = (selector) => page.eval(`return document.querySelector(${JSON.stringify(selector)})?.textContent.replace(/\\s+/g, ' ').trim() ?? null;`);

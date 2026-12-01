@@ -131,18 +131,16 @@ export function loggingStreak(weights, today) {
 
 /** "Nice" axis ticks covering `low` … `high` with about `count` steps. */
 export function axisTicks(low, high, count = 5) {
+  // Unusable input (NaN, Infinity, reversed) gives a plain 0–1 axis instead of a loop that never ends.
+  if (!Number.isFinite(low) || !Number.isFinite(high) || high < low) return { ticks: [0, 1], min: 0, max: 1 };
   const span = high - low || 1;
   const rough = span / count;
   const magnitude = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((factor) => factor * magnitude).find((candidate) => candidate >= rough);
   const first = Math.floor(low / step) * step;
-  const ticks = [];
-  // The last tick lies at or above `high`, so the data never leaves the axis.
-  for (let value = first; ; value += step) {
-    ticks.push(roundTo(value, 6));
-    if (value >= high - step * 0.001) break;
-  }
-  if (ticks.length < 2) ticks.push(roundTo(first + step, 6));
+  // The last tick lies at or above `high`, so the data never leaves the axis; the number of steps is bounded.
+  const intervals = Math.min(100, Math.max(1, Math.ceil((high - first) / step - 0.001)));
+  const ticks = Array.from({ length: intervals + 1 }, (_, index) => roundTo(first + index * step, 6));
   return { ticks, min: ticks[0], max: ticks.at(-1) };
 }
 
