@@ -165,6 +165,37 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     assert.equal(Object.values((await workspace()).fitness.sessions).flat().length, 1);
   });
 
+  test('body weight in detail: figures, charts, tables, corrections and a confirmed delete', async () => {
+    // Weeks of entries to look at.
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); const weights = {};
+      for (let day = 0; day < 70; day++) weights[new Date(Date.now() - (69 - day) * 86400000).toISOString().slice(0, 10)] = Math.round((84 - day * 0.05 + Math.sin(day) * 0.3) * 100) / 100;
+      w.content.fitness.weights = weights; w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+    await page.eval(`location.hash = '#fitness';`);
+    await page.waitFor(`document.querySelector('[data-action="fitness-weight-details"]')`);
+    // The main view only lists the latest five entries, without buttons to change them.
+    const list = await page.eval(`return { rows: document.querySelectorAll('.weight-list:not(.goals) li').length, buttons: document.querySelectorAll('.weight-list:not(.goals) button').length };`);
+    assert.deepEqual(list, { rows: 5, buttons: 0 });
+    await click('[data-action="fitness-weight-details"]');
+    await page.waitFor(`document.querySelector('#weight-details').open && document.querySelectorAll('.chart-card .chart, .chart-card .chart-empty').length === 4`);
+    const content = await page.eval(`return { figures: document.querySelectorAll('.figure').length, months: document.querySelectorAll('.wd-month').length,
+      svgs: [...document.querySelectorAll('.chart')].every((svg) => Number(svg.getAttribute('width')) > 200), labels: document.querySelectorAll('.chart-label').length > 10 };`);
+    assert.ok(content.figures >= 9 && content.months >= 2 && content.svgs && content.labels, JSON.stringify(content));
+    // Correct the newest entry.
+    await page.eval(`document.querySelector('.wd-month[open] [data-wd-edit]').click();`);
+    await page.waitFor(`document.querySelector('.wd-input')`);
+    await page.eval(`const input = document.querySelector('.wd-input'); input.value = '99,9'; input.form.requestSubmit();`);
+    await page.waitFor(`Object.values(JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.weights).includes(99.9)`);
+    // Deleting asks first.
+    await page.waitFor(`document.querySelector('.wd-month[open] [data-wd-delete]')`);
+    await page.eval(`document.querySelector('.wd-month[open] [data-wd-delete]').click();`);
+    await page.waitFor(`document.querySelector('#confirmation').open`);
+    assert.ok(Object.values((await workspace()).fitness.weights).includes(99.9), 'nothing is deleted before the confirmation');
+    await click('#confirm-action');
+    await page.waitFor(`!Object.values(JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.weights).includes(99.9)`);
+    await page.eval(`document.querySelector('#weight-details').close();`);
+  });
+
   test('the weekly review, the amount chart, templates and the search work together', async () => {
     await page.eval(`location.hash = '#today';`);
     await click('[data-action="today-mode"][data-mode="week"]');

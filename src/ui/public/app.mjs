@@ -11,6 +11,7 @@ import { installState, onInstallChange } from './app/install.mjs';
 import { openEditor } from './app/editor.mjs';
 import { openPlanEditor } from './app/plan-editor.mjs';
 import { openSearch } from './app/search.mjs';
+import { openWeightDetails, renderWeightDetails } from './app/weight-details.mjs';
 import { setupPullToRefresh } from './app/refresh.mjs';
 import { formatDate, formatPercent, html, parseDecimal, raw } from './app/format.mjs';
 import { parseWeights } from '../../model/weight-import.mjs';
@@ -191,7 +192,7 @@ const actions = {
     render();
   },
   'fitness-weight-import': () => main.querySelector('#weight-import-file')?.click(),
-  'fitness-weight-delete': ({ date }) => change({ action: 'deleteWeight', date }, true),
+  'fitness-weight-details': () => openWeightDetails(),
   restore: () => openSettings('data'),
   new: ({ kind }) => store.data && openEditor(kind),
   edit: ({ kind }, entry) => entry && openEditor(kind, entry),
@@ -300,9 +301,8 @@ async function submitFitnessForm(form, event) {
   if (button) button.disabled = true;
   try {
     if (form.dataset.fitnessForm === 'weight') {
-      if (await change({ action: 'logWeight', date: form.elements.date.value, weight: parseDecimal(form.elements.weight.value) })) {
+      if (await change({ action: 'logWeight', weight: parseDecimal(form.elements.weight.value) })) {
         notify(t('Weight logged', 'Gewicht eingetragen'));
-        main.querySelector('.weight-form')?.reset();
       }
     } else if (await change({ action: 'setExerciseValue', planId: form.dataset.plan, dayId: form.dataset.day, exerciseId: form.dataset.exercise,
       weight: parseDecimal(form.elements.weight.value), reps: Number(form.elements.reps.value) })) {
@@ -422,6 +422,7 @@ function celebrateFinishedDay() {
 
 onChange(() => {
   scheduleAutoBackup(store.data);
+  renderWeightDetails();
   celebrateFinishedDay();
   updateAppBadge(store.data);
   showDailySummary(store.data);

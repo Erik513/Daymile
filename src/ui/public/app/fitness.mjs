@@ -90,13 +90,21 @@ function weightCard(data) {
   const { weights } = data.fitness;
   const points = sortedLog(weights);
   const latest = latestWeight(weights);
+  const todayValue = weights[data.today];
   const since = addDaysTo(data.today, -30);
   const base = points.find(([date]) => date >= since && date !== latest?.date);
   const change = latest && base ? latest.weight - base[1] : null;
   const followers = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight');
   const changeText = change === null ? '' : html`<span class="weight-change" data-direction="${Math.sign(change)}">${(change > 0 ? '+' : change < 0 ? '−' : '±') + kilograms(Math.abs(Math.round(change * 10) / 10))} ${t('in 30 days', 'in 30 Tagen')}</span>`;
+  const shown = fitnessView.range ? points.filter(([date]) => date >= addDaysTo(data.today, -fitnessView.range)) : points;
+  const values = shown.map(([, value]) => value);
+  const facts = values.length > 1 ? html`<div class="stat-chips">
+      <span class="stat-chip">${t('Lowest', 'Niedrigster')}: <strong>${kilograms(Math.min(...values))}</strong></span>
+      <span class="stat-chip">${t('Highest', 'Höchster')}: <strong>${kilograms(Math.max(...values))}</strong></span>
+      <span class="stat-chip">Ø <strong>${kilograms(Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 10) / 10)}</strong></span></div>` : '';
+  // The list only shows the latest entries; correcting or deleting happens in the detail view.
   const recent = [...points].reverse().slice(0, 5).map(([date, value]) => html`<li><span>${formatDate(date)}</span><strong>${kilograms(value)}</strong>
-      <button type="button" class="icon-button" data-action="fitness-weight-delete" data-date="${date}" aria-label="${t('Delete the entry of ', 'Eintrag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button></li>`).join('');
+</li>`).join('');
   const goals = followers.map((goal) => html`<li><span class="linked-source">${raw(icon('goal'))}${goal.title}</span><span>${kilograms(goal.progress) + ' → ' + kilograms(goal.target)}</span></li>`).join('');
   return html`<section class="card fitness-card" id="fitness-weight">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('scale'))}</span><h2>${t('Body weight', 'Körpergewicht')}</h2></div>
@@ -109,13 +117,14 @@ function weightCard(data) {
       ${raw(latest ? html`<span class="row-text">${t('Logged ', 'Eingetragen ') + formatDate(latest.date)}</span>` : '')}
     </div>
     ${raw(points.length > 1 ? html`<div class="segmented small range-switch" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(WEIGHT_RANGES.map((range) => html`<button type="button" data-action="fitness-range" data-range="${range}" aria-pressed="${fitnessView.range === range}">${range === 90 ? t('3 months', '3 Monate') : range === 365 ? t('1 year', '1 Jahr') : t('All', 'Alles')}</button>`).join(''))}</div>` : '')}
-    ${raw(lineChart(downsample(fitnessView.range ? points.filter(([date]) => date >= addDaysTo(data.today, -fitnessView.range)) : points, 120), t('Body weight over time', 'Körpergewicht im Verlauf')))}
+    ${raw(lineChart(downsample(shown, 120), t('Body weight over time', 'Körpergewicht im Verlauf')))}
+    ${raw(facts)}
     <form class="weight-form" data-fitness-form="weight">
-      <label class="field">${t('Date', 'Datum')}<input name="date" type="date" max="${data.today}" value="${data.today}" required></label>
-      <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off"></label>
-      <button type="submit" class="button primary">${raw(icon('plus'))}${t('Log', 'Eintragen')}</button>
+      <label class="field">${todayValue === undefined ? t('Today’s weight in kg', 'Heutiges Gewicht in kg') : t('Today’s weight in kg (logged)', 'Heutiges Gewicht in kg (eingetragen)')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off"></label>
+      <button type="submit" class="button primary">${raw(icon(todayValue === undefined ? 'plus' : 'check'))}${todayValue === undefined ? t('Log today', 'Heute eintragen') : t('Save change', 'Änderung speichern')}</button>
     </form>
     ${raw(recent ? '<ul class="weight-list">' + recent + '</ul>' : html`<p class="hint">${t('Log your weight to see how it develops. Goals can follow it automatically.', 'Trage dein Gewicht ein, um den Verlauf zu sehen. Ziele können ihm automatisch folgen.')}</p>`)}
+    ${raw(points.length ? html`<button type="button" class="button secondary" data-action="fitness-weight-details">${raw(icon('gauge'))}${t('All values & statistics', 'Alle Werte & Statistik')}</button>` : '')}
     ${raw(goals ? html`<h3 class="subhead">${t('Goals following your weight', 'Ziele, die deinem Gewicht folgen')}</h3><ul class="weight-list goals">${raw(goals)}</ul>` : '')}
   </section>`;
 }
