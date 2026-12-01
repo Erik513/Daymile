@@ -1,5 +1,11 @@
-/** Dialog for creating and editing tasks, routines and goals. */
-import { decimalInputValue, html, orderedWeekdays, parseDecimal, raw, unitLabel, weekdayName } from './format.mjs';
+/**
+ * Dialog for creating and editing tasks, routines and goals.
+ *
+ * Every editor has the same shape: the title (with the "important" flag), the
+ * essentials for that kind, categories, and then a list of folded options that
+ * show their current value (e.g. "Off", "6000 steps") until opened.
+ */
+import { decimalInputValue, formatDate, html, orderedWeekdays, parseDecimal, raw, unitLabel, weekdayName } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -21,30 +27,48 @@ const disabled = (condition) => raw(condition ? ' disabled' : '');
 const decimalInput = (name, value, extra = '') =>
   html`<input name="${name}" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${decimalInputValue(value)}"${raw(extra)}>`;
 
+/** One folded option; its summary (right side) is filled in by `updateSummaries`. */
+function optionRow(key, iconName, title, body, id = '') {
+  return html`<details class="option" data-option="${key}"${raw(id ? ' id="' + id + '"' : '')}>
+    <summary>${raw(icon(iconName))}<span class="option-title">${title}</span><span class="option-summary"></span></summary>
+    <div class="option-body">${raw(body)}</div>
+  </details>`;
+}
+const optionList = (rows) => html`<div class="option-list">${raw(rows.join(''))}</div>`;
+
+function titleField(kind, entry) {
+  const placeholder = { task: t('e.g. Plan the week', 'z. B. Woche planen'),
+    routine: t('e.g. Water the plants', 'z. B. Pflanzen gießen'), goal: t('e.g. Read 12 books', 'z. B. 12 Bücher lesen') }[kind];
+  return html`<div class="title-row">
+    <label class="field">${t('Title', 'Titel')}<input name="title" required maxlength="110" placeholder="${placeholder}" value="${entry?.title ?? ''}"></label>
+    <label class="flag-toggle" title="${t('Important', 'Wichtig')}"><input type="checkbox" name="important"${checked(entry?.important)}><span>${raw(icon('flag'))}${t('Important', 'Wichtig')}</span></label>
+  </div>`;
+}
+
 function categoryField(entry) {
   const chosen = entry?.categoryIds ?? [];
-  const chips = sortedCategories(store.data).map((category) => html`<label class="chip category-chip" data-color="${category.color ?? 'slate'}"><input type="checkbox" name="categoryIds" value="${category.id}"${checked(chosen.includes(category.id))}><span><i class="dot"></i>${category.name}</span></label>`).join('');
+  const categories = sortedCategories(store.data);
+  const chips = categories.map((category) => html`<label class="chip category-chip" data-color="${category.color ?? 'slate'}"><input type="checkbox" name="categoryIds" value="${category.id}"${checked(chosen.includes(category.id))}><span><i class="dot"></i>${category.name}</span></label>`).join('');
   return html`<fieldset class="field"><legend>${t('Categories', 'Kategorien')}${raw(optional())}</legend>
-    ${raw(chips ? '<div class="chips">' + chips + '</div>' : '')}
-    <input name="newCategoryName" maxlength="48" placeholder="${t('New category, e.g. Health', 'Neue Kategorie, z. B. Gesundheit')}" aria-label="${t('New category name', 'Name der neuen Kategorie')}">
+    <div class="chips">${raw(chips)}${raw(categories.length ? html`<button type="button" class="chip-button" data-new-category>${raw(icon('plus'))}${t('New', 'Neu')}</button>` : '')}</div>
+    <input name="newCategoryName" maxlength="48" placeholder="${t('New category, e.g. Health', 'Neue Kategorie, z. B. Gesundheit')}" aria-label="${t('New category name', 'Name der neuen Kategorie')}"${raw(categories.length ? ' hidden' : '')}>
   </fieldset>`;
 }
 
-function measurementFields(measurement, milestones = '') {
+function measurementOption(measurement, milestones = '') {
   const off = !measurement;
   const number = (name, label, value) => html`<label class="field">${label}<input name="${name}" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" value="${value}" required${disabled(off)}></label>`;
-  return html`<fieldset class="panel">
-    <label class="switch"><input type="checkbox" name="trackQuantity"${checked(measurement)}><span>${t('Track an amount', 'Menge erfassen')}</span></label>
-    <p class="hint">${t('Log progress in portions, e.g. 2 L of water or 30 pages.', 'Fortschritt in Portionen erfassen, z. B. 2 l Wasser oder 30 Seiten.')}</p>
+  return optionRow('measurement', 'gauge', t('Track an amount', 'Menge erfassen'), html`
+    <label class="switch"><input type="checkbox" name="trackQuantity"${checked(measurement)}><span>${t('On', 'Aktiv')}</span></label>
+    <p class="hint">${t('Log progress in portions, e.g. 2 L of water or 6000 steps. Use either this or times/checklist.', 'Fortschritt in Portionen erfassen, z. B. 2 l Wasser oder 6000 Schritte. Entweder Menge oder Uhrzeiten/Checkliste.')}</p>
     <div id="measurement-fields" class="stack"${raw(off ? ' hidden' : '')}>
-      <div class="grid-3">
+      <div class="grid-auto tight">
         ${raw(number('targetAmount', t('Target', 'Ziel'), (measurement?.target ?? 1000) / 1000))}
         ${raw(number('stepAmount', t('Step', 'Schritt'), (measurement?.step ?? 1000) / 1000))}
         <label class="field">${t('Unit', 'Einheit')}${raw(optional())}<input name="measurementUnit" maxlength="25" placeholder="${t('L, km, pages', 'l, km, Seiten')}" value="${measurement?.unit ?? ''}"${disabled(off)}></label>
       </div>
       ${raw(milestones)}
-    </div>
-  </fieldset>`;
+    </div>`);
 }
 
 const INTERVAL_CADENCES = ['days', 'weeks', 'months', 'years'];
@@ -64,6 +88,7 @@ function cadenceFields(entry) {
   const cadence = cadenceOf(entry);
   const interval = INTERVAL_CADENCES.includes(cadence);
   const every = entry?.every ?? 1;
+  const afterCompletion = entry?.repeat === 'afterCompletion';
   const part = (name, shown) => raw(' data-cadence-part="' + name + '"' + (shown ? '' : ' hidden'));
   const option = (value, label) => html`<option value="${value}"${selected(cadence === value)}>${label}</option>`;
   const weekdayChips = orderedWeekdays(preferences().weekStart).map((day) => html`<label class="chip"><input type="checkbox" name="weekdays" value="${day}" aria-label="${weekdayName(day, 'long')}"${checked(entry?.weekdays?.includes(day))}${disabled(cadence !== 'weekdays')}><span aria-hidden="true">${weekdayName(day, 'short')}</span></label>`).join('');
@@ -75,7 +100,8 @@ function cadenceFields(entry) {
   const weekdayOptions = orderedWeekdays(preferences().weekStart)
     .map((day) => html`<option value="${day}"${selected((entry?.monthWeekday?.weekday ?? 1) === day)}>${weekdayName(day, 'long')}</option>`).join('');
   const due = entry?.due ?? 'end';
-  return html`<div class="grid-2" id="routine-cadence">
+  const repeatChoice = (value, label, isChecked) => html`<label><input type="radio" name="repeat" value="${value}"${checked(isChecked)}${disabled(!interval)}><span>${label}</span></label>`;
+  return html`<div class="grid-every" id="routine-cadence">
       <div class="field"><label for="routine-unit">${t('Repeats', 'Wiederholung')}</label>
         <select id="routine-unit" name="cadence">
           <optgroup label="${t('Interval', 'Im Abstand')}">
@@ -102,18 +128,19 @@ function cadenceFields(entry) {
       <label class="field">${t('On the', 'Am')}<select name="monthNth"${disabled(cadence !== 'monthweekday')}>${raw(nthOptions)}</select></label>
       <label class="field">${t('Weekday', 'Wochentag')}<select name="monthWeekdayDay"${disabled(cadence !== 'monthweekday')}>${raw(weekdayOptions)}</select></label>
     </div>
-    <fieldset class="field"${part('interval', interval)}><legend>${t('Next date', 'Nächster Termin')}</legend>
-      <div class="choice-cards">
-        <label class="choice"><input type="radio" name="repeat" value="fixed"${checked(entry?.repeat !== 'afterCompletion')}${disabled(!interval)}>
-          <span><strong>${t('Fixed rhythm', 'Fester Rhythmus')}</strong><small>${t('Counted from the start date, e.g. every 2 weeks.', 'Ab dem Startdatum gezählt, z. B. alle 2 Wochen.')}</small></span></label>
-        <label class="choice"><input type="radio" name="repeat" value="afterCompletion"${checked(entry?.repeat === 'afterCompletion')}${disabled(!interval)}>
-          <span><strong>${t('After completion', 'Nach Erledigung')}</strong><small>${t('Restarts when you finish it, e.g. change a filter 14 days after the last time.', 'Startet neu, sobald du sie erledigst, z. B. Filter 14 Tage nach dem letzten Mal.')}</small></span></label>
-      </div></fieldset>
-    <div class="field"${part('due', interval && entry?.repeat !== 'afterCompletion')}><label for="routine-due">${t('Due', 'Fällig')}</label>
-      <select id="routine-due" name="due"${disabled(!interval || entry?.repeat === 'afterCompletion')}>
-        <option value="end"${selected(due === 'end')}>${t('Any time until the end of each period', 'Irgendwann bis zum Ende des Zeitraums')}</option>
-        <option value="start"${selected(due === 'start')}>${t('On the date itself (e.g. rent on the 1st)', 'Am Stichtag selbst (z. B. Miete am 1.)')}</option>
-      </select></div>`;
+    <div class="grid-2"${part('interval', interval)}>
+      <fieldset class="field"><legend>${t('Next date', 'Nächster Termin')}</legend>
+        <div class="segmented choice-switch">
+          ${raw(repeatChoice('fixed', t('Fixed rhythm', 'Fester Rhythmus'), !afterCompletion))}
+          ${raw(repeatChoice('afterCompletion', t('After completion', 'Nach Erledigung'), afterCompletion))}
+        </div></fieldset>
+      <div class="field"${part('due', interval && !afterCompletion)}><label for="routine-due">${t('Due', 'Fällig')}</label>
+        <select id="routine-due" name="due"${disabled(!interval || afterCompletion)}>
+          <option value="end"${selected(due === 'end')}>${t('By the end of the period', 'Bis Ende des Zeitraums')}</option>
+          <option value="start"${selected(due === 'start')}>${t('On the date itself', 'Am Stichtag selbst')}</option>
+        </select></div>
+    </div>
+    <p class="hint repeat-hint"${part('interval', interval)}>${t('“After completion” restarts the rhythm when you finish it, e.g. a filter every 14 days.', '„Nach Erledigung“ startet den Rhythmus neu, sobald du sie erledigst, z. B. Filter alle 14 Tage.')}</p>`;
 }
 
 /** Shows the fields that belong to the chosen cadence and repeat mode. */
@@ -137,14 +164,12 @@ function checklistRow(item) {
   </div>`;
 }
 
-function checklistFields(entry) {
+function checklistOption(entry) {
   const items = entry?.checklist ?? [];
-  return html`<details class="panel disclosure"${raw(items.length ? ' open' : '')}>
-    <summary>${t('Checklist', 'Checkliste')}${raw(items.length ? '<span class="count">' + items.length + '</span>' : '')}</summary>
-    <p class="hint">${t('Sub-steps to tick off. The task is done when all are ticked. Use either this or an amount.', 'Teilschritte zum Abhaken. Die Aufgabe ist erledigt, wenn alle abgehakt sind. Entweder Checkliste oder Menge.')}</p>
+  return optionRow('checklist', 'list', t('Checklist', 'Checkliste'), html`
+    <p class="hint">${t('Sub-steps to tick off. The task is done when all are ticked.', 'Teilschritte zum Abhaken. Die Aufgabe ist erledigt, wenn alle abgehakt sind.')}</p>
     <div class="checklist-rows">${raw(items.map(checklistRow).join(''))}</div>
-    <button type="button" class="add-row" data-add-checklist>${raw(icon('plus'))}${t('Add item', 'Punkt hinzufügen')}</button>
-  </details>`;
+    <button type="button" class="add-row" data-add-checklist>${raw(icon('plus'))}${t('Add item', 'Punkt hinzufügen')}</button>`);
 }
 
 function timeRow(time) {
@@ -154,14 +179,12 @@ function timeRow(time) {
   </div>`;
 }
 
-function timesFields(entry) {
+function timesOption(entry) {
   const times = entry?.times ?? [];
-  return html`<details class="panel disclosure"${raw(times.length ? ' open' : '')}>
-    <summary>${t('Several times a day', 'Mehrmals am Tag')}${raw(times.length ? '<span class="count">' + times.length + '</span>' : '')}</summary>
-    <p class="hint">${t('Tick each time separately, e.g. pills at 08:00 and 20:00. Done once all are ticked. Use either this or an amount.', 'Jede Uhrzeit wird einzeln abgehakt, z. B. Tabletten um 08:00 und 20:00. Erledigt, wenn alle abgehakt sind. Entweder Uhrzeiten oder Menge.')}</p>
+  return optionRow('times', 'clock', t('Several times a day', 'Mehrmals am Tag'), html`
+    <p class="hint">${t('Tick each time separately, e.g. pills at 08:00 and 20:00. Done once all are ticked.', 'Jede Uhrzeit wird einzeln abgehakt, z. B. Tabletten um 08:00 und 20:00. Erledigt, wenn alle abgehakt sind.')}</p>
     <div class="time-rows">${raw(times.map(timeRow).join(''))}</div>
-    <button type="button" class="add-row" data-add-time>${raw(icon('plus'))}${t('Add time', 'Uhrzeit hinzufügen')}</button>
-  </details>`;
+    <button type="button" class="add-row" data-add-time>${raw(icon('plus'))}${t('Add time', 'Uhrzeit hinzufügen')}</button>`);
 }
 
 function pauseRow(pause) {
@@ -172,14 +195,12 @@ function pauseRow(pause) {
   </div>`;
 }
 
-function pauseFields(entry) {
+function pauseOption(entry) {
   const pauses = entry?.pauses ?? [];
-  return html`<details class="panel disclosure"${raw(pauses.length ? ' open' : '')}>
-    <summary>${t('Pauses & vacations', 'Pausen & Urlaub')}${raw(pauses.length ? '<span class="count">' + pauses.length + '</span>' : '')}</summary>
+  return optionRow('pauses', 'pause', t('Pauses & vacations', 'Pausen & Urlaub'), html`
     <p class="hint">${t('Nothing is due while paused, and streaks continue afterwards.', 'Während einer Pause ist nichts fällig, Serien laufen danach weiter.')}</p>
     <div class="pause-rows">${raw(pauses.map(pauseRow).join(''))}</div>
-    <button type="button" class="add-row" data-add-pause>${raw(icon('plus'))}${t('Add pause', 'Pause hinzufügen')}</button>
-  </details>`;
+    <button type="button" class="add-row" data-add-pause>${raw(icon('plus'))}${t('Add pause', 'Pause hinzufügen')}</button>`);
 }
 
 function milestoneRow(milestone, routine) {
@@ -191,91 +212,118 @@ function milestoneRow(milestone, routine) {
   </div>`;
 }
 
-function milestoneFields(entry, routine = false) {
+function milestoneBody(entry, routine) {
   const milestones = entry?.milestones ?? [];
-  return html`<details class="panel disclosure"${raw(milestones.length ? ' open' : '')}>
-    <summary>${t('Milestones', 'Zwischenziele')}${raw(milestones.length ? '<span class="count">' + milestones.length + '</span>' : '')}</summary>
-    <p class="hint">${routine ?
+  return html`<p class="hint">${routine ?
       t('The current milestone is the target for each occurrence. After enough completions in a row, the next one applies.',
         'Das aktuelle Zwischenziel gilt pro Wiederholung. Nach genug Erledigungen in Folge gilt das nächste.') :
       t('Add milestones in order toward your final target. Log your progress on a day for it to count.',
         'Trage die Zwischenziele der Reihe nach ein. Erfasse deinen Stand an einem Tag, damit er zählt.')}</p>
     <div class="milestone-rows">${raw(milestones.map((milestone) => milestoneRow(milestone, routine)).join(''))}</div>
-    <button type="button" class="add-row" data-add-milestone>${raw(icon('plus'))}${t('Add milestone', 'Zwischenziel hinzufügen')}</button>
-  </details>`;
+    <button type="button" class="add-row" data-add-milestone>${raw(icon('plus'))}${t('Add milestone', 'Zwischenziel hinzufügen')}</button>`;
 }
 
-function linkedRoutineField(entry) {
+/** Routine milestones live inside "Track an amount", as a small sub-section. */
+const routineMilestones = (entry) => html`<fieldset class="field sub-section"><legend>${t('Milestones', 'Zwischenziele')}${raw(optional())}</legend>${raw(milestoneBody(entry, true))}</fieldset>`;
+
+function linkedRoutineOption(entry) {
   const routines = store.data.routines.filter((routine) => routine.measurement);
   const options = routines.map((routine) => html`<option value="${routine.id}"${selected(routine.id === entry?.linkedRoutineId)}>${displayEntry(routine).title + (routine.measurement.unit ? ' (' + routine.measurement.unit + ')' : '')}</option>`).join('');
-  return html`<label class="field" id="goal-link"${raw(entry?.direction === 'decrease' ? ' hidden' : '')}>${t('Progress from a routine', 'Fortschritt aus Routine')}${raw(optional())}
-    <select name="linkedRoutineId"${disabled(!routines.length || entry?.direction === 'decrease')}>
+  const option = optionRow('link', 'routine', t('Progress from a routine', 'Fortschritt aus Routine'), html`
+    <select name="linkedRoutineId" aria-label="${t('Routine', 'Routine')}"${disabled(!routines.length || entry?.direction === 'decrease')}>
       <option value="">${routines.length ? t('Enter progress myself', 'Fortschritt selbst eintragen') : t('No routine tracks an amount yet', 'Noch keine Routine erfasst eine Menge')}</option>${raw(options)}
     </select>
-    <span class="hint">${t('Every amount you log on the routine is added to this goal, e.g. km run toward 100 km.', 'Jede bei der Routine eingetragene Menge zählt auf dieses Ziel, z. B. gelaufene km auf 100 km.')}</span></label>`;
+    <p class="hint">${t('Every amount you log on the routine is added to this goal, e.g. km run toward 100 km.', 'Jede bei der Routine eingetragene Menge zählt auf dieses Ziel, z. B. gelaufene km auf 100 km.')}</p>`, 'goal-link');
+  return entry?.direction === 'decrease' ? option.replace('<details ', '<details hidden ') : option;
 }
 
 function goalValueFields(entry) {
   const decreasing = entry?.direction === 'decrease';
-  return linkedRoutineField(entry) + html`<div class="grid-2">
-      <div class="field"><label for="goal-direction">${t('Direction', 'Richtung')}</label>
-        <select id="goal-direction" name="direction"><option value="increase">${t('Increase a value', 'Wert steigern')}</option>
-          <option value="decrease"${selected(decreasing)}>${t('Decrease a value', 'Wert senken')}</option></select></div>
-      <label class="field" id="goal-baseline"${raw(decreasing ? '' : ' hidden')}>${t('Starting value', 'Startwert')}${raw(optional())}
-        ${raw(decimalInput('startValue', entry?.startValue, decreasing ? '' : ' disabled'))}</label>
-    </div>
-    <div class="grid-2">
+  return html`<div class="grid-auto tight">
       <label class="field">${t('Current value', 'Aktueller Stand')}${raw(decimalInput('progress', entry?.progress ?? 0, ' required'))}</label>
       <label class="field">${t('Target', 'Zielwert')}${raw(decimalInput('target', entry?.target ?? 1, ' required'))}</label>
-    </div>
-    <div class="grid-2">
-      <label class="field">${t('Step for + / −', 'Schritt für + / −')}${raw(decimalInput('step', entry?.step ?? 1, ' required'))}</label>
       <label class="field">${t('Unit', 'Einheit')}${raw(optional())}<input name="unit" maxlength="25" placeholder="${t('books, km', 'Bücher, km')}" value="${entry?.unit ?? ''}"></label>
+    </div>
+    <div class="grid-auto tight">
+      <div class="field"><label for="goal-direction">${t('Direction', 'Richtung')}</label>
+        <select id="goal-direction" name="direction"><option value="increase">${t('Increase', 'Steigern')}</option>
+          <option value="decrease"${selected(decreasing)}>${t('Decrease', 'Senken')}</option></select></div>
+      <label class="field">${t('Step for + / −', 'Schritt für + / −')}${raw(decimalInput('step', entry?.step ?? 1, ' required'))}</label>
+      <label class="field" id="goal-baseline"${raw(decreasing ? '' : ' hidden')}>${t('Starting value', 'Startwert')}${raw(optional())}
+        ${raw(decimalInput('startValue', entry?.startValue, decreasing ? '' : ' disabled'))}</label>
     </div>`;
 }
 
-function dateFields(kind, entry) {
-  const { today } = store.data;
-  const start = entry ? entry.start ?? '' : today;
-  const date = entry?.date ?? (kind === 'task' ? today : '');
-  return html`<div class="grid-2">
+function dueFields(kind, entry) {
+  const date = entry?.date ?? (kind === 'task' ? store.data.today : '');
+  return html`<div class="grid-auto">
       <label class="field">${kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')}${raw(optional())}
         <input name="date" type="date" value="${date}"></label>
-      <label class="field">${t('Deadline time', 'Uhrzeit')}${raw(optional())}
+      <label class="field">${t('Time', 'Uhrzeit')}${raw(optional())}
         <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${disabled(!date)}></label>
-    </div>
-    <details class="panel disclosure"${raw(entry?.start ? ' open' : '')}><summary>${t('Start date & time', 'Startdatum & -zeit')}</summary>
-      <p class="hint">${t('Used to show “due soon” relative to the time window.', 'Bestimmt, ab wann der Eintrag als „bald fällig“ gilt.')}</p>
-      <div class="grid-2">
-        <label class="field">${t('Start date', 'Startdatum')}${raw(optional())}<input name="start" type="date" value="${start}"></label>
-        <label class="field">${t('Start time', 'Startzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${disabled(!start)}></label>
-      </div></details>`;
+    </div>`;
+}
+
+function startOption(entry) {
+  const start = entry ? entry.start ?? '' : store.data.today;
+  return optionRow('start', 'calendar', t('Start date & time', 'Startdatum & -zeit'), html`
+    <p class="hint">${t('From when the entry counts as “due soon”.', 'Bestimmt, ab wann der Eintrag als „bald fällig“ gilt.')}</p>
+    <div class="grid-2">
+      <label class="field">${t('Start date', 'Startdatum')}<input name="start" type="date" value="${start}"></label>
+      <label class="field">${t('Start time', 'Startzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${disabled(!start)}></label>
+    </div>`);
 }
 
 function routineDateFields(entry) {
   const start = entry?.start ?? store.data.today;
-  return html`<div class="grid-2">
+  return html`<div class="grid-auto">
       <label class="field">${t('Starts', 'Beginnt am')}<input name="start" type="date" required value="${start}"></label>
       <label class="field">${t('Ends', 'Endet am')}${raw(optional())}<input name="end" type="date" min="${start}" value="${entry?.end ?? ''}"></label>
-    </div>
-    <label class="field">${t('Deadline time', 'Fälligkeitszeit')}${raw(optional())}
-      <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}" aria-describedby="routine-deadline-help">
-      <span class="hint" id="routine-deadline-help">${t('Applies on the day each date is due.', 'Gilt am Tag, an dem der Termin fällig ist.')}</span></label>`;
+      <label class="field" title="${t('Applies on the day each date is due.', 'Gilt am Tag, an dem der Termin fällig ist.')}">${t('Time', 'Uhrzeit')}${raw(optional())}
+        <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"></label>
+    </div>`;
 }
 
+const notesOption = (entry) => optionRow('notes', 'note', t('Notes', 'Notizen'),
+  html`<textarea name="notes" maxlength="1000" rows="3" aria-label="${t('Notes', 'Notizen')}">${entry?.notes ?? ''}</textarea>`);
+
 function fieldsFor(kind, entry) {
-  const placeholder = { task: t('e.g. Plan the week', 'z. B. Woche planen'),
-    routine: t('e.g. Water the plants', 'z. B. Pflanzen gießen'), goal: t('e.g. Read 12 books', 'z. B. 12 Bücher lesen') }[kind];
-  const title = html`<label class="field">${t('Title', 'Titel')}<input name="title" required maxlength="110" placeholder="${placeholder}" value="${entry?.title ?? ''}"></label>`;
-  const important = html`<label class="switch important-switch"><input type="checkbox" name="important"${checked(entry?.important)}><span>${raw(icon('flag'))}${t('Important', 'Wichtig')}</span></label>`;
-  const notes = important + html`<label class="field">${t('Notes', 'Notizen')}${raw(optional())}<textarea name="notes" maxlength="1000" rows="3">${entry?.notes ?? ''}</textarea></label>`;
+  const head = titleField(kind, entry);
   const category = categoryField(entry);
   if (kind === 'routine') {
-    return title + cadenceFields(entry) + routineDateFields(entry) + category +
-      timesFields(entry) + measurementFields(entry?.measurement, milestoneFields(entry, true)) + pauseFields(entry) + notes;
+    return head + cadenceFields(entry) + routineDateFields(entry) + category +
+      optionList([timesOption(entry), measurementOption(entry?.measurement, routineMilestones(entry)), pauseOption(entry), notesOption(entry)]);
   }
-  if (kind === 'task') return title + dateFields(kind, entry) + category + checklistFields(entry) + measurementFields(entry?.measurement) + notes;
-  return title + goalValueFields(entry) + milestoneFields(entry) + dateFields(kind, entry) + category + notes;
+  if (kind === 'task') {
+    return head + dueFields(kind, entry) + category +
+      optionList([startOption(entry), checklistOption(entry), measurementOption(entry?.measurement), notesOption(entry)]);
+  }
+  return head + goalValueFields(entry) + dueFields(kind, entry) + category +
+    optionList([linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Milestones', 'Zwischenziele'), milestoneBody(entry, false)), startOption(entry), notesOption(entry)]);
+}
+
+/** Short current value of each option, shown while it is folded. */
+const SUMMARIES = {
+  times: () => list(form.querySelectorAll('[name="timeOfDay"]'), (input) => input.value) || t('Off', 'Aus'),
+  measurement: () => form.elements.trackQuantity?.checked ?
+    [form.elements.targetAmount.value, form.elements.measurementUnit.value].filter(Boolean).join(' ') : t('Off', 'Aus'),
+  pauses: () => count(form.querySelectorAll('[name="pauseFrom"]').length, t('pause', 'Pause'), t('pauses', 'Pausen')),
+  checklist: () => count(form.querySelectorAll('[name="checklistTitle"]').length, t('item', 'Punkt'), t('items', 'Punkte')),
+  milestones: () => count(form.querySelectorAll('[name="milestoneTarget"]').length, t('milestone', 'Zwischenziel'), t('milestones', 'Zwischenziele')),
+  start: () => form.elements.start?.value ? formatDate(form.elements.start.value) + (form.elements.startTime.value ? ' ' + form.elements.startTime.value : '') : t('None', 'Keins'),
+  link: () => form.elements.linkedRoutineId?.value ? form.elements.linkedRoutineId.selectedOptions[0].textContent : t('Myself', 'Selbst eintragen'),
+  notes: () => form.elements.notes?.value.trim() || t('None', 'Keine')
+};
+const list = (inputs, value) => [...inputs].map(value).filter(Boolean).join(', ');
+const count = (number, one, many) => number ? number + ' ' + (number === 1 ? one : many) : t('None', 'Keine');
+
+function updateSummaries() {
+  for (const option of dialog.querySelectorAll('details.option')) {
+    const summary = SUMMARIES[option.dataset.option]?.() ?? '';
+    const element = option.querySelector('.option-summary');
+    element.textContent = summary;
+    element.classList.toggle('is-off', [t('Off', 'Aus'), t('None', 'Keine'), t('None', 'Keins'), t('Myself', 'Selbst eintragen')].includes(summary));
+  }
 }
 
 export function openEditor(kind, entry) {
@@ -286,6 +334,7 @@ export function openEditor(kind, entry) {
   errorText.hidden = true;
   dialog.querySelector('#delete-entry').hidden = !entry;
   fieldsContainer.innerHTML = fieldsFor(kind, displayEntry(entry));
+  updateSummaries();
   if (!dialog.open) dialog.showModal();
   form.elements.title.focus();
 }
@@ -327,11 +376,29 @@ function updateEveryUnit() {
   if (label) label.textContent = unitLabel(everyUnit(form.elements.cadence.value), form.elements.every.valueAsNumber);
 }
 
-dialog.addEventListener('input', (event) => { if (event.target.name === 'every') updateEveryUnit(); });
+dialog.addEventListener('input', (event) => {
+  if (event.target.name === 'every') updateEveryUnit();
+  updateSummaries();
+});
 
-dialog.addEventListener('change', (event) => changeHandlers[event.target.name]?.(event.target));
+// A required field inside a folded option: open it so the browser can point at the problem.
+form.addEventListener('invalid', (event) => { event.target.closest('details')?.setAttribute('open', ''); }, true);
+
+dialog.addEventListener('change', (event) => {
+  changeHandlers[event.target.name]?.(event.target);
+  updateSummaries();
+});
 
 dialog.addEventListener('click', (event) => {
+  // Adding or removing rows changes the option summaries.
+  queueMicrotask(updateSummaries);
+  const newCategory = event.target.closest('[data-new-category]');
+  if (newCategory) {
+    newCategory.hidden = true;
+    form.elements.newCategoryName.hidden = false;
+    form.elements.newCategoryName.focus();
+    return;
+  }
   if (event.target.closest('[data-add-milestone]')) {
     const rows = dialog.querySelector('.milestone-rows');
     rows.insertAdjacentHTML('beforeend', milestoneRow(undefined, editing.kind === 'routine'));
