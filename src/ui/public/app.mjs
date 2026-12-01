@@ -1,6 +1,7 @@
 /** Daymile browser app: wires routing, rendering and user input together. */
 import { notify, setupDialogs } from './app/dialogs.mjs';
 import { openActions, renderActions } from './app/actions.mjs';
+import { backupNotice, downloadBackup, snoozeBackupReminder } from './app/backup.mjs';
 import { celebrate } from './app/celebrate.mjs';
 import { showDailySummary, updateAppBadge } from './app/reminders.mjs';
 import { openInstallGuide } from './app/install-guide.mjs';
@@ -99,7 +100,7 @@ function render() {
   if (view.categoryFilter && view.categoryFilter !== 'uncategorized' && !data.categories.some(({ id }) => id === view.categoryFilter)) {
     view.categoryFilter = '';
   }
-  preserveInteraction(() => { viewContent.innerHTML = renderPage(key, data); });
+  preserveInteraction(() => { viewContent.innerHTML = (key === 'today' ? backupNotice(data) : '') + renderPage(key, data); });
 }
 
 /* ----- Input ----- */
@@ -130,6 +131,15 @@ const actions = {
     if (!entry) return;
     if (kind === 'goal') return change({ action: 'adjustGoal', kind, id, direction: Number(direction) }, true);
     if (entry.measurement) return adjustMeasurement(entry, kind, entry.measurement.step / 1000, Number(direction));
+  },
+  'backup-now': () => {
+    downloadBackup();
+    notify(t('Backup downloaded', 'Sicherung heruntergeladen'));
+    render();
+  },
+  'backup-later': () => {
+    snoozeBackupReminder(store.data);
+    render();
   },
   'check-time': ({ kind, id, time }, entry) => entry && change({
     action: 'toggleTime', kind, id, occurrence: entry.schedule.current, time, done: !entry.schedule.timesDone?.includes(time)

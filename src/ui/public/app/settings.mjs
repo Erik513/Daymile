@@ -10,6 +10,7 @@ import { change, restoreBackup, store } from './store.mjs';
 import { installState, onInstallChange } from './install.mjs';
 import { openInstallGuide } from './install-guide.mjs';
 import { appBadgeSupported } from './reminders.mjs';
+import { downloadBackup, lastBackupLabel } from './backup.mjs';
 import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { pageInfo, sortedCategories } from './views.mjs';
 
@@ -147,9 +148,12 @@ function dataPanel() {
       <input type="file" id="restore-file" accept=".json,application/json" hidden>`);
   const status = '<p class="form-status" id="data-status" role="status" hidden></p>';
   if (!store.data) return note + restore + status;
-  return note + settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.'),
+  return note + settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.') + ' ' + lastBackupLabel(),
     html`<button type="button" class="button secondary" data-export>${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>`) +
-    restore + status;
+    restore +
+    settingRow(t('Backup reminder', 'Sicherungs-Erinnerung'), t('A note on Today when your last backup is this old.', 'Ein Hinweis auf „Heute“, wenn die letzte Sicherung so alt ist.'),
+      preferenceSelect('backupReminder', { 30: t('Every 30 days', 'Alle 30 Tage'), 14: t('Every 14 days', 'Alle 14 Tage'), 7: t('Every 7 days', 'Alle 7 Tage'), 0: t('Off', 'Aus') }), 'pref-backupReminder') +
+    status;
 }
 
 function installRow() {
@@ -250,7 +254,11 @@ panels.addEventListener('click', (event) => {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
     return;
   }
-  if ('export' in target.dataset) return downloadBackup();
+  if ('export' in target.dataset) {
+    downloadBackup();
+    renderSettings();
+    return;
+  }
   if ('install' in target.dataset) return openInstallGuide();
   if ('restore' in target.dataset) return panels.querySelector('#restore-file').click();
   if (useDeviceZone) {
@@ -355,13 +363,6 @@ async function saveCategoryForm(form) {
   }
 }
 
-function downloadBackup() {
-  const link = document.createElement('a');
-  link.download = 'daymile-' + store.data.today + '.json';
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(store.data, null, 2)], { type: 'application/json' }));
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-}
 
 panels.addEventListener('change', async (event) => {
   if (event.target.id !== 'restore-file') return;

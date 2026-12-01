@@ -51,7 +51,7 @@ The workflow `.github/workflows/pages.yml` runs the tests on every push and pull
 Everything you enter is saved in the browser’s local storage, immediately and only on this device. It never leaves the device. Other apps on erik513.github.io share the same browser storage area; Daymile only uses its own `daymile-` keys.
 
 - Data is tied to the browser and the address. The installed app and the website in the same browser share it.
-- Clearing the browser’s site data deletes the planner. Download a backup now and then under **Settings → Data → Download backup**.
+- Clearing the browser’s site data deletes the planner. Download a backup now and then under **Settings → Data → Download backup**. Once you have your own entries, **Today** reminds you when your last backup is older than 30 days (choose 7, 14, 30 days or off under **Settings → Data**); **Later** hides the reminder for a week.
 - To move to another device or browser, download a backup there, copy the file over and choose **Settings → Data → Restore backup**. Restoring replaces everything in that browser.
 - If the saved data is ever damaged, Daymile shows an error with a button to restore a backup.
 

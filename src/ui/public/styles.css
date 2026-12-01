@@ -736,3 +736,11 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .toast-action { margin-left: auto; padding: .2rem .55rem; border: 0; border-radius: var(--radius-sm); background: transparent;
   color: inherit; font-weight: 750; text-decoration: underline; text-underline-offset: .2em; }
 .toast-action:hover { background: rgb(255 255 255 / .15); }
+
+/* ----- Backup reminder ----- */
+.backup-notice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .85rem 1rem;
+  border: 1px solid var(--amber); border-radius: var(--radius-lg); background: var(--amber-soft); }
+.backup-notice .tile-icon { background: var(--surface); color: var(--amber); }
+.backup-notice strong { font-size: .92rem; }
+.backup-actions { display: flex; gap: .4rem; }
+@media (max-width: 40rem) { .backup-notice { grid-template-columns: auto minmax(0, 1fr); } .backup-actions { grid-column: 1 / -1; } }

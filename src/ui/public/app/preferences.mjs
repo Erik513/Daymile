@@ -16,7 +16,8 @@ export const PREFERENCE_OPTIONS = Object.freeze({
   showCompletedToday: [true, false],
   celebrate: [true, false],
   appBadge: [true, false],
-  dailySummary: [true, false]
+  dailySummary: [true, false],
+  backupReminder: [30, 14, 7, 0]
 });
 
 const systemLanguage = () => /^de\b/i.test(navigator.language ?? '') ? 'de' : 'en';
@@ -25,7 +26,7 @@ function defaults() {
   return {
     language: systemLanguage(), theme: 'system', accent: 'blue', density: 'comfortable', startPage: 'today',
     weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true, celebrate: true,
-    appBadge: true, dailySummary: true
+    appBadge: true, dailySummary: true, backupReminder: 30
   };
 }
 
