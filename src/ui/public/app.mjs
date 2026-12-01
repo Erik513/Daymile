@@ -7,6 +7,7 @@ import { showDailySummary, updateAppBadge } from './app/reminders.mjs';
 import { openInstallGuide } from './app/install-guide.mjs';
 import { installState, onInstallChange } from './app/install.mjs';
 import { openEditor } from './app/editor.mjs';
+import { setupPullToRefresh } from './app/refresh.mjs';
 import { formatDate, formatPercent, html, raw } from './app/format.mjs';
 import { t, translateStatic } from './app/i18n.mjs';
 import { icon } from './app/icons.mjs';
@@ -322,6 +323,7 @@ onPreferenceChange((_preferences, key) => {
 document.querySelector('#settings-button .icon-slot').innerHTML = icon('settings');
 document.querySelector('#install-button .icon-slot').innerHTML = icon('download');
 setupDialogs();
+setupPullToRefresh(viewScroll);
 applyAppearance();
 applyLanguage();
 refresh();

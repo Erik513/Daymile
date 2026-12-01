@@ -26,6 +26,7 @@ const paths = {
   down: '<path d="m6 9 6 6 6-6"/>',
   sort: '<path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/>',
   trip: '<path d="M3 13.5 21 6l-7.5 15-2-6.5z"/><path d="m11.5 14.5 9.5-8.5"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.7-4.4L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.7 4.4L20 16"/><path d="M20 21v-5h-5"/>',
   flag: '<path d="M5 21V4m0 0h11l-2 4 2 4H5"/>',
   filter: '<path d="M4 5h16l-6 8v5l-4 2v-7z"/>',
   empty: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12h8"/>',
