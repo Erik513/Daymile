@@ -111,6 +111,12 @@ export async function launch() {
       }
       throw new Error('Timed out waiting for: ' + condition);
     },
+    /** Moves the real mouse pointer to the middle of the element, so :hover rules apply. */
+    async hover(selector) {
+      const box = await page.eval(`const el = document.querySelector(${JSON.stringify(selector)}); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y });
+      await wait(80);
+    },
     /** Emulates a window size (e.g. a phone). */
     metrics: (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 }),
     offline: (offline) => send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),

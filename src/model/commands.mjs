@@ -13,7 +13,7 @@ import { conflict, notFound, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
 import { fitnessCommands, validatedSource } from './fitness.mjs';
-import { setGoalProgress, undoGoalMilestone } from './goals.mjs';
+import { openWeightGoal, setGoalProgress, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
   completeAllTimes, recordRoutineLog, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
@@ -81,6 +81,10 @@ function linkFitness(state, goal, input, entry) {
   if (!source) return;
   if (goal.linkedRoutineId) {
     throw new PlannerError('A goal follows either a routine or a fitness value.', 'Ein Ziel folgt entweder einer Routine oder einem Fitness-Wert.');
+  }
+  // A second open goal on the body weight would contradict the first; goals that already exist are left alone.
+  if (source.type === 'bodyweight' && entry?.fitnessSource?.type !== 'bodyweight' && openWeightGoal(state.goals, entry?.id)) {
+    throw new PlannerError('There is already an open weight goal. Edit or finish it first.', 'Es gibt schon ein offenes Gewichtsziel. Bearbeite oder beende es zuerst.');
   }
   goal.fitnessSource = source;
 }

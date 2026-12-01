@@ -38,6 +38,8 @@ let statsOpen = false;
 /* ----- Formatting ----- */
 
 const kg = (value, unit = true) => formatDecimal(roundTo(value, 2)) + (unit ? ' kg' : '');
+/** Always two decimals, so a column of averages lines up. */
+const twoDecimals = (value) => new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 const signed = (value, digits = 2) => {
   const rounded = roundTo(value, digits);
   return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + formatDecimal(Math.abs(rounded));
@@ -419,7 +421,7 @@ function entryRow({ date, value, set, delta, average }) {
     return html`<tr class="is-editing"><td colspan="6"><div class="wd-edit">
       <div class="wd-edit-line"><strong class="wd-edit-day">${raw(dayLabel)}</strong>
         <input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${hasWeight ? formatDecimal(value) : ''}"${raw(hasWeight ? ' required' : '')} placeholder="–" aria-label="${t('Weight in kg', 'Gewicht in kg')}"><span class="hint">kg</span>
-        <span class="wd-edit-facts">${t('Change', 'Änderung')} <span data-direction="${deltaTone}">${delta === null ? '–' : signed(delta)}</span> · Ø 7 ${t('days', 'Tage')} ${average === undefined ? '–' : kg(average, false)}</span></div>
+        <span class="wd-edit-facts">${t('Change', 'Änderung')} <span data-direction="${deltaTone}">${delta === null ? '–' : signed(delta)}</span> · Ø 7 ${t('days', 'Tage')} ${average === undefined ? '–' : twoDecimals(average)}</span></div>
       <div class="wd-edit-line"><span class="wd-edit-marks">${raw(markEditors(set, 'wd-row-form'))}</span>
         <span class="wd-actions"><button type="submit" form="wd-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-wd-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button></span></div>
     </div></td></tr>`;
@@ -475,7 +477,9 @@ function renderTables() {
   let previousStats = null;
   const sections = months.map((month) => {
     const stats = monthStats.get(month) ?? null;
-    const change = stats && previousStats ? stats.last.value - previousStats.last.value : null;
+    // The first month has no month before it: its change then runs from its first to its last entry.
+    const base = previousStats ? previousStats.last.value : stats && stats.count > 1 ? stats.first.value : null;
+    const change = stats && base !== null ? stats.last.value - base : null;
     if (stats) previousStats = stats;
     const own = dates.filter((date) => date.startsWith(month));
     const sets = own.map((date) => marksOf(fitness, date));

@@ -3,6 +3,7 @@
  * routines and goals that can be created from them. Pure rendering; the clicks
  * are handled in app.mjs (they need the editors, which this module must not import).
  */
+import { openWeightGoal } from '../../../model/goals.mjs';
 import { exerciseMetric, exerciseValue, latestWeight, marksOf, trainedDates, weekStartOf } from '../../../model/fitness.mjs';
 import { addDaysTo, escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, weekdayName } from './format.mjs';
 import { t } from './i18n.mjs';
@@ -131,6 +132,7 @@ function goalTrack(goal) {
 /** Goals that follow the body weight, with a button for a new one; the import file input lives here too. */
 function goalsCard(data) {
   const followers = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight');
+  const hasOpen = Boolean(openWeightGoal(data.goals));
   const rows = followers.map((goal) => html`<li class="goal-panel">
       <div class="goal-panel-head"><span class="goal-panel-title">${raw(icon('goal'))}${goal.title}</span><span class="goal-panel-values">${kilograms(goal.progress)} <span class="hint">→</span> ${kilograms(goal.target)}</span>
         <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="goal" data-id="${goal.id}" aria-label="${t('Edit goal ', 'Ziel bearbeiten: ') + goal.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button>
@@ -138,7 +140,7 @@ function goalsCard(data) {
       ${raw(goalTrack(goal))}</li>`).join('');
   return html`<section class="card fitness-card" id="fitness-goals">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Weight goals', 'Gewichtsziele')}</h2></div>
-      <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight">${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button>
+      <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight"${raw(hasOpen ? ' disabled title="' + t('There is already an open weight goal', 'Es gibt schon ein offenes Gewichtsziel') + '"' : '')}>${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button>
       <input type="file" id="weight-import-file" accept=".csv,.txt,text/csv,text/plain" hidden></header>
     ${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${t('A goal that follows your body weight updates itself with every weight you log.', 'Ein Ziel, das deinem Körpergewicht folgt, aktualisiert sich mit jedem eingetragenen Gewicht.')}</p>`)}
   </section>`;

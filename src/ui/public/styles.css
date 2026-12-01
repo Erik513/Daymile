@@ -1089,7 +1089,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .mark-chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.1rem; padding: 0 .75rem; border: 1px solid var(--border-strong); border-radius: 999px;
   background: var(--surface); color: var(--text-muted); font-size: .85rem; font-weight: 600; }
 .mark-chip .icon { width: .95rem; height: .95rem; }
-.mark-chip:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+.mark-chip:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--surface-hover); color: var(--text); }
 .mark-chip[aria-pressed="true"] { color: #fff; border-color: transparent; background: var(--mark-color, var(--accent)); }
 .mark-chip:disabled { opacity: .85; cursor: default; }
 [data-mark="trained"] { --mark-color: var(--mark-trained); }
@@ -1182,7 +1182,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .overlay-toggle { flex: 1 1 8rem; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.5rem; padding: 0 .8rem; border: 1px solid var(--border-strong); border-radius: var(--radius);
   background: var(--surface); color: var(--text-muted); font-size: .9rem; font-weight: 650; }
 .overlay-toggle .icon { width: 1rem; height: 1rem; }
-.overlay-toggle:hover { background: var(--surface-hover); color: var(--text); }
+.overlay-toggle:hover:not([aria-pressed="true"]) { background: var(--surface-hover); color: var(--text); }
 .overlay-toggle[aria-pressed="true"] { color: #fff; border-color: transparent; background: var(--mark-color); }
 .overlay-toggle .mark-count { margin-left: .1rem; }
 .overlay-toggle[aria-pressed="false"] .mark-count { background: var(--surface-hover); color: var(--text-muted); }
@@ -1391,3 +1391,48 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .badge { max-width: 100%; }
 .row-meta > .badge, .goal-title .badge { flex: 0 1 auto; min-width: 0; }
 .badge.category { white-space: normal; overflow-wrap: anywhere; text-align: left; line-height: 1.3; }
+
+/* ----- Hover for every control in every state; pressed and filled ones get a darker fill instead of a grey one ----- */
+.mark-chip[aria-pressed="true"]:hover:not(:disabled), .overlay-toggle[aria-pressed="true"]:hover, .mark-toggle:has(input:checked):hover { filter: brightness(.92); }
+.mark-toggle:hover:not(:has(input:checked)), .mark-select:hover { background: var(--surface-hover); color: var(--text); }
+.mark-select:hover { border-color: var(--text-subtle); }
+.chip:hover input:not(:checked):not(:disabled) + span { background: var(--surface-hover); color: var(--text); border-color: var(--text-subtle); }
+.chip:hover input:checked + span { background: var(--accent-hover); border-color: var(--accent-hover); }
+.flag-toggle:hover input:not(:checked) + span { background: var(--surface-hover); color: var(--text); }
+.flag-toggle:hover input:checked + span { filter: brightness(.96); }
+.choice-switch label:hover input:not(:checked):not(:disabled) + span { color: var(--text); background: var(--surface-hover); }
+.choice:hover:not(:has(input:disabled)) { border-color: var(--text-subtle); }
+.choice:has(input:checked):hover { border-color: var(--accent); filter: brightness(.97); }
+.switch:hover input:not(:checked) { background: var(--text-subtle); }
+.switch:hover input:checked { background: var(--accent-hover); }
+.disclosure > summary:hover, .disclosure-card > summary:hover, .wd-add > summary:hover { color: var(--accent-text); }
+.nav-more:hover { background: var(--surface-hover); color: var(--text); }
+.filter-chip[aria-pressed="true"]:hover { border-color: var(--accent-hover); filter: brightness(.96); }
+.skip-link:hover, .brand:hover { opacity: .85; }
+
+/* ----- Last days: fixed columns, so adding or removing a mark never moves anything ----- */
+.last-days-table { table-layout: fixed; width: 100%; }
+.last-days-table th:nth-child(2) { width: 6rem; }
+.last-days-table th:nth-child(3) { width: 6rem; }
+.last-days-table th:nth-child(4), .last-days-table td.wd-marks { width: 12rem; }
+.last-days-table td, .last-days-table th { overflow: hidden; text-overflow: ellipsis; }
+.last-days-table td.wd-marks { overflow: visible; }
+@media (max-width: 40rem) {
+  .last-days-table th:nth-child(2) { width: 5.4rem; }
+  .last-days-table th:nth-child(3) { width: 4.4rem; }
+  .last-days-table th:nth-child(4), .last-days-table td.wd-marks { width: 8.1rem; }
+}
+@media (max-width: 24rem) {
+  .last-days-table th:nth-child(2) { width: 5.6rem; }
+  .last-days-table th:nth-child(4), .last-days-table td.wd-marks { width: 7.3rem; }
+}
+.wd-month[open] > summary:hover { background: var(--surface-hover); }
+
+/* ----- Month tables on larger screens: fixed columns too (on phones the columns already give way) ----- */
+@media (min-width: 40rem) {
+  .wd-month .wd-table { table-layout: fixed; }
+  .wd-month .wd-table th:nth-child(2), .wd-month .wd-table th:nth-child(3), .wd-month .wd-table th:nth-child(4) { width: 6.5rem; }
+  .wd-month .wd-table th:nth-child(5) { width: 12.5rem; }
+  .wd-month .wd-table th:nth-child(6) { width: 5.5rem; }
+  .wd-month .wd-table th.wd-marks-head, .wd-month .wd-table td.wd-marks { width: 12.5rem; }
+}

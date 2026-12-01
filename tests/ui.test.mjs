@@ -165,6 +165,22 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`!document.querySelector('#editor').open`);
     await page.eval(`const input = document.querySelector('#fitness-today .weight-form [name="weight"]'); input.value = '81,5'; input.dispatchEvent(new Event('change', { bubbles: true }));`);
     await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.goals.some((goal) => goal.fitnessSource?.type === 'bodyweight' && goal.progress === 81.5)`);
+    // Only one open goal follows the body weight: the button is off, and the editor of another goal does not offer the weight.
+    await page.eval(`location.hash = '#fitness';`);
+    await page.waitFor(`document.querySelector('[data-action="fitness-goal"]')?.disabled === true`);
+    await page.eval(`localStorage.setItem('daymile-workspace', JSON.stringify((() => { const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.goals.push({ id: 'other-goal', title: 'Anderes Ziel', direction: 'decrease', target: 70, progress: 90, startValue: 90, step: 1, unit: 'kg', milestones: [], categoryIds: [] }); w.revision++; return w; })()));`);
+    await page.reload();
+    await page.eval(`location.hash = '#goals';`);
+    await page.waitFor(`[...document.querySelectorAll('.goal-card')].some((card) => card.textContent.includes('Anderes Ziel'))`);
+    await page.eval(`[...document.querySelectorAll('.goal-card')].find((card) => card.textContent.includes('Anderes Ziel')).querySelector('[data-action="menu"]').click();`);
+    await page.waitFor(`document.querySelector('#actions').open`);
+    await click('#actions [data-quick="edit"]');
+    await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#editor [name="fitnessSource"]')`);
+    assert.equal(await page.eval(`return [...document.querySelector('#editor [name="fitnessSource"]').options].some((option) => option.value.includes('bodyweight'));`), false, 'the body weight is not offered twice');
+    await page.eval(`document.querySelector('#editor').close();`);
+    // The goal that follows the weight goes away, so the next one can be linked.
+    await page.eval(`localStorage.setItem('daymile-workspace', JSON.stringify((() => { const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.goals = w.content.goals.filter((goal) => goal.fitnessSource?.type !== 'bodyweight'); w.revision++; return w; })()));`);
+    await page.reload();
     // An existing goal can be linked to the body weight afterwards and then takes the latest weight.
     await page.eval(`localStorage.setItem('daymile-workspace', JSON.stringify((() => { const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.goals.push({ id: 'plain-goal', title: 'Plain Ziel', direction: 'decrease', target: 77, progress: 90, startValue: 90, step: 1, unit: 'kg', milestones: [{ target: 80, days: 1, streak: 0, lastQualifiedOn: null, reachedOn: null }] }); w.revision++; return w; })()));`);
     await page.reload();
@@ -196,6 +212,55 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`document.querySelector('#plans-view .training-day.is-done')`);
     assert.equal(Object.values((await workspace()).fitness.sessions).flat().length, 1);
     await page.eval(`document.querySelector('#plans-view').close();`);
+  });
+
+  test('the last days keep their columns when marks change', async () => {
+    await page.eval(`location.hash = '#fitness';`);
+    await page.waitFor(`document.querySelector('.last-days-table')`);
+    const columns = () => page.eval(`return [...document.querySelectorAll('.last-days-table tbody tr')].map((row) => [...row.children].map((cell) => Math.round(cell.getBoundingClientRect().left) + ':' + Math.round(cell.getBoundingClientRect().width)).join(' '));`);
+    const before = await columns();
+    assert.equal(new Set(before).size, 1, 'every row has the same columns');
+    // Marks on several days, from none to all three (with two trainings).
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); const days = {}; const list = [{}, { alcohol: true }, { sick: true }, { trained: 2 }, { alcohol: true, sick: true, trained: 2 }, { trained: 1, sick: true }, { alcohol: true, trained: 1 }];
+      list.forEach((marks, index) => { days[new Date(Date.now() - (index + 1) * 86400000).toISOString().slice(0, 10)] = marks; });
+      w.content.fitness.days = days; w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+    await page.eval(`location.hash = '#fitness';`);
+    await page.waitFor(`document.querySelector('.last-days-table')`);
+    const after = await columns();
+    assert.equal(new Set(after).size, 1, 'rows with different marks keep the same columns: ' + after.join(' | '));
+    assert.equal(after[0], before[0], 'the columns did not move');
+  });
+
+  test('every kind of control reacts to the mouse pointer, also when it is switched on', async () => {
+    await page.eval(`location.hash = '#fitness';`);
+    await page.waitFor(`document.querySelector('[data-action="fitness-mark"]')`);
+    const look = (selector) => page.eval(`const el = document.querySelector(${JSON.stringify(selector)}); const cs = getComputedStyle(el); return [cs.backgroundColor, cs.color, cs.borderColor, cs.filter, cs.opacity, cs.textDecorationLine, cs.boxShadow].join('|');`);
+    const failures = [];
+    const check = async (selector) => {
+      await page.hover('h1');
+      const resting = await look(selector);
+      await page.hover(selector);
+      if (resting === await look(selector)) failures.push(selector);
+    };
+    for (const selector of ['[data-action="fitness-mark"][data-mark="alcohol"]', '[data-action="fitness-weight-details"]', '[data-action="fitness-plans"]', '#navigation a:not([aria-current])', '.settings-button']) await check(selector);
+    // Switched on: the three marks of today.
+    for (const mark of ['alcohol', 'sick', 'trained']) {
+      await click(`[data-action="fitness-mark"][data-mark="${mark}"]`);
+      await page.waitFor(`document.querySelector('[data-action="fitness-mark"][data-mark="${mark}"][aria-pressed="true"]')`);
+      await check(`[data-action="fitness-mark"][data-mark="${mark}"]`);
+    }
+    // The chart toggles and the table marks inside the weight dialog.
+    await click('[data-action="fitness-weight-details"]');
+    await page.waitFor(`document.querySelector('#weight-details').open`);
+    for (const selector of ['.overlay-toggle', '.overlay-toggle[aria-pressed="true"]', '.wd-add > summary', '.wd-month > summary', '.wd-stats > summary']) {
+      if (await page.eval(`return Boolean(document.querySelector(${JSON.stringify(selector)}));`)) await check(selector);
+    }
+    await page.eval(`document.querySelector('#weight-details').close();`);
+    // Leave today's marks as they were for the next test.
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.fitness.days = {}; w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+    assert.deepEqual(failures, [], 'no visible reaction on hover');
   });
 
   test('body weight in detail: figures, charts, tables, corrections and a confirmed delete', async () => {

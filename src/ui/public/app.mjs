@@ -15,6 +15,7 @@ import { openSearch } from './app/search.mjs';
 import { openWeightDetails, renderWeightDetails } from './app/weight-details.mjs';
 import { setupPullToRefresh } from './app/refresh.mjs';
 import { formatDate, formatPercent, html, parseDecimal, raw } from './app/format.mjs';
+import { openWeightGoal } from '../../model/goals.mjs';
 import { marksOf } from '../../model/fitness.mjs';
 import { parseWeights } from '../../model/weight-import.mjs';
 import { t, translateStatic } from './app/i18n.mjs';
@@ -169,7 +170,11 @@ const actions = {
     render();
     renderPlansView();
   },
-  'fitness-goal': () => store.data && openEditor('goal', undefined, weightGoalPrefill(store.data)),
+  'fitness-goal': () => {
+    if (!store.data) return;
+    if (openWeightGoal(store.data.goals)) notify(t('There is already an open weight goal. Edit or finish it first.', 'Es gibt schon ein offenes Gewichtsziel. Bearbeite oder beende es zuerst.'), 'error');
+    else openEditor('goal', undefined, weightGoalPrefill(store.data));
+  },
   'fitness-exercise-goal'(dataset) {
     const { exercise } = trainingOf(dataset);
     if (exercise) openEditor('goal', undefined, exerciseGoalPrefill(exercise));

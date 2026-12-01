@@ -272,3 +272,21 @@ test('numbers that are too long are refused instead of being cut short', async (
   assert.deepEqual(weights, { '2026-11-04': 83.456, '2026-11-06': 82 });
   assert.equal(skipped, 3);
 });
+
+test('only one open goal can follow the body weight', async () => {
+  const { change } = await fixture();
+  await change({ action: 'logWeight', weight: 85 });
+  const goal = (title, fitnessSource) => ({ action: 'save', kind: 'goal', fields: { title, date: '', direction: 'decrease', progress: 85, startValue: 85, target: 80, unit: 'kg', fitnessSource } });
+  let data = await change(goal('Erstes', { type: 'bodyweight' }));
+  await assert.rejects(change(goal('Zweites', { type: 'bodyweight' })), /already an open weight goal/);
+  // A goal without the link cannot be linked to the weight while another one follows it.
+  data = await change(goal('Frei', null));
+  const free = data.goals.find((entry) => entry.title === 'Frei');
+  await assert.rejects(change({ action: 'save', kind: 'goal', id: free.id, fields: { title: 'Frei', date: '', direction: 'decrease', progress: 85, target: 80, fitnessSource: { type: 'bodyweight' } } }), /already an open weight goal/);
+  // The goal that follows the weight can still be edited, and a reached one makes room for a new one.
+  const first = data.goals.find((entry) => entry.title === 'Erstes');
+  await change({ action: 'save', kind: 'goal', id: first.id, fields: { title: 'Erstes (neu)', date: '', direction: 'decrease', progress: 85, target: 80, fitnessSource: { type: 'bodyweight' } } });
+  await change({ action: 'logWeight', weight: 79 });
+  data = await change(goal('Drittes', { type: 'bodyweight' }));
+  assert.equal(data.goals.filter((entry) => entry.fitnessSource?.type === 'bodyweight').length, 2);
+});

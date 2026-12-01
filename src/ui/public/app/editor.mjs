@@ -5,6 +5,7 @@
  * essentials for that kind, categories, and then a list of folded options that
  * show their current value (e.g. "Off", "6000 steps") until opened.
  */
+import { openWeightGoal } from '../../../model/goals.mjs';
 import { exerciseValue, latestWeight } from '../../../model/fitness.mjs';
 import { decimalInputValue, formatDate, html, orderedWeekdays, parseDecimal, raw, unitLabel, weekdayName } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
@@ -239,9 +240,11 @@ function linkedRoutineOption(entry) {
 }
 
 /** The fitness values a goal can follow: the body weight and every exercise of the training plans. */
-function fitnessSources(current) {
+function fitnessSources(current, goalId) {
   const exercises = store.data.fitness.plans.flatMap((plan) => plan.days.flatMap((day) => day.exercises));
-  const sources = [{ source: { type: 'bodyweight' }, label: t('Body weight', 'Körpergewicht') },
+  // Only one open goal can follow the body weight; the option stays for the goal that already does.
+  const weightTaken = current?.type !== 'bodyweight' && Boolean(openWeightGoal(store.data.goals, goalId));
+  const sources = [...(weightTaken ? [] : [{ source: { type: 'bodyweight' }, label: t('Body weight', 'Körpergewicht') }]),
     ...exercises.map((exercise) => ({ source: { type: 'exercise', id: exercise.id, metric: exercise.weight > 0 ? 'weight' : 'reps' },
       label: exercise.name + ' (' + (exercise.weight > 0 ? t('weight', 'Gewicht') : exercise.unit === 'seconds' ? t('seconds', 'Sekunden') : t('repetitions', 'Wiederholungen')) + ')' }))];
   const same = ({ source }) => source.type === current?.type && source.id === current?.id;
@@ -251,7 +254,7 @@ function fitnessSources(current) {
 
 /** Lets a goal follow the body weight or an exercise from Fitness. */
 function fitnessOption(entry) {
-  const { sources, same } = fitnessSources(entry?.fitnessSource);
+  const { sources, same } = fitnessSources(entry?.fitnessSource, entry?.id);
   const options = sources.map((item) => html`<option value="${JSON.stringify(item.source)}"${selected(same(item))}>${item.label}</option>`).join('');
   return optionRow('fitness', 'dumbbell', t('Progress from Fitness', 'Fortschritt aus Fitness'), html`
     <select name="fitnessSource" aria-label="${t('Fitness value', 'Fitness-Wert')}"><option value="">${t('Enter progress myself', 'Fortschritt selbst eintragen')}</option>${raw(options)}</select>

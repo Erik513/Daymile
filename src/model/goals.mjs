@@ -10,6 +10,9 @@ const valueReached = (goal, target = goal.target) =>
 
 export const goalReached = (goal) => valueReached(goal) && (goal.milestones ?? []).every(({ reachedOn }) => reachedOn);
 
+/** The goal that follows the body weight and is not reached yet (other than `exceptId`), or undefined: only one makes sense at a time. */
+export const openWeightGoal = (goals, exceptId) => goals.find((goal) => goal.id !== exceptId && goal.fitnessSource?.type === 'bodyweight' && !goalReached(goal));
+
 export const activeGoalMilestone = (goal, today) =>
   goal.milestones?.length ? activeMilestone(goal.milestones, today, addDays(today, -1)) : null;
 
