@@ -12,7 +12,7 @@ import { openInstallGuide } from './install-guide.mjs';
 import { appBadgeSupported } from './reminders.mjs';
 import { downloadBackup, lastBackupLabel } from './backup.mjs';
 import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
-import { pageInfo, sortedCategories } from './views.mjs';
+import { PAGE_PREFERENCE, pageInfo, sortedCategories, visiblePages } from './views.mjs';
 
 const dialog = document.querySelector('#settings');
 const nav = dialog.querySelector('.settings-nav');
@@ -42,7 +42,7 @@ function settingRow(label, hint, control, id) {
 
 function preferenceSelect(key, labels) {
   const value = preferences()[key];
-  return html`<select id="pref-${key}" data-preference="${key}">${raw(PREFERENCE_OPTIONS[key].map((option) =>
+  return html`<select id="pref-${key}" data-preference="${key}">${raw(PREFERENCE_OPTIONS[key].filter((option) => Object.hasOwn(labels, option)).map((option) =>
     html`<option value="${option}"${raw(option === value ? ' selected' : '')}>${labels[option]}</option>`).join(''))}</select>`;
 }
 
@@ -57,13 +57,16 @@ function preferenceSwitch(key) {
 }
 
 function generalPanel() {
-  const pages = Object.fromEntries(['today', 'tasks', 'routines', 'goals'].map((key) => [key, pageInfo(key).title]));
+  const pages = Object.fromEntries(visiblePages().map((key) => [key, pageInfo(key).title]));
+  const areas = Object.entries(PAGE_PREFERENCE).map(([key, preference]) =>
+    settingRow(pageInfo(key).title, pageInfo(key).description, preferenceSwitch(preference))).join('');
   return deviceNote() +
     settingRow(t('Language', 'Sprache'), '', preferenceSelect('language', { en: 'English', de: 'Deutsch' }), 'pref-language') +
     settingRow(t('Start page', 'Startseite'), t('The page Daymile opens with.', 'Die Seite, mit der Daymile startet.'),
       preferenceSelect('startPage', pages), 'pref-startPage') +
     settingRow(t('First day of the week', 'Erster Wochentag'), t('Order of weekdays in the routine editor.', 'Reihenfolge der Wochentage im Routinen-Editor.'),
       preferenceSegments('weekStart', { 1: t('Monday', 'Montag'), 7: t('Sunday', 'Sonntag') })) +
+    html`<h3 class="settings-subhead">${t('Areas', 'Bereiche')}</h3>` + areas +
     html`<h3 class="settings-subhead">${t('Today page', 'Seite „Heute“')}</h3>` +
     settingRow(t('Goals on Today', 'Ziele auf „Heute“'), t('How many goals to show below your tasks.', 'Wie viele Ziele unter den Aufgaben erscheinen.'),
       preferenceSelect('todayGoals', { 0: t('None', 'Keine'), 1: '1', 2: '2', 3: '3', 4: '4', 6: '6' }), 'pref-todayGoals') +

@@ -5,6 +5,11 @@ import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 
 export const PAGES = ['today', 'tasks', 'routines', 'goals'];
+/** Preference that switches an area on or off (Today is always shown). */
+export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals' };
+export const visiblePages = () => PAGES.filter((key) => !PAGE_PREFERENCE[key] || preferences()[PAGE_PREFERENCE[key]]);
+/** Phones show this many areas in the bottom bar; the rest goes into "More". */
+export const BOTTOM_BAR_SLOTS = 4;
 export const KIND_LIST = { task: 'tasks', routine: 'routines', goal: 'goals' };
 
 export function pageInfo(key) {

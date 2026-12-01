@@ -13,29 +13,39 @@ import { icon } from './app/icons.mjs';
 import { applyAppearance, onPreferenceChange, preferences } from './app/preferences.mjs';
 import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, onChange, refresh, store } from './app/store.mjs';
-import { KIND_LIST, PAGES, pageInfo, pageProgress, renderPage, todayEntries, view } from './app/views.mjs';
+import { BOTTOM_BAR_SLOTS, KIND_LIST, pageInfo, pageProgress, renderPage, todayEntries, view, visiblePages } from './app/views.mjs';
 
 const main = document.querySelector('main');
+const moreMenu = document.querySelector('#more-menu');
 const navigation = document.querySelector('#navigation');
 const header = document.querySelector('#page-header');
 const viewScroll = document.querySelector('#view-scroll');
 const viewContent = document.querySelector('#view-content');
 
 const currentPage = () => {
+  const pages = visiblePages();
   const key = location.hash.slice(1);
-  return PAGES.includes(key) ? key : preferences().startPage;
+  if (pages.includes(key)) return key;
+  return pages.includes(preferences().startPage) ? preferences().startPage : 'today';
 };
 
 /* ----- Rendering ----- */
 
+function navLink(key, active, extraClass = '') {
+  const { icon: name, title } = pageInfo(key);
+  const count = store.data && key !== 'goals' ? pageProgress(key, store.data) : null;
+  const open = count ? count.total - count.done : 0;
+  return html`<a href="#${key}"${raw(extraClass ? ' class="' + extraClass + '"' : '')}${raw(key === active ? ' aria-current="page"' : '')}>${raw(icon(name))}<span>${title}</span>${raw(open ? '<span class="nav-count">' + open + '</span>' : '')}</a>`;
+}
+
+/** Sidebar on computers; on phones the first areas plus "More" when they do not all fit. */
 function renderNavigation() {
   const active = currentPage();
-  navigation.innerHTML = PAGES.map((key) => {
-    const { icon: name, title } = pageInfo(key);
-    const count = store.data && key !== 'goals' ? pageProgress(key, store.data) : null;
-    const open = count ? count.total - count.done : 0;
-    return html`<a href="#${key}"${raw(key === active ? ' aria-current="page"' : '')}>${raw(icon(name))}<span>${title}</span>${raw(open ? '<span class="nav-count">' + open + '</span>' : '')}</a>`;
-  }).join('');
+  const pages = visiblePages();
+  const overflow = pages.length > BOTTOM_BAR_SLOTS ? pages.slice(BOTTOM_BAR_SLOTS - 1) : [];
+  const more = overflow.length ? html`<button type="button" class="nav-more"${raw(overflow.includes(active) ? ' aria-current="page"' : '')} data-action="more-menu" aria-haspopup="dialog">${raw(icon('more'))}<span>${t('More', 'Mehr')}</span></button>` : '';
+  navigation.innerHTML = pages.map((key) => navLink(key, active, overflow.includes(key) ? 'nav-overflow' : '')).join('') + more;
+  moreMenu.querySelector('.more-links').innerHTML = overflow.map((key) => navLink(key, active)).join('');
 }
 
 function renderHeader(key) {
@@ -132,6 +142,7 @@ const actions = {
     if (kind === 'goal') return change({ action: 'adjustGoal', kind, id, direction: Number(direction) }, true);
     if (entry.measurement) return adjustMeasurement(entry, kind, entry.measurement.step / 1000, Number(direction));
   },
+  'more-menu': () => moreMenu.showModal(),
   'backup-now': () => {
     downloadBackup();
     notify(t('Backup downloaded', 'Sicherung heruntergeladen'));
@@ -219,8 +230,8 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === '/' && main.querySelector('#search')) {
     main.querySelector('#search').focus();
     event.preventDefault();
-  } else if (['1', '2', '3', '4'].includes(event.key)) {
-    location.hash = PAGES[Number(event.key) - 1];
+  } else if (/^[1-9]$/.test(event.key) && visiblePages()[Number(event.key) - 1]) {
+    location.hash = visiblePages()[Number(event.key) - 1];
   }
 });
 
@@ -231,6 +242,8 @@ installButton.addEventListener('click', openInstallGuide);
 const updateInstallButton = () => { installButton.hidden = installState() === 'installed' || !location.protocol.startsWith('http'); };
 onInstallChange(updateInstallButton);
 updateInstallButton();
+
+moreMenu.addEventListener('click', (event) => { if (event.target.closest('a')) moreMenu.close(); });
 
 window.addEventListener('hashchange', () => {
   if (location.hash === '#content') return;
