@@ -29,8 +29,9 @@ export function notify(message, tone = 'info', duration = 4200, action) {
 
 /** The stored form of an entry from the UI snapshot (without derived fields). */
 function storedEntry(entry) {
-  const { status, schedule, ratio, activeMilestone, ...stored } = entry;
-  return structuredClone(stored);
+  const { status, schedule, ratio, activeMilestone, categoryId, categoryIds, ...stored } = entry;
+  const ids = categoryIds ?? (categoryId ? [categoryId] : []);
+  return structuredClone(ids.length ? { ...stored, categoryIds: ids } : stored);
 }
 
 /** Deletes an entry right away and offers to undo it for a few seconds. */

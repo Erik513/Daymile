@@ -791,3 +791,8 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .goal-chart-target { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .week-summary { display: grid; gap: .5rem; padding: .85rem 1rem; }
 .week-summary h2 { font: 700 1rem/1.3 var(--font-display); }
+.category-chip > span { display: inline-flex; align-items: center; gap: .4rem; padding: 0 .7rem; }
+.category-chip .dot { display: inline-block; }
+.category-chip input:checked + span { background: var(--tint); border-color: var(--swatch); color: var(--tint-text); box-shadow: inset 0 0 0 1px var(--swatch); font-weight: 700; }
+.category-chip input:checked + span::after { content: "✓"; font-weight: 800; }
+fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }

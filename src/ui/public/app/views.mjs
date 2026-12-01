@@ -50,10 +50,9 @@ export function statusBadge(status) {
   return label ? html`<span class="badge" data-status="${status}">${label}</span>` : '';
 }
 
-export function categoryBadge(data, id) {
-  const category = id && data.categories.find((entry) => entry.id === id);
-  if (!category) return '';
-  return html`<span class="badge category" data-color="${category.color ?? 'slate'}"><span class="dot"></span>${category.name}</span>`;
+export function categoryBadge(data, entry) {
+  return (entry.categoryIds ?? []).map((id) => data.categories.find((category) => category.id === id)).filter(Boolean)
+    .map((category) => html`<span class="badge category" data-color="${category.color ?? 'slate'}"><span class="dot"></span>${category.name}</span>`).join('');
 }
 
 export function sortedCategories(data) {
@@ -75,8 +74,9 @@ function emptyState(message, kind) {
 
 function matchesFilters(entry) {
   const { categoryFilter, search } = view;
-  if (categoryFilter === 'uncategorized' && entry.categoryId) return false;
-  if (categoryFilter && categoryFilter !== 'uncategorized' && entry.categoryId !== categoryFilter) return false;
+  const ids = entry.categoryIds ?? [];
+  if (categoryFilter === 'uncategorized' && ids.length) return false;
+  if (categoryFilter && categoryFilter !== 'uncategorized' && !ids.includes(categoryFilter)) return false;
   if (!search) return true;
   const shown = displayEntry(entry);
   return (shown.title + ' ' + (shown.notes ?? '')).toLocaleLowerCase().includes(search.toLocaleLowerCase());
@@ -208,7 +208,7 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', 
     ${raw(check)}
     <div class="row-body">
       ${raw(entryTitle(entry, kind, measured))}
-      <div class="row-meta">${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry.categoryId))}</div>
+      <div class="row-meta">${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
       ${raw(checklist ? miniProgress(checklist.filter(({ done }) => done).length, checklist.length, checklist.filter(({ done }) => done).length + '/' + checklist.length, t('Checklist for ', 'Checkliste für ') + entry.title) :
         measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
       ${raw(extra)}
@@ -303,7 +303,7 @@ function goalCard(data, entry) {
   return html`<article class="card goal-card${raw(goal.status === 'done' ? ' is-done' : '')}">
     <header class="goal-head">
       <span class="tile-icon goal">${raw(icon('goal'))}</span>
-      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(linked)}${raw(categoryBadge(data, goal.categoryId))}</div></div>
+      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(linked)}${raw(categoryBadge(data, goal))}</div></div>
       ${raw(editButton(goal, 'goal'))}
     </header>
     <div class="goal-progress">
@@ -421,7 +421,7 @@ function upcomingRoutineRow(data, entry) {
   return html`<li class="row agenda-row">
     <span class="check placeholder">${raw(icon('routine'))}</span>
     <div class="row-body"><span class="entry-title">${routine.title}</span>
-      <div class="row-meta">${raw(importantFlag(routine))}<span class="row-text">${meta}</span>${raw(categoryBadge(data, routine.categoryId))}</div></div>
+      <div class="row-meta">${raw(importantFlag(routine))}<span class="row-text">${meta}</span>${raw(categoryBadge(data, routine))}</div></div>
     ${raw(editButton(routine, 'routine'))}
   </li>`;
 }

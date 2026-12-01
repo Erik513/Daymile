@@ -7,7 +7,7 @@
  */
 import { isEntryOfKind } from '../data/workspace-schema.mjs';
 import { addDays } from './calendar.mjs';
-import { categoryForEntry, deleteCategory, saveCategory } from './categories.mjs';
+import { categoriesForEntry, categoryIdsOf, deleteCategory, saveCategory, setCategories } from './categories.mjs';
 import { duplicateEntry, ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateChecklistCompletion, updateTaskCompletion } from './entries.mjs';
 import { conflict, notFound, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
@@ -28,7 +28,7 @@ function restoreEntry(state, { kind, entry, index, linkedGoals = [] }) {
   if (entries.some(({ id }) => id === entry.id)) return;
   checkLimit(entries);
   const restored = structuredClone(entry);
-  if (restored.categoryId && !state.categories.some(({ id }) => id === restored.categoryId)) delete restored.categoryId;
+  setCategories(restored, categoryIdsOf(restored).filter((categoryId) => state.categories.some(({ id }) => id === categoryId)));
   entries.splice(Math.min(Math.max(0, Number.isInteger(index) ? index : entries.length), entries.length), 0, restored);
   if (kind === 'routine' && restored.measurement && Array.isArray(linkedGoals)) {
     for (const goal of state.goals) {
@@ -87,8 +87,7 @@ function save(state, entries, entry, command, { today, calendar }) {
     throw new PlannerError('The entry details are missing.', 'Die Angaben fehlen.');
   }
   const next = entryFields(command.kind, command.fields, entry, today, calendar);
-  const categoryId = categoryForEntry(state.categories, command.fields, entry);
-  if (categoryId) next.categoryId = categoryId;
+  setCategories(next, categoriesForEntry(state.categories, command.fields, entry));
   if (command.kind === 'goal') linkRoutine(state, next, command.fields, entry);
   if (entry) entries[entries.indexOf(entry)] = next;
   else entries.push(next);

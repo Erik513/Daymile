@@ -22,13 +22,12 @@ const decimalInput = (name, value, extra = '') =>
   html`<input name="${name}" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${decimalInputValue(value)}"${raw(extra)}>`;
 
 function categoryField(entry) {
-  const options = sortedCategories(store.data).map((category) =>
-    html`<option value="${category.id}"${selected(category.id === entry?.categoryId)}>${category.name}</option>`).join('');
-  return html`<div class="field"><label for="editor-category">${t('Category', 'Kategorie')}</label>
-    <select id="editor-category" name="categoryId"><option value="">${t('No category', 'Keine Kategorie')}</option>${raw(options)}
-      <option value="new">${t('New category …', 'Neue Kategorie …')}</option></select></div>
-    <label class="field" id="new-category-field" hidden>${t('New category name', 'Name der neuen Kategorie')}
-      <input name="newCategoryName" maxlength="48" disabled></label>`;
+  const chosen = entry?.categoryIds ?? [];
+  const chips = sortedCategories(store.data).map((category) => html`<label class="chip category-chip" data-color="${category.color ?? 'slate'}"><input type="checkbox" name="categoryIds" value="${category.id}"${checked(chosen.includes(category.id))}><span><i class="dot"></i>${category.name}</span></label>`).join('');
+  return html`<fieldset class="field"><legend>${t('Categories', 'Kategorien')}${raw(optional())}</legend>
+    ${raw(chips ? '<div class="chips">' + chips + '</div>' : '')}
+    <input name="newCategoryName" maxlength="48" placeholder="${t('New category, e.g. Health', 'Neue Kategorie, z. B. Gesundheit')}" aria-label="${t('New category name', 'Name der neuen Kategorie')}">
+  </fieldset>`;
 }
 
 function measurementFields(measurement, milestones = '') {
@@ -320,14 +319,7 @@ const changeHandlers = {
     if (end) end.min = target.value;
     if (form.elements.startTime) form.elements.startTime.disabled = !target.value;
   },
-  date(target) { form.elements.dueTime.disabled = !target.value; },
-  categoryId(target) {
-    const reveal = target.value === 'new';
-    const field = dialog.querySelector('#new-category-field');
-    toggleFields(field, reveal);
-    field.querySelector('input').required = reveal;
-    if (reveal) field.querySelector('input').focus();
-  }
+  date(target) { form.elements.dueTime.disabled = !target.value; }
 };
 
 function updateEveryUnit() {
@@ -433,7 +425,8 @@ function readFields(kind) {
   }
   delete fields.milestoneTarget;
   delete fields.milestoneDays;
-  if (fields.categoryId === 'new') delete fields.categoryId;
+  fields.categoryIds = formData.getAll('categoryIds');
+  if (!fields.newCategoryName?.trim()) delete fields.newCategoryName;
   for (const key of ['every', 'target', 'progress', 'startValue', 'step']) {
     if (Object.hasOwn(fields, key) && fields[key] !== '') fields[key] = parseDecimal(fields[key]);
   }

@@ -5,6 +5,7 @@
 import { isDate, isWorkspaceContent } from '../data/workspace-schema.mjs';
 import { activeGoalMilestone, goalRatio, goalReached } from './goals.mjs';
 import { addDays } from './calendar.mjs';
+import { categoryIdsOf } from './categories.mjs';
 import { routineSchedule } from './routines.mjs';
 import { calendarOf, settingsOf } from './settings.mjs';
 
@@ -67,16 +68,17 @@ export function buildSnapshot(workspace, now) {
     ...settings,
     categories: content.categories ?? [],
     tasks: content.tasks.map((task) => ({
-      ...task, status: datedStatus(task, task.completedOn, instant, calendar, settings.dueSoon)
+      ...task, categoryIds: categoryIdsOf(task), status: datedStatus(task, task.completedOn, instant, calendar, settings.dueSoon)
     })),
     routines: content.routines.map((routine) => {
       const schedule = routineSchedule(routine, today);
-      return { ...routine, schedule, status: routineStatus(routine, schedule, instant, calendar, settings.dueSoon) };
+      return { ...routine, categoryIds: categoryIdsOf(routine), schedule, status: routineStatus(routine, schedule, instant, calendar, settings.dueSoon) };
     }),
     goals: content.goals.map((goal) => {
       const reached = goalReached(goal);
       return {
         ...goal,
+        categoryIds: categoryIdsOf(goal),
         activeMilestone: activeGoalMilestone(goal, today),
         ratio: goalRatio(goal, reached),
         status: datedStatus(goal, reached, instant, calendar, settings.dueSoon)
@@ -84,6 +86,13 @@ export function buildSnapshot(workspace, now) {
     }),
     agenda: agenda(content, today)
   };
+}
+
+/** Stored form of the categories: `categoryIds` only when there are any. */
+function withCategories(entry) {
+  const { categoryId, categoryIds, ...rest } = entry;
+  const ids = categoryIds ?? (categoryId ? [categoryId] : []);
+  return ids.length ? { ...rest, categoryIds: ids } : rest;
 }
 
 /** Converts a downloaded snapshot back into workspace content. Throws if it is not a Daymile snapshot. */
@@ -95,9 +104,9 @@ export function contentFromSnapshot(snapshot) {
   const { dayStart, timeZone, dueSoon, taskRetentionDays, categories } = snapshot;
   const content = {
     dayStart, timeZone, dueSoon, taskRetentionDays, categories: categories ?? [],
-    tasks: snapshot.tasks.map(({ status, ...task }) => task),
-    routines: snapshot.routines.map(({ status, schedule, ...routine }) => routine),
-    goals: snapshot.goals.map(({ status, ratio, activeMilestone, ...goal }) => goal)
+    tasks: snapshot.tasks.map(({ status, ...task }) => withCategories(task)),
+    routines: snapshot.routines.map(({ status, schedule, ...routine }) => withCategories(routine)),
+    goals: snapshot.goals.map(({ status, ratio, activeMilestone, ...goal }) => withCategories(goal))
   };
   buildSnapshot({ revision: 0, content }, new Date()); // Throws on content the planner cannot read.
   return content;

@@ -125,7 +125,7 @@ function categoriesPanel() {
   const editing = categoryEditing && store.data.categories.find(({ id }) => id === categoryEditing);
   const list = sortedCategories(store.data).map((category) => html`<li data-color="${category.color ?? 'slate'}">
       <span class="dot"></span><span class="category-name">${category.name}</span>
-      <span class="count">${['tasks', 'routines', 'goals'].reduce((sum, list) => sum + store.data[list].filter((entry) => entry.categoryId === category.id).length, 0)}</span>
+      <span class="count">${['tasks', 'routines', 'goals'].reduce((sum, list) => sum + store.data[list].filter((entry) => entry.categoryIds?.includes(category.id)).length, 0)}</span>
       <button type="button" class="icon-button" data-category-edit="${category.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + category.name}">${raw(icon('edit'))}</button>
       <button type="button" class="icon-button danger" data-category-delete="${category.id}" aria-label="${t('Delete ', 'Löschen: ') + category.name}">${raw(icon('remove'))}</button>
     </li>`).join('');

@@ -29,15 +29,40 @@ function add(categories, name, color) {
   return category;
 }
 
-/** Resolves the category of an entry from `categoryId` or `newCategoryName` (created on demand). */
-export function categoryForEntry(categories, input, entry) {
-  if (Object.hasOwn(input, 'newCategoryName')) {
+export const MAX_CATEGORIES_PER_ENTRY = 10;
+
+/** The categories of a stored entry; older entries store a single `categoryId`. */
+export const categoryIdsOf = (entry) => entry?.categoryIds ?? (entry?.categoryId ? [entry.categoryId] : []);
+
+/**
+ * Resolves the categories of an entry from `categoryIds` (or the older single
+ * `categoryId`) plus an optional `newCategoryName`, which is created on demand.
+ */
+export function categoriesForEntry(categories, input, entry) {
+  let ids;
+  if (Object.hasOwn(input, 'categoryIds')) ids = input.categoryIds;
+  else if (Object.hasOwn(input, 'categoryId')) ids = input.categoryId ? [input.categoryId] : [];
+  else ids = categoryIdsOf(entry);
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) throw missing();
+  ids = [...new Set(ids.filter(Boolean))];
+  for (const id of ids) if (!categories.some((category) => category.id === id)) throw missing();
+  if (Object.hasOwn(input, 'newCategoryName') && String(input.newCategoryName ?? '').trim()) {
     const name = validName(input.newCategoryName);
-    return (byName(categories, name) ?? add(categories, name)).id;
+    const category = byName(categories, name) ?? add(categories, name);
+    if (!ids.includes(category.id)) ids.push(category.id);
   }
-  const id = Object.hasOwn(input, 'categoryId') ? input.categoryId : entry?.categoryId ?? '';
-  if (id !== '' && !categories.some((category) => category.id === id)) throw missing();
-  return id;
+  if (ids.length > MAX_CATEGORIES_PER_ENTRY) {
+    throw new PlannerError('An entry can have up to ' + MAX_CATEGORIES_PER_ENTRY + ' categories.',
+      'Ein Eintrag kann bis zu ' + MAX_CATEGORIES_PER_ENTRY + ' Kategorien haben.');
+  }
+  return ids;
+}
+
+/** Stores `ids` on `entry` in the current format. */
+export function setCategories(entry, ids) {
+  delete entry.categoryId;
+  if (ids.length) entry.categoryIds = ids;
+  else delete entry.categoryIds;
 }
 
 /** Creates or renames a category (`{ id?, name, color? }`). */
@@ -66,7 +91,8 @@ export function deleteCategory(state, { id }) {
   state.categories.splice(index, 1);
   for (const collection of Object.values(ENTRY_KINDS)) {
     for (const entry of state[collection]) {
-      if (entry.categoryId === id) delete entry.categoryId;
+      const ids = categoryIdsOf(entry);
+      if (ids.includes(id)) setCategories(entry, ids.filter((other) => other !== id));
     }
   }
 }
