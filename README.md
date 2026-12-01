@@ -95,6 +95,7 @@ Open an entry’s ⋯ menu for quick changes:
 
 - **Postpone** a task or goal by days. For routines on selected weekdays, move **only this date**, the **rest of this week** (next week is normal again) or **all following dates** (changes the weekdays). For a fixed rhythm, the current date and the rhythm after it move. For after-completion routines, the deadline is extended.
 - **Delete** an entry right away; for a few seconds the message offers **Undo**, which puts it back in place with its progress (and, for a routine, the goals it fed).
+- See the **History** of a routine (its last 14 dates as done, partly done or missed, with streak, completion rate and average amount) or a goal (its value over time against the target). Daymile records from the moment a routine is created or first used after this update. The **Week** view starts with a summary of the last seven days.
 - **Duplicate** any entry: the copy keeps all settings but starts without progress (no ticks, amounts or milestone streaks) and opens in the editor.
 - **Skip** a routine date. It counts as neither done nor missed and does not break milestone streaks.
 - **Pause** a routine, for example for a vacation. Nothing is due while it is paused, streaks continue afterwards, and after-completion deadlines are extended by the paused days. End a pause early from the same menu. Pauses can also be planned in the routine editor under **Pauses & vacations**.

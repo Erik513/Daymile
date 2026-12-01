@@ -15,7 +15,7 @@ import * as field from './fields.mjs';
 import { setGoalProgress, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
-  completeAllTimes, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
+  completeAllTimes, recordRoutineLog, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
 import { saveSettings } from './settings.mjs';
 
 const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
@@ -227,4 +227,7 @@ export function applyChange(state, command, context) {
   }
   handler(entry, command, { ...context, state }, entries);
   if (command.action !== 'delete') adoptExample(entry);
+  if (command.kind === 'routine' && ['complete', 'adjustRoutine', 'toggleTime'].includes(command.action)) {
+    recordRoutineLog(entry, context.today);
+  }
 }

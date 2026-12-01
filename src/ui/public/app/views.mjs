@@ -3,6 +3,7 @@ import { displayEntry, t } from './i18n.mjs';
 import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName } from './format.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
+import { weekSummary } from './history.mjs';
 
 export const PAGES = ['today', 'tasks', 'routines', 'goals'];
 /** Preference that switches an area on or off (Today is always shown). */
@@ -460,7 +461,7 @@ function todaySwitch() {
 }
 
 function todayPage(data) {
-  if (view.todayMode === 'week') return todaySwitch() + weekPage(data);
+  if (view.todayMode === 'week') return todaySwitch() + weekSummary(data) + weekPage(data);
   const entries = todayEntries(data);
   const prefs = preferences();
   const rows = (items) => items.map((item) => todayRow(data, item));

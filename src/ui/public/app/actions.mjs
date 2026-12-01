@@ -9,6 +9,7 @@ import { change, store } from './store.mjs';
 import { deferWhileEditing, deleteWithUndo, notify } from './dialogs.mjs';
 import { openEditor } from './editor.mjs';
 import { KIND_LIST } from './views.mjs';
+import { goalHistorySection, routineHistorySection } from './history.mjs';
 
 const dialog = document.querySelector('#actions');
 const body = dialog.querySelector('.dialog-body');
@@ -123,7 +124,8 @@ function render() {
       <div><h3>${raw(icon('flag'))}${t('Important', 'Wichtig')}</h3><p class="hint">${t('Important entries are listed first.', 'Wichtige Einträge stehen oben.')}</p></div>
       <label class="switch"><input type="checkbox" data-important${raw(entry.important ? ' checked' : '')}><span class="sr-only">${t('Important', 'Wichtig')}</span></label>
     </div>`;
-  const sections = importance + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry));
+  const history = kind === 'routine' ? routineHistorySection(entry, store.data.today) : kind === 'goal' ? goalHistorySection(entry) : '';
+  const sections = importance + history + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry));
   body.innerHTML = (sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`) +
     html`<div class="action-footer">
       <button type="button" class="button ghost danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>

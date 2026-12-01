@@ -63,6 +63,7 @@ const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
   ['anchor', 'previousDone'].every((key) => optional(isDate)(entry[key])) &&
   (entry.due === undefined || ['end', 'start'].includes(entry.due)) &&
   (entry.times === undefined || (Array.isArray(entry.times) && entry.times.every(isTime))) &&
+  isLog(entry.log) && optional(isDate)(entry.logSince) &&
   (entry.timesDone === undefined || (entry.timesDone && isDate(entry.timesDone.occurrence) &&
     Array.isArray(entry.timesDone.done) && entry.timesDone.done.every(isTime))) &&
   (entry.monthDays === undefined || (Array.isArray(entry.monthDays) &&
@@ -74,9 +75,13 @@ const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
   isMeasurement(entry.measurement) && isMilestoneList(entry.milestones) &&
   (!entry.milestones?.length || Boolean(entry.measurement));
 
+/** `{ 'YYYY-MM-DD': number }` history log. */
+const isLog = (value) => value === undefined || (value !== null && typeof value === 'object' && !Array.isArray(value) &&
+  Object.entries(value).every(([date, amount]) => isDate(date) && isAmount(amount)));
+
 const isGoal = (entry) => isEntry(entry) && isAmount(entry.target) && isAmount(entry.progress) &&
   optional(isAmount)(entry.startValue) && optional(isAmount)(entry.step) && isMilestoneList(entry.milestones) &&
-  (entry.linkedRoutineId === undefined || typeof entry.linkedRoutineId === 'string');
+  (entry.linkedRoutineId === undefined || typeof entry.linkedRoutineId === 'string') && isLog(entry.log);
 
 /** Validates a single stored entry of `kind` ('task', 'routine' or 'goal'). */
 export function isEntryOfKind(kind, entry) {

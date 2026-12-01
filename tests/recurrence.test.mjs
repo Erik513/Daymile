@@ -364,3 +364,45 @@ test('the agenda lists what is due on each of the next seven days', async () => 
   assert.deepEqual(titles(agenda[3]), ['Plants']);
   assert.deepEqual(titles(agenda[5]), ['Paused'], 'back after the pause on Sunday');
 });
+
+test('routines keep a history of their occurrences', async () => {
+  const { planner, setDay, create, run } = await setup('2026-12-01');
+  const water = await create({ title: 'Water', start: '2026-11-25', every: 1, unit: 'days', measurement: { target: 2, step: 0.5, unit: 'L' } });
+  assert.equal(water.logSince, '2026-12-01');
+  await run('adjustRoutine', { amount: 2, direction: 1 });
+  setDay('2026-12-02');
+  await run('adjustRoutine', { amount: 1, direction: 1 });
+  setDay('2026-12-04');
+  const { routineHistory } = await import('../src/model/routines.mjs');
+  const stored = (await planner.read('me')).routines[0];
+  const history = routineHistory(stored, '2026-12-04', 6);
+  assert.deepEqual(history.map(({ date, state }) => [date, state]), [
+    ['2026-12-04', 'open'], ['2026-12-03', 'missed'], ['2026-12-02', 'partial'], ['2026-12-01', 'done'],
+    ['2026-11-30', 'unknown'], ['2026-11-29', 'unknown']
+  ]);
+  assert.deepEqual(stored.log, { '2026-12-01': 2000, '2026-12-02': 1000 });
+});
+
+test('weekday routines record ticks and skip days without a date', async () => {
+  const { setDay, create, run, routine } = await setup('2026-12-01');
+  await create({ title: 'Gym', start: '2026-12-01', weekdays: [2, 4] });
+  await run('complete', { done: true });
+  setDay('2026-12-03');
+  await run('complete', { done: true });
+  await run('complete', { done: false });
+  const { routineHistory } = await import('../src/model/routines.mjs');
+  const history = routineHistory(await routine(), '2026-12-03', 3);
+  assert.deepEqual(history.map(({ date, state }) => [date, state]), [['2026-12-03', 'open'], ['2026-12-01', 'done'], ['2026-11-26', 'unknown']]);
+});
+
+test('goals log their value per day', async () => {
+  const { planner, setDay } = await setup('2026-12-01');
+  const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields: { title: 'Books', date: '', progress: 2, target: 12 } });
+  assert.deepEqual(goal.log, { '2026-12-01': 2 });
+  await planner.change('me', { action: 'adjustGoal', kind: 'goal', id: goal.id, direction: 1 });
+  setDay('2026-12-05');
+  const { goals: [later] } = await planner.change('me', { action: 'setGoalProgress', kind: 'goal', id: goal.id, progress: 5 });
+  assert.deepEqual(later.log, { '2026-12-01': 3, '2026-12-05': 5 });
+  const { goals: [edited] } = await planner.change('me', { action: 'save', kind: 'goal', id: goal.id, fields: { title: 'Books!', date: '', progress: 5, target: 12 } });
+  assert.deepEqual(edited.log, later.log, 'editing without a new value keeps the log');
+});

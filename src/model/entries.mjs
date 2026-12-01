@@ -42,10 +42,12 @@ export function duplicateEntry(kind, entry, title) {
   } else if (kind === 'routine') {
     copy.lastDone = null;
     copy.completedOn = null;
-    for (const key of ['anchor', 'previousDone', 'extension', 'moves', 'skips']) delete copy[key];
+    for (const key of ['anchor', 'previousDone', 'extension', 'moves', 'skips', 'log']) delete copy[key];
+    delete copy.logSince;
     if (copy.measurement) Object.assign(copy.measurement, { amount: 0, occurrence: null });
   } else {
     copy.progress = copy.direction === 'decrease' ? (copy.startValue ?? copy.progress) : 0;
+    delete copy.log;
   }
   return copy;
 }

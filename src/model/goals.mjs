@@ -2,6 +2,7 @@
 import { addDays } from './calendar.mjs';
 import { PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
+import { writeLog } from './history.mjs';
 import { activeMilestone, configureMilestones, recordMilestone, undoLastMilestone } from './milestones.mjs';
 
 const valueReached = (goal, target = goal.target) =>
@@ -50,11 +51,14 @@ export function goalValues(input, entry, today) {
   }
   values.milestones = configureMilestones(input, entry, values, (entry?.direction ?? 'increase') === direction);
   if (!entry || progress !== entry.progress) recordGoalMilestone(values, today);
+  // Keep the progress history and add today's value when it changed.
+  values.log = !entry || progress !== entry.progress ? writeLog(entry?.log, today, progress) : (entry.log ?? {});
   return values;
 }
 
 export function setGoalProgress(goal, progress, today) {
   goal.progress = progress;
+  goal.log = writeLog(goal.log, today, progress);
   recordGoalMilestone(goal, today);
 }
 

@@ -22,6 +22,7 @@ import { addDays, addMonths, daysBetween, isoWeekday, monthsBetween } from './ca
 import { conflict, PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { measurementConfig } from './measurement.mjs';
+import { writeLog } from './history.mjs';
 import { activeMilestone, configureMilestones, recordMilestone, undoLastMilestone } from './milestones.mjs';
 
 export const ROUTINE_UNITS = ['days', 'weeks', 'months', 'years'];
@@ -454,6 +455,9 @@ export function routineFields(common, input, entry, today) {
     syncTimesCompletion(routine, routineSchedule(routine, today), today);
   }
   configureMeasurement(routine, input, entry, sameSchedule, today);
+  // The history survives edits; a new routine starts recording today.
+  routine.logSince = entry?.logSince ?? today;
+  if (entry?.log) routine.log = entry.log;
   return routine;
 }
 
@@ -482,6 +486,56 @@ export function toggleRoutineTime(routine, { occurrence, time, done }, today) {
 export function completeAllTimes(routine, schedule, done, today) {
   routine.timesDone = { occurrence: schedule.current, done: done ? [...routine.times] : [] };
   syncTimesCompletion(routine, { ...schedule, timesDone: routine.timesDone.done }, today);
+}
+
+/* ----- History ----- */
+
+/** What the current occurrence achieved: amount, ticked times or 1 for done (0 for nothing). */
+function occurrenceValue(routine, schedule) {
+  if (routine.measurement) return schedule.amount ?? 0;
+  if (routine.times?.length) return schedule.timesDone?.length ?? 0;
+  return schedule.done ? 1 : 0;
+}
+
+/** Writes the current occurrence into the routine's history log. */
+export function recordRoutineLog(routine, today) {
+  const schedule = routineSchedule(routine, today);
+  if (!schedule.current) return;
+  routine.logSince ??= schedule.current;
+  const value = occurrenceValue(routine, schedule);
+  routine.log = writeLog(routine.log, schedule.current, value || null);
+}
+
+const doneValue = (routine) => routine.measurement ? routine.measurement.target : routine.times?.length || 1;
+
+/**
+ * The last `count` occurrences up to today, newest first:
+ * `{ date, value, state: 'done' | 'partial' | 'missed' | 'open' | 'unknown' }`.
+ * 'open' is today's unfinished occurrence; 'unknown' is before recording began.
+ */
+export function routineHistory(routine, today, count = 12) {
+  const log = routine.log ?? {};
+  const since = routine.logSince ?? today;
+  const schedule = routineSchedule(routine, today);
+  const dates = [];
+  if (isRelative(routine)) {
+    dates.push(...Object.keys(log).sort().reverse().filter((date) => date <= today));
+    if (schedule.current && !dates.includes(schedule.current)) dates.unshift(schedule.current);
+  } else {
+    let occurrence = schedule.current ?? previousOccurrence(routine, addDays(today, 1));
+    while (occurrence && dates.length < count) {
+      if (occurrence <= today) dates.push(occurrence);
+      occurrence = previousOccurrence(routine, occurrence);
+    }
+  }
+  const target = doneValue(routine);
+  return dates.slice(0, count).map((date) => {
+    const value = log[date] ?? (routine.lastDone === date ? target : 0);
+    let state = value >= target ? 'done' : value > 0 ? 'partial' : 'missed';
+    if (state === 'missed' && date === schedule.current) state = 'open';
+    if (state === 'missed' && date < since) state = 'unknown';
+    return { date, value, state };
+  });
 }
 
 /** Throws unless `occurrence` is still the active occurrence of the routine. */
