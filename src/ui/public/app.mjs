@@ -288,6 +288,10 @@ async function importWeightFile(input) {
 }
 
 main.addEventListener('change', (event) => {
+  if (event.target.matches('.weight-form [name="weight"]')) {
+    saveTodayWeight(event.target);
+    return;
+  }
   if (event.target.id === 'weight-import-file') {
     importWeightFile(event.target);
     return;
@@ -301,6 +305,24 @@ main.addEventListener('change', (event) => {
   render();
 });
 
+/** Saves the weight typed into today's field when it changed and is valid; the marks save by themselves too. */
+async function saveTodayWeight(input) {
+  const text = input.value.trim();
+  if (!text) return;
+  const weight = parseDecimal(text);
+  if (!input.checkValidity()) {
+    notify(t('Enter the weight like 82.4', 'Gib das Gewicht so ein: 82,4'), 'error');
+    return;
+  }
+  if (weight === store.data.fitness.weights[store.data.today]) return;
+  try {
+    if (await change({ action: 'logWeight', weight })) notify(t('Weight saved', 'Gewicht gespeichert'));
+  } catch (error) {
+    notify(error.message, 'error');
+    refresh();
+  }
+}
+
 /** The weight and exercise forms on the Fitness page. */
 async function submitFitnessForm(form, event) {
   event.preventDefault();
@@ -308,9 +330,7 @@ async function submitFitnessForm(form, event) {
   if (button) button.disabled = true;
   try {
     if (form.dataset.fitnessForm === 'weight') {
-      if (await change({ action: 'logWeight', weight: parseDecimal(form.elements.weight.value) })) {
-        notify(t('Weight logged', 'Gewicht eingetragen'));
-      }
+      await saveTodayWeight(form.elements.weight);
     } else if (await change({ action: 'setExerciseValue', planId: form.dataset.plan, dayId: form.dataset.day, exerciseId: form.dataset.exercise,
       weight: parseDecimal(form.elements.weight.value), reps: Number(form.elements.reps.value) })) {
       notify(t('Values saved', 'Werte gespeichert'));

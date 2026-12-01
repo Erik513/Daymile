@@ -32,6 +32,8 @@ let editing;
 const overlay = { trained: true, alcohol: true, sick: true };
 const openMonths = new Set();
 let latestMonthOpened = false;
+/** Whether the group of figures is unfolded (it starts folded so the charts come first). */
+let statsOpen = false;
 
 /* ----- Formatting ----- */
 
@@ -70,48 +72,48 @@ function dataset() {
 
 /* ----- Figures ----- */
 
-function figure(label, value, note = '', tone = '') {
-  return html`<div class="figure"${raw(tone ? ' data-tone="' + tone + '"' : '')}><span class="figure-label">${label}</span><strong>${value}</strong>${raw(note ? '<span class="figure-note">' + escapeHtml(note) + '</span>' : '')}</div>`;
+function cell(label, value, note = '', tone = '') {
+  return html`<div class="stat-cell"${raw(tone ? ' data-tone="' + tone + '"' : '')}><span class="stat-label">${label}</span><strong>${value}</strong>${raw(note ? '<span class="stat-note">' + escapeHtml(note) + '</span>' : '')}</div>`;
 }
 
-function figureList({ data, all, points, targets, counts, trainedDays, span }) {
+/** The figures as compact cells in a group that can be folded; its summary line carries the essentials. */
+function figureGroup({ data, all, points, targets, counts, trainedDays, span }) {
   const stats = summary(points);
-  const items = [];
+  const labels = MARK_LABELS();
+  const cells = [];
+  let headline = '';
   if (stats) {
     const trend = weeklyTrend(all);
     const total = summary(all);
     const days = range ? rangeLabel(range) : t('all entries', 'alle Einträge');
-    items.push(
-      figure(t('Current', 'Aktuell'), kg(stats.last.value), formatDate(stats.last.date)),
-      figure(t('Change', 'Veränderung'), signed(stats.change) + ' kg', t('since ', 'seit ') + shortDay(stats.first.date) + ' (' + days + ')', direction(stats.change)),
-      figure(t('Average', 'Durchschnitt'), kg(stats.average), t('median ', 'Median ') + kg(stats.median)),
-      figure(t('Lowest', 'Niedrigster'), kg(stats.min.value), formatDate(stats.min.date)),
-      figure(t('Highest', 'Höchster'), kg(stats.max.value), formatDate(stats.max.date)),
-      figure(t('Fluctuation', 'Schwankung'), '± ' + kg(stats.deviation), t('standard deviation', 'Standardabweichung')),
-      figure(t('Trend', 'Trend'), trend === null ? '–' : signed(trend) + ' kg / ' + t('week', 'Woche'),
-        trend === null ? t('needs 5 entries in 4 weeks', 'braucht 5 Einträge in 4 Wochen') : t('last 4 weeks', 'letzte 4 Wochen'), trend === null ? '' : direction(trend)),
-      figure(t('Weighed', 'Gewogen'), String(stats.count), t('on ' + Math.round(stats.coverage * 100) + ' % of ' + stats.span + ' days', 'an ' + Math.round(stats.coverage * 100) + ' % von ' + stats.span + ' Tagen')),
-      figure(t('Streak', 'Serie'), String(loggingStreak(data.fitness.weights, data.today)), t('days in a row', 'Tage in Folge')),
-      figure(t('Since the first entry', 'Seit dem ersten Eintrag'), signed(total.change) + ' kg', t('from ', 'von ') + kg(total.first.value) + ' · ' + formatDate(total.first.date), direction(total.change))
+    headline = kg(stats.last.value) + ' · ' + signed(stats.change) + ' kg · ' + (trend === null ? '' : signed(trend) + ' kg / ' + t('week', 'Woche'));
+    cells.push(
+      cell(t('Current', 'Aktuell'), kg(stats.last.value), formatDate(stats.last.date)),
+      cell(t('Change', 'Veränderung'), signed(stats.change) + ' kg', t('since ', 'seit ') + shortDay(stats.first.date) + ' (' + days + ') · ' + t('overall ', 'gesamt ') + signed(total.change) + ' kg', direction(stats.change)),
+      cell(t('Average', 'Durchschnitt'), kg(stats.average), t('median ', 'Median ') + kg(stats.median, false) + ' · ± ' + kg(stats.deviation, false)),
+      cell(t('Range', 'Spanne'), kg(stats.min.value, false) + ' – ' + kg(stats.max.value), t('low ', 'tief ') + shortDay(stats.min.date) + ' · ' + t('high ', 'hoch ') + shortDay(stats.max.date)),
+      cell(t('Trend', 'Trend'), trend === null ? '–' : signed(trend) + ' kg / ' + t('week', 'Woche'), trend === null ? t('needs 5 weights in 4 weeks', 'braucht 5 Gewichte in 4 Wochen') : t('last 4 weeks', 'letzte 4 Wochen'), trend === null ? '' : direction(trend)),
+      cell(t('Weighed', 'Gewogen'), String(stats.count), Math.round(stats.coverage * 100) + ' % ' + t('of ', 'von ') + stats.span + ' ' + t('days', 'Tagen') + ' · ' + t('streak ', 'Serie ') + loggingStreak(data.fitness.weights, data.today))
     );
     for (const goal of targets) {
       const remaining = goal.target - stats.last.value;
       const date = projectedDate(stats.last, goal.target, trend);
-      items.push(figure(goal.title, remaining === 0 ? t('Reached', 'Erreicht') : (remaining > 0 ? '+' : '−') + kg(Math.abs(remaining)),
-        t('to ', 'bis ') + kg(goal.target) + (date ? ' · ' + t('at this trend ', 'bei diesem Trend ') + formatDate(date) : ''), 'goal'));
+      cells.push(cell(goal.title, remaining === 0 ? t('Reached', 'Erreicht') : (remaining > 0 ? '+' : '−') + kg(Math.abs(remaining)),
+        t('to ', 'bis ') + kg(goal.target, false) + (date ? ' · ' + t('at this trend ', 'bei diesem Trend ') + shortDay(date) : ''), 'goal'));
     }
   } else {
-    items.push(html`<p class="hint">${t('No weights in this range.', 'Keine Gewichte in diesem Zeitraum.')}</p>`);
+    headline = t('no weights in this range', 'keine Gewichte in diesem Zeitraum');
   }
-  const labels = MARK_LABELS();
-  const perWeek = (count) => formatDecimal(roundTo(count / span * 7, 1)) + ' ' + t('per week', 'pro Woche');
-  const share = (count) => t(Math.round(count / span * 100) + ' % of ' + span + ' days', Math.round(count / span * 100) + ' % von ' + span + ' Tagen');
-  items.push(
-    figure(labels.trained, String(counts.trained), trainedDays + ' ' + t('days', 'Tage') + ' · ' + perWeek(counts.trained), 'mark-trained'),
-    figure(labels.alcohol, String(counts.alcohol), share(counts.alcohol), 'mark-alcohol'),
-    figure(labels.sick, String(counts.sick), share(counts.sick), 'mark-sick')
+  const perWeek = formatDecimal(roundTo(counts.trained / span * 7, 1)) + ' ' + t('per week', 'pro Woche');
+  const share = (count) => Math.round(count / span * 100) + ' % ' + t('of ', 'von ') + span + ' ' + t('days', 'Tagen');
+  cells.push(
+    cell(labels.trained, String(counts.trained), trainedDays + ' ' + t('days', 'Tage') + ' · ' + perWeek, 'mark-trained'),
+    cell(labels.alcohol, String(counts.alcohol), share(counts.alcohol), 'mark-alcohol'),
+    cell(labels.sick, String(counts.sick), share(counts.sick), 'mark-sick')
   );
-  return items.join('');
+  return html`<details class="wd-stats" data-wd-stats${raw(statsOpen ? ' open' : '')}>
+    <summary><span class="wd-stats-title">${raw(icon('gauge'))}${t('Figures', 'Kennzahlen')} · ${rangeLabel(range)}</span><span class="wd-stats-headline">${headline}</span></summary>
+    <div class="stat-grid">${raw(cells.join(''))}</div></details>`;
 }
 
 /* ----- Charts ----- */
@@ -358,7 +360,11 @@ function renderCharts() {
     ['weeks', t('Change per week', 'Veränderung pro Woche'), t('Average of a week compared with the week before. Green: lighter, amber: heavier.', 'Durchschnitt einer Woche gegenüber der Woche davor. Grün: leichter, gelb: schwerer.'), weekChart],
     ['weekdays', t('By weekday', 'Nach Wochentag'), t('How far the average of each weekday lies from your overall average.', 'Wie weit der Durchschnitt jedes Wochentags von deinem Gesamtdurchschnitt abweicht.'), weekdayChart]
   ];
-  charts.innerHTML = cards.map(([key, title, description]) => html`<section class="chart-card" data-card="${key}"><h3>${title}</h3><p class="hint">${description}</p><div class="chart-slot" data-slot="${key}"></div></section>`).join('');
+  const labels = MARK_LABELS();
+  const toolbar = html`<div class="chart-toolbar" role="group" aria-label="${t('Show in the charts', 'In den Diagrammen zeigen')}">
+    <span class="chart-toolbar-title">${t('Show in the charts', 'In den Diagrammen zeigen')}</span>
+    ${raw(MARKS.map((mark) => html`<button type="button" class="overlay-toggle" data-wd-overlay="${mark}" data-mark="${mark}" aria-pressed="${overlay[mark]}">${raw(icon(MARK_ICONS[mark]))}<span>${labels[mark]}</span><span class="mark-count">${context.counts[mark]}</span></button>`).join(''))}</div>`;
+  charts.innerHTML = toolbar + cards.map(([key, title, description]) => html`<section class="chart-card" data-card="${key}"><h3>${title}</h3><p class="hint">${description}</p><div class="chart-slot" data-slot="${key}"></div></section>`).join('');
   for (const [key, , , draw] of cards) {
     const slot = charts.querySelector('[data-slot="' + key + '"]');
     const width = Math.max(240, Math.floor(slot.clientWidth) || 600);
@@ -374,7 +380,6 @@ function renderControls() {
   const labels = MARK_LABELS();
   controls.innerHTML = html`<div class="wd-bar">
       <div class="segmented" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(RANGES.map((days) => html`<button type="button" data-wd-range="${days}" aria-pressed="${range === days}">${rangeLabel(days)}</button>`).join(''))}</div>
-      <div class="wd-overlays" role="group" aria-label="${t('Show in the charts', 'In den Diagrammen zeigen')}">${raw(MARKS.map((mark) => html`<button type="button" class="mark-chip" data-wd-overlay="${mark}" data-mark="${mark}" aria-pressed="${overlay[mark]}">${raw(icon(MARK_ICONS[mark]))}${labels[mark]}</button>`).join(''))}</div>
       <div class="wd-tools"><button type="button" class="button ghost small" data-action="fitness-weight-import">${raw(icon('upload'))}${t('Import', 'Importieren')}</button>
         <button type="button" class="button ghost small" data-wd-export="csv" title="${t('A table for spreadsheets that Daymile can import again', 'Eine Tabelle für Tabellenkalkulationen, die Daymile wieder importieren kann')}">${raw(icon('download'))}CSV</button>
         <button type="button" class="button ghost small" data-wd-export="json" title="${t('Everything of the fitness area, including plans', 'Alles aus dem Fitness-Bereich, auch die Pläne')}">${raw(icon('download'))}JSON</button></div>
@@ -406,23 +411,35 @@ function entryRow({ date, value, set, delta, average }) {
   const isEditing = editing === date;
   const weekday = weekdayName(new Date(date + 'T00:00:00Z').getUTCDay() || 7);
   const hasWeight = value !== undefined;
-  const weightCell = isEditing ? html`<input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${hasWeight ? formatDecimal(value) : ''}"${raw(hasWeight ? ' required' : '')} placeholder="–" aria-label="${t('Weight in kg', 'Gewicht in kg')}">` :
-    hasWeight ? html`<strong>${kg(value)}</strong>` : '–';
-  const marksCell = isEditing ? markEditors(set, 'wd-row-form') : markBadges(set);
-  const actions = isEditing ?
-    html`<button type="submit" form="wd-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-wd-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button>` :
-    html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
-  return html`<tr${raw(isEditing ? ' class="is-editing"' : '')}><td><span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}</td><td class="num">${raw(weightCell)}</td>
-    <td class="num" data-direction="${delta === null ? 'same' : direction(delta)}">${delta === null ? '–' : signed(delta)}</td><td class="num wd-optional">${average === undefined ? '–' : kg(average, false)}</td>
-    <td class="wd-marks">${raw(marksCell)}</td><td class="wd-actions">${raw(actions)}</td></tr>`;
+  const dayLabel = html`<span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}`;
+  const deltaTone = delta === null ? 'same' : direction(delta);
+
+  // A day being corrected takes two lines, so the table never gets wider than the screen:
+  // the weight on the first, the marks and the buttons on the second.
+  if (isEditing) {
+    return html`<tr class="is-editing"><td colspan="6"><div class="wd-edit">
+      <div class="wd-edit-line"><strong class="wd-edit-day">${raw(dayLabel)}</strong>
+        <input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${hasWeight ? formatDecimal(value) : ''}"${raw(hasWeight ? ' required' : '')} placeholder="–" aria-label="${t('Weight in kg', 'Gewicht in kg')}"><span class="hint">kg</span>
+        <span class="wd-edit-facts">${t('Change', 'Änderung')} <span data-direction="${deltaTone}">${delta === null ? '–' : signed(delta)}</span> · Ø 7 ${t('days', 'Tage')} ${average === undefined ? '–' : kg(average, false)}</span></div>
+      <div class="wd-edit-line"><span class="wd-edit-marks">${raw(markEditors(set, 'wd-row-form'))}</span>
+        <span class="wd-actions"><button type="submit" form="wd-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-wd-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button></span></div>
+    </div></td></tr>`;
+  }
+
+  const actions = html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
+  return html`<tr><td>${raw(dayLabel)}</td><td class="num">${raw(hasWeight ? html`<strong>${kg(value)}</strong>` : '–')}</td>
+    <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signed(delta)}</td><td class="num wd-optional">${average === undefined ? '–' : kg(average, false)}</td>
+    <td class="wd-marks">${raw(markBadges(set))}</td><td class="wd-actions">${raw(actions)}</td></tr>`;
 }
 
+/** A month in two lines, folded or open: its name on the first; on the second the average on the left and the rest on the right. */
 function monthSection(month, rows, stats, change, counts, open) {
   const factChips = MARKS.filter((mark) => counts[mark]).map((mark) => html`<span class="mark-badge" data-mark="${mark}" title="${MARK_LABELS()[mark]}">${raw(icon(MARK_ICONS[mark]))}${counts[mark]}</span>`).join('');
+  const rest = (stats ? html`<span class="wd-optional">${kg(stats.min, false)} – ${kg(stats.max, false)} kg</span><span class="wd-optional">${stats.count} ${stats.count === 1 ? t('weight', 'Gewicht') : t('weights', 'Gewichte')}</span>` : '') +
+    factChips + (change === null ? '' : html`<span class="figure-delta" data-direction="${direction(change)}">${signed(change)} kg</span>`);
   return html`<details class="wd-month" data-month="${month}"${raw(open ? ' open' : '')}>
     <summary><span class="wd-month-name">${monthName(month)}</span>
-      <span class="wd-month-facts">${raw(stats ? html`<span>Ø <strong>${kg(stats.average)}</strong></span><span class="wd-optional">${kg(stats.min, false)} – ${kg(stats.max, false)} kg</span><span class="wd-optional">${stats.count} ${stats.count === 1 ? t('weight', 'Gewicht') : t('weights', 'Gewichte')}</span>` : '')}
-      ${raw(factChips)}${raw(change === null ? '' : html`<span class="figure-delta" data-direction="${direction(change)}">${signed(change)} kg</span>`)}</span></summary>
+      <span class="wd-month-facts"><span class="wd-avg">${raw(stats ? 'Ø <strong>' + escapeHtml(kg(stats.average)) + '</strong>' : '')}</span><span class="wd-month-rest">${raw(rest)}</span></span></summary>
     <table class="wd-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num wd-optional">Ø 7 ${t('days', 'Tage')}</th><th>${t('Marks', 'Markiert')}</th><th></th></tr></thead>
       <tbody>${raw(rows.join(''))}</tbody></table></details>`;
 }
@@ -465,7 +482,7 @@ function renderTables() {
 
 function renderStatic() {
   renderControls();
-  figures.innerHTML = figureList(dataset());
+  figures.innerHTML = figureGroup(dataset());
   renderTables();
 }
 
@@ -509,7 +526,6 @@ dialog.addEventListener('click', (event) => {
     renderAll();
   } else if (wdOverlay) {
     overlay[wdOverlay] = !overlay[wdOverlay];
-    renderControls();
     renderCharts();
   } else if (wdExport) {
     exportFile(wdExport);
@@ -537,6 +553,7 @@ dialog.addEventListener('click', (event) => {
 });
 
 dialog.addEventListener('toggle', (event) => {
+  if (event.target.matches('[data-wd-stats]')) statsOpen = event.target.open;
   const { month } = event.target.dataset ?? {};
   if (month) openMonths[event.target.open ? 'add' : 'delete'](month);
 }, true);

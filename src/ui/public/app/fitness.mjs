@@ -75,10 +75,25 @@ function markChips(data) {
   return html`<div class="mark-chips" role="group" aria-label="${t('Today', 'Heute')}">${raw(Object.keys(MARK_ICONS).map((mark) => html`<button type="button" class="mark-chip" data-mark="${mark}" data-action="fitness-mark" aria-pressed="${Boolean(marks[mark])}"${raw(mark === 'trained' ? ' title="' + t('Tap again for a second training', 'Nochmal tippen für ein zweites Training') + '"' : '')}>${raw(icon(MARK_ICONS[mark]))}${labels[mark]}${raw(mark === 'trained' && marks.trained > 1 ? '<span class="mark-count">×' + marks.trained + '</span>' : '')}</button>`).join(''))}</div>`;
 }
 
+/** The milestones of a goal as chips: reached, the current one with its streak, and the ones still ahead. */
+function milestoneChips(goal) {
+  const progress = html`<progress class="goal-bar" value="${Math.round(goal.ratio * 100)}" max="100" aria-label="${t('Progress for ', 'Fortschritt für ') + goal.title}"></progress>`;
+  if (!goal.milestones?.length) return progress;
+  const bound = goal.direction === 'decrease' ? '≤ ' : '≥ ';
+  const chips = goal.milestones.map((milestone, index) => {
+    const current = goal.activeMilestone?.index === index && !milestone.reachedOn;
+    const state = milestone.reachedOn ? 'reached' : current ? 'current' : 'ahead';
+    const streak = current && milestone.days > 1 ? ' · ' + goal.activeMilestone.streak + '/' + milestone.days + ' ' + t('days', 'Tage') : '';
+    return html`<li class="milestone-chip" data-state="${state}">${raw(milestone.reachedOn ? icon('check') : '')}${bound + kilograms(milestone.target) + streak}</li>`;
+  }).join('');
+  return progress + html`<ol class="milestone-chips" aria-label="${t('Milestones', 'Zwischenziele')}">${raw(chips)}</ol>`;
+}
+
 /** Goals that follow the body weight, with a button for a new one; the import file input lives here too. */
 function goalsCard(data) {
   const followers = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight');
-  const rows = followers.map((goal) => html`<li><span class="linked-source">${raw(icon('goal'))}${goal.title}</span><span>${kilograms(goal.progress) + ' → ' + kilograms(goal.target)}</span>
+  const rows = followers.map((goal) => html`<li class="goal-line"><span class="linked-source">${raw(icon('goal'))}${goal.title}</span><span class="goal-values">${kilograms(goal.progress) + ' → ' + kilograms(goal.target)}</span>
+      ${raw(milestoneChips(goal))}
       <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="goal" data-id="${goal.id}" aria-label="${t('Edit goal ', 'Ziel bearbeiten: ') + goal.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button>
       <button type="button" class="icon-button" data-action="menu" data-kind="goal" data-id="${goal.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + goal.title}" title="${t('Postpone, delete …', 'Verschieben, löschen …')}">${raw(icon('more'))}</button></span></li>`).join('');
   return html`<section class="card fitness-card" id="fitness-goals">
@@ -197,8 +212,8 @@ function todayEntryCard(data) {
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('today'))}</span><h2>${t('Today', 'Heute')}</h2><span class="row-text">${formatDate(data.today)}</span></div></header>
     <div class="today-entry-grid">
       <form class="weight-form" data-fitness-form="weight">
-        <label class="field">${todayValue === undefined ? t('Weight in kg', 'Gewicht in kg') : t('Weight in kg (logged)', 'Gewicht in kg (eingetragen)')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off"></label>
-        <button type="submit" class="button primary">${raw(icon(todayValue === undefined ? 'plus' : 'check'))}${todayValue === undefined ? t('Log', 'Eintragen') : t('Save', 'Speichern')}</button>
+        <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
+        <span class="save-note" data-saved="${todayValue !== undefined}">${raw(icon('check'))}${todayValue === undefined ? t('Saved automatically', 'Wird automatisch gespeichert') : t('Saved', 'Gespeichert')}</span>
       </form>
       <div class="today-marks"><span class="label">${t('Mark today', 'Heute markieren')}</span>${raw(markChips(data))}</div>
     </div>

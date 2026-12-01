@@ -140,10 +140,10 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#editor [name="fitnessSource"]')?.value.includes('bodyweight')`);
     await page.eval(`document.querySelector('#editor form').requestSubmit();`);
     await page.waitFor(`!document.querySelector('#editor').open`);
-    await page.eval(`const form = document.querySelector('.weight-form'); form.elements.weight.value = '81,5'; form.requestSubmit();`);
+    await page.eval(`const input = document.querySelector('#fitness-today .weight-form [name="weight"]'); input.value = '81,5'; input.dispatchEvent(new Event('change', { bubbles: true }));`);
     await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.goals.some((goal) => goal.fitnessSource?.type === 'bodyweight' && goal.progress === 81.5)`);
     // An existing goal can be linked to the body weight afterwards and then takes the latest weight.
-    await page.eval(`localStorage.setItem('daymile-workspace', JSON.stringify((() => { const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.goals.push({ id: 'plain-goal', title: 'Plain Ziel', direction: 'decrease', target: 77, progress: 90, startValue: 90, step: 1, unit: 'kg', milestones: [] }); w.revision++; return w; })()));`);
+    await page.eval(`localStorage.setItem('daymile-workspace', JSON.stringify((() => { const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.goals.push({ id: 'plain-goal', title: 'Plain Ziel', direction: 'decrease', target: 77, progress: 90, startValue: 90, step: 1, unit: 'kg', milestones: [{ target: 80, days: 1, streak: 0, lastQualifiedOn: null, reachedOn: null }] }); w.revision++; return w; })()));`);
     await page.reload();
     await page.eval(`location.hash = '#goals';`);
     await page.waitFor(`[...document.querySelectorAll('.goal-card')].some((card) => card.textContent.includes('Plain Ziel'))`);
@@ -156,6 +156,9 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.goals.some((goal) => goal.title === 'Plain Ziel' && goal.fitnessSource?.type === 'bodyweight' && goal.progress === 81.5)`);
     await page.eval(`location.hash = '#fitness';`);
     await page.waitFor(`document.querySelector('.weight-form')`);
+    // The goal shows its progress and milestones right in the weight goals.
+    await page.waitFor(`document.querySelector('#fitness-goals .goal-line .goal-bar') && document.querySelector('#fitness-goals .milestone-chip')`);
+    assert.equal(await page.eval(`return document.querySelector('#fitness-today .weight-form button[type="submit"]') === null;`), true, 'the weight has no save button');
     // A routine from an exercise starts the editor with its sets and repetitions.
     await click('[data-action="fitness-plans"]');
     await page.waitFor(`document.querySelector('#plans-view').open && document.querySelector('[data-action="fitness-exercise-routine"]')`);
@@ -192,13 +195,13 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     assert.ok(await page.eval(`return document.querySelectorAll('.weight-list.goals [data-action="edit"]').length > 0 && document.querySelectorAll('.weight-list.goals [data-action="menu"]').length > 0;`), 'goals following the weight have edit and menu buttons');
     await click('[data-action="fitness-weight-details"]');
     await page.waitFor(`document.querySelector('#weight-details').open && document.querySelectorAll('.chart-card .chart, .chart-card .chart-empty').length === 5`);
-    const content = await page.eval(`return { figures: document.querySelectorAll('.figure').length, months: document.querySelectorAll('.wd-month').length,
+    const content = await page.eval(`return { figures: document.querySelectorAll('.stat-cell').length, months: document.querySelectorAll('.wd-month').length,
       svgs: [...document.querySelectorAll('.chart')].every((svg) => Number(svg.getAttribute('width')) > 200), labels: document.querySelectorAll('.chart-label').length > 10 };`);
-    assert.ok(content.figures >= 9 && content.months >= 2 && content.svgs && content.labels, JSON.stringify(content));
+    assert.ok(content.figures >= 7 && content.months >= 2 && content.svgs && content.labels, JSON.stringify(content));
     // Marks show in the figures, the table and the export; the table edits them.
-    assert.ok(await page.eval(`return document.querySelector('.figure[data-tone="mark-alcohol"] strong').textContent === '1' && document.querySelectorAll('.wd-month[open] .mark-badge').length > 0;`));
+    assert.ok(await page.eval(`return document.querySelector('.stat-cell[data-tone="mark-alcohol"] strong').textContent === '1' && document.querySelectorAll('.wd-month[open] .mark-badge').length > 0;`));
     await page.eval(`document.querySelector('.wd-month[open] [data-wd-edit]').click();`);
-    await page.waitFor(`document.querySelector('.wd-marks select[name="trained"]')`);
+    await page.waitFor(`document.querySelector('.wd-edit select[name="trained"]')`);
     await page.eval(`const form = document.querySelector('#wd-row-form'); form.elements.trained.value = '2'; form.elements.sick.checked = true; form.requestSubmit();`);
     await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.days?.[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })]?.sick === true && JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.days[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })].trained === 2`);
     // Correct the newest entry.
