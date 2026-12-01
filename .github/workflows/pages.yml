@@ -29,6 +29,15 @@ jobs:
         run: |
           set -o pipefail
           npm test -- --test-reporter=spec 2>&1 | tee test-output.txt
+      - name: Show failing tests as a message on the run
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f test-output.txt ]; then
+            details=$(sed -n '/failing tests:/,$p' test-output.txt | head -70 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            progress=$(grep -F '[ui]' test-output.txt | tail -6 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Failing tests::$details%0A--- last browser test lines ---%0A$progress"
+          fi
       - name: Show the test report in the run summary
         if: always()
         shell: bash
