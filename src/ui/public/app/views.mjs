@@ -36,7 +36,9 @@ export const view = {
   search: '',
   expanded: undefined,
   /** Folded sections on Today the user opened; they stay open when the page re-renders. */
-  openSections: new Set()
+  openSections: new Set(),
+  /** Progress of the trip planner, reported by its frame. */
+  tripProgress: { done: 0, total: 0 }
 };
 
 const isExpanded = (kind, id) => view.expanded?.kind === kind && view.expanded.id === id;
@@ -579,7 +581,7 @@ export const renderPage = (key, data) => ({ today: todayPage, tasks: tasksPage, 
 
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {
-  if (key === 'trips') return { done: 0, total: 0 };
+  if (key === 'trips') return view.tripProgress;
   if (key === 'today') {
     const { done, total } = todayEntries(data);
     return { done: done.length, total };

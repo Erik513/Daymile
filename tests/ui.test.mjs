@@ -114,6 +114,13 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       return { embedded: doc.documentElement.classList.contains('embedded'), lang: localStorage.getItem('trip-planner-lang'), hasTripUi: doc.body.textContent.length > 200 };`);
     assert.deepEqual(frame, { embedded: true, lang: 'en', hasTripUi: true });
     assert.equal(await text('#page-title'), 'Trips');
+    // It uses Daymile's design and reports its progress to the header ring.
+    const look = await page.eval(`const doc = document.querySelector('.trips-frame').contentDocument;
+      const style = (name) => getComputedStyle(doc.documentElement).getPropertyValue(name).trim();
+      return { accent: style('--accent') === getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+        theme: doc.documentElement.dataset.theme === document.documentElement.dataset.theme };`);
+    assert.deepEqual(look, { accent: true, theme: true });
+    await page.waitFor(`document.querySelector('.header-progress-text')?.textContent === 'Nothing planned yet'`);
   });
 
   test('phones show a "More" menu for the fifth area', async () => {

@@ -454,130 +454,170 @@ tr.cat .add-item{width:28px;height:28px;font-size:1.05rem}   /* compact variant 
 }
 
 /* =====================================================================
-   Daymile look. The colour, font and size tokens come from Daymile's own
-   stylesheet (inserted by the build), so the planner follows Daymile's
-   theme, accent colour and density. Below: the planner's components in
-   Daymile's style (cards, buttons, fields, checkboxes).
+   Daymile look. Colour, font and size tokens come from Daymile's own
+   stylesheet (inserted by the build), and Daymile hands over theme,
+   accent colour and density. The rules below give the planner Daymile's
+   layout and components: page padding, cards with icon tiles, rows with
+   round checks, buttons, fields, segmented tabs and empty states.
    ===================================================================== */
 :root:root:root{
   --bg:var(--surface-sunken); --fg:var(--text); --muted:var(--text-muted); --line:var(--border);
   --hover:var(--surface-hover); --done:var(--text-subtle);
   --display:var(--font-display); --body:var(--font); --mono:var(--font);
-  --btn-h:calc(var(--control-height) - 4px); --btn-r:var(--radius);
+  --btn-h:2rem; --btn-r:var(--radius-sm);
 }
-body{background:var(--surface-sunken);font-size:inherit;line-height:1.5;padding:clamp(1rem,2.5vw,1.75rem) var(--gutter) 5rem}
-.embedded body{padding-top:.25rem}
+.leg{--btn-h:var(--control-height)}
+body{background:var(--surface-sunken);font-size:inherit;line-height:1.5;padding:0 var(--gutter) 3rem}
 .wrap{max-width:none;gap:1.25rem}
-h2{font:650 1.05rem/1.3 var(--font-display);margin:0}
-h3,.grp h3{font:650 .95rem/1.3 var(--font-display);color:var(--text)}
+h2{font:650 1.02rem/1.3 var(--font-display);letter-spacing:-.01em;margin:0}
+h3,.grp h3{font:650 .95rem/1.3 var(--font-display);color:var(--text);margin:0}
 .count,.tab-count,td.q,td.q .edit,.arr b,.leg-no{font-family:var(--font);font-variant-numeric:tabular-nums}
-.count{font-size:.85rem}
 .count b,#countdown{color:var(--accent-text)}
+:focus-visible{outline-color:var(--accent)}
 
-/* Header: Daymile shows the page title, so only the tools and progress remain. */
-.embedded header > div:first-child{display:none}
-header{grid-template-columns:minmax(0,1fr) auto;align-items:center}
-.embedded header{grid-template-columns:auto minmax(0,1fr)}
-.embedded .head-tools{grid-column:1;grid-row:1;align-self:center}
-.embedded header .tag{grid-column:2;grid-row:1;justify-self:end}
-@media (max-width:600px){.embedded header .tag{justify-self:stretch}}
-.tag{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.35rem .75rem;min-width:15rem;padding:.6rem .9rem;border:1px solid var(--border);border-radius:var(--radius-lg);
-  background:var(--surface);box-shadow:var(--shadow-sm);color:var(--text-muted);font:600 .8rem/1.3 var(--font)}
-.tag b{margin-left:auto;font-size:.95rem;color:var(--text)}
-.tag .bar{flex-basis:100%}
-.tag .sync{flex-basis:100%;font-size:.75rem}
-.tag.is-complete{border-color:var(--green);background:var(--green-soft);box-shadow:var(--shadow-sm);animation:none}
-.bar{height:6px;border-radius:999px;background:var(--surface-hover)}
-.bar i{background:var(--accent);border-radius:999px}
-.tag.is-complete .bar i{background:var(--green)}
-#celebrate-badge{text-shadow:0 0 18px var(--accent),0 0 48px var(--accent),0 6px 0 var(--accent-hover)}
+/* ----- Page toolbar (Daymile shows the title and the progress ring above) ----- */
+.embedded header > div:first-child,.embedded header .tag{display:none}
+.embedded header{display:flex;justify-content:flex-end;padding:.25rem 0 0}
+.embedded .head-tools{display:flex;gap:.6rem}
+.head-right .icon-btn#shareBtn{width:auto!important;padding:0 .9rem!important;gap:.45rem}
+#shareBtn .btn-label{font-size:.9rem;font-weight:600}
+.head-right .icon-btn svg{width:1rem;height:1rem}
 
-/* Sections are Daymile cards; the lists inside are flat. */
-section[data-col]{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);padding:1rem 1.1rem 1.1rem}
-.sec-head{margin-bottom:.75rem;align-items:center}
-section[data-col].is-collapsed > .sec-head{margin-bottom:0}
-.todos,.table-box{border:1px solid var(--border);border-radius:var(--radius);box-shadow:none}
+/* ----- Cards ----- */
+section[data-col]{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);padding:.35rem 1rem .75rem}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.7rem 0 .55rem;margin:0}
+.sec-head .title-row{gap:.6rem}
+.toggle{display:inline-flex;align-items:center;gap:.6rem;border-radius:var(--radius-sm)}
+.chev{order:3;color:var(--text-subtle);font-size:.8em;width:auto}
+/* Icon tile in front of each card title, like Daymile's list cards */
+.sec-icon{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:var(--radius-sm)}
+.sec-icon svg{width:1.05rem;height:1.05rem}
+section[data-col="info"] .sec-icon{background:var(--accent-soft);color:var(--accent)}
+section[data-col="todos"] .sec-icon{background:var(--teal-soft);color:var(--teal)}
+section[data-col="pack"] .sec-icon{background:var(--violet-soft);color:var(--violet)}
+.sec-head > .count,.sec-head .count{display:inline-block;min-width:1.3rem;padding:0 .45rem;border-radius:999px;background:var(--surface-sunken);
+  color:var(--text-subtle);font-size:.72rem;font-weight:700;line-height:1.3rem;text-align:center}
+.sec-head > .count:empty{display:none}
+.sec-btns{margin-left:auto}
+section[data-col].is-collapsed{padding-bottom:.35rem}
+
+/* Groups inside "Trip info" read like Daymile's section titles */
 .info-grid{border:0;border-radius:0;box-shadow:none;padding:0;background:none}
+.grp{padding-block:.85rem}
 .grp:first-child{padding-top:.25rem}
-.grp{padding-block:.9rem}
-.toggle{gap:.5rem}
-.chev{color:var(--text-subtle);font-size:.85em}
+.grp + .grp{border-top:1px solid var(--border)}
+.grp-head{margin-bottom:.6rem;align-items:center}
+.grp-head .toggle{gap:.45rem}
 
-/* Intro and share boxes */
-.intro{border-color:color-mix(in srgb,var(--accent) 30%,var(--border));border-radius:var(--radius-lg);background:var(--accent-soft);padding:.9rem 1rem}
-.intro p{color:var(--text)}
-.share{border-color:var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
-
-/* Fields */
-.f span{font-size:.85rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--text)}
-.f > span:first-child,.f > .lbl-row > span:first-child,.f > label > span:first-child{padding-left:0}
-.fld,.add input,.add select,.mode-other{min-height:var(--control-height);padding:.45rem .7rem;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text)}
-.leg .fld{height:var(--control-height)}
-.fld:focus,.add input:focus,.mode-other:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.edit:focus{background:var(--accent-soft);color:var(--text)}
-.fld-host.is-bad,.warn{color:var(--red)}
-
-/* Buttons: Daymile's secondary (outlined) and primary (filled) buttons */
-.ghost,.list-tabs .tab,.head-right .icon-btn,.add-item,.add-cat,.map-btn,.lbl-btn,.unit.stop-btn,.dlg-panel .add-btn,.fld-btn,.leg-mode{
-  border-color:var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text);font-size:.85rem;box-shadow:var(--shadow-sm)}
-.ghost:hover,.list-tabs .tab:hover,.head-right .icon-btn:hover,.map-btn:hover,.lbl-btn:hover,.fld-btn:hover,.leg-mode:hover{background:var(--surface-hover);color:var(--text);border-color:var(--border-strong)}
-.map-btn,.lbl-btn,.fld-btn.fld-open,.fld-btn.fld-open:hover{color:var(--accent-text)}
-.add-item,.add-cat,.unit.stop-btn,.actions [data-addleg],.c-arrrow .stop-btn{color:var(--accent-text);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 30%,var(--border));box-shadow:none}
-.add-item:hover,.add-cat:hover,.unit.stop-btn:hover,.actions [data-addleg]:hover,.c-arrrow .stop-btn:hover{color:var(--accent-text);background:color-mix(in srgb,var(--accent) 18%,var(--surface));border-color:var(--accent)}
+/* ----- Buttons: Daymile's small secondary and primary buttons ----- */
+.ghost,.head-right .icon-btn,.add-item,.add-cat,.map-btn,.lbl-btn,.unit.stop-btn,.dlg-panel .add-btn,.fld-btn,.leg-mode,.tdone,.add button,.reset{
+  min-height:var(--btn-h);height:var(--btn-h);padding:0 .65rem;border:1px solid var(--border-strong);border-radius:var(--radius-sm);
+  background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm);font:600 .85rem/1 var(--font)}
+.head-right .icon-btn{height:var(--control-height);min-height:var(--control-height)}
+.ghost:hover,.head-right .icon-btn:hover,.add-item:hover,.add-cat:hover,.map-btn:hover,.lbl-btn:hover,.fld-btn:hover,.leg-mode:hover,.reset:hover,.unit.stop-btn:hover,.actions [data-addleg]:hover{
+  background:var(--surface-hover);color:var(--text);border-color:var(--border-strong)}
+.map-btn,.lbl-btn,.fld-btn.fld-open,.fld-btn.fld-open:hover{color:var(--accent)}
+.add-item,.add-cat,.unit.stop-btn,.actions [data-addleg],.c-arrrow .stop-btn{color:var(--text);background:var(--surface);border-color:var(--border-strong)}
+.add-item{width:auto!important;padding:0 .65rem!important;font-size:1rem;color:var(--accent)}
 .tdone,.add button,.dlg-panel .add-btn,#suggest.is-primary,.opt[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);filter:none}
-.tdone,.add button{border-radius:var(--radius);height:var(--btn-h);padding:0 .9rem;font-size:.85rem}
-.tdone:hover,.add button:hover,#suggest.is-primary:hover{background:var(--accent-hover);filter:none;color:var(--on-accent)}
+.tdone:hover,.add button:hover,#suggest.is-primary:hover,.dlg-panel .add-btn:hover{background:var(--accent-hover);border-color:var(--accent-hover);filter:none;color:var(--on-accent)}
 .ghost[data-armed="1"],#fromOut[data-armed="1"],.reset[data-armed="1"],.del[data-armed="1"],#importApply[data-armed="1"]{color:#fff;background:var(--red);border-color:var(--red)}
+/* Delete and drag controls are Daymile's quiet icon buttons */
+.del{display:inline-grid;place-items:center;width:2rem;height:2rem;padding:0;border-radius:var(--radius-sm);color:var(--text-subtle);font-size:1.1rem;opacity:.7}
+.del svg{width:1rem;height:1rem}
+li:hover .del,tr:hover .del,.leg:hover .del,.del:focus-visible{opacity:1}
 .del:hover,.del:focus-visible{color:var(--red);background:var(--red-soft)}
-.del,.handle,.chandle{border-radius:var(--radius-sm)}
+.handle,.chandle{color:var(--text-subtle);border-radius:var(--radius-sm);opacity:.7}
+.handle:hover,.chandle:hover{color:var(--text);opacity:1}
 
-/* Tabs look like Daymile's segmented control */
-.list-tabs{display:inline-flex;gap:2px;padding:3px;border-radius:var(--radius);background:var(--surface-hover)}
-.list-tabs .tab{height:calc(var(--btn-h) - 6px);border:0;background:none;box-shadow:none;color:var(--text-muted);border-radius:calc(var(--radius) - 3px)}
+/* Tabs: Daymile's segmented control */
+.list-tabs{display:inline-flex;gap:2px;padding:3px;margin-bottom:.6rem;border-radius:var(--radius);background:var(--surface-hover)}
+.list-tabs .tab{height:calc(var(--control-height) - 6px);padding:0 .8rem;border:0;border-radius:calc(var(--radius) - 3px);background:none;box-shadow:none;color:var(--text-muted);font:600 .875rem/1 var(--font)}
 .list-tabs .tab:hover{background:none;color:var(--text)}
 .list-tabs .tab[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
+.dlg-tabs button{border-radius:var(--radius-sm)}
 .dlg-tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 
-/* Checkboxes: Daymile's round checks, green when done */
-input[type=checkbox]{width:22px;height:22px;border:2px solid var(--border-strong);border-radius:50%;background:var(--surface)}
+/* ----- Fields: Daymile's inputs and labels ----- */
+.f{gap:.35rem}
+.f span{font-size:.85rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--text)}
+.f > span:first-child,.f > .lbl-row > span:first-child,.f > label > span:first-child{padding-left:0}
+.fld,.add input,.add select,.mode-other{min-height:var(--control-height);padding:.4rem .65rem;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font:inherit}
+.leg .fld{height:var(--control-height)}
+.fld:hover{border-color:var(--text-subtle)}
+.fld:focus,.add input:focus,.mode-other:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.edit:hover{border-bottom-color:var(--border-strong)}
+.edit:focus{background:var(--accent-soft);color:var(--text);border-bottom-color:var(--accent)}
+.fld-host.is-bad,.warn,.share-msg.err{color:var(--red)}
+
+/* ----- Rows: like Daymile's list rows, with round checks ----- */
+.todos,.table-box{border:0;border-radius:0;background:none;box-shadow:none}
+.todos li{gap:.6rem;padding:var(--row-padding) 0;border-top:1px solid var(--border)}
+.todos li:first-child{border-top:0}
+label.chk{gap:.6rem}
+.txt.edit{font-weight:550}
+input[type=checkbox]{width:1.25rem;height:1.25rem;border:1.5px solid var(--border-strong);border-radius:50%;background:var(--surface)}
 input[type=checkbox]::after{border-color:#fff}
-input[type=checkbox]:hover{border-color:var(--accent)}
+input[type=checkbox]:hover{border-color:var(--accent);background:var(--accent-soft)}
 input[type=checkbox]:checked{background:var(--green);border-color:var(--green)}
 .is-done .txt{color:var(--text-subtle)}
+.list-actions{margin-top:.5rem}
+.list-actions > button{width:auto!important;min-width:var(--btn-h);height:var(--btn-h);padding:0 .65rem!important}
+/* Packing list: categories as section titles, no table header */
+table{min-width:0}
+thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+th,td{border-top:1px solid var(--border);padding-block:var(--row-padding)}
+#packBody tr:first-child > *{border-top:0}
+tr.cat th{background:none;padding-top:.9rem;font:650 .95rem/1.3 var(--font-display)}
+tr.cat .cat-row .edit{font:650 .95rem/1.3 var(--font-display)}
+tr.cat .count{display:inline-block;min-width:1.3rem;padding:0 .45rem;border-radius:999px;background:var(--surface-sunken);color:var(--text-subtle);font-size:.72rem;font-weight:700;line-height:1.3rem;text-align:center}
+tr.cat .add-item{height:1.75rem;min-height:1.75rem;font-size:.95rem}
+.newcat-row .add-cat{border-style:dashed;box-shadow:none;color:var(--text-muted)}
+.newcat-row .add-cat:hover{color:var(--accent-text);border-color:var(--accent)}
+.pack-hint{color:var(--text-muted);font-size:.88rem}
 
-/* Lists and the packing table */
-.todos li{padding:var(--row-padding) .9rem}
-th,td{border-top-color:var(--border)}
-thead th{font-size:.72rem;color:var(--text-subtle)}
-tr.cat th{background:var(--surface-sunken);font:650 .9rem/1.3 var(--font-display)}
-tr.cat .cat-row .edit{font:650 .9rem/1.3 var(--font-display)}
-tr.cat .chandle{color:var(--text-subtle)}
+/* Empty states like Daymile's */
+.empty{font-style:normal;color:var(--text-subtle);font-size:.9rem;text-align:center}
+.todos li.empty{justify-content:center;padding:1.4rem 1rem}
+.legs .empty{padding:.75rem 0;text-align:left}
 
-/* Route legs */
-.leg{background:var(--surface-sunken);border-color:var(--border);border-radius:var(--radius)}
+/* ----- Route legs ----- */
+.leg{background:var(--surface-sunken);border:1px solid var(--border);border-radius:var(--radius);padding:.75rem}
+.leg.stop{border-style:dashed}
 .leg.current{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
-.leg-title{font-family:var(--font-display);color:var(--accent-text)}
-.leg-no{background:var(--accent);color:var(--on-accent)}
-.leg-mode{font-family:var(--font)}
+.leg-title{font:650 .95rem/1.3 var(--font-display);color:var(--text)}
+.leg-no{background:var(--accent);color:var(--on-accent);font-weight:700}
+.leg.is-done .leg-no{background:var(--green)}
+.leg-mode{font:600 .9rem/1 var(--font)}
+.unit:not(.stop-btn){border-radius:999px;border-color:var(--border);font-size:.75rem}
 
-/* Pop-ups and messages */
+/* ----- Boxes, pop-ups and messages ----- */
+.intro{border:1px solid color-mix(in srgb,var(--accent) 30%,var(--border));border-radius:var(--radius-lg);background:var(--accent-soft);padding:.9rem 1rem}
+.intro strong{font:650 1.02rem/1.3 var(--font-display)}
+.intro p{color:var(--text);font-size:.9rem}
+.share{border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+.share-head strong,.qr-title{font:650 1.02rem/1.3 var(--font-display)}
 .mode-pop,.map-pop,.tpop{border-color:var(--border);border-radius:var(--radius);box-shadow:var(--shadow-md)}
-.map-pop a::after{color:var(--accent-text)}
+.map-pop a::after{color:var(--accent)}
 .toast{border-radius:var(--radius);background:var(--text);color:var(--surface);box-shadow:var(--shadow-lg)}
 .toast button{color:var(--accent-soft)}
 dialog#installDialog{border-color:var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg)}
 dialog#installDialog::backdrop{background:var(--backdrop)}
-:focus-visible{outline-color:var(--accent)}
+#celebrate-badge{text-shadow:0 0 18px var(--accent),0 0 48px var(--accent),0 6px 0 var(--accent-hover)}
 
-/* Wide screens: trip info across, to-dos and packing side by side, like Daymile's columns */
-@media (min-width:68rem){
+/* Trip info fields: two even columns */
+.grp .sub{grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+@media (max-width:600px){.grp .sub{grid-template-columns:minmax(0,1fr)}}
+
+/* ----- Columns like Daymile: trip info across, to-dos and packing side by side ----- */
+@media (min-width:56rem){
   .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
   .wrap > header,.wrap > .intro,.wrap > .share,.wrap > section[data-col="info"]{grid-column:1 / -1}
 }
 @media (max-width:600px){
-  body{padding:.5rem .75rem 5rem}
-  section[data-col]{padding:.85rem .85rem 1rem}
-  .tag{min-width:0}
+  body{padding:0 var(--gutter) 5rem}
+  section[data-col]{padding:.25rem .85rem .6rem}
+  .sec-head{display:flex;flex-wrap:wrap}
 }
 </style>
 
@@ -592,7 +632,7 @@ dialog#installDialog::backdrop{background:var(--backdrop)}
     <button type="button" class="ghost sm install-top" id="installTopBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg> <span data-i18n="installShort">Installieren</span></button>
     <div class="langsw" role="group" data-i18n-attr="aria-label:lang" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="de" aria-pressed="false">DE</button></div>
     <button type="button" class="ghost sm icon-btn" id="themeBtn" aria-label="Dark mode" title="Dark mode"></button>
-    <button type="button" class="ghost sm icon-btn" id="shareBtn" data-i18n-attr="aria-label:shareTitle;title:shareTitle" aria-label="Reiseplaner teilen" title="Reiseplaner teilen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+    <button type="button" class="ghost sm icon-btn" id="shareBtn" data-i18n-attr="aria-label:shareTitle;title:shareTitle" aria-label="Reiseplaner teilen" title="Reiseplaner teilen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span class="btn-label" data-i18n="share">Teilen</span></button>
     </div>
     <div class="tag" aria-live="polite">
       <span data-i18n="progress">Fortschritt gesamt</span>
@@ -616,7 +656,7 @@ dialog#installDialog::backdrop{background:var(--backdrop)}
   </div>
 
   <section data-col="info">
-    <div class="sec-head"><div class="title-row"><h2><button type="button" class="toggle" aria-expanded="true"><span class="chev" aria-hidden="true">▾</span><span data-i18n="tripInfo">Reise-Infos</span></button></h2><div class="sec-btns"><button type="button" class="ghost sm" id="exportBtn" data-i18n="export">Exportieren</button><button type="button" class="ghost sm" id="importBtn" data-i18n="import">Importieren</button><button type="button" class="ghost sm" data-clear="info"></button></div></div><span class="count" id="countdown"></span></div>
+    <div class="sec-head"><div class="title-row"><h2><button type="button" class="toggle" aria-expanded="true"><span class="sec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13.5 21 6l-7.5 15-2-6.5z"/><path d="m11.5 14.5 9.5-8.5"/></svg></span><span class="chev" aria-hidden="true">▾</span><span data-i18n="tripInfo">Reise-Infos</span></button></h2><div class="sec-btns"><button type="button" class="ghost sm" id="exportBtn" data-i18n="export">Exportieren</button><button type="button" class="ghost sm" id="importBtn" data-i18n="import">Importieren</button><button type="button" class="ghost sm" data-clear="info"></button></div></div><span class="count" id="countdown"></span></div>
     <div class="share" id="sharePanel" hidden>
       <div class="share-head"><strong id="shareTitle"></strong><button type="button" class="del" id="shareClose" data-i18n-attr="aria-label:close;title:close" aria-label="Schließen" title="Schließen">×</button></div>
       <p class="share-hint" id="shareHint"></p>
@@ -647,7 +687,7 @@ dialog#installDialog::backdrop{background:var(--backdrop)}
   </section>
 
   <section data-col="todos">
-    <div class="sec-head"><div class="title-row"><h2><button type="button" class="toggle" aria-expanded="true"><span class="chev" aria-hidden="true">▾</span><span data-i18n="todosShop">To-dos &amp; Einkauf</span></button></h2></div><span class="count" id="listCount"></span></div>
+    <div class="sec-head"><div class="title-row"><h2><button type="button" class="toggle" aria-expanded="true"><span class="sec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span><span class="chev" aria-hidden="true">▾</span><span data-i18n="todosShop">To-dos &amp; Einkauf</span></button></h2></div><span class="count" id="listCount"></span></div>
     <div class="list-tabs" role="tablist">
       <button type="button" role="tab" class="tab" data-tab="todos"><span data-i18n="tabTodos">To-dos</span> <span class="tab-count" id="todoTabCount"></span></button>
       <button type="button" role="tab" class="tab" data-tab="shop"><span data-i18n="tabShop">Einkauf</span> <span class="tab-count" id="shopTabCount"></span></button>
@@ -658,7 +698,7 @@ dialog#installDialog::backdrop{background:var(--backdrop)}
   </section>
 
   <section data-col="pack">
-    <div class="sec-head"><div class="title-row"><h2><button type="button" class="toggle" aria-expanded="true"><span class="chev" aria-hidden="true">▾</span><span data-i18n="pack">Packliste</span></button></h2><div class="sec-btns"><button type="button" class="ghost sm" id="suggest" data-i18n="suggest" data-i18n-attr="title:suggestTitle;aria-label:suggestTitle">+ Vorschläge</button></div></div><span class="count" id="packCount"></span></div>
+    <div class="sec-head"><div class="title-row"><h2><button type="button" class="toggle" aria-expanded="true"><span class="sec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2.5"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16"/></svg></span><span class="chev" aria-hidden="true">▾</span><span data-i18n="pack">Packliste</span></button></h2><div class="sec-btns"><button type="button" class="ghost sm" id="suggest" data-i18n="suggest" data-i18n-attr="title:suggestTitle;aria-label:suggestTitle">+ Vorschläge</button></div></div><span class="count" id="packCount"></span></div>
     <p class="pack-hint" id="packHint" data-i18n="packHint" hidden></p>
     <div class="table-box">
       <table>
@@ -963,7 +1003,7 @@ function render(){
       <button class="handle" type="button" data-handle="${i}" aria-label="${T("move")}" title="${T("dragTitle")}">⋮⋮</button>
       <input type="checkbox" id="todo-${i}" data-todo="${i}" ${x.d?'checked':''} aria-label="${T("done")}">
       <textarea class="txt edit" enterkeyhint="done" rows="1" id="etodo-${i}" data-etodo="${i}" aria-label="${T("editTodo")}">${esc(x.t)}</textarea>
-      <button class="del" type="button" data-deltodo="${i}" aria-label="${T("removeTodo")}">×</button>
+      <button class="del" type="button" data-deltodo="${i}" aria-label="${T("removeTodo")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button>
     </li>`).join("") || `<li class="empty">${T("todoEmpty")}</li>`;
   // Shopping list
   const shop = Array.isArray(state.shop) ? state.shop : (state.shop = []);
@@ -972,7 +1012,7 @@ function render(){
       <button class="handle" type="button" data-handle="${i}" aria-label="${T("move")}" title="${T("dragTitle")}">⋮⋮</button>
       <input type="checkbox" id="shop-${i}" data-shop="${i}" ${x.d?'checked':''} aria-label="${T("bought")}">
       <textarea class="txt edit" enterkeyhint="done" rows="1" id="eshop-${i}" data-eshop="${i}" aria-label="${T("editShop")}">${esc(x.t)}</textarea>
-      <button class="del" type="button" data-delshop="${i}" aria-label="${T("removeShop")}">×</button>
+      <button class="del" type="button" data-delshop="${i}" aria-label="${T("removeShop")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button>
     </li>`).join("") || `<li class="empty">${T("shopEmpty")}</li>`;
   const sd = shop.filter(x=>x.d).length, st = shop.length;
   const td = state.todos.filter(x=>x.d).length;
@@ -998,14 +1038,14 @@ function render(){
       <textarea class="edit" enterkeyhint="done" rows="1" id="ecat-${ci}" data-ecat="${ci}" aria-label="${T("renameCat")}">${esc(c.name)}</textarea>
       <button class="add-item" type="button" data-additem="${ci}" aria-label="${T("addItem")}" title="${T("addItem")}">+</button>
       <span class="count">${done}/${c.items.length}</span>
-      <button class="del" type="button" data-delcat="${ci}" aria-label="${T("delCat")}" title="${T("delCatTitle")}">×</button></div></th></tr>`;
+      <button class="del" type="button" data-delcat="${ci}" aria-label="${T("delCat")}" title="${T("delCatTitle")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button></div></th></tr>`;
     if (!c.items.length && !emptyPack) rows += `<tr class="ph"><td></td><td colspan="3" class="empty">${T("stillEmpty")}</td></tr>`;
     c.items.forEach((x,ii) => {
       rows += `<tr class="${x.d?'is-done':''}" data-ci="${ci}" data-ii="${ii}">
         <td class="c"><div class="cell"><button class="handle" type="button" data-ihandle="${ci}-${ii}" aria-label="${T("move")}" title="${T("dragTitle")}">⋮⋮</button><input type="checkbox" id="item-${ci}-${ii}" data-item="${ci}-${ii}" ${x.d?'checked':''} aria-label="${esc(T("packedAria", {x: x.t}))}"></div></td>
         <td><textarea class="txt edit" enterkeyhint="done" rows="1" id="eitem-${ci}-${ii}" data-eitem="${ci}-${ii}" aria-label="${T("editItem")}">${esc(x.t)}</textarea></td>
         <td class="q"><input class="edit" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" size="4" placeholder="–" id="eqty-${ci}-${ii}" data-eqty="${ci}-${ii}" value="${esc(x.q||"")}" aria-label="${T("editQty")}"></td>
-        <td class="x"><button class="del" type="button" data-delitem="${ci}-${ii}" aria-label="${T("removeItem")}">×</button></td>
+        <td class="x"><button class="del" type="button" data-delitem="${ci}-${ii}" aria-label="${T("removeItem")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button></td>
       </tr>`;
     });
   });
@@ -1040,6 +1080,8 @@ function render(){
   // 100 %: the progress box lights up for good, and reaching it (not merely loading it) celebrates once
   const complete = all > 0 && allDone === all;
   $("total").closest(".tag").classList.toggle("is-complete", complete);
+  // Inside Daymile the page header shows the progress ring.
+  if (EMBEDDED) try { parent.postMessage({ type: "daymile-trips-progress", done: allDone, total: all }, location.origin); } catch(e){}
   if (complete && wasComplete === false) celebrate();
   wasComplete = complete;
 }
@@ -1401,7 +1443,7 @@ function renderTrips(){
         <span class="leg-no" aria-hidden="true">◉</span>
         <span class="leg-title">${T("meet")}</span>
         <input type="checkbox" class="leg-chk" id="meet-${t}-done" data-legdone ${meet.d ? "checked" : ""} aria-label="${T("meetReached")}" title="${T("done")}">
-        <button class="del" type="button" data-delmeet="${t}" aria-label="${T("removeMeet")}" title="${T("removeMeet")}">×</button>
+        <button class="del" type="button" data-delmeet="${t}" aria-label="${T("removeMeet")}" title="${T("removeMeet")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button>
       </div>
       <div class="leg-grid">
         <div class="f c-wide"><span>${T("place")}</span><input class="fld" type="text" id="meet-${t}-place" data-meetf="place" value="${esc(meet.place || "")}" aria-label="${T("meetPlace")}"></div>
@@ -1416,7 +1458,7 @@ function renderTrips(){
         <span class="leg-no" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
         <span class="leg-title">${T("stopTitle")}</span>
         <input type="checkbox" class="leg-chk" id="stop-${t}-${i}-done" data-legdone ${l.stop.d ? "checked" : ""} aria-label="${T("stopDone")}" title="${T("done")}">
-        <button class="del" type="button" data-delstop="${i}" aria-label="${T("removeStop")}" title="${T("removeStop")}">×</button>
+        <button class="del" type="button" data-delstop="${i}" aria-label="${T("removeStop")}" title="${T("removeStop")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button>
       </div>
       <div class="leg-grid">
         <div class="f c-wide"><span>${T("place")}</span><input class="fld" type="text" id="stop-${t}-${i}-place" data-stopf="place" value="${esc(l.stop.place || "")}" aria-label="${T("stopPlace")}"></div>
@@ -1442,7 +1484,7 @@ function renderTrips(){
           </div>
         </div>
         <input type="checkbox" class="leg-chk" id="leg-${t}-${i}-done" data-legdone ${l.d ? "checked" : ""} aria-label="${T("legDone", {n: i + 1})}" title="${T("done")}">
-        <button class="del" type="button" data-delleg="${i}" aria-label="${T("removeLeg", {n: i + 1})}" title="${T("removeLegTitle")}">×</button>
+        <button class="del" type="button" data-delleg="${i}" aria-label="${T("removeLeg", {n: i + 1})}" title="${T("removeLegTitle")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button>
       </div>
       <div class="leg-grid">
         <div class="f c-from"><div class="lbl-row"><span>${T("start")}</span><span class="chips">${fromChips}</span></div><input class="fld" type="text" id="leg-${t}-${i}-from" data-legf="from" value="${esc(l.from || "")}" aria-label="${T("legStart", {n: i + 1})}"></div>

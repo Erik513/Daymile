@@ -54,10 +54,10 @@ function renderHeader(key) {
   const date = store.data ? formatDate(store.data.today, 'full') : '';
   let progress = '';
   // Today shows its own summary card instead of the header ring.
-  if (store.data && key !== 'today' && key !== 'trips') {
+  if (store.data && key !== 'today') {
     const { done, total } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
-    const message = !total ? (key === 'today' ? t('Nothing due today', 'Heute steht nichts an') : t('No entries yet', 'Noch keine Einträge')) :
+    const message = !total ? (key === 'trips' ? t('Nothing planned yet', 'Noch nichts geplant') : t('No entries yet', 'Noch keine Einträge')) :
       done === total ? t('All done', 'Alles erledigt') : t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
     progress = html`<div class="header-progress">
       <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/><circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/></svg><span>${formatPercent(ratio)}</span></div>
@@ -319,6 +319,13 @@ function syncTripsAppearance() {
   Object.assign(frame.dataset, { theme, accent, density });
   try { localStorage.setItem('trip-planner-theme', theme); } catch { /* Only used on the next start. */ }
 }
+
+// The trip planner reports its progress for the header ring.
+window.addEventListener('message', ({ origin, data }) => {
+  if (origin !== location.origin || data?.type !== 'daymile-trips-progress') return;
+  view.tripProgress = { done: Number(data.done) || 0, total: Number(data.total) || 0 };
+  if (currentPage() === 'trips') renderHeader('trips');
+});
 
 onPreferenceChange((_preferences, key) => {
   // A language change reaches the trip planner by reloading its frame; appearance is handed over directly.
