@@ -1387,3 +1387,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .today-entry-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
 .today-marks .mark-chip { padding: 0 .55rem; gap: .3rem; }
 @media (max-width: 40rem) { .today-entry-grid { grid-template-columns: minmax(0, 1fr); } }
+/* A long category name wraps inside its badge instead of running out of the row (wider fonts on other systems) */
+.badge { max-width: 100%; }
+.row-meta > .badge, .goal-title .badge { flex: 0 1 auto; min-width: 0; }
+.badge.category { white-space: normal; overflow-wrap: anywhere; text-align: left; line-height: 1.3; }
