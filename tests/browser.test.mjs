@@ -38,6 +38,10 @@ test('the build produces a self-contained page and an offline-ready web app', ()
   new Script(worker);
   const manifest = JSON.parse(readFileSync('dist/manifest.webmanifest', 'utf8'));
   for (const { src } of manifest.icons) assert.ok(existsSync('dist/' + src), src);
+  const trips = readFileSync('dist/trips/index.html', 'utf8');
+  assert.doesNotMatch(trips, /(src|href)="https?:/, 'the trip planner loads nothing from the internet');
+  for (const [, code] of trips.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Script(code);
+  assert.ok(worker.includes("'./trips/index.html'"), 'the trip planner is cached for offline use');
   assert.doesNotMatch(html, /<script[^>]+src=|<link rel="stylesheet"|type="module"/);
   const scripts = [...html.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g)].map((match) => match[1]);
   assert.equal(scripts.length, 2);

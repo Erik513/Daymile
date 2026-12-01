@@ -2,7 +2,7 @@
 // Pages are fetched from the network first so updates arrive; the cache is the offline fallback.
 // The build replaces the version placeholder with a hash of the app, so every release installs a fresh cache.
 const CACHE = 'daymile-__VERSION__';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './trips/index.html'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));

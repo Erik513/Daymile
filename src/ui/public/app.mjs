@@ -33,7 +33,7 @@ const currentPage = () => {
 
 function navLink(key, active, extraClass = '') {
   const { icon: name, title } = pageInfo(key);
-  const count = store.data && key !== 'goals' ? pageProgress(key, store.data) : null;
+  const count = store.data && key !== 'goals' && key !== 'trips' ? pageProgress(key, store.data) : null;
   const open = count ? count.total - count.done : 0;
   return html`<a href="#${key}"${raw(extraClass ? ' class="' + extraClass + '"' : '')}${raw(key === active ? ' aria-current="page"' : '')}>${raw(icon(name))}<span>${title}</span>${raw(open ? '<span class="nav-count">' + open + '</span>' : '')}</a>`;
 }
@@ -53,7 +53,7 @@ function renderHeader(key) {
   const date = store.data ? formatDate(store.data.today, 'full') : '';
   let progress = '';
   // Today shows its own summary card instead of the header ring.
-  if (store.data && key !== 'today') {
+  if (store.data && key !== 'today' && key !== 'trips') {
     const { done, total } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
     const message = !total ? (key === 'today' ? t('Nothing due today', 'Heute steht nichts an') : t('No entries yet', 'Noch keine Einträge')) :
@@ -104,6 +104,17 @@ function render() {
     viewContent.innerHTML = store.loadError ?
       html`<div class="card welcome"><h2>${t('Your planner could not be loaded', 'Dein Planer konnte nicht geladen werden')}</h2><p class="hint">${store.loadError}</p><div class="button-row"><button type="button" class="button primary" data-action="restore">${t('Restore backup', 'Sicherung einspielen')}</button><button type="button" class="button ghost" data-action="retry">${t('Try again', 'Erneut laden')}</button></div></div>` :
       html`<div class="skeleton" role="status" aria-label="${t('Loading Daymile …', 'Daymile wird geladen …')}"><div></div><div></div><div></div></div>`;
+    return;
+  }
+  if (key === 'trips') {
+    // Keep the planner frame alive across Daymile updates; only (re)create it when needed.
+    if (!viewContent.querySelector('.trips-frame')) {
+      try {
+        localStorage.setItem('trip-planner-lang', preferences().language);
+        localStorage.setItem('trip-planner-theme', document.documentElement.dataset.theme);
+      } catch { /* The planner falls back to its own defaults. */ }
+      viewContent.innerHTML = renderPage(key, store.data);
+    }
     return;
   }
   const { data } = store;
@@ -299,6 +310,8 @@ onChange(() => {
   renderActions();
 });
 onPreferenceChange((_preferences, key) => {
+  // Language and theme changes reach the trip planner by reloading its frame.
+  if (key === null || key === 'language' || key === 'theme') viewContent.querySelector('.trips-frame')?.remove();
   if (key === 'appBadge' || key === null) updateAppBadge(store.data);
   applyAppearance();
   if (key === null || key === 'language') applyLanguage();

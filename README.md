@@ -2,7 +2,7 @@
 
 **Live:** https://erik513.github.io/Daymile/ – open it on your phone and add it to the home screen.
 
-Daymile is a personal planner for one-time tasks, daily and recurring routines, and goals. It is an installable web app on GitHub Pages that also works offline. There is no account and no server that stores data: your planner stays in the browser of each device, so your phone and computer keep separate data.
+Daymile is a personal planner for one-time tasks, daily and recurring routines, goals and trips. It is an installable web app on GitHub Pages that also works offline. There is no account and no server that stores data: your planner stays in the browser of each device, so your phone and computer keep separate data.
 
 ## Settings
 
@@ -10,16 +10,20 @@ Open **Settings** at the bottom of the sidebar (top right on phones). Everything
 
 | Section | Stored | What you can change |
 | --- | --- | --- |
-| General | this browser | Language (English/Deutsch, defaults to the browser language), which areas are shown (Tasks, Routines, Goals; Today is always on), start page, first day of the week, how many goals, upcoming routines and completed entries appear on **Today**, confetti for a finished day, daily summary and app icon counter |
+| General | this browser | Language (English/Deutsch, defaults to the browser language), which areas are shown (Tasks, Routines, Goals, Trips; Today is always on), start page, first day of the week, how many goals, upcoming routines and completed entries appear on **Today**, confetti for a finished day, daily summary and app icon counter |
 | Appearance | this browser | Theme (System, Light, Dark), accent color, comfortable or compact density |
 | Planner | this browser’s planner | Time zone, the time the planner day starts, the “Due soon” threshold, automatic deletion of completed tasks |
 | Categories | this browser’s planner | Add, rename, recolor and delete categories |
 | Data | – | Download a backup, or restore one to move your planner to another device |
 | About | – | Remove the built-in examples, reset this device’s preferences |
 
-Keyboard shortcuts: <kbd>n</kbd> new entry, <kbd>/</kbd> search, <kbd>1</kbd>–<kbd>4</kbd> switch page.
+Keyboard shortcuts: <kbd>n</kbd> new entry, <kbd>/</kbd> search, <kbd>1</kbd>–<kbd>9</kbd> switch page.
 
 On phones, the areas appear in the bottom navigation; when there are more than four, the last ones move into **More**. Keys 1–9 open the visible areas in order. Switch **Today** between **Day** and **Week**. The week shows the next seven days with the tasks and goals dated on each day and the routine dates their rules put there (paused and skipped dates left out). **Today** is sorted by urgency: a summary card shows how much is left for today, then **Do today** lists everything overdue or due today (overdue first, then by time), **Due soon** what turns due shortly, and **Later** and **Done today** fold away below. When the last entry due today is done, Daymile celebrates with confetti (switch it off under **Settings → General**). The first time you open Daymile on a day, a short summary shows what is due, and the installed app shows the number of entries left for today on its icon where the system supports app badges. Both can be switched off under **Settings → General → Reminders**. Notifications at a set time need a server and will come with it. The daily progress counts tasks and routines due on the current planner day. A fixed-rhythm routine is due on the last day of its current interval, or on its end date if that ends the interval early. An after-completion routine is due one interval after its last completion. Routines on selected weekdays are due on those days. Entries completed early count as done on their due day.
+
+## Trips
+
+**Trips** is the former stand-alone trip planner, now part of Daymile: trip info and accommodation, route, to-dos, shopping and packing lists, sharing a trip by link or QR code, and export/import. It runs as its own page (`trips/index.html`) inside the Daymile window, follows Daymile’s language and theme, and works offline like the rest of the app. Its data stays separate from the planner (keys `trip-planner-…`) and is not part of the Daymile backup; use **Export** in the trip info to save or move a trip. Because the old trip planner ran on the same address (erik513.github.io), trips saved there in the same browser show up in Daymile automatically.
 
 ## Use it on your phone
 
@@ -38,7 +42,7 @@ npm test
 npm run build    # writes the web app to dist/
 ```
 
-`npm test` also runs UI tests in a real headless browser (Chrome or Edge, found automatically or set with `DAYMILE_BROWSER`): starting the app, creating and ticking a task, undoing a delete, typing in settings while data changes, switching the language and starting offline. Without such a browser they are skipped.
+`npm test` also runs UI tests in a real headless browser (Chrome or Edge, found automatically or set with `DAYMILE_BROWSER`): starting the app, creating and ticking a task, undoing a delete, typing in settings while data changes, switching the language, the **More** menu on phones, the Trips area and starting offline. Without such a browser they are skipped.
 
 The development version rebuilds whenever a file in `src/` changes and reloads open pages by itself. It is marked **DEV**, never caches through the service worker and keeps its data apart from the published app, so you can try things without touching your real planner. In Windows PowerShell, use `npm.cmd` (e.g. `npm.cmd run dev`) if running scripts is disabled.
 
@@ -50,7 +54,7 @@ The workflow `.github/workflows/pages.yml` runs the tests on every push and pull
 
 ## Your data
 
-Everything you enter is saved in the browser’s local storage, immediately and only on this device. It never leaves the device. Other apps on erik513.github.io share the same browser storage area; Daymile only uses its own `daymile-` keys.
+Everything you enter is saved in the browser’s local storage, immediately and only on this device. It never leaves the device. Other apps on erik513.github.io share the same browser storage area; Daymile only uses its own `daymile-` keys, plus the `trip-planner-` keys of the Trips area.
 
 - Data is tied to the browser and the address. The installed app and the website in the same browser share it.
 - Clearing the browser’s site data deletes the planner. Download a backup now and then under **Settings → Data → Download backup**. Once you have your own entries, **Today** reminds you when your last backup is older than 30 days (choose 7, 14, 30 days or off under **Settings → Data**); **Later** hides the reminder for a week.
@@ -59,7 +63,7 @@ Everything you enter is saved in the browser’s local storage, immediately and 
 
 ## Architecture
 
-The code is split into three layers. Each layer only depends on the one below it. `scripts/build.mjs` bundles all modules, the stylesheet and the logo into `dist/index.html` and adds the service worker (`public/sw.js`), the manifest and the icons for the web app.
+The code is split into three layers. Each layer only depends on the one below it. `scripts/build.mjs` bundles all modules, the stylesheet and the logo into `dist/index.html` and adds the service worker (`public/sw.js`), the manifest and the icons for the web app. It also builds the trip planner (`src/trips/app.html`) into `dist/trips/index.html`, with its fonts and libraries from `src/trips/vendor/` inlined so it loads nothing from the internet.
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
@@ -123,3 +127,7 @@ A goal that increases a value can take its progress from a routine that tracks a
 Mark a task, routine or goal as **Important** in the editor or with the switch in its ⋯ menu. It gets a red flag and is listed first within its group (on Today right after overdue entries).
 
 Assign one or more categories (up to 10) when editing a task, routine or goal by tapping their chips; type a name to create a new one. Open **Settings → Categories** to add, rename, recolor or remove categories. Removing a category leaves its entries in the planner as uncategorized. Use the search field and category filter in each list to find related entries. Each list can be ordered **By due date** or in **My own order** (chosen per device); in your own order, move entries with the ↑/↓ buttons, and the order is saved with your planner.
+
+## Third-party components
+
+The Trips area includes [lz-string](https://github.com/pieroxy/lz-string) (MIT, compresses share links), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, QR codes) and the fonts Bricolage Grotesque, Figtree and JetBrains Mono (SIL Open Font License 1.1).

@@ -98,6 +98,8 @@ export async function launch() {
       }
       throw new Error('Timed out waiting for: ' + condition);
     },
+    /** Emulates a window size (e.g. a phone). */
+    metrics: (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 }),
     offline: (offline) => send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),
     async close() {
       socket.close();

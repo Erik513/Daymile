@@ -92,7 +92,7 @@ const server = createServer(async (request, response) => {
   }
   try {
     let body = await readFile(file);
-    if (file.endsWith('index.html')) body = body.toString('utf8').replace('<head>', '<head>\n' + devScript);
+    if (file === join(dist, 'index.html')) body = body.toString('utf8').replace('<head>', '<head>\n' + devScript);
     response.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
     response.end(body);
   } catch {

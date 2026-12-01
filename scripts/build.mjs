@@ -101,9 +101,39 @@ replaceTag(/\s*<script src="\.\/app\.mjs" type="module"><\/script>/, '');
 html = html.replaceAll('src="./mark.svg"', `src="${mark}"`);
 html = html.replace('</body>', () => `<script>\n${safe(script)}\n</script>\n</body>`);
 
-const version = createHash('sha256').update(html).digest('hex').slice(0, 12);
+/** Builds the trip planner (src/trips/app.html) into one offline file, like its former build.py. */
+async function buildTrips() {
+  const trips = new URL('src/trips/', root);
+  let page = await readFile(new URL('app.html', trips), 'utf8');
+  const font = async (family, file, weight) => "@font-face{font-family:'" + family + "';font-style:normal;font-weight:" + weight +
+    ';font-display:swap;src:url(data:font/woff2;base64,' + (await readFile(new URL('vendor/fonts/' + file, trips))).toString('base64') + ") format('woff2')}";
+  const faces = await Promise.all([
+    ...[600, 800].map((weight) => font('Bricolage Grotesque', 'bricolage-grotesque-latin-' + weight + '-normal.woff2', weight)),
+    ...[400, 500, 600, 700].map((weight) => font('Figtree', 'figtree-latin-' + weight + '-normal.woff2', weight)),
+    font('JetBrains Mono', 'jetbrains-mono-latin-500-normal.woff2', 500)
+  ]);
+  const vendor = async (file) => (await readFile(new URL('vendor/' + file, trips), 'utf8')).replaceAll('</script', '<\\/script');
+  page = page.replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>\n?/, '')
+    .replace('<style>', () => '<style>\n' + faces.join('\n') + '\n')
+    .replace(/<script src="https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/lz-string\/[^"]+"><\/script>/, '<script>\n' + await vendor('lz-string.min.js') + '\n</script>')
+    .replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/qrcode-generator@[^"]+"><\/script>/, '<script>\n' + await vendor('qrcode.min.js') + '\n</script>')
+    .replace(/<meta name="claude:viewport-fit-sides"[^>]*>\n?/, '');
+  const title = page.match(/<title>.*?<\/title>/)[0];
+  page = page.replace(title + '\n', '').replace(title, '');
+  if (/fonts\.googleapis|cdnjs\.cloudflare|cdn\.jsdelivr/.test(page)) throw new Error('trips: external resources left in the page');
+  return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' + title + '\n' +
+    '<script>try{var t=localStorage.getItem("trip-planner-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>\n' +
+    '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>\n' +
+    '</head>\n<body>\n' + page + '\n</body>\n</html>\n';
+}
+const trips = await buildTrips();
+
+const version = createHash('sha256').update(html).update(trips).digest('hex').slice(0, 12);
 await rm(output, { recursive: true, force: true });
 await mkdir(new URL('icons/', output), { recursive: true });
+await mkdir(new URL('trips/', output), { recursive: true });
+await writeFile(new URL('trips/index.html', output), trips);
 await writeFile(new URL('index.html', output), html);
 await writeFile(new URL('sw.js', output), (await read('sw.js')).replaceAll('__VERSION__', version));
 await copyFile(new URL('manifest.webmanifest', publicDirectory), new URL('manifest.webmanifest', output));

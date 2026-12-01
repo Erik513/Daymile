@@ -84,14 +84,42 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`document.querySelector('#page-title')?.textContent === 'Today'`);
   });
 
+  test('the trip planner opens as an area and keeps its data', async () => {
+    // A trip saved by the former stand-alone planner on the same site is picked up.
+    await page.eval(`localStorage.setItem('trip-planner-v1', JSON.stringify({ trip: { dest: 'Lissabon' } }));`);
+    await page.eval(`location.hash = '#trips';`);
+    await page.waitFor(`document.querySelector('.trips-frame')?.contentDocument?.readyState === 'complete' && document.querySelector('.trips-frame').contentDocument.body.children.length > 0`, 8000);
+    const frame = await page.eval(`const doc = document.querySelector('.trips-frame').contentDocument;
+      return { embedded: doc.documentElement.classList.contains('embedded'), lang: localStorage.getItem('trip-planner-lang'), hasTripUi: doc.body.textContent.length > 200 };`);
+    assert.deepEqual(frame, { embedded: true, lang: 'en', hasTripUi: true });
+    assert.equal(await text('#page-title'), 'Trips');
+  });
+
+  test('phones show a "More" menu for the fifth area', async () => {
+    await page.eval(`location.hash = '#today';`);
+    await page.metrics(390, 844);
+    try {
+      await page.waitFor(`getComputedStyle(document.querySelector('.nav-more')).display !== 'none'`);
+      await click('.nav-more');
+      await page.waitFor(`document.querySelector('#more-menu').open`);
+      const links = await page.eval(`return [...document.querySelectorAll('#more-menu a')].map((link) => link.getAttribute('href'));`);
+      assert.deepEqual(links, ['#goals', '#trips']);
+      await page.eval(`document.querySelector('#more-menu a[href="#goals"]').click();`);
+      await page.waitFor(`!document.querySelector('#more-menu').open && location.hash === '#goals'`);
+    } finally {
+      await page.metrics(1280, 900);
+    }
+  });
+
   test('the installed service worker opens the app offline', async () => {
     await page.waitFor(`navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => true)`, 8000);
     await page.reload();
     await page.waitFor(`navigator.serviceWorker.controller`, 8000);
+    const title = await text('#page-title');
     await page.offline(true);
     try {
       await page.reload();
-      assert.equal(await text('#page-title'), 'Today');
+      assert.equal(await text('#page-title'), title);
     } finally {
       await page.offline(false);
     }

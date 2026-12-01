@@ -5,9 +5,9 @@ import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { weekSummary } from './history.mjs';
 
-export const PAGES = ['today', 'tasks', 'routines', 'goals'];
+export const PAGES = ['today', 'tasks', 'routines', 'goals', 'trips'];
 /** Preference that switches an area on or off (Today is always shown). */
-export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals' };
+export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', trips: 'pageTrips' };
 export const visiblePages = () => PAGES.filter((key) => !PAGE_PREFERENCE[key] || preferences()[PAGE_PREFERENCE[key]]);
 /** Phones show this many areas in the bottom bar; the rest goes into "More". */
 export const BOTTOM_BAR_SLOTS = 4;
@@ -22,7 +22,9 @@ export function pageInfo(key) {
     routines: { icon: 'routine', title: t('Routines', 'Routinen'),
       description: t('Habits and chores that repeat on your schedule.', 'Gewohnheiten und Aufgaben im eigenen Rhythmus.') },
     goals: { icon: 'goal', title: t('Goals', 'Ziele'),
-      description: t('Long-term targets and your progress toward them.', 'Langfristige Ziele und dein Fortschritt.') }
+      description: t('Long-term targets and your progress toward them.', 'Langfristige Ziele und dein Fortschritt.') },
+    trips: { icon: 'trip', title: t('Trips', 'Reisen'),
+      description: t('Plan a trip: route, to-dos, shopping and packing.', 'Plane eine Reise: Route, To-dos, Einkauf und Packliste.') }
   }[key];
 }
 
@@ -563,10 +565,16 @@ function goalsPage(data) {
       t('You have no goals yet.', 'Du hast noch keine Ziele.'), filtered ? '' : 'goal') + '</div>');
 }
 
-export const renderPage = (key, data) => ({ today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage })[key](data);
+/** The trip planner runs as its own page in a frame; it shares this browser's storage. */
+function tripsPage() {
+  return html`<iframe class="trips-frame" src="./trips/index.html" title="${t('Trip planner', 'Reiseplaner')}"></iframe>`;
+}
+
+export const renderPage = (key, data) => ({ today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, trips: tripsPage })[key](data);
 
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {
+  if (key === 'trips') return { done: 0, total: 0 };
   if (key === 'today') {
     const { done, total } = todayEntries(data);
     return { done: done.length, total };
