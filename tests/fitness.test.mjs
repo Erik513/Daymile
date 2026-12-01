@@ -148,3 +148,27 @@ test('fitness data survives a backup', async () => {
   assert.equal(restored.fitness.plans.length, 1);
   assert.deepEqual(restored.fitness.weights, { '2026-12-01': 80 });
 });
+
+test('weights are read from lines with different date and number formats', async () => {
+  const { parseWeights } = await import('../src/model/weight-import.mjs');
+  const text = ['Datum;Gewicht', '2026-11-30;82,4', '1.12.2026 81.9 kg', '02.12.26\t81,5', '29.2.2026;80', '2026-12-05;80', 'kein Datum 80', '2026-11-28;5', '', 'Notiz'].join('\r\n');
+  const { weights, skipped } = parseWeights(text, '2026-12-03');
+  assert.deepEqual(weights, { '2026-11-30': 82.4, '2026-12-01': 81.9, '2026-12-02': 81.5 });
+  // 29 Feb 2026 does not exist, 5 Dec is in the future, one line has no date, one a weight of 5 kg.
+  assert.equal(skipped, 4);
+});
+
+test('an import adds many weights at once, replaces a day and keeps years of history', async () => {
+  const { change } = await fixture();
+  await change({ action: 'logWeight', weight: 90 });
+  const weights = {};
+  for (let day = 0; day < 1318; day++) weights[new Date(Date.UTC(2023, 3, 24 + day)).toISOString().slice(0, 10)] = 70 + (day % 20) / 10;
+  weights['2026-12-01'] = 82.7;
+  const data = await change({ action: 'importWeights', weights });
+  assert.equal(Object.keys(data.fitness.weights).length, Object.keys(weights).length);
+  assert.equal(data.fitness.weights['2023-04-24'], 70);
+  assert.equal(data.fitness.weights['2026-12-01'], 82.7);
+  await assert.rejects(change({ action: 'importWeights', weights: {} }), /Import between/);
+  await assert.rejects(change({ action: 'importWeights', weights: { '2027-01-01': 80 } }), /future/);
+  await assert.rejects(change({ action: 'importWeights', weights: { '2026-11-01': 3 } }), /between/);
+});

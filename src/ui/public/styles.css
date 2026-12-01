@@ -999,3 +999,4 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .auto-backup-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; padding: .5rem 0; border-top: 1px solid var(--border); }
 .auto-backup-list li:first-child { border-top: 0; }
 .auto-backup-actions { display: flex; gap: .4rem; }
+.card-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }

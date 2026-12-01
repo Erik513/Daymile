@@ -23,6 +23,8 @@ export const MAX_DAYS = 14;
 export const MAX_EXERCISES = 30;
 export const MIN_BODY_WEIGHT = 10;
 export const MAX_BODY_WEIGHT = 700;
+/** Body weights are kept far longer than other histories (about thirteen years of daily entries). */
+export const WEIGHT_LIMIT = 5000;
 
 export const emptyFitness = () => ({ weights: {}, sessions: {}, plans: [] });
 
@@ -157,14 +159,33 @@ export const fitnessCommands = {
     const day = field.date(date === undefined || date === '' ? today : date, ['The date', 'Das Datum'], true);
     if (day > today) throw new PlannerError('The date cannot be in the future.', 'Das Datum darf nicht in der Zukunft liegen.');
     const fitness = own(state);
-    fitness.weights = writeLog(fitness.weights, day, weightValue(weight));
+    fitness.weights = writeLog(fitness.weights, day, weightValue(weight), WEIGHT_LIMIT);
+    feedWeightGoals(state, today);
+  },
+
+  /** Adds many weights at once (an import). Values of the same day are replaced. */
+  importWeights(state, { weights }, { today }) {
+    const entries = weights && typeof weights === 'object' && !Array.isArray(weights) ? Object.entries(weights) : [];
+    if (!entries.length || entries.length > WEIGHT_LIMIT) {
+      throw new PlannerError('Import between 1 and ' + WEIGHT_LIMIT + ' weights at a time.', 'Importiere zwischen 1 und ' + WEIGHT_LIMIT + ' Gewichten auf einmal.');
+    }
+    const fitness = own(state);
+    const next = { ...fitness.weights };
+    for (const [date, weight] of entries) {
+      if (field.date(date, ['The date', 'Das Datum'], true) > today) {
+        throw new PlannerError('The date cannot be in the future.', 'Das Datum darf nicht in der Zukunft liegen.');
+      }
+      next[date] = weightValue(weight);
+    }
+    const dates = Object.keys(next).sort();
+    fitness.weights = Object.fromEntries(dates.slice(Math.max(0, dates.length - WEIGHT_LIMIT)).map((date) => [date, next[date]]));
     feedWeightGoals(state, today);
   },
 
   deleteWeight(state, { date }, { today }) {
     const fitness = own(state);
     if (!Object.hasOwn(fitness.weights, date)) throw notFound('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
-    fitness.weights = writeLog(fitness.weights, date, null);
+    fitness.weights = writeLog(fitness.weights, date, null, WEIGHT_LIMIT);
     feedWeightGoals(state, today);
   },
 

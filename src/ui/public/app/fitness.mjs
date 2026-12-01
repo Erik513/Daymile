@@ -10,7 +10,8 @@ import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 
 /** UI-only state of the page. */
-export const fitnessView = { expanded: undefined };
+export const fitnessView = { expanded: undefined, /** Days of body weight shown in the chart (0 = everything). */ range: 90 };
+const WEIGHT_RANGES = [90, 365, 0];
 
 const isoWeekday = (date) => ((Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000) + 3) % 7 + 7) % 7 + 1;
 const dayKey = (planId, dayId) => planId + '/' + dayId;
@@ -69,6 +70,18 @@ function lineChart(points, label, target) {
   return html`<svg class="goal-chart" viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="${label}">${raw(goal)}<polyline points="${line}" class="goal-chart-line"></polyline></svg>`;
 }
 
+/** At most `max` points: neighbouring values are averaged so long histories stay readable. */
+function downsample(points, max) {
+  if (points.length <= max) return points;
+  const size = Math.ceil(points.length / max);
+  const result = [];
+  for (let start = 0; start < points.length; start += size) {
+    const bucket = points.slice(start, start + size);
+    result.push([bucket.at(-1)[0], bucket.reduce((sum, [, value]) => sum + value, 0) / bucket.length]);
+  }
+  return result;
+}
+
 const sortedLog = (log) => Object.entries(log ?? {}).sort(([a], [b]) => a.localeCompare(b));
 
 /* ----- Body weight ----- */
@@ -87,13 +100,16 @@ function weightCard(data) {
   const goals = followers.map((goal) => html`<li><span class="linked-source">${raw(icon('goal'))}${goal.title}</span><span>${kilograms(goal.progress) + ' → ' + kilograms(goal.target)}</span></li>`).join('');
   return html`<section class="card fitness-card" id="fitness-weight">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('scale'))}</span><h2>${t('Body weight', 'Körpergewicht')}</h2></div>
-      <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight">${raw(icon('goal'))}${t('Set a goal', 'Ziel festlegen')}</button></header>
+      <div class="card-tools"><button type="button" class="button ghost small" data-action="fitness-weight-import" title="${t('Import weights from a text or CSV file, e.g. a list you kept elsewhere', 'Gewichte aus einer Text- oder CSV-Datei importieren, z. B. aus einer eigenen Liste')}">${raw(icon('upload'))}${t('Import', 'Importieren')}</button>
+        <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight">${raw(icon('goal'))}${t('Set a goal', 'Ziel festlegen')}</button>
+        <input type="file" id="weight-import-file" accept=".csv,.txt,text/csv,text/plain" hidden></div></header>
     <div class="weight-now">
       <strong class="weight-value">${latest ? kilograms(latest.weight) : '–'}</strong>
       ${raw(changeText)}
       ${raw(latest ? html`<span class="row-text">${t('Logged ', 'Eingetragen ') + formatDate(latest.date)}</span>` : '')}
     </div>
-    ${raw(lineChart(points.slice(-40), t('Body weight over time', 'Körpergewicht im Verlauf')))}
+    ${raw(points.length > 1 ? html`<div class="segmented small range-switch" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(WEIGHT_RANGES.map((range) => html`<button type="button" data-action="fitness-range" data-range="${range}" aria-pressed="${fitnessView.range === range}">${range === 90 ? t('3 months', '3 Monate') : range === 365 ? t('1 year', '1 Jahr') : t('All', 'Alles')}</button>`).join(''))}</div>` : '')}
+    ${raw(lineChart(downsample(fitnessView.range ? points.filter(([date]) => date >= addDaysTo(data.today, -fitnessView.range)) : points, 120), t('Body weight over time', 'Körpergewicht im Verlauf')))}
     <form class="weight-form" data-fitness-form="weight">
       <label class="field">${t('Date', 'Datum')}<input name="date" type="date" max="${data.today}" value="${data.today}" required></label>
       <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off"></label>

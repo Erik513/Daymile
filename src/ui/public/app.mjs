@@ -13,6 +13,7 @@ import { openPlanEditor } from './app/plan-editor.mjs';
 import { openSearch } from './app/search.mjs';
 import { setupPullToRefresh } from './app/refresh.mjs';
 import { formatDate, formatPercent, html, parseDecimal, raw } from './app/format.mjs';
+import { parseWeights } from '../../model/weight-import.mjs';
 import { t, translateStatic } from './app/i18n.mjs';
 import { icon } from './app/icons.mjs';
 import { applyAppearance, onPreferenceChange, preferences, setPreference } from './app/preferences.mjs';
@@ -185,6 +186,11 @@ const actions = {
     const plan = presetPlans()[Number(preset)];
     if (plan && await change({ action: 'savePlan', plan })) notify(t('Plan added. Adjust it to your needs.', 'Plan angelegt. Passe ihn an deine Bedürfnisse an.'));
   },
+  'fitness-range'({ range }) {
+    fitnessView.range = Number(range);
+    render();
+  },
+  'fitness-weight-import': () => main.querySelector('#weight-import-file')?.click(),
   'fitness-weight-delete': ({ date }) => change({ action: 'deleteWeight', date }, true),
   restore: () => openSettings('data'),
   new: ({ kind }) => store.data && openEditor(kind),
@@ -251,7 +257,33 @@ main.addEventListener('input', (event) => {
   render();
 });
 
+/** Imports body weights from a text or CSV file after showing what it contains. */
+async function importWeightFile(input) {
+  const [file] = input.files;
+  input.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 1_000_000) throw new Error(t('This file is too large.', 'Diese Datei ist zu groß.'));
+    const { weights, skipped } = parseWeights(await file.text(), store.data.today);
+    const dates = Object.keys(weights).sort();
+    if (!dates.length) throw new Error(t('No weights found. Use one line per day, e.g. 2026-12-01;82,4', 'Keine Gewichte gefunden. Nutze eine Zeile pro Tag, z. B. 2026-12-01;82,4'));
+    const replaced = dates.filter((date) => Object.hasOwn(store.data.fitness.weights, date)).length;
+    const question = t(dates.length + ' weights from ' + formatDate(dates[0]) + ' to ' + formatDate(dates.at(-1)) + ' will be imported' +
+      (replaced ? ' (' + replaced + ' existing values of the same days are replaced)' : '') + (skipped ? '. ' + skipped + ' lines were skipped' : '') + '. Continue?',
+      dates.length + ' Gewichte vom ' + formatDate(dates[0]) + ' bis ' + formatDate(dates.at(-1)) + ' werden importiert' +
+      (replaced ? ' (' + replaced + ' vorhandene Werte derselben Tage werden ersetzt)' : '') + (skipped ? '. ' + skipped + ' Zeilen wurden übersprungen' : '') + '. Fortfahren?');
+    if (!confirm(question)) return;
+    if (await change({ action: 'importWeights', weights })) notify(t(dates.length + ' weights imported', dates.length + ' Gewichte importiert'));
+  } catch (error) {
+    notify(error.message, 'error');
+  }
+}
+
 main.addEventListener('change', (event) => {
+  if (event.target.id === 'weight-import-file') {
+    importWeightFile(event.target);
+    return;
+  }
   if (event.target.matches('.sort-mode')) {
     setPreference(event.target.dataset.preferenceKey, event.target.value);
     return;
