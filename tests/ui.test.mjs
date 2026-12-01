@@ -25,13 +25,13 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     // Start in German with a fixed language so texts are predictable.
     await page.eval(`localStorage.setItem('daymile-preferences', JSON.stringify({ language: 'de' })); localStorage.setItem('daymile-last-summary', '9999-12-31');`);
     await page.reload();
-  });
+  }, { timeout: 90000 });
 
   after(async () => {
     await page?.close();
     await server?.close();
     rmSync(dist, { recursive: true, force: true });
-  });
+  }, { timeout: 30000 });
 
   const click = (selector) => page.eval(`document.querySelector(${JSON.stringify(selector)}).click();`);
   const text = (selector) => page.eval(`return document.querySelector(${JSON.stringify(selector)})?.textContent.replace(/\\s+/g, ' ').trim() ?? null;`);

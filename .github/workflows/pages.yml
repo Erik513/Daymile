@@ -23,7 +23,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm test
+      - name: Run tests
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test -- --test-reporter=spec 2>&1 | tee test-output.txt
+      - name: Show the test report in the run summary
+        if: always()
+        shell: bash
+        run: |
+          { echo '### Test report (last 120 lines)'; echo '```'; tail -n 120 test-output.txt 2>/dev/null || echo 'No output'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'

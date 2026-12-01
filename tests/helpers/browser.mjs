@@ -38,7 +38,11 @@ export async function serve(directory) {
     response.end(readFileSync(file));
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return { url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((resolve) => server.close(resolve)) };
+  return { url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((resolve) => {
+    // Do not wait for keep-alive connections a browser process may still hold.
+    server.close(resolve);
+    server.closeAllConnections();
+  }) };
 }
 
 /** Starts the browser and returns a page controller. Call `close()` when done. */
@@ -55,7 +59,8 @@ export async function launch() {
   if (!port) throw new Error('The browser did not start.');
   const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
   const socket = new WebSocket(targets.find(({ type }) => type === 'page').webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  await Promise.race([new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; }),
+    wait(10000).then(() => { throw new Error('The browser did not accept a connection.'); })]);
   let id = 0;
   const pending = new Map();
   socket.onmessage = ({ data }) => {
