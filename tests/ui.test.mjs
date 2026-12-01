@@ -133,11 +133,25 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.eval(`const form = document.querySelector('.weight-form'); form.elements.weight.value = '82,4'; form.requestSubmit();`);
     await page.waitFor(`document.querySelector('.weight-value').textContent.includes('82')`);
     await click('[data-action="fitness-goal"]');
-    await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#editor [name="keepFitnessSource"]')?.checked`);
+    await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#editor [name="fitnessSource"]')?.value.includes('bodyweight')`);
     await page.eval(`document.querySelector('#editor form').requestSubmit();`);
     await page.waitFor(`!document.querySelector('#editor').open`);
     await page.eval(`const form = document.querySelector('.weight-form'); form.elements.weight.value = '81,5'; form.requestSubmit();`);
     await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.goals.some((goal) => goal.fitnessSource?.type === 'bodyweight' && goal.progress === 81.5)`);
+    // An existing goal can be linked to the body weight afterwards and then takes the latest weight.
+    await page.eval(`localStorage.setItem('daymile-workspace', JSON.stringify((() => { const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.goals.push({ id: 'plain-goal', title: 'Plain Ziel', direction: 'decrease', target: 77, progress: 90, startValue: 90, step: 1, unit: 'kg', milestones: [] }); w.revision++; return w; })()));`);
+    await page.reload();
+    await page.eval(`location.hash = '#goals';`);
+    await page.waitFor(`[...document.querySelectorAll('.goal-card')].some((card) => card.textContent.includes('Plain Ziel'))`);
+    await page.eval(`[...document.querySelectorAll('.goal-card')].find((card) => card.textContent.includes('Plain Ziel')).querySelector('[data-action="menu"]').click();`);
+    await page.waitFor(`document.querySelector('#actions').open`);
+    await click('#actions [data-quick="edit"]');
+    await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#editor [name="fitnessSource"]')`);
+    await page.eval(`const form = document.querySelector('#editor form'); const select = form.elements.fitnessSource;
+      select.value = [...select.options].find((option) => option.value.includes('bodyweight')).value; select.dispatchEvent(new Event('change', { bubbles: true })); form.requestSubmit();`);
+    await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.goals.some((goal) => goal.title === 'Plain Ziel' && goal.fitnessSource?.type === 'bodyweight' && goal.progress === 81.5)`);
+    await page.eval(`location.hash = '#fitness';`);
+    await page.waitFor(`document.querySelector('.weight-form')`);
     // A routine from an exercise starts the editor with its sets and repetitions.
     await click('[data-action="fitness-exercise-routine"]');
     await page.waitFor(`document.querySelector('#editor').open`);

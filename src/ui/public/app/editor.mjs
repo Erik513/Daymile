@@ -5,6 +5,7 @@
  * essentials for that kind, categories, and then a list of folded options that
  * show their current value (e.g. "Off", "6000 steps") until opened.
  */
+import { exerciseValue, latestWeight } from '../../../model/fitness.mjs';
 import { decimalInputValue, formatDate, html, orderedWeekdays, parseDecimal, raw, unitLabel, weekdayName } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
@@ -230,21 +231,31 @@ function linkedRoutineOption(entry) {
   const routines = store.data.routines.filter((routine) => routine.measurement);
   const options = routines.map((routine) => html`<option value="${routine.id}"${selected(routine.id === entry?.linkedRoutineId)}>${displayEntry(routine).title + (routine.measurement.unit ? ' (' + routine.measurement.unit + ')' : '')}</option>`).join('');
   const option = optionRow('link', 'routine', t('Progress from a routine', 'Fortschritt aus Routine'), html`
-    <select name="linkedRoutineId" aria-label="${t('Routine', 'Routine')}"${disabled(!routines.length || entry?.direction === 'decrease' || entry?.fitnessSource)}>
+    <select name="linkedRoutineId" aria-label="${t('Routine', 'Routine')}"${disabled(!routines.length || entry?.direction === 'decrease')}>
       <option value="">${routines.length ? t('Enter progress myself', 'Fortschritt selbst eintragen') : t('No routine tracks an amount yet', 'Noch keine Routine erfasst eine Menge')}</option>${raw(options)}
     </select>
     <p class="hint">${t('Every amount you log on the routine is added to this goal, e.g. km run toward 100 km.', 'Jede bei der Routine eingetragene Menge zählt auf dieses Ziel, z. B. gelaufene km auf 100 km.')}</p>`, 'goal-link');
   return entry?.direction === 'decrease' ? option.replace('<details ', '<details hidden ') : option;
 }
 
-/** Shown for goals that follow a fitness value: keep or release the link. */
+/** The fitness values a goal can follow: the body weight and every exercise of the training plans. */
+function fitnessSources(current) {
+  const exercises = store.data.fitness.plans.flatMap((plan) => plan.days.flatMap((day) => day.exercises));
+  const sources = [{ source: { type: 'bodyweight' }, label: t('Body weight', 'Körpergewicht') },
+    ...exercises.map((exercise) => ({ source: { type: 'exercise', id: exercise.id, metric: exercise.weight > 0 ? 'weight' : 'reps' },
+      label: exercise.name + ' (' + (exercise.weight > 0 ? t('weight', 'Gewicht') : exercise.unit === 'seconds' ? t('seconds', 'Sekunden') : t('repetitions', 'Wiederholungen')) + ')' }))];
+  const same = ({ source }) => source.type === current?.type && source.id === current?.id;
+  if (current && !sources.some(same)) sources.push({ source: current, label: fitnessSourceLabel(store.data, current) });
+  return { sources, same };
+}
+
+/** Lets a goal follow the body weight or an exercise from Fitness. */
 function fitnessOption(entry) {
-  const source = entry?.fitnessSource;
-  if (!source) return '';
+  const { sources, same } = fitnessSources(entry?.fitnessSource);
+  const options = sources.map((item) => html`<option value="${JSON.stringify(item.source)}"${selected(same(item))}>${item.label}</option>`).join('');
   return optionRow('fitness', 'dumbbell', t('Progress from Fitness', 'Fortschritt aus Fitness'), html`
-    <input type="hidden" name="fitnessSource" value="${JSON.stringify(source)}">
-    <label class="switch"><input type="checkbox" name="keepFitnessSource" checked><span>${t('Follow ', 'Folgt: ') + fitnessSourceLabel(store.data, source)}</span></label>
-    <p class="hint">${t('Every new value in Fitness updates this goal. Switch off to enter progress yourself.', 'Jeder neue Wert in Fitness aktualisiert dieses Ziel. Schalte aus, um den Fortschritt selbst einzutragen.')}</p>`, 'goal-fitness');
+    <select name="fitnessSource" aria-label="${t('Fitness value', 'Fitness-Wert')}"><option value="">${t('Enter progress myself', 'Fortschritt selbst eintragen')}</option>${raw(options)}</select>
+    <p class="hint">${t('The goal follows every new value of your body weight or an exercise. Choosing one replaces the current value.', 'Das Ziel folgt jedem neuen Wert deines Körpergewichts oder einer Übung. Die Auswahl ersetzt den aktuellen Stand.')}</p>`, 'goal-fitness');
 }
 
 /** New entries can start from a saved template. */
@@ -339,7 +350,7 @@ const SUMMARIES = {
   checklist: () => count(form.querySelectorAll('[name="checklistTitle"]').length, t('item', 'Punkt'), t('items', 'Punkte')),
   milestones: () => count(form.querySelectorAll('[name="milestoneTarget"]').length, t('milestone', 'Zwischenziel'), t('milestones', 'Zwischenziele')),
   start: () => form.elements.start?.value ? formatDate(form.elements.start.value) + (form.elements.startTime.value ? ' ' + form.elements.startTime.value : '') : t('None', 'Keins'),
-  fitness: () => form.elements.keepFitnessSource?.checked ? fitnessSourceLabel(store.data, JSON.parse(form.elements.fitnessSource.value)) : t('Off', 'Aus'),
+  fitness: () => form.elements.fitnessSource?.value ? fitnessSourceLabel(store.data, JSON.parse(form.elements.fitnessSource.value)) : t('Myself', 'Selbst eintragen'),
   link: () => form.elements.linkedRoutineId?.value ? form.elements.linkedRoutineId.selectedOptions[0].textContent : t('Myself', 'Selbst eintragen'),
   notes: () => form.elements.notes?.value.trim() || t('None', 'Keine')
 };
@@ -384,7 +395,19 @@ const changeHandlers = {
     toggleFields(link, target.value !== 'decrease');
     if (target.value === 'decrease') link.querySelector('select').value = '';
   },
+  fitnessSource(target) {
+    if (!target.value) return;
+    const source = JSON.parse(target.value);
+    // A goal follows a routine or a fitness value, not both; start from the current value.
+    if (form.elements.linkedRoutineId) form.elements.linkedRoutineId.value = '';
+    const { fitness } = store.data;
+    const exercise = source.type === 'exercise' && fitness.plans.flatMap((plan) => plan.days.flatMap((day) => day.exercises)).find(({ id }) => id === source.id);
+    const value = source.type === 'bodyweight' ? latestWeight(fitness.weights)?.weight : exercise && exerciseValue(exercise);
+    if (value !== undefined) form.elements.progress.value = decimalInputValue(value);
+    if (!form.elements.unit.value) form.elements.unit.value = source.type === 'bodyweight' ? 'kg' : source.metric === 'weight' ? 'kg' : '';
+  },
   linkedRoutineId(target) {
+    if (target.value && form.elements.fitnessSource) form.elements.fitnessSource.value = '';
     // Take over the routine unit when the goal has none yet.
     const routine = store.data.routines.find(({ id }) => id === target.value);
     if (routine?.measurement?.unit && !form.elements.unit.value) form.elements.unit.value = routine.measurement.unit;
@@ -510,10 +533,7 @@ function readFields(kind) {
     delete fields.cadence;
   }
   fields.important = formData.has('important');
-  if (kind === 'goal' && form.elements.fitnessSource) {
-    fields.fitnessSource = formData.has('keepFitnessSource') ? JSON.parse(formData.get('fitnessSource')) : null;
-    delete fields.keepFitnessSource;
-  }
+  if (kind === 'goal' && form.elements.fitnessSource) fields.fitnessSource = formData.get('fitnessSource') ? JSON.parse(formData.get('fitnessSource')) : null;
   if (kind === 'goal') fields.linkedRoutineId = formData.get('linkedRoutineId') ?? '';
   if (kind === 'task') {
     const ids = formData.getAll('checklistId');
