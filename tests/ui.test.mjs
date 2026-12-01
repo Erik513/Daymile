@@ -51,6 +51,27 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`[...document.querySelectorAll('.row.is-done')].some((row) => row.textContent.includes('UI-Test Aufgabe'))`);
   });
 
+  test('a reached amount stays in "Do today" and can go beyond the target', async () => {
+    await click('.hero-actions [data-kind="routine"]');
+    await page.waitFor(`document.querySelector('#editor').open`);
+    await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = 'Schritte';
+      form.elements.trackQuantity.checked = true; form.elements.trackQuantity.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await page.eval(`const form = document.querySelector('#editor form'); form.elements.targetAmount.value = '6000';
+      form.elements.stepAmount.value = '1000'; form.elements.measurementUnit.value = 'Schritte'; form.requestSubmit();`);
+    await page.waitFor(`!document.querySelector('#editor').open`);
+    const row = `[...document.querySelectorAll('.today-section[data-tone="now"] .row')].find((row) => row.textContent.includes('Schritte'))`;
+    await page.waitFor(row);
+    await page.eval(`${row}.querySelector('[data-control="check"]').click();`);
+    const add = (amount) => page.eval(`const form = ${row}.querySelector('.progress-editor'); form.elements.amount.value = '${amount}';
+      form.requestSubmit(form.querySelector('button[value="1"]'));`);
+    await page.waitFor(`${row}?.querySelector('.progress-editor')`);
+    await add(6000);
+    await page.waitFor(`${row}?.classList.contains('is-done')`);
+    assert.ok(await page.eval(`return Boolean(${row}.querySelector('.progress-editor'));`), 'the progress editor stays open');
+    await add(500);
+    await page.waitFor(`${row}?.querySelector('.mini-value').textContent.startsWith('6.500/')`);
+  });
+
   test('deleting can be undone from the message', async () => {
     await page.eval(`location.hash = '#tasks';`);
     await click('[data-action="filter"][data-filter="all"]');

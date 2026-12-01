@@ -34,7 +34,9 @@ export const view = {
   taskFilter: 'open',
   categoryFilter: '',
   search: '',
-  expanded: undefined
+  expanded: undefined,
+  /** Folded sections on Today the user opened; they stay open when the page re-renders. */
+  openSections: new Set()
 };
 
 const isExpanded = (kind, id) => view.expanded?.kind === kind && view.expanded.id === id;
@@ -418,17 +420,17 @@ function todayHero(entries) {
   </section>`;
 }
 
-function todaySection(tone, title, hint, rows) {
+function todaySection(tone, title, hint, rows, count = rows.length) {
   if (!rows.length) return '';
   return html`<section class="card today-section" data-tone="${tone}">
-    <header class="section-title"><span class="tone-dot"></span><h2>${title}</h2><span class="count">${rows.length}</span><span class="hint">${hint}</span></header>
+    <header class="section-title"><span class="tone-dot"></span><h2>${title}</h2><span class="count">${count}</span><span class="hint">${hint}</span></header>
     <ul class="rows">${raw(rows.join(''))}</ul>
   </section>`;
 }
 
 function todayDisclosure(tone, title, rows) {
   if (!rows.length) return '';
-  return html`<details class="card today-section disclosure-card" data-tone="${tone}">
+  return html`<details class="card today-section disclosure-card" data-tone="${tone}" data-section="${tone}"${raw(view.openSections.has(tone) ? ' open' : '')}>
     <summary class="section-title"><span class="tone-dot"></span><h2>${title}</h2><span class="count">${rows.length}</span></summary>
     <ul class="rows">${raw(rows.join(''))}</ul>
   </details>`;
@@ -506,10 +508,13 @@ function todayPage(data) {
         '<div class="card">' + emptyState(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
     </section>` : '';
   return todaySwitch() + todayHero(entries) +
-    todaySection('now', t('Do today', 'Heute erledigen'), t('Overdue and due today', 'Überfällig und heute fällig'), rows(entries.now)) +
+    // Entries finished today stay in "Do today", below the open ones, so they can still be adjusted.
+    todaySection('now', t('Do today', 'Heute erledigen'),
+      entries.now.length ? t('Overdue and due today', 'Überfällig und heute fällig') : t('All done', 'Alles erledigt'),
+      rows(entries.now).concat(prefs.showCompletedToday ? rows(entries.done) : []),
+      prefs.showCompletedToday && entries.done.length ? entries.done.length + '/' + entries.total : entries.now.length) +
     todaySection('soon', t('Due soon', 'Bald fällig'), t('Not today, but soon', 'Nicht heute, aber bald'), rows(entries.soon)) +
     todayDisclosure('later', t('Later', 'Später'), laterRows) +
-    (prefs.showCompletedToday ? todayDisclosure('done', t('Done today', 'Heute erledigt'), rows(entries.done)) : '') +
     goals;
 }
 

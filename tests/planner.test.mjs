@@ -182,6 +182,10 @@ test('measured routines accumulate exact portions, reopen after a correction, an
   assert.equal(finished.schedule.amount, 2000);
   assert.equal(finished.schedule.done, true);
   assert.equal(finished.schedule.completedOn, '2026-10-23');
+  const beyond = (await phone.change('me', { ...adjust, amount: 0.5 })).routines[0];
+  assert.equal(beyond.schedule.amount, 2500, 'more than the target can be recorded');
+  assert.equal(beyond.schedule.done, true);
+  await desktop.change('me', { ...adjust, amount: 0.5, direction: -1 });
   const corrected = (await desktop.change('me', { ...adjust, direction: -1 })).routines[0];
   assert.equal(corrected.schedule.amount, 1750);
   assert.equal(corrected.schedule.done, false);

@@ -324,6 +324,11 @@ document.querySelector('#settings-button .icon-slot').innerHTML = icon('settings
 document.querySelector('#install-button .icon-slot').innerHTML = icon('download');
 setupDialogs();
 setupPullToRefresh(viewScroll);
+// Remember which folded sections on Today are open (the toggle event does not bubble).
+viewContent.addEventListener('toggle', (event) => {
+  const section = event.target.dataset?.section;
+  if (section) view.openSections[event.target.open ? 'add' : 'delete'](section);
+}, true);
 applyAppearance();
 applyLanguage();
 refresh();

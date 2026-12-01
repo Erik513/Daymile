@@ -17,8 +17,16 @@ export function html(strings, ...values) {
   }, '');
 }
 
-export const formatDate = (date, dateStyle = 'medium') =>
-  new Intl.DateTimeFormat(locale(), { dateStyle, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+/**
+ * Dates show their weekday ("Wed, Dec 3" / "Mi., 3. Dez."), with the year only when it is not the current one.
+ * Other styles (e.g. 'full') use the plain Intl date style.
+ */
+export function formatDate(date, dateStyle = 'short-weekday') {
+  const value = new Date(date + 'T00:00:00Z');
+  if (dateStyle !== 'short-weekday') return new Intl.DateTimeFormat(locale(), { dateStyle, timeZone: 'UTC' }).format(value);
+  const year = value.getUTCFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+  return new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(value);
+}
 export const formatPercent = (ratio) => new Intl.NumberFormat(locale(), { style: 'percent' }).format(ratio);
 export const formatDecimal = (value) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 3 }).format(value);
 /** Amounts of tasks and routines are stored in thousandths. */
