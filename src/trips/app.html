@@ -508,6 +508,11 @@ section[data-col].is-collapsed{padding-bottom:.35rem}
 .fld-btn svg{width:1.05rem;height:1.05rem}
 .fld-wrap .fld{padding-right:4.75rem}
 
+/* Every small icon button: a 2rem square with a 1rem icon in the middle, like Daymile's icon buttons */
+.del,.handle,.chandle,.add-item,.fld-btn,.list-actions > button,tr.cat .add-item{display:inline-grid!important;place-items:center;flex:none;box-sizing:border-box;width:2rem!important;height:2rem!important;min-width:0;min-height:0!important;padding:0!important;line-height:0;letter-spacing:0}
+.del svg,.handle svg,.chandle svg,.add-item svg,.fld-btn svg,.list-actions > button svg{display:block;width:1rem;height:1rem}
+.handle svg,.chandle svg{width:1.1rem;height:1.1rem}
+
 /* Delete and drag controls are Daymile's quiet icon buttons */
 .del{display:inline-grid;place-items:center;width:2rem;height:2rem;padding:0;border-radius:var(--radius-sm);color:var(--text-subtle);font-size:1.1rem;opacity:.7}
 .del svg{width:1rem;height:1rem}
@@ -548,7 +553,6 @@ input[type=checkbox]:hover{border-color:var(--accent);background:var(--accent-so
 input[type=checkbox]:checked{background:var(--green);border-color:var(--green)}
 .is-done .txt{color:var(--text-subtle)}
 .list-actions{margin-top:.5rem}
-.list-actions > button{width:auto!important;min-width:var(--btn-h);height:var(--btn-h);padding:0 .65rem!important}
 /* Packing list: categories as section titles, no table header */
 table{min-width:0}
 thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -644,7 +648,7 @@ dialog#installDialog::backdrop{background:var(--backdrop)}
   <section data-col="info">
     <div class="sec-head"><div class="title-row"><h2><button type="button" class="toggle" aria-expanded="true"><span class="sec-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13.5 21 6l-7.5 15-2-6.5z"/><path d="m11.5 14.5 9.5-8.5"/></svg></span><span class="chev" aria-hidden="true">▾</span><span data-i18n="tripInfo">Reise-Infos</span></button></h2><div class="sec-btns"><button type="button" class="ghost sm" id="exportBtn" data-i18n="export">Exportieren</button><button type="button" class="ghost sm" id="importBtn" data-i18n="import">Importieren</button><button type="button" class="ghost sm" data-clear="info"></button></div></div><span class="count" id="countdown"></span></div>
     <div class="share" id="sharePanel" hidden>
-      <div class="share-head"><strong id="shareTitle"></strong><button type="button" class="del" id="shareClose" data-i18n-attr="aria-label:close;title:close" aria-label="Schließen" title="Schließen">×</button></div>
+      <div class="share-head"><strong id="shareTitle"></strong><button type="button" class="del" id="shareClose" data-i18n-attr="aria-label:close;title:close" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
       <p class="share-hint" id="shareHint"></p>
       <textarea class="fld share-code" id="shareCode" rows="4" spellcheck="false" data-i18n-attr="aria-label:codeLabel" aria-label="Reise-Infos Code"></textarea>
       <div class="share-foot"><span class="share-msg" id="shareMsg" aria-live="polite"></span><button type="button" class="ghost sm" id="shareCopy" data-i18n="copy">Kopieren</button><button type="button" class="tdone" id="importApply" data-i18n="apply">Übernehmen</button></div>
@@ -680,7 +684,7 @@ dialog#installDialog::backdrop{background:var(--backdrop)}
     </div>
     <ul class="todos" id="todoList"></ul>
     <ul class="todos" id="shopList" hidden></ul>
-    <div class="actions list-actions"><button type="button" class="add-item" id="addEntry" data-i18n-attr="aria-label:addItem;title:addItem" aria-label="Eintrag hinzufügen" title="Eintrag hinzufügen">+</button><button type="button" class="ghost sm" id="listClear" data-clear="todos"></button></div>
+    <div class="actions list-actions"><button type="button" class="add-item" id="addEntry" data-i18n-attr="aria-label:addItem;title:addItem" aria-label="Eintrag hinzufügen" title="Eintrag hinzufügen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="ghost sm" id="listClear" data-clear="todos"></button></div>
   </section>
 
   <section data-col="pack">
@@ -699,7 +703,7 @@ dialog#installDialog::backdrop{background:var(--backdrop)}
 
 <dialog id="installDialog" aria-labelledby="installTitle">
   <div class="dlg-body">
-    <div class="dlg-head"><strong id="installTitle" data-i18n="install">App installieren</strong><button type="button" class="del" id="installClose" data-i18n-attr="aria-label:close;title:close" aria-label="Schließen" title="Schließen">×</button></div>
+    <div class="dlg-head"><strong id="installTitle" data-i18n="install">App installieren</strong><button type="button" class="del" id="installClose" data-i18n-attr="aria-label:close;title:close" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
     <p data-i18n="installIntro">Mit der App startest du den Reiseplaner direkt vom Startbildschirm – auch offline. Wähle dein Gerät:</p>
     <div class="dlg-tabs" role="tablist">
       <button type="button" role="tab" data-os="android" data-i18n="tabAndroid">Android</button>
@@ -986,7 +990,7 @@ function render(){
   // To-dos
   $("todoList").innerHTML = state.todos.map((x,i) => `
     <li class="${x.d?'is-done':''}" data-i="${i}">
-      <button class="handle" type="button" data-handle="${i}" aria-label="${T("move")}" title="${T("dragTitle")}">⋮⋮</button>
+      <button class="handle" type="button" data-handle="${i}" aria-label="${T("move")}" title="${T("dragTitle")}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>
       <input type="checkbox" id="todo-${i}" data-todo="${i}" ${x.d?'checked':''} aria-label="${T("done")}">
       <textarea class="txt edit" enterkeyhint="done" rows="1" id="etodo-${i}" data-etodo="${i}" aria-label="${T("editTodo")}">${esc(x.t)}</textarea>
       <button class="del" type="button" data-deltodo="${i}" aria-label="${T("removeTodo")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button>
@@ -995,7 +999,7 @@ function render(){
   const shop = Array.isArray(state.shop) ? state.shop : (state.shop = []);
   $("shopList").innerHTML = shop.map((x,i) => `
     <li class="${x.d?'is-done':''}" data-i="${i}">
-      <button class="handle" type="button" data-handle="${i}" aria-label="${T("move")}" title="${T("dragTitle")}">⋮⋮</button>
+      <button class="handle" type="button" data-handle="${i}" aria-label="${T("move")}" title="${T("dragTitle")}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>
       <input type="checkbox" id="shop-${i}" data-shop="${i}" ${x.d?'checked':''} aria-label="${T("bought")}">
       <textarea class="txt edit" enterkeyhint="done" rows="1" id="eshop-${i}" data-eshop="${i}" aria-label="${T("editShop")}">${esc(x.t)}</textarea>
       <button class="del" type="button" data-delshop="${i}" aria-label="${T("removeShop")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button>
@@ -1020,15 +1024,15 @@ function render(){
     const done = c.items.filter(x=>x.d).length;
     pd += done; pt += c.items.length;
     rows += `<tr class="cat" data-cat="${ci}"><th colspan="4" scope="colgroup"><div class="cat-row">
-      <button class="chandle" type="button" data-chandle="${ci}" aria-label="${T("move")}" title="${T("dragTitle")}">⋮⋮</button>
+      <button class="chandle" type="button" data-chandle="${ci}" aria-label="${T("move")}" title="${T("dragTitle")}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button>
       <textarea class="edit" enterkeyhint="done" rows="1" id="ecat-${ci}" data-ecat="${ci}" aria-label="${T("renameCat")}">${esc(c.name)}</textarea>
-      <button class="add-item" type="button" data-additem="${ci}" aria-label="${T("addItem")}" title="${T("addItem")}">+</button>
+      <button class="add-item" type="button" data-additem="${ci}" aria-label="${T("addItem")}" title="${T("addItem")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       <span class="count">${done}/${c.items.length}</span>
       <button class="del" type="button" data-delcat="${ci}" aria-label="${T("delCat")}" title="${T("delCatTitle")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button></div></th></tr>`;
     if (!c.items.length && !emptyPack) rows += `<tr class="ph"><td></td><td colspan="3" class="empty">${T("stillEmpty")}</td></tr>`;
     c.items.forEach((x,ii) => {
       rows += `<tr class="${x.d?'is-done':''}" data-ci="${ci}" data-ii="${ii}">
-        <td class="c"><div class="cell"><button class="handle" type="button" data-ihandle="${ci}-${ii}" aria-label="${T("move")}" title="${T("dragTitle")}">⋮⋮</button><input type="checkbox" id="item-${ci}-${ii}" data-item="${ci}-${ii}" ${x.d?'checked':''} aria-label="${esc(T("packedAria", {x: x.t}))}"></div></td>
+        <td class="c"><div class="cell"><button class="handle" type="button" data-ihandle="${ci}-${ii}" aria-label="${T("move")}" title="${T("dragTitle")}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button><input type="checkbox" id="item-${ci}-${ii}" data-item="${ci}-${ii}" ${x.d?'checked':''} aria-label="${esc(T("packedAria", {x: x.t}))}"></div></td>
         <td><textarea class="txt edit" enterkeyhint="done" rows="1" id="eitem-${ci}-${ii}" data-eitem="${ci}-${ii}" aria-label="${T("editItem")}">${esc(x.t)}</textarea></td>
         <td class="q"><input class="edit" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" size="4" placeholder="–" id="eqty-${ci}-${ii}" data-eqty="${ci}-${ii}" value="${esc(x.q||"")}" aria-label="${T("editQty")}"></td>
         <td class="x"><button class="del" type="button" data-delitem="${ci}-${ii}" aria-label="${T("removeItem")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m-9 0 1 14h10l1-14M10 10v6m4-6v6"/></svg></button></td>

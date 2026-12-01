@@ -668,7 +668,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .mini-progress.is-full progress::-moz-progress-bar { background: var(--green); }
 .goal-progress { display: flex; align-items: center; gap: .4rem; }
 .goal-progress .mini-progress { flex: 1; margin: 0; }
-.goal-progress .button.small { min-height: 1.9rem; padding: .15rem .55rem; }
+.goal-progress .button.small { min-height: 2rem; padding: .15rem .55rem; }
 .progress-editor { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .progress-editor .divider { width: 1px; height: 1.4rem; margin-inline: .2rem; background: var(--border-strong); }
 .progress-editor input { flex: 1 1 6rem; width: 6rem; min-height: 2rem; padding-block: .2rem; }
