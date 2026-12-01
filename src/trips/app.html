@@ -522,6 +522,11 @@ section[data-col].is-collapsed{padding-bottom:.35rem}
 .tdone,.add button,.dlg-panel .add-btn,#suggest.is-primary,.opt[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);filter:none}
 .tdone:hover,.add button:hover,#suggest.is-primary:hover,.dlg-panel .add-btn:hover{background:var(--accent-hover);border-color:var(--accent-hover);filter:none;color:var(--on-accent)}
 .ghost[data-armed="1"],#fromOut[data-armed="1"],.reset[data-armed="1"],.del[data-armed="1"],#importApply[data-armed="1"]{color:#fff;background:var(--red);border-color:var(--red)}
+/* Buttons inside a field (paste, open link): square icon buttons, icon centred */
+.fld-btn{display:inline-grid;place-items:center;width:2rem;height:2rem;min-height:2rem;padding:0;box-shadow:none}
+.fld-btn svg{width:1.05rem;height:1.05rem}
+.fld-wrap .fld{padding-right:4.75rem}
+
 /* Delete and drag controls are Daymile's quiet icon buttons */
 .del{display:inline-grid;place-items:center;width:2rem;height:2rem;padding:0;border-radius:var(--radius-sm);color:var(--text-subtle);font-size:1.1rem;opacity:.7}
 .del svg{width:1rem;height:1rem}
