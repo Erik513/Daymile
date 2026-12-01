@@ -38,6 +38,8 @@ npm test
 npm run build    # writes the web app to dist/
 ```
 
+`npm test` also runs UI tests in a real headless browser (Chrome or Edge, found automatically or set with `DAYMILE_BROWSER`): starting the app, creating and ticking a task, undoing a delete, typing in settings while data changes, switching the language and starting offline. Without such a browser they are skipped.
+
 The development version rebuilds whenever a file in `src/` changes and reloads open pages by itself. It is marked **DEV**, never caches through the service worker and keeps its data apart from the published app, so you can try things without touching your real planner. In Windows PowerShell, use `npm.cmd` (e.g. `npm.cmd run dev`) if running scripts is disabled.
 
 `dist/index.html` also opens directly from disk for a quick look; offline support and installing need the hosted version.

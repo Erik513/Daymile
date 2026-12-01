@@ -10,12 +10,13 @@
  */
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const publicDirectory = new URL('src/ui/public/', root);
 const entry = new URL('app.mjs', publicDirectory);
-const output = new URL('dist/', root);
+// DAYMILE_OUT builds elsewhere (used by the UI tests so parallel test files do not share dist/).
+const output = process.env.DAYMILE_OUT ? pathToFileURL(process.env.DAYMILE_OUT.replace(/[\\/]?$/, '/')) : new URL('dist/', root);
 
 const relative = (url) => url.href.slice(root.href.length);
 
