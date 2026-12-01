@@ -78,6 +78,11 @@ const isGoal = (entry) => isEntry(entry) && isAmount(entry.target) && isAmount(e
   optional(isAmount)(entry.startValue) && optional(isAmount)(entry.step) && isMilestoneList(entry.milestones) &&
   (entry.linkedRoutineId === undefined || typeof entry.linkedRoutineId === 'string');
 
+/** Validates a single stored entry of `kind` ('task', 'routine' or 'goal'). */
+export function isEntryOfKind(kind, entry) {
+  return ({ task: isTask, routine: isRoutine, goal: isGoal })[kind]?.(entry) ?? false;
+}
+
 export function isWorkspaceContent(content) {
   return Boolean(content) && typeof content === 'object' &&
     optional(isTime)(content.dayStart) &&

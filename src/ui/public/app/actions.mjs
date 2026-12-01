@@ -6,7 +6,7 @@ import { addDaysTo, formatDate, html, raw, weekdayName } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { change, store } from './store.mjs';
-import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
+import { deferWhileEditing, deleteWithUndo, notify } from './dialogs.mjs';
 import { openEditor } from './editor.mjs';
 import { KIND_LIST } from './views.mjs';
 
@@ -227,15 +227,12 @@ body.addEventListener('click', (event) => {
     dialog.close();
     openEditor(current.kind, entry);
   } else if (quick === 'delete') {
-    const { title: name } = displayEntry(entry);
-    confirmAction({
-      command: { action: 'delete', kind: current.kind, id: entry.id },
-      title: t('Delete entry?', 'Eintrag löschen?'),
-      text: t('“' + name + '” will be permanently removed.', '„' + name + '“ wird endgültig gelöscht.'),
-      confirmLabel: t('Delete', 'Löschen'),
-      closeAfter: dialog,
-      done: t('Deleted', 'Gelöscht')
-    });
+    deleteWithUndo(current.kind, entry, displayEntry(entry).title)
+      .then((deleted) => { if (deleted) dialog.close(); })
+      .catch((error) => {
+        errorText.textContent = error.message;
+        errorText.hidden = false;
+      });
   } else if (quick === 'duplicate') {
     duplicate(entry);
   } else if (quick === 'skip') {

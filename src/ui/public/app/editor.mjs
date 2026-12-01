@@ -5,7 +5,7 @@ import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { change, store } from './store.mjs';
 import { addLabel, sortedCategories } from './views.mjs';
-import { confirmAction, notify } from './dialogs.mjs';
+import { deleteWithUndo, notify } from './dialogs.mjs';
 
 const dialog = document.querySelector('#editor');
 const form = dialog.querySelector('form');
@@ -459,15 +459,12 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-dialog.querySelector('#delete-entry').addEventListener('click', () => {
+dialog.querySelector('#delete-entry').addEventListener('click', async () => {
   const { kind, entry } = editing;
-  const { title } = displayEntry(entry);
-  confirmAction({
-    command: { action: 'delete', kind, id: entry.id },
-    title: t('Delete entry?', 'Eintrag löschen?'),
-    text: t('“' + title + '” will be permanently removed.', '„' + title + '“ wird endgültig gelöscht.'),
-    confirmLabel: t('Delete', 'Löschen'),
-    closeAfter: dialog,
-    done: t('Deleted', 'Gelöscht')
-  });
+  try {
+    if (await deleteWithUndo(kind, entry, displayEntry(entry).title)) dialog.close();
+  } catch (error) {
+    errorText.textContent = error.message;
+    errorText.hidden = false;
+  }
 });

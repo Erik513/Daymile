@@ -88,3 +88,30 @@ test('each entry type holds up to 1000 entries', async () => {
   await assert.rejects(planner.change('me', { action: 'save', kind: 'task', fields: { title: 'One too many', date: '' } }), { status: 400 });
   await assert.rejects(planner.change('me', { action: 'duplicate', kind: 'task', id: tasks[0].id }), { status: 400 });
 });
+
+test('a deleted entry can be restored at its old position with its progress and links', async () => {
+  const planner = await setup();
+  await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'First', date: '' } });
+  const { tasks } = await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Second', date: '',
+    checklist: [{ title: 'a' }, { title: 'b' }] } });
+  const second = tasks[1];
+  await planner.change('me', { action: 'toggleChecklistItem', kind: 'task', id: second.id, itemId: second.checklist[0].id, done: true });
+  await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Third', date: '' } });
+  const stored = ({ status, ...task }) => task;
+  const before = (await planner.read('me')).tasks;
+  await planner.change('me', { action: 'delete', kind: 'task', id: second.id });
+  const { tasks: restored } = await planner.change('me', { action: 'restoreEntry', kind: 'task', entry: stored(before[1]), index: 1 });
+  assert.deepEqual(restored.map(({ title }) => title), ['First', 'Second', 'Third']);
+  assert.equal(restored[1].checklist[0].done, true, 'progress comes back');
+  const { tasks: again } = await planner.change('me', { action: 'restoreEntry', kind: 'task', entry: stored(before[1]), index: 1 });
+  assert.equal(again.length, 3, 'restoring twice does not duplicate');
+  await assert.rejects(planner.change('me', { action: 'restoreEntry', kind: 'task', entry: { id: 'x' } }), { status: 400 });
+
+  const { routines: [run] } = await planner.change('me', { action: 'save', kind: 'routine', fields: {
+    title: 'Run', start: '2026-12-01', every: 1, unit: 'days', measurement: { target: 5, step: 1, unit: 'km' } } });
+  const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields: { title: 'Distance', date: '', progress: 0, target: 100, linkedRoutineId: run.id } });
+  const { status, schedule, ...storedRun } = (await planner.read('me')).routines[0];
+  await planner.change('me', { action: 'delete', kind: 'routine', id: run.id });
+  const { goals } = await planner.change('me', { action: 'restoreEntry', kind: 'routine', entry: storedRun, index: 0, linkedGoals: [goal.id] });
+  assert.equal(goals[0].linkedRoutineId, run.id, 'the goal follows the restored routine again');
+});

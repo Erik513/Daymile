@@ -732,3 +732,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .time-rows { display: grid; gap: .45rem; }
 .time-row { display: flex; align-items: center; gap: .4rem; }
 .time-row input { width: 9rem; }
+.toast { display: flex; align-items: center; gap: .9rem; }
+.toast-action { margin-left: auto; padding: .2rem .55rem; border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: inherit; font-weight: 750; text-decoration: underline; text-underline-offset: .2em; }
+.toast-action:hover { background: rgb(255 255 255 / .15); }

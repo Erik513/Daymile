@@ -7,12 +7,46 @@ const toast = document.querySelector('#toast');
 const confirmation = document.querySelector('#confirmation');
 let toastTimer;
 
-export function notify(message, tone = 'info', duration = 4200) {
+/** Shows a short message. With `action: { label, run }`, the toast offers a button (e.g. "Undo"). */
+export function notify(message, tone = 'info', duration = 4200, action) {
   clearTimeout(toastTimer);
   toast.textContent = message;
   toast.dataset.tone = tone;
+  if (action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'toast-action';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      toast.hidden = true;
+      action.run();
+    }, { once: true });
+    toast.append(button);
+  }
   toast.hidden = false;
   toastTimer = setTimeout(() => { toast.hidden = true; }, duration);
+}
+
+/** The stored form of an entry from the UI snapshot (without derived fields). */
+function storedEntry(entry) {
+  const { status, schedule, ratio, activeMilestone, ...stored } = entry;
+  return structuredClone(stored);
+}
+
+/** Deletes an entry right away and offers to undo it for a few seconds. */
+export async function deleteWithUndo(kind, entry, title) {
+  const list = { task: 'tasks', routine: 'routines', goal: 'goals' }[kind];
+  const index = store.data[list].findIndex(({ id }) => id === entry.id);
+  const linkedGoals = kind === 'routine' ? store.data.goals.filter((goal) => goal.linkedRoutineId === entry.id).map(({ id }) => id) : [];
+  const backup = storedEntry(entry);
+  if (!await change({ action: 'delete', kind, id: entry.id })) return false;
+  notify(t('“' + title + '” deleted', '„' + title + '“ gelöscht'), 'info', 8000, {
+    label: t('Undo', 'Rückgängig'),
+    run: () => change({ action: 'restoreEntry', kind, entry: backup, index, linkedGoals }, true)
+      .then(() => notify(t('Restored', 'Wiederhergestellt')))
+      .catch((error) => notify(error.message, 'error'))
+  });
+  return true;
 }
 
 /** Asks for confirmation, then sends `command`. */

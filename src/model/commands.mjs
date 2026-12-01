@@ -5,6 +5,7 @@
  * Workspace commands: { action, ...payload }
  * Entry commands:     { action, kind: 'task' | 'routine' | 'goal', id?, ...payload }
  */
+import { isEntryOfKind } from '../data/workspace-schema.mjs';
 import { addDays } from './calendar.mjs';
 import { categoryForEntry, deleteCategory, saveCategory } from './categories.mjs';
 import { duplicateEntry, ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateChecklistCompletion, updateTaskCompletion } from './entries.mjs';
@@ -19,7 +20,25 @@ import { saveSettings } from './settings.mjs';
 
 const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
 
+/** Puts a deleted entry back (undo). `entry` is the stored entry, `index` its old position. */
+function restoreEntry(state, { kind, entry, index, linkedGoals = [] }) {
+  const collection = Object.hasOwn(ENTRY_KINDS, kind) && ENTRY_KINDS[kind];
+  if (!collection || !isEntryOfKind(kind, entry)) throw invalid();
+  const entries = state[collection];
+  if (entries.some(({ id }) => id === entry.id)) return;
+  checkLimit(entries);
+  const restored = structuredClone(entry);
+  if (restored.categoryId && !state.categories.some(({ id }) => id === restored.categoryId)) delete restored.categoryId;
+  entries.splice(Math.min(Math.max(0, Number.isInteger(index) ? index : entries.length), entries.length), 0, restored);
+  if (kind === 'routine' && restored.measurement && Array.isArray(linkedGoals)) {
+    for (const goal of state.goals) {
+      if (linkedGoals.includes(goal.id) && goal.direction !== 'decrease' && !goal.linkedRoutineId) goal.linkedRoutineId = restored.id;
+    }
+  }
+}
+
 const workspaceCommands = {
+  restoreEntry: (state, command) => restoreEntry(state, command),
   saveSettings: (state, command, { now }) => saveSettings(state, command.settings, now),
   saveCategory: (state, command) => { saveCategory(state, command); },
   deleteCategory: (state, command) => deleteCategory(state, command),
