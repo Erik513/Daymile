@@ -1027,7 +1027,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .chart-card { display: grid; gap: .4rem; align-content: start; min-width: 0; padding: .85rem 1rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .chart-card h3 { font: 650 1rem/1.3 var(--font-display); }
 .chart-wrap { position: relative; touch-action: pan-y; }
-.chart { display: block; max-width: 100%; overflow: visible; }
+.chart { display: block; max-width: 100%; overflow: hidden; }
 .chart-grid { stroke: var(--border); stroke-width: 1; }
 .chart-zero { stroke: var(--border-strong); stroke-width: 1.2; }
 .chart-label { fill: var(--text-subtle); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -1082,3 +1082,74 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .chart-slot { min-width: 0; }
 .wd-controls .segmented { max-width: 100%; overflow-x: auto; }
 .wd-controls .segmented button { white-space: nowrap; padding-inline: .6rem; }
+
+/* ----- Marks: trained, alcohol, sick ----- */
+:root { --mark-trained: var(--green); --mark-alcohol: var(--amber); --mark-sick: var(--red); }
+.mark-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.mark-chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.1rem; padding: 0 .75rem; border: 1px solid var(--border-strong); border-radius: 999px;
+  background: var(--surface); color: var(--text-muted); font-size: .85rem; font-weight: 600; }
+.mark-chip .icon { width: .95rem; height: .95rem; }
+.mark-chip:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+.mark-chip[aria-pressed="true"] { color: #fff; border-color: transparent; background: var(--mark-color, var(--accent)); }
+.mark-chip:disabled { opacity: .85; cursor: default; }
+[data-mark="trained"] { --mark-color: var(--mark-trained); }
+[data-mark="alcohol"] { --mark-color: var(--mark-alcohol); }
+[data-mark="sick"] { --mark-color: var(--mark-sick); }
+.mark-badge { display: inline-flex; align-items: center; gap: .2rem; padding: .05rem .4rem; border-radius: 999px; font-size: .78rem; font-weight: 650;
+  color: var(--mark-color); background: color-mix(in srgb, var(--mark-color) 14%, transparent); }
+.mark-badge .icon { width: .8rem; height: .8rem; }
+.mark-toggle { position: relative; display: inline-flex; align-items: center; gap: .3rem; min-height: 2rem; padding: 0 .55rem; border: 1px solid var(--border-strong); border-radius: 999px;
+  color: var(--text-muted); font-size: .8rem; font-weight: 600; cursor: pointer; background: var(--surface); }
+.mark-toggle input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.mark-toggle .icon { width: .85rem; height: .85rem; }
+.mark-toggle:has(input:checked) { color: #fff; border-color: transparent; background: var(--mark-color); }
+.mark-toggle:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wd-marks { white-space: nowrap; }
+.wd-marks .mark-toggle { margin-right: .25rem; padding: 0 .45rem; }
+.wd-marks .mark-badge { margin-right: .2rem; }
+
+.weight-list .row-tools { display: inline-flex; gap: .1rem; margin-left: .2rem; }
+.weight-list.goals li > span:first-child { flex: 1; min-width: 0; }
+
+.wd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; width: 100%; }
+.wd-overlays { display: flex; flex-wrap: wrap; gap: .35rem; }
+.wd-tools { display: flex; gap: .25rem; margin-left: auto; }
+.wd-add-marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem; }
+.wd-controls { display: grid; gap: .6rem; }
+.wd-add { justify-self: start; }
+.figure[data-tone="mark-trained"] strong { color: var(--mark-trained); }
+.figure[data-tone="mark-alcohol"] strong { color: var(--mark-alcohol); }
+.figure[data-tone="mark-sick"] strong { color: var(--mark-sick); }
+
+.chart-sick { fill: var(--red); opacity: .16; }
+.chart-lane.trained, .activity.trained, .swatch.activity.trained { fill: var(--mark-trained); background: var(--mark-trained); }
+.chart-lane.alcohol, .activity.alcohol, .swatch.activity.alcohol { fill: var(--mark-alcohol); background: var(--mark-alcohol); }
+.activity.sick, .swatch.activity.sick { fill: var(--mark-sick); background: var(--mark-sick); }
+.swatch.activity, .swatch.sick { display: inline-block; width: .75rem; height: .75rem; border-radius: 3px; }
+.swatch.sick { background: var(--red); opacity: .35; }
+.activity { rx: 1.5px; }
+.chart-card[data-card="main"] .chart-lane { opacity: .9; }
+.chart-slot svg, .goal-chart, .amount-chart { overflow: hidden; }
+.mark-count { margin-left: .15rem; padding: 0 .3rem; border-radius: 999px; background: rgba(255, 255, 255, .28); font-size: .75rem; }
+.mark-select { display: inline-flex; align-items: center; gap: .25rem; min-height: 2rem; padding: 0 .3rem 0 .55rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--mark-color); margin-right: .25rem; }
+.mark-select .icon { width: .85rem; height: .85rem; }
+.mark-select select { min-height: 1.6rem; width: auto; padding: 0 .35rem; border: 0; background: transparent; font-size: .85rem; font-weight: 650; }
+.chart-lane.trained.two { opacity: 1; stroke: var(--surface); stroke-width: .6; }
+.wd-add-marks { align-items: center; }
+.today-entry-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1rem 1.5rem; align-items: end; }
+.today-entry .weight-form { grid-template-columns: minmax(0, 1fr) auto; }
+.today-entry .weight-form .button { grid-column: auto; min-height: 2.5rem; }
+.today-marks, .today-plans { display: grid; gap: .35rem; }
+.today-marks .label, .today-plans .label { color: var(--text-subtle); font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+@media (max-width: 40rem) { .today-entry-grid { grid-template-columns: minmax(0, 1fr); } }
+.last-days-table tr.is-today td { background: var(--accent-soft); }
+.last-days .wd-table th, .last-days .wd-table td { padding-inline: .5rem; }
+
+.fitness-links { display: grid; gap: .6rem; }
+.fitness-link { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); text-align: left; }
+.fitness-link:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); }
+.fitness-link:disabled { opacity: .55; }
+.fitness-link > .icon:first-child { flex: none; width: 1.3rem; height: 1.3rem; color: var(--accent); }
+.fitness-link > span { flex: 1; display: grid; gap: .1rem; min-width: 0; }
+.fitness-link > .icon:last-child { flex: none; width: 1rem; height: 1rem; color: var(--text-subtle); transform: rotate(-90deg); }
+.plans-view-body { align-content: start; gap: 1rem; }

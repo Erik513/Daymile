@@ -137,7 +137,11 @@ export function axisTicks(low, high, count = 5) {
   const step = [1, 2, 2.5, 5, 10].map((factor) => factor * magnitude).find((candidate) => candidate >= rough);
   const first = Math.floor(low / step) * step;
   const ticks = [];
-  for (let value = first; value <= high + step * 0.001; value += step) ticks.push(roundTo(value, 6));
+  // The last tick lies at or above `high`, so the data never leaves the axis.
+  for (let value = first; ; value += step) {
+    ticks.push(roundTo(value, 6));
+    if (value >= high - step * 0.001) break;
+  }
   if (ticks.length < 2) ticks.push(roundTo(first + step, 6));
   return { ticks, min: ticks[0], max: ticks.at(-1) };
 }

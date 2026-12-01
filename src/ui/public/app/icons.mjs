@@ -40,6 +40,8 @@ const paths = {
   scale: '<rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0M12 10l2-2"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   bookmark: '<path d="M6 4h12v17l-6-4-6 4z"/>',
+  glass: '<path d="M7 4h10l-1 8a4 4 0 0 1-8 0z"/><path d="M12 16v5M8.5 21h7"/>',
+  thermo: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>',
   sparkle: '<path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6"/>'
 };
 

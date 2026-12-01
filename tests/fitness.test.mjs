@@ -172,3 +172,96 @@ test('an import adds many weights at once, replaces a day and keeps years of his
   await assert.rejects(change({ action: 'importWeights', weights: { '2027-01-01': 80 } }), /future/);
   await assert.rejects(change({ action: 'importWeights', weights: { '2026-11-01': 3 } }), /between/);
 });
+
+test('a table with marks is read, including days that only have marks', async () => {
+  const { parseWeights } = await import('../src/model/weight-import.mjs');
+  const text = ['Tag;Trainiert;Alkohol;Krank;Körpergewicht', '2026-11-28;x;;;82,4', '29.11.2026;;x;;', '2026-11-30;;;x;81,9', '2026-12-01;;;;', 'Mist;x;;;80', '2026-11-27;;;;2', '2026-12-09;x;;;80'].join('\n');
+  const { weights, marks, skipped } = parseWeights(text, '2026-12-03');
+  assert.deepEqual(weights, { '2026-11-28': 82.4, '2026-11-30': 81.9 });
+  assert.deepEqual(marks, { '2026-11-28': { trained: 1 }, '2026-11-29': { alcohol: true }, '2026-11-30': { sick: true } });
+  // "Mist" has no date, 2 kg is no weight, 9 Dec lies in the future.
+  assert.equal(skipped, 3);
+});
+
+test('days carry marks that are set, replaced, toggled and deleted', async () => {
+  const { change } = await fixture();
+  let data = await change({ action: 'saveDay', weight: 81.5, marks: { trained: true, sick: false } });
+  assert.deepEqual(data.fitness.days, { '2026-12-01': { trained: 1 } });
+  assert.equal(data.fitness.weights['2026-12-01'], 81.5);
+  data = await change({ action: 'setMark', mark: 'alcohol', value: true });
+  assert.deepEqual(data.fitness.days['2026-12-01'], { trained: 1, alcohol: true });
+  data = await change({ action: 'setMark', mark: 'trained', value: false });
+  assert.deepEqual(data.fitness.days['2026-12-01'], { alcohol: true });
+  data = await change({ action: 'saveDay', date: '2026-11-20', marks: { sick: true } });
+  assert.equal(data.fitness.weights['2026-11-20'], undefined);
+  assert.deepEqual(data.fitness.days['2026-11-20'], { sick: true });
+  // A weight of null removes the weight of the day only.
+  data = await change({ action: 'saveDay', weight: null });
+  assert.equal(data.fitness.weights['2026-12-01'], undefined);
+  assert.deepEqual(data.fitness.days['2026-12-01'], { alcohol: true });
+  data = await change({ action: 'deleteDay', date: '2026-11-20' });
+  assert.equal(data.fitness.days['2026-11-20'], undefined);
+  await assert.rejects(change({ action: 'deleteDay', date: '2026-11-20' }), /already been removed/);
+  await assert.rejects(change({ action: 'setMark', mark: 'party', value: true }), /trained, alcohol or sick/);
+  await assert.rejects(change({ action: 'saveDay', marks: { trained: 'yes' } }), /trained, alcohol or sick/);
+  await assert.rejects(change({ action: 'saveDay', date: '2027-01-01', marks: { trained: 1 } }), /future/);
+});
+
+test('trained also counts when a training day of a plan was ticked, and marks survive a backup', async () => {
+  const { marksOf, trainedDates } = await import('../src/model/fitness.mjs');
+  const { change } = await fixture();
+  let data = await change({ action: 'savePlan', plan });
+  const [{ id: planId, days: [push] }] = data.fitness.plans;
+  data = await change({ action: 'logSession', planId, dayId: push.id, done: true });
+  data = await change({ action: 'setMark', date: '2026-11-30', mark: 'sick', value: true });
+  assert.deepEqual(marksOf(data.fitness, '2026-12-01'), { trained: 1, alcohol: false, sick: false });
+  assert.deepEqual(trainedDates(data.fitness), ['2026-12-01']);
+  const restored = contentFromSnapshot(JSON.parse(JSON.stringify(data)));
+  assert.deepEqual(restored.fitness.days, { '2026-11-30': { sick: true } });
+});
+
+test('the import takes marks along and the export reads back the same', async () => {
+  const { parseWeights } = await import('../src/model/weight-import.mjs');
+  const { fitnessCsv, fitnessJson } = await import('../src/model/fitness-export.mjs');
+  const { change } = await fixture();
+  const source = ['Datum;Gewicht;Trainiert;Alkohol;Krank', '2026-11-27;82,4;x;;', '2026-11-28;;;x;', '2026-11-29;81,9;;;x'].join('\n');
+  const { weights, marks } = parseWeights(source, '2026-12-01');
+  const data = await change({ action: 'importWeights', weights, marks });
+  assert.deepEqual(data.fitness.days, { '2026-11-27': { trained: 1 }, '2026-11-28': { alcohol: true }, '2026-11-29': { sick: true } });
+  const csv = fitnessCsv(data.fitness, ',');
+  assert.equal(csv, '\uFEFFDatum;Gewicht;Trainiert;Alkohol;Krank\r\n2026-11-27;82,4;x;;\r\n2026-11-28;;;x;\r\n2026-11-29;81,9;;;x\r\n');
+  assert.deepEqual(parseWeights(csv, '2026-12-01'), { weights, marks, skipped: 0 });
+  assert.match(fitnessCsv(data.fitness, '.'), /2026-11-27;82.4;x/);
+  const json = JSON.parse(fitnessJson(data.fitness, '2026-12-01'));
+  assert.equal(json.type, 'fitness');
+  assert.deepEqual(json.fitness.days, data.fitness.days);
+  await assert.rejects(change({ action: 'importWeights', weights: {}, marks: {} }), /Import between/);
+});
+
+test('two trainings on a day are written xx, counted twice and read back', async () => {
+  const { parseWeights } = await import('../src/model/weight-import.mjs');
+  const { fitnessCsv } = await import('../src/model/fitness-export.mjs');
+  const { marksOf, trainingCount } = await import('../src/model/fitness.mjs');
+  const { change } = await fixture();
+  const source = ['Datum;Gewicht;Trainiert;Alkohol;Krank', '2026-11-27;82,4;xx;;', '2026-11-28;;x;;', '2026-11-29;81,9;3;;/', '2026-11-30;;0;;'].join('\n');
+  const { weights, marks } = parseWeights(source, '2026-12-01');
+  assert.deepEqual(marks, { '2026-11-27': { trained: 2 }, '2026-11-28': { trained: 1 }, '2026-11-29': { trained: 3, sick: true } });
+  let data = await change({ action: 'importWeights', weights, marks });
+  assert.equal(marksOf(data.fitness, '2026-11-27').trained, 2);
+  assert.equal(trainingCount(data.fitness, ['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30']), 6);
+  assert.match(fitnessCsv(data.fitness), /2026-11-27;82,4;xx;;/);
+  assert.deepEqual(parseWeights(fitnessCsv(data.fitness), '2026-12-01').marks, marks);
+  data = await change({ action: 'setMark', mark: 'trained', value: 2 });
+  assert.deepEqual(data.fitness.days['2026-12-01'], { trained: 2 });
+  data = await change({ action: 'setMark', mark: 'trained', value: 0 });
+  assert.equal(data.fitness.days['2026-12-01'], undefined);
+  await assert.rejects(change({ action: 'setMark', mark: 'trained', value: 12 }), /trained, alcohol or sick/);
+  await assert.rejects(change({ action: 'setMark', mark: 'sick', value: 2 }), /trained, alcohol or sick/);
+  // A ticked training day of a plan counts at least once; a higher marked number wins.
+  data = await change({ action: 'savePlan', plan: { name: 'P', days: [{ name: 'A', exercises: [{ name: 'X', sets: 1, reps: 1, unit: 'reps', weight: 0 }] }] } });
+  const [{ id: planId, days: [day] }] = data.fitness.plans;
+  data = await change({ action: 'logSession', planId, dayId: day.id, done: true });
+  assert.equal(marksOf(data.fitness, '2026-12-01').trained, 1);
+  data = await change({ action: 'setMark', mark: 'trained', value: 2 });
+  assert.equal(marksOf(data.fitness, '2026-12-01').trained, 2);
+});

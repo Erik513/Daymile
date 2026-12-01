@@ -80,3 +80,11 @@ test('axis ticks are round numbers that cover the data', () => {
   assert.deepEqual(axisTicks(0, 100, 5).ticks, [0, 20, 40, 60, 80, 100]);
   assert.deepEqual(axisTicks(80, 80).ticks.length > 1, true);
 });
+
+test('the axis always covers the data on both sides', () => {
+  for (const [low, high] of [[-0.34, 0.42], [-0.5, 0.34], [78.6, 82], [0.1, 0.1], [81.7, 92.9], [-3, 3.01], [60, 100]]) {
+    const { ticks, min, max } = axisTicks(low, high);
+    assert.ok(min <= low && max >= high, low + '…' + high + ' → ' + min + '…' + max);
+    assert.ok(ticks.length >= 2 && ticks.length <= 9, String(ticks.length));
+  }
+});

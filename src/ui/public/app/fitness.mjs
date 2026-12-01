@@ -3,15 +3,14 @@
  * routines and goals that can be created from them. Pure rendering; the clicks
  * are handled in app.mjs (they need the editors, which this module must not import).
  */
-import { exerciseMetric, exerciseValue, latestWeight, weekStartOf } from '../../../model/fitness.mjs';
-import { addDaysTo, formatDate, formatDecimal, html, orderedWeekdays, raw, weekdayName } from './format.mjs';
+import { exerciseMetric, exerciseValue, latestWeight, marksOf, trainedDates, weekStartOf } from '../../../model/fitness.mjs';
+import { addDaysTo, escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, weekdayName } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 
 /** UI-only state of the page. */
-export const fitnessView = { expanded: undefined, /** Days of body weight shown in the chart (0 = everything). */ range: 90 };
-const WEIGHT_RANGES = [90, 365, 0];
+export const fitnessView = { expanded: undefined };
 
 const isoWeekday = (date) => ((Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000) + 3) % 7 + 7) % 7 + 1;
 const dayKey = (planId, dayId) => planId + '/' + dayId;
@@ -34,8 +33,8 @@ export function fitnessWeek(data) {
   const to = addDaysTo(from, 6);
   const planned = plans.reduce((sum, plan) => sum + plan.days.reduce((days, day) => days + (day.weekdays?.length || 1), 0), 0);
   let done = 0;
-  for (const [date, ids] of Object.entries(sessions)) if (date >= from && date <= to) done += ids.length;
-  return { done: Math.min(done, planned), total: planned, sessions: done };
+  for (const date of trainedDates(data.fitness)) if (date >= from && date <= to) done += marksOf(data.fitness, date).trained;
+  return { done: planned ? Math.min(done, planned) : done, total: planned, sessions: done };
 }
 
 /** Training days planned for today, with whether each is done. */
@@ -44,14 +43,6 @@ export function trainingToday(data) {
   const done = new Set(data.fitness.sessions[data.today] ?? []);
   return data.fitness.plans.flatMap((plan) => plan.days.filter((day) => day.weekdays?.includes(weekday))
     .map((day) => ({ plan, day, done: done.has(day.id) })));
-}
-
-function lastSession(data) {
-  const date = Object.keys(data.fitness.sessions).sort().at(-1);
-  if (!date) return null;
-  const [dayId] = data.fitness.sessions[date];
-  const day = data.fitness.plans.flatMap((plan) => plan.days).find(({ id }) => id === dayId);
-  return { date, name: day?.name ?? '' };
 }
 
 /* ----- Small charts ----- */
@@ -70,63 +61,45 @@ function lineChart(points, label, target) {
   return html`<svg class="goal-chart" viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="${label}">${raw(goal)}<polyline points="${line}" class="goal-chart-line"></polyline></svg>`;
 }
 
-/** At most `max` points: neighbouring values are averaged so long histories stay readable. */
-function downsample(points, max) {
-  if (points.length <= max) return points;
-  const size = Math.ceil(points.length / max);
-  const result = [];
-  for (let start = 0; start < points.length; start += size) {
-    const bucket = points.slice(start, start + size);
-    result.push([bucket.at(-1)[0], bucket.reduce((sum, [, value]) => sum + value, 0) / bucket.length]);
-  }
-  return result;
-}
-
 const sortedLog = (log) => Object.entries(log ?? {}).sort(([a], [b]) => a.localeCompare(b));
 
 /* ----- Body weight ----- */
 
-function weightCard(data) {
-  const { weights } = data.fitness;
-  const points = sortedLog(weights);
-  const latest = latestWeight(weights);
-  const todayValue = weights[data.today];
-  const since = addDaysTo(data.today, -30);
-  const base = points.find(([date]) => date >= since && date !== latest?.date);
-  const change = latest && base ? latest.weight - base[1] : null;
+/** Today's marks as toggle buttons: trained, alcohol, sick. */
+export const MARK_LABELS = () => ({ trained: t('Trained', 'Trainiert'), alcohol: t('Alcohol', 'Alkohol'), sick: t('Sick', 'Krank') });
+export const MARK_ICONS = { trained: 'dumbbell', alcohol: 'glass', sick: 'thermo' };
+
+function markChips(data) {
+  const marks = marksOf(data.fitness, data.today);
+  const labels = MARK_LABELS();
+  return html`<div class="mark-chips" role="group" aria-label="${t('Today', 'Heute')}">${raw(Object.keys(MARK_ICONS).map((mark) => html`<button type="button" class="mark-chip" data-mark="${mark}" data-action="fitness-mark" aria-pressed="${Boolean(marks[mark])}"${raw(mark === 'trained' ? ' title="' + t('Tap again for a second training', 'Nochmal tippen für ein zweites Training') + '"' : '')}>${raw(icon(MARK_ICONS[mark]))}${labels[mark]}${raw(mark === 'trained' && marks.trained > 1 ? '<span class="mark-count">×' + marks.trained + '</span>' : '')}</button>`).join(''))}</div>`;
+}
+
+/** Goals that follow the body weight, with a button for a new one; the import file input lives here too. */
+function goalsCard(data) {
   const followers = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight');
-  const changeText = change === null ? '' : html`<span class="weight-change" data-direction="${Math.sign(change)}">${(change > 0 ? '+' : change < 0 ? '−' : '±') + kilograms(Math.abs(Math.round(change * 10) / 10))} ${t('in 30 days', 'in 30 Tagen')}</span>`;
-  const shown = fitnessView.range ? points.filter(([date]) => date >= addDaysTo(data.today, -fitnessView.range)) : points;
-  const values = shown.map(([, value]) => value);
-  const facts = values.length > 1 ? html`<div class="stat-chips">
-      <span class="stat-chip">${t('Lowest', 'Niedrigster')}: <strong>${kilograms(Math.min(...values))}</strong></span>
-      <span class="stat-chip">${t('Highest', 'Höchster')}: <strong>${kilograms(Math.max(...values))}</strong></span>
-      <span class="stat-chip">Ø <strong>${kilograms(Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 10) / 10)}</strong></span></div>` : '';
-  // The list only shows the latest entries; correcting or deleting happens in the detail view.
-  const recent = [...points].reverse().slice(0, 5).map(([date, value]) => html`<li><span>${formatDate(date)}</span><strong>${kilograms(value)}</strong>
-</li>`).join('');
-  const goals = followers.map((goal) => html`<li><span class="linked-source">${raw(icon('goal'))}${goal.title}</span><span>${kilograms(goal.progress) + ' → ' + kilograms(goal.target)}</span></li>`).join('');
-  return html`<section class="card fitness-card" id="fitness-weight">
-    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('scale'))}</span><h2>${t('Body weight', 'Körpergewicht')}</h2></div>
-      <div class="card-tools"><button type="button" class="button ghost small" data-action="fitness-weight-import" title="${t('Import weights from a text or CSV file, e.g. a list you kept elsewhere', 'Gewichte aus einer Text- oder CSV-Datei importieren, z. B. aus einer eigenen Liste')}">${raw(icon('upload'))}${t('Import', 'Importieren')}</button>
-        <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight">${raw(icon('goal'))}${t('Set a goal', 'Ziel festlegen')}</button>
-        <input type="file" id="weight-import-file" accept=".csv,.txt,text/csv,text/plain" hidden></div></header>
-    <div class="weight-now">
-      <strong class="weight-value">${latest ? kilograms(latest.weight) : '–'}</strong>
-      ${raw(changeText)}
-      ${raw(latest ? html`<span class="row-text">${t('Logged ', 'Eingetragen ') + formatDate(latest.date)}</span>` : '')}
-    </div>
-    ${raw(points.length > 1 ? html`<div class="segmented small range-switch" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(WEIGHT_RANGES.map((range) => html`<button type="button" data-action="fitness-range" data-range="${range}" aria-pressed="${fitnessView.range === range}">${range === 90 ? t('3 months', '3 Monate') : range === 365 ? t('1 year', '1 Jahr') : t('All', 'Alles')}</button>`).join(''))}</div>` : '')}
-    ${raw(lineChart(downsample(shown, 120), t('Body weight over time', 'Körpergewicht im Verlauf')))}
-    ${raw(facts)}
-    <form class="weight-form" data-fitness-form="weight">
-      <label class="field">${todayValue === undefined ? t('Today’s weight in kg', 'Heutiges Gewicht in kg') : t('Today’s weight in kg (logged)', 'Heutiges Gewicht in kg (eingetragen)')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off"></label>
-      <button type="submit" class="button primary">${raw(icon(todayValue === undefined ? 'plus' : 'check'))}${todayValue === undefined ? t('Log today', 'Heute eintragen') : t('Save change', 'Änderung speichern')}</button>
-    </form>
-    ${raw(recent ? '<ul class="weight-list">' + recent + '</ul>' : html`<p class="hint">${t('Log your weight to see how it develops. Goals can follow it automatically.', 'Trage dein Gewicht ein, um den Verlauf zu sehen. Ziele können ihm automatisch folgen.')}</p>`)}
-    ${raw(points.length ? html`<button type="button" class="button secondary" data-action="fitness-weight-details">${raw(icon('gauge'))}${t('All values & statistics', 'Alle Werte & Statistik')}</button>` : '')}
-    ${raw(goals ? html`<h3 class="subhead">${t('Goals following your weight', 'Ziele, die deinem Gewicht folgen')}</h3><ul class="weight-list goals">${raw(goals)}</ul>` : '')}
+  const rows = followers.map((goal) => html`<li><span class="linked-source">${raw(icon('goal'))}${goal.title}</span><span>${kilograms(goal.progress) + ' → ' + kilograms(goal.target)}</span>
+      <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="goal" data-id="${goal.id}" aria-label="${t('Edit goal ', 'Ziel bearbeiten: ') + goal.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button>
+      <button type="button" class="icon-button" data-action="menu" data-kind="goal" data-id="${goal.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + goal.title}" title="${t('Postpone, delete …', 'Verschieben, löschen …')}">${raw(icon('more'))}</button></span></li>`).join('');
+  return html`<section class="card fitness-card" id="fitness-goals">
+    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Weight goals', 'Gewichtsziele')}</h2></div>
+      <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight">${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button>
+      <input type="file" id="weight-import-file" accept=".csv,.txt,text/csv,text/plain" hidden></header>
+    ${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${t('A goal that follows your body weight updates itself with every weight you log.', 'Ein Ziel, das deinem Körpergewicht folgt, aktualisiert sich mit jedem eingetragenen Gewicht.')}</p>`)}
   </section>`;
+}
+
+/** The two ways to the rest of the area: the training plans and the statistics. */
+function fitnessLinks(data) {
+  const { plans } = data.fitness;
+  const days = plans.reduce((sum, plan) => sum + plan.days.length, 0);
+  const hasData = Object.keys(data.fitness.weights).length > 0 || Object.keys(data.fitness.days).length > 0;
+  return html`<div class="fitness-links">
+    <button type="button" class="fitness-link" data-action="fitness-plans">${raw(icon('dumbbell'))}<span><strong>${t('Training plans', 'Trainingspläne')}</strong>
+      <span class="hint">${plans.length ? plans.length + ' ' + (plans.length === 1 ? t('plan', 'Plan') : t('plans', 'Pläne')) + ' · ' + days + ' ' + (days === 1 ? t('training day', 'Trainingstag') : t('training days', 'Trainingstage')) : t('Create a plan or start from a template', 'Plan erstellen oder mit einer Vorlage starten')}</span></span>${raw(icon('chevron'))}</button>
+    <button type="button" class="fitness-link" data-action="fitness-weight-details"${raw(hasData ? '' : ' disabled')}>${raw(icon('gauge'))}<span><strong>${t('All values & statistics', 'Alle Werte & Statistik')}</strong>
+      <span class="hint">${t('Charts, figures, every day by month, import and export', 'Diagramme, Kennzahlen, jeder Tag nach Monat, Import und Export')}</span></span>${raw(icon('chevron'))}</button>
+  </div>`;
 }
 
 /* ----- Training plans ----- */
@@ -213,22 +186,72 @@ function emptyPlans() {
 
 /* ----- Page and Today ----- */
 
-function summary(data) {
-  const week = fitnessWeek(data);
-  const last = lastSession(data);
-  const chip = (strong, text) => html`<span class="stat-chip"><strong>${strong}</strong> ${text}</span>`;
-  return html`<section class="card week-summary"><h2>${t('This week', 'Diese Woche')}</h2><div class="stat-chips">
-    ${raw(week.total ? chip(week.sessions + '/' + week.total, t('trainings', 'Trainings')) : chip(String(week.sessions), t('trainings', 'Trainings')))}
-    ${raw(last ? chip(formatDate(last.date), t('last training', 'letztes Training') + (last.name ? ' · ' + last.name : '')) : '')}
-  </div></section>`;
+/** Everything for today in one place: weight, trained / alcohol / sick, and the training days planned for today. */
+function todayEntryCard(data) {
+  const { weights } = data.fitness;
+  const latest = latestWeight(weights);
+  const todayValue = weights[data.today];
+  const days = trainingToday(data);
+  const plans = days.map(({ plan, day, done }) => html`<button type="button" class="button small ${done ? 'primary' : 'secondary'}" data-action="fitness-session" data-plan="${plan.id}" data-day="${day.id}" data-done="${!done}" aria-pressed="${done}">${raw(icon('check'))}${day.name}${raw(done ? '' : '<span class="hint"> · ' + escapeHtml(plan.name) + '</span>')}</button>`).join('');
+  return html`<section class="card fitness-card today-entry" id="fitness-today">
+    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('today'))}</span><h2>${t('Today', 'Heute')}</h2><span class="row-text">${formatDate(data.today)}</span></div></header>
+    <div class="today-entry-grid">
+      <form class="weight-form" data-fitness-form="weight">
+        <label class="field">${todayValue === undefined ? t('Weight in kg', 'Gewicht in kg') : t('Weight in kg (logged)', 'Gewicht in kg (eingetragen)')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off"></label>
+        <button type="submit" class="button primary">${raw(icon(todayValue === undefined ? 'plus' : 'check'))}${todayValue === undefined ? t('Log', 'Eintragen') : t('Save', 'Speichern')}</button>
+      </form>
+      <div class="today-marks"><span class="label">${t('Mark today', 'Heute markieren')}</span>${raw(markChips(data))}</div>
+    </div>
+    ${raw(plans ? html`<div class="today-plans"><span class="label">${t('Training planned today', 'Heute geplantes Training')}</span><div class="button-row">${raw(plans)}</div></div>` : '')}
+  </section>`;
+}
+
+/** The last seven days at a glance (read-only; corrections happen in the detail view). */
+function lastDaysCard(data) {
+  const { fitness, today } = data;
+  const dates = Array.from({ length: 7 }, (_, index) => addDaysTo(today, -index));
+  const before = Object.keys(fitness.weights).filter((date) => date < dates.at(-1)).sort().at(-1);
+  const rows = dates.map((date, index) => {
+    const value = fitness.weights[date];
+    const earlier = dates.slice(index + 1).find((day) => fitness.weights[day] !== undefined) ?? before;
+    const delta = value !== undefined && earlier ? value - fitness.weights[earlier] : null;
+    const set = marksOf(fitness, date);
+    const badges = Object.keys(MARK_ICONS).filter((mark) => set[mark]).map((mark) => html`<span class="mark-badge" data-mark="${mark}" title="${MARK_LABELS()[mark]}">${raw(icon(MARK_ICONS[mark]))}${raw(mark === 'trained' && set.trained > 1 ? '×' + set.trained : '')}<span class="sr-only">${MARK_LABELS()[mark]}</span></span>`).join('');
+    const weekday = weekdayName(new Date(date + 'T00:00:00Z').getUTCDay() || 7);
+    return html`<tr${raw(index === 0 ? ' class="is-today"' : '')}><td><span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}</td><td class="num">${raw(value === undefined ? '–' : '<strong>' + escapeHtml(kilograms(value)) + '</strong>')}</td>
+      <td class="num" data-direction="${delta === null || delta === 0 ? 'same' : delta > 0 ? 'up' : 'down'}">${delta === null ? '–' : (delta > 0 ? '+' : delta < 0 ? '−' : '±') + formatDecimal(Math.abs(Math.round(delta * 100) / 100))}</td><td class="wd-marks">${raw(badges)}</td></tr>`;
+  }).join('');
+  const weighed = dates.filter((date) => fitness.weights[date] !== undefined);
+  const average = weighed.length ? weighed.reduce((sum, date) => sum + fitness.weights[date], 0) / weighed.length : null;
+  const change = weighed.length > 1 ? fitness.weights[weighed[0]] - fitness.weights[weighed.at(-1)] : null;
+  const sets = dates.map((date) => marksOf(fitness, date));
+  const trainings = sets.reduce((sum, set) => sum + set.trained, 0);
+  const alcohol = sets.filter((set) => set.alcohol).length;
+  const sick = sets.filter((set) => set.sick).length;
+  const chip = (label, value) => html`<span class="stat-chip">${label}: <strong>${value}</strong></span>`;
+  return html`<section class="card fitness-card last-days">
+    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('clock'))}</span><h2>${t('Last 7 days', 'Letzte 7 Tage')}</h2></div>
+      ${raw(Object.keys(fitness.weights).length || Object.keys(fitness.days).length ? html`<button type="button" class="button secondary small" data-action="fitness-weight-details">${raw(icon('gauge'))}${t('All values & statistics', 'Alle Werte & Statistik')}</button>` : '')}</header>
+    <div class="stat-chips">
+      ${raw(average === null ? '' : chip('Ø ' + t('weight', 'Gewicht'), kilograms(Math.round(average * 10) / 10)))}
+      ${raw(change === null ? '' : chip(t('Change', 'Änderung'), (change > 0 ? '+' : change < 0 ? '−' : '±') + kilograms(Math.abs(Math.round(change * 10) / 10))))}
+      ${raw(chip(MARK_LABELS().trained, String(trainings)))}${raw(chip(MARK_LABELS().alcohol, String(alcohol)))}${raw(chip(MARK_LABELS().sick, String(sick)))}
+    </div>
+    <table class="wd-table last-days-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th>${t('Marks', 'Markiert')}</th></tr></thead><tbody>${raw(rows)}</tbody></table>
+  </section>`;
+}
+
+/** The body of the training plans view (a dialog): every plan, or the templates to start from. */
+export function plansBody(data) {
+  const plans = data.fitness.plans;
+  const newButton = plans.length ? html`<div class="toolbar-line"><button type="button" class="button secondary small" data-action="fitness-plan-new">${raw(icon('plus'))}${t('New plan', 'Neuer Plan')}</button></div>` : '';
+  return plans.length ? plans.map((plan) => planCard(data, plan)).join('') + newButton : emptyPlans();
 }
 
 export function fitnessPage(data) {
-  const plans = data.fitness.plans;
-  const newButton = plans.length ? html`<div class="toolbar-line"><button type="button" class="button secondary small" data-action="fitness-plan-new">${raw(icon('plus'))}${t('New plan', 'Neuer Plan')}</button></div>` : '';
-  return summary(data) + html`<div class="columns fitness-columns">
-    <div class="stack">${raw(weightCard(data))}</div>
-    <div class="stack">${raw(plans.length ? plans.map((plan) => planCard(data, plan)).join('') + newButton : emptyPlans())}</div>
+  return todayEntryCard(data) + lastDaysCard(data) + html`<div class="columns fitness-columns">
+    <div class="stack">${raw(goalsCard(data))}</div>
+    <div class="stack">${raw(fitnessLinks(data))}</div>
   </div>`;
 }
 

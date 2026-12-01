@@ -10,10 +10,12 @@ import { openInstallGuide } from './app/install-guide.mjs';
 import { installState, onInstallChange } from './app/install.mjs';
 import { openEditor } from './app/editor.mjs';
 import { openPlanEditor } from './app/plan-editor.mjs';
+import { openPlansView, renderPlansView } from './app/plans-view.mjs';
 import { openSearch } from './app/search.mjs';
 import { openWeightDetails, renderWeightDetails } from './app/weight-details.mjs';
 import { setupPullToRefresh } from './app/refresh.mjs';
 import { formatDate, formatPercent, html, parseDecimal, raw } from './app/format.mjs';
+import { marksOf } from '../../model/fitness.mjs';
 import { parseWeights } from '../../model/weight-import.mjs';
 import { t, translateStatic } from './app/i18n.mjs';
 import { icon } from './app/icons.mjs';
@@ -41,7 +43,7 @@ const currentPage = () => {
 function navLink(key, active, extraClass = '') {
   const { icon: name, title } = pageInfo(key);
   const count = store.data && key !== 'goals' && key !== 'trips' ? pageProgress(key, store.data) : null;
-  const open = count ? count.total - count.done : 0;
+  const open = count ? Math.max(0, count.total - count.done) : 0;
   return html`<a href="#${key}"${raw(extraClass ? ' class="' + extraClass + '"' : '')}${raw(key === active ? ' aria-current="page"' : '')}>${raw(icon(name))}<span>${title}</span>${raw(open ? '<span class="nav-count">' + open + '</span>' : '')}</a>`;
 }
 
@@ -161,9 +163,11 @@ const actions = {
     render();
   },
   'fitness-session': (dataset) => change({ action: 'logSession', planId: dataset.plan, dayId: dataset.day, done: dataset.done === 'true' }, true),
+  'fitness-plans': () => openPlansView(),
   'fitness-expand'({ exercise }) {
     fitnessView.expanded = fitnessView.expanded === exercise ? undefined : exercise;
     render();
+    renderPlansView();
   },
   'fitness-goal': () => store.data && openEditor('goal', undefined, weightGoalPrefill(store.data)),
   'fitness-exercise-goal'(dataset) {
@@ -187,9 +191,10 @@ const actions = {
     const plan = presetPlans()[Number(preset)];
     if (plan && await change({ action: 'savePlan', plan })) notify(t('Plan added. Adjust it to your needs.', 'Plan angelegt. Passe ihn an deine Bedürfnisse an.'));
   },
-  'fitness-range'({ range }) {
-    fitnessView.range = Number(range);
-    render();
+  'fitness-mark'({ mark }) {
+    const current = marksOf(store.data.fitness, store.data.today)[mark];
+    // Trainings count up to two (xx) and then start over; alcohol and sick are on or off.
+    return change({ action: 'setMark', mark, value: mark === 'trained' ? (current + 1) % 3 : !current }, true);
   },
   'fitness-weight-import': () => main.querySelector('#weight-import-file')?.click(),
   'fitness-weight-details': () => openWeightDetails(),
@@ -265,16 +270,18 @@ async function importWeightFile(input) {
   if (!file) return;
   try {
     if (file.size > 1_000_000) throw new Error(t('This file is too large.', 'Diese Datei ist zu groß.'));
-    const { weights, skipped } = parseWeights(await file.text(), store.data.today);
-    const dates = Object.keys(weights).sort();
+    const { weights, marks, skipped } = parseWeights(await file.text(), store.data.today);
+    const dates = [...new Set([...Object.keys(weights), ...Object.keys(marks)])].sort();
     if (!dates.length) throw new Error(t('No weights found. Use one line per day, e.g. 2026-12-01;82,4', 'Keine Gewichte gefunden. Nutze eine Zeile pro Tag, z. B. 2026-12-01;82,4'));
-    const replaced = dates.filter((date) => Object.hasOwn(store.data.fitness.weights, date)).length;
-    const question = t(dates.length + ' weights from ' + formatDate(dates[0]) + ' to ' + formatDate(dates.at(-1)) + ' will be imported' +
+    const replaced = Object.keys(weights).filter((date) => Object.hasOwn(store.data.fitness.weights, date)).length;
+    const weightCount = Object.keys(weights).length;
+    const markCount = Object.keys(marks).length;
+    const question = t(weightCount + ' weights' + (markCount ? ' and ' + markCount + ' days with marks (trained, alcohol, sick)' : '') + ' from ' + formatDate(dates[0]) + ' to ' + formatDate(dates.at(-1)) + ' will be imported' +
       (replaced ? ' (' + replaced + ' existing values of the same days are replaced)' : '') + (skipped ? '. ' + skipped + ' lines were skipped' : '') + '. Continue?',
-      dates.length + ' Gewichte vom ' + formatDate(dates[0]) + ' bis ' + formatDate(dates.at(-1)) + ' werden importiert' +
+      weightCount + ' Gewichte' + (markCount ? ' und ' + markCount + ' Tage mit Markierungen (Training, Alkohol, krank)' : '') + ' vom ' + formatDate(dates[0]) + ' bis ' + formatDate(dates.at(-1)) + ' werden importiert' +
       (replaced ? ' (' + replaced + ' vorhandene Werte derselben Tage werden ersetzt)' : '') + (skipped ? '. ' + skipped + ' Zeilen wurden übersprungen' : '') + '. Fortfahren?');
     if (!confirm(question)) return;
-    if (await change({ action: 'importWeights', weights })) notify(t(dates.length + ' weights imported', dates.length + ' Gewichte importiert'));
+    if (await change({ action: 'importWeights', weights, marks })) notify(t(dates.length + ' days imported', dates.length + ' Tage importiert'));
   } catch (error) {
     notify(error.message, 'error');
   }
@@ -309,6 +316,7 @@ async function submitFitnessForm(form, event) {
       notify(t('Values saved', 'Werte gespeichert'));
       fitnessView.expanded = undefined;
       render();
+      renderPlansView();
     }
   } catch (error) {
     notify(error.message, 'error');
@@ -423,6 +431,7 @@ function celebrateFinishedDay() {
 onChange(() => {
   scheduleAutoBackup(store.data);
   renderWeightDetails();
+  renderPlansView();
   celebrateFinishedDay();
   updateAppBadge(store.data);
   showDailySummary(store.data);

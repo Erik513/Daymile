@@ -96,7 +96,12 @@ const isTrainingDay = (value) => hasId(value) && typeof value.name === 'string' 
 
 const isPlan = (value) => hasId(value) && typeof value.name === 'string' && Array.isArray(value.days) && value.days.every(isTrainingDay);
 
+const isDayMarks = (value) => value && typeof value === 'object' && !Array.isArray(value) &&
+  Object.entries(value).every(([key, flag]) => key === 'trained' ? typeof flag === 'boolean' || (Number.isInteger(flag) && flag >= 0 && flag <= 9) :
+    ['alcohol', 'sick'].includes(key) && typeof flag === 'boolean');
+
 const isFitness = (value) => value === undefined || (value && typeof value === 'object' && isLog(value.weights ?? {}) &&
+  (value.days === undefined || (typeof value.days === 'object' && !Array.isArray(value.days) && Object.entries(value.days).every(([date, marks]) => isDate(date) && isDayMarks(marks)))) &&
   (value.sessions === undefined || (typeof value.sessions === 'object' && Object.entries(value.sessions).every(([date, ids]) =>
     isDate(date) && Array.isArray(ids) && ids.every((id) => typeof id === 'string')))) &&
   (value.plans === undefined || (Array.isArray(value.plans) && value.plans.every(isPlan))));

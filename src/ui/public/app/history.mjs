@@ -1,5 +1,5 @@
 /** History views: recent routine dates, amounts over time, goal progress and the weekly review. */
-import { weekStartOf } from '../../../model/fitness.mjs';
+import { loggedDates, marksOf, trainingCount, weekStartOf } from '../../../model/fitness.mjs';
 import { routineHistory } from '../../../model/routines.mjs';
 import { addDaysTo, formatAmount, formatDate, formatDecimal, html, raw } from './format.mjs';
 import { t } from './i18n.mjs';
@@ -157,7 +157,8 @@ export function weekReview(data, offset = 0) {
   const worst = [...routines].sort((a, b) => a.ratio - b.ratio || b.dates.length - a.dates.length)[0];
   const goals = data.goals.map((goal) => ({ goal, before: valueOn(goal.log, addDaysTo(from, -1)), after: valueOn(goal.log, upto) }))
     .filter(({ before, after }) => after !== undefined && before !== after);
-  const trainings = Object.entries(data.fitness?.sessions ?? {}).filter(([date]) => inRange(date, from, upto)).reduce((sum, [, ids]) => sum + ids.length, 0);
+  const trainings = data.fitness ? trainingCount(data.fitness, loggedDates(data.fitness).filter((date) => inRange(date, from, upto))) : 0;
+  const sickDays = data.fitness ? loggedDates(data.fitness).filter((date) => inRange(date, from, upto) && marksOf(data.fitness, date).sick).length : 0;
   const weights = data.fitness?.weights ?? {};
   const loggedInWeek = Object.keys(weights).filter((date) => inRange(date, from, upto)).sort();
   const weightBefore = valueOn(weights, addDaysTo(from, -1)) ?? weights[loggedInWeek[0]];
@@ -177,7 +178,7 @@ export function weekReview(data, offset = 0) {
   const highlight = (symbol, text, entry) => html`<p>${raw(icon(symbol))}<span>${text}<strong>${entry.routine.title}</strong> (${entry.done + '/' + entry.dates.length})</span></p>`;
   const highlights = best && routines.length > 1 ? highlight('sparkle', t('Strongest: ', 'Am besten: '), best) +
     (worst.ratio < 1 && worst !== best ? highlight('flag', t('Needs attention: ', 'Mehr Aufmerksamkeit: '), worst) : '') : '';
-  const empty = !tasks.length && !total && !goals.length && !trainings && weightChange === null;
+  const empty = !tasks.length && !total && !goals.length && !trainings && !sickDays && weightChange === null;
   const section = (title, list) => list ? html`<h3 class="subhead">${title}</h3><ul class="review-list">${raw(list)}</ul>` : '';
   return html`<section class="card week-review">
     <header class="review-head"><h2>${t('Weekly review', 'Wochenrückblick')}</h2>
@@ -186,6 +187,7 @@ export function weekReview(data, offset = 0) {
       ${raw(chip(String(tasks.length), tasks.length === 1 ? t('task done', 'Aufgabe erledigt') : t('tasks done', 'Aufgaben erledigt')))}
       ${raw(chip(kept + '/' + total, t('routine dates kept', 'Routinen-Termine eingehalten') + ' (' + rate + ')'))}
       ${raw(trainings ? chip(String(trainings), trainings === 1 ? t('training', 'Training') : t('trainings', 'Trainings')) : '')}
+      ${raw(sickDays ? chip(String(sickDays), sickDays === 1 ? t('sick day', 'Krankheitstag') : t('sick days', 'Krankheitstage')) : '')}
       ${raw(weightChange === null ? '' : chip(signed(weightChange) + ' kg', t('body weight', 'Körpergewicht')))}
     </div>
     ${raw(empty ? html`<p class="hint">${t('Nothing was recorded in this week.', 'In dieser Woche wurde nichts erfasst.')}</p>` : '')}

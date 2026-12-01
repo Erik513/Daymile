@@ -127,11 +127,15 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
 
   test('Fitness: a plan from a template, body weight and a goal that follows it', async () => {
     await page.eval(`location.hash = '#fitness';`);
-    await page.waitFor(`document.querySelector('[data-action="fitness-preset"]')`);
+    // The training plans have their own view, opened from the page.
+    await page.waitFor(`document.querySelector('[data-action="fitness-plans"]')`);
+    assert.equal(await page.eval(`return document.querySelectorAll('#view-content .training-day').length;`), 0, 'no plans on the page itself');
+    await click('[data-action="fitness-plans"]');
+    await page.waitFor(`document.querySelector('#plans-view').open && document.querySelector('[data-action="fitness-preset"]')`);
     await click('[data-action="fitness-preset"][data-preset="0"]');
     await page.waitFor(`document.querySelectorAll('.training-day').length === 3`);
     await page.eval(`const form = document.querySelector('.weight-form'); form.elements.weight.value = '82,4'; form.requestSubmit();`);
-    await page.waitFor(`document.querySelector('.weight-value').textContent.includes('82')`);
+    await page.waitFor(`document.querySelector('#fitness-today .weight-form [name="weight"]').value.includes('82')`);
     await click('[data-action="fitness-goal"]');
     await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#editor [name="fitnessSource"]')?.value.includes('bodyweight')`);
     await page.eval(`document.querySelector('#editor form').requestSubmit();`);
@@ -153,6 +157,8 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.eval(`location.hash = '#fitness';`);
     await page.waitFor(`document.querySelector('.weight-form')`);
     // A routine from an exercise starts the editor with its sets and repetitions.
+    await click('[data-action="fitness-plans"]');
+    await page.waitFor(`document.querySelector('#plans-view').open && document.querySelector('[data-action="fitness-exercise-routine"]')`);
     await click('[data-action="fitness-exercise-routine"]');
     await page.waitFor(`document.querySelector('#editor').open`);
     const routine = await page.eval(`const form = document.querySelector('#editor form');
@@ -161,8 +167,9 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.eval(`document.querySelector('#editor').close();`);
     // A trained day is ticked and counted for the week.
     await click('[data-action="fitness-session"]');
-    await page.waitFor(`document.querySelector('.training-day.is-done')`);
+    await page.waitFor(`document.querySelector('#plans-view .training-day.is-done')`);
     assert.equal(Object.values((await workspace()).fitness.sessions).flat().length, 1);
+    await page.eval(`document.querySelector('#plans-view').close();`);
   });
 
   test('body weight in detail: figures, charts, tables, corrections and a confirmed delete', async () => {
@@ -173,14 +180,27 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.reload();
     await page.eval(`location.hash = '#fitness';`);
     await page.waitFor(`document.querySelector('[data-action="fitness-weight-details"]')`);
-    // The main view only lists the latest five entries, without buttons to change them.
-    const list = await page.eval(`return { rows: document.querySelectorAll('.weight-list:not(.goals) li').length, buttons: document.querySelectorAll('.weight-list:not(.goals) button').length };`);
-    assert.deepEqual(list, { rows: 5, buttons: 0 });
+    // Today's entries come first; below them the last seven days are shown read-only.
+    const layout = await page.eval(`const today = document.querySelector('#fitness-today');
+      return { weight: Boolean(today.querySelector('.weight-form [name="weight"]')), marks: today.querySelectorAll('[data-action="fitness-mark"]').length,
+        before: Boolean(today.compareDocumentPosition(document.querySelector('.last-days')) & Node.DOCUMENT_POSITION_FOLLOWING),
+        rows: document.querySelectorAll('.last-days-table tbody tr').length, buttons: document.querySelectorAll('.last-days-table button').length };`);
+    assert.deepEqual(layout, { weight: true, marks: 3, before: true, rows: 7, buttons: 0 });
+    // Today's marks are toggled in the main view; goals that follow the weight can be edited there.
+    await click('[data-action="fitness-mark"][data-mark="alcohol"]');
+    await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.days?.[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })]?.alcohol === true`);
+    assert.ok(await page.eval(`return document.querySelectorAll('.weight-list.goals [data-action="edit"]').length > 0 && document.querySelectorAll('.weight-list.goals [data-action="menu"]').length > 0;`), 'goals following the weight have edit and menu buttons');
     await click('[data-action="fitness-weight-details"]');
-    await page.waitFor(`document.querySelector('#weight-details').open && document.querySelectorAll('.chart-card .chart, .chart-card .chart-empty').length === 4`);
+    await page.waitFor(`document.querySelector('#weight-details').open && document.querySelectorAll('.chart-card .chart, .chart-card .chart-empty').length === 5`);
     const content = await page.eval(`return { figures: document.querySelectorAll('.figure').length, months: document.querySelectorAll('.wd-month').length,
       svgs: [...document.querySelectorAll('.chart')].every((svg) => Number(svg.getAttribute('width')) > 200), labels: document.querySelectorAll('.chart-label').length > 10 };`);
     assert.ok(content.figures >= 9 && content.months >= 2 && content.svgs && content.labels, JSON.stringify(content));
+    // Marks show in the figures, the table and the export; the table edits them.
+    assert.ok(await page.eval(`return document.querySelector('.figure[data-tone="mark-alcohol"] strong').textContent === '1' && document.querySelectorAll('.wd-month[open] .mark-badge').length > 0;`));
+    await page.eval(`document.querySelector('.wd-month[open] [data-wd-edit]').click();`);
+    await page.waitFor(`document.querySelector('.wd-marks select[name="trained"]')`);
+    await page.eval(`const form = document.querySelector('#wd-row-form'); form.elements.trained.value = '2'; form.elements.sick.checked = true; form.requestSubmit();`);
+    await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.days?.[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })]?.sick === true && JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.days[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })].trained === 2`);
     // Correct the newest entry.
     await page.eval(`document.querySelector('.wd-month[open] [data-wd-edit]').click();`);
     await page.waitFor(`document.querySelector('.wd-input')`);

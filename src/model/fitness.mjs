@@ -26,7 +26,32 @@ export const MAX_BODY_WEIGHT = 700;
 /** Body weights are kept far longer than other histories (about thirteen years of daily entries). */
 export const WEIGHT_LIMIT = 5000;
 
-export const emptyFitness = () => ({ weights: {}, sessions: {}, plans: [] });
+/** The marks a day can carry besides the weight: trained, drank alcohol, was sick. */
+export const MARKS = Object.freeze(['trained', 'alcohol', 'sick']);
+
+export const emptyFitness = () => ({ weights: {}, sessions: {}, days: {}, plans: [] });
+
+/** The most trainings that can be marked on one day. */
+export const MAX_TRAININGS = 9;
+
+/**
+ * The marks of one day: `trained` is the number of trainings (0, 1, 2 …; training days of a plan that were
+ * ticked count too, whichever number is higher), `alcohol` and `sick` are true or false.
+ */
+export function marksOf(fitness, date) {
+  const stored = fitness.days?.[date] ?? {};
+  const marked = stored.trained === true ? 1 : Number.isInteger(stored.trained) ? stored.trained : 0;
+  return { trained: Math.max(marked, fitness.sessions?.[date]?.length ?? 0), alcohol: Boolean(stored.alcohol), sick: Boolean(stored.sick) };
+}
+
+/** Trainings in total on the given dates (a day with two trainings counts twice). */
+export const trainingCount = (fitness, dates) => dates.reduce((sum, date) => sum + marksOf(fitness, date).trained, 0);
+
+/** Every date with a weight or a mark, oldest first. */
+export const loggedDates = (fitness) => [...new Set([...Object.keys(fitness.weights ?? {}), ...Object.keys(fitness.days ?? {}), ...Object.keys(fitness.sessions ?? {})])].sort();
+
+/** Dates on which the user trained (marked, or a plan's training day ticked). */
+export const trainedDates = (fitness) => loggedDates(fitness).filter((date) => marksOf(fitness, date).trained);
 
 /** Stored fitness data merged over an empty one. */
 export const fitnessOf = (content) => ({ ...emptyFitness(), ...(content.fitness ?? {}) });
@@ -39,6 +64,7 @@ const own = (state) => {
   state.fitness ??= emptyFitness();
   state.fitness.weights ??= {};
   state.fitness.sessions ??= {};
+  state.fitness.days ??= {};
   state.fitness.plans ??= [];
   return state.fitness;
 };
@@ -154,7 +180,63 @@ const findPlan = (state, id) => {
   return plan;
 };
 
+const validMark = (mark, value) => mark === 'trained' ?
+  typeof value === 'boolean' || (Number.isInteger(value) && value >= 0 && value <= MAX_TRAININGS) : typeof value === 'boolean';
+
+/** Validates a marks object: only the known marks (trained: a number of trainings, the others true or false). Returns the marks that are set. */
+function validMarks(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.entries(input).some(([key, value]) => !MARKS.includes(key) || !validMark(key, value))) {
+    throw new PlannerError('Choose trained, alcohol or sick.', 'Wähle Training, Alkohol oder krank.');
+  }
+  return Object.fromEntries(Object.entries(input).map(([key, value]) => [key, key === 'trained' && value === true ? 1 : value]).filter(([, value]) => value));
+}
+
+const pastDate = (date, today) => {
+  const day = field.date(date === undefined || date === '' ? today : date, ['The date', 'Das Datum'], true);
+  if (day > today) throw new PlannerError('The date cannot be in the future.', 'Das Datum darf nicht in der Zukunft liegen.');
+  return day;
+};
+
+const writeMarks = (fitness, day, marks) => {
+  fitness.days = writeLog(fitness.days, day, Object.keys(marks).length ? marks : null, WEIGHT_LIMIT);
+};
+
 export const fitnessCommands = {
+  /**
+   * Saves one day: its weight (omit to leave it, null to remove it) and/or its marks (replaced as a whole).
+   */
+  saveDay(state, { date, weight, marks }, { today }) {
+    const day = pastDate(date, today);
+    const fitness = own(state);
+    const nextMarks = marks === undefined ? undefined : validMarks(marks);
+    if (weight !== undefined && weight !== null) fitness.weights = writeLog(fitness.weights, day, weightValue(weight), WEIGHT_LIMIT);
+    else if (weight === null && Object.hasOwn(fitness.weights, day)) fitness.weights = writeLog(fitness.weights, day, null, WEIGHT_LIMIT);
+    if (nextMarks) writeMarks(fitness, day, nextMarks);
+    feedWeightGoals(state, today);
+  },
+
+  /** Sets or clears one mark of a day (today unless a date is given). */
+  setMark(state, { date, mark, value }, { today }) {
+    if (!MARKS.includes(mark) || !validMark(mark, value)) throw new PlannerError('Choose trained, alcohol or sick.', 'Wähle Training, Alkohol oder krank.');
+    const day = pastDate(date, today);
+    const fitness = own(state);
+    const marks = { ...(fitness.days[day] ?? {}) };
+    if (value) marks[mark] = mark === 'trained' && value === true ? 1 : value;
+    else delete marks[mark];
+    writeMarks(fitness, day, marks);
+  },
+
+  /** Removes everything logged for a day: weight and marks. */
+  deleteDay(state, { date }, { today }) {
+    const fitness = own(state);
+    if (!Object.hasOwn(fitness.weights, date) && !Object.hasOwn(fitness.days, date)) {
+      throw notFound('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
+    }
+    fitness.weights = writeLog(fitness.weights, date, null, WEIGHT_LIMIT);
+    fitness.days = writeLog(fitness.days, date, null, WEIGHT_LIMIT);
+    feedWeightGoals(state, today);
+  },
+
   logWeight(state, { date, weight }, { today }) {
     const day = field.date(date === undefined || date === '' ? today : date, ['The date', 'Das Datum'], true);
     if (day > today) throw new PlannerError('The date cannot be in the future.', 'Das Datum darf nicht in der Zukunft liegen.');
@@ -164,9 +246,10 @@ export const fitnessCommands = {
   },
 
   /** Adds many weights at once (an import). Values of the same day are replaced. */
-  importWeights(state, { weights }, { today }) {
+  importWeights(state, { weights, marks }, { today }) {
     const entries = weights && typeof weights === 'object' && !Array.isArray(weights) ? Object.entries(weights) : [];
-    if (!entries.length || entries.length > WEIGHT_LIMIT) {
+    const markEntries = marks && typeof marks === 'object' && !Array.isArray(marks) ? Object.entries(marks) : [];
+    if ((!entries.length && !markEntries.length) || entries.length > WEIGHT_LIMIT || markEntries.length > WEIGHT_LIMIT) {
       throw new PlannerError('Import between 1 and ' + WEIGHT_LIMIT + ' weights at a time.', 'Importiere zwischen 1 und ' + WEIGHT_LIMIT + ' Gewichten auf einmal.');
     }
     const fitness = own(state);
@@ -177,6 +260,15 @@ export const fitnessCommands = {
       }
       next[date] = weightValue(weight);
     }
+    const nextDays = { ...fitness.days };
+    for (const [date, entry] of markEntries) {
+      pastDate(date, today);
+      const set = validMarks(entry);
+      if (Object.keys(set).length) nextDays[date] = set;
+      else delete nextDays[date];
+    }
+    const dayDates = Object.keys(nextDays).sort();
+    fitness.days = Object.fromEntries(dayDates.slice(Math.max(0, dayDates.length - WEIGHT_LIMIT)).map((date) => [date, nextDays[date]]));
     const dates = Object.keys(next).sort();
     fitness.weights = Object.fromEntries(dates.slice(Math.max(0, dates.length - WEIGHT_LIMIT)).map((date) => [date, next[date]]));
     feedWeightGoals(state, today);
