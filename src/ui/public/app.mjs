@@ -305,21 +305,32 @@ main.addEventListener('change', (event) => {
   render();
 });
 
+/** Shows next to the weight field that the typed value was not saved (and why), and marks the field. */
+function rejectWeight(input, message) {
+  input.setAttribute('aria-invalid', 'true');
+  const note = input.closest('.weight-form')?.querySelector('.save-note');
+  if (note) {
+    note.dataset.saved = 'error';
+    note.textContent = t('Not saved: ', 'Nicht gespeichert: ') + message;
+  }
+  notify(message, 'error');
+}
+
 /** Saves the weight typed into today's field when it changed and is valid; the marks save by themselves too. */
 async function saveTodayWeight(input) {
   const text = input.value.trim();
   if (!text) return;
   const weight = parseDecimal(text);
+  input.removeAttribute('aria-invalid');
   if (!input.checkValidity()) {
-    notify(t('Enter the weight like 82.4', 'Gib das Gewicht so ein: 82,4'), 'error');
+    rejectWeight(input, t('Enter the weight like 82.4', 'Gib das Gewicht so ein: 82,4'));
     return;
   }
   if (weight === store.data.fitness.weights[store.data.today]) return;
   try {
     if (await change({ action: 'logWeight', weight })) notify(t('Weight saved', 'Gewicht gespeichert'));
   } catch (error) {
-    notify(error.message, 'error');
-    refresh();
+    rejectWeight(input, error.message);
   }
 }
 
@@ -346,7 +357,7 @@ async function submitFitnessForm(form, event) {
   }
 }
 
-main.addEventListener('submit', async (event) => {
+document.addEventListener('submit', async (event) => {
   const form = event.target;
   if (form.dataset.fitnessForm) return submitFitnessForm(form, event);
   const { id, progressForm: kind } = form.dataset;
@@ -375,6 +386,9 @@ main.addEventListener('submit', async (event) => {
     if (button) button.disabled = false;
   }
 });
+
+// A form nobody handled must never reload the page with its values in the address.
+document.addEventListener('submit', (event) => { if (!event.defaultPrevented) event.preventDefault(); });
 
 /* Keyboard shortcuts: n = new entry, / = search, Ctrl+K = search everything, 1–9 = switch page. */
 document.addEventListener('keydown', (event) => {

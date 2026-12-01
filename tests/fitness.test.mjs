@@ -265,3 +265,10 @@ test('two trainings on a day are written xx, counted twice and read back', async
   data = await change({ action: 'setMark', mark: 'trained', value: 2 });
   assert.equal(marksOf(data.fitness, '2026-12-01').trained, 2);
 });
+
+test('numbers that are too long are refused instead of being cut short', async () => {
+  const { parseWeights } = await import('../src/model/weight-import.mjs');
+  const { weights, skipped } = parseWeights(['2026-11-02;5000', '2026-11-03;82,4567', '2026-11-04;83.456', '2026-11-05;1.234,5', '2026-11-06;82,'].join('\n'), '2026-12-01');
+  assert.deepEqual(weights, { '2026-11-04': 83.456, '2026-11-06': 82 });
+  assert.equal(skipped, 3);
+});

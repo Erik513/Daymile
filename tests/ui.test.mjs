@@ -134,6 +134,12 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`document.querySelector('#plans-view').open && document.querySelector('[data-action="fitness-preset"]')`);
     await click('[data-action="fitness-preset"][data-preset="0"]');
     await page.waitFor(`document.querySelectorAll('.training-day').length === 3`);
+    // An exercise's values are changed inside the plans view; the form must be handled there, never sent as a page request.
+    await click('[data-action="fitness-expand"]');
+    await page.waitFor(`document.querySelector('#plans-view .exercise-form')`);
+    await page.eval(`const form = document.querySelector('#plans-view .exercise-form'); form.elements.weight.value = '61,5'; form.requestSubmit();`);
+    await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.plans[0].days[0].exercises[0].weight === 61.5`);
+    assert.equal(await page.eval(`return location.search;`), '', 'the form did not reload the page');
     await page.eval(`const form = document.querySelector('.weight-form'); form.elements.weight.value = '82,4'; form.requestSubmit();`);
     await page.waitFor(`document.querySelector('#fitness-today .weight-form [name="weight"]').value.includes('82')`);
     await click('[data-action="fitness-goal"]');
@@ -157,7 +163,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.eval(`location.hash = '#fitness';`);
     await page.waitFor(`document.querySelector('.weight-form')`);
     // The goal shows its progress and milestones right in the weight goals.
-    await page.waitFor(`document.querySelector('#fitness-goals .goal-line .goal-bar') && document.querySelector('#fitness-goals .milestone-chip')`);
+    await page.waitFor(`document.querySelector('#fitness-goals .goal-panel .goal-track') && document.querySelector('#fitness-goals .goal-station[data-state="current"], #fitness-goals .goal-station[data-state="ahead"]')`);
     assert.equal(await page.eval(`return document.querySelector('#fitness-today .weight-form button[type="submit"]') === null;`), true, 'the weight has no save button');
     // A routine from an exercise starts the editor with its sets and repetitions.
     await click('[data-action="fitness-plans"]');
@@ -297,5 +303,75 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     } finally {
       await page.offline(false);
     }
+  });
+
+  test('nothing runs out of the screen with extreme data on the smallest phone', async () => {
+    const original = await page.eval(`return localStorage.getItem('daymile-workspace');`);
+    await page.eval(`(() => {
+      const long = 'Sehr langer Titel mit vielen Wörtern die umbrechen müssen ';
+      const colors = ['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'violet'];
+      const categories = Array.from({ length: 10 }, (_, i) => ({ id: 'c' + i, name: i ? 'Kategorie ' + i : 'Gesundheit und Sport und Wohlbefinden', color: colors[i % 9] }));
+      const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+      const plus = (days) => new Date(Date.parse(today + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+      const ids = (n) => categories.slice(0, n).map((c) => c.id);
+      const milestones = (n, base) => Array.from({ length: n }, (_, i) => ({ target: base - i * 2, days: 3 + i, streak: 0, lastQualifiedOn: null, reachedOn: i < 2 ? plus(-5 + i) : null }));
+      const tasks = Array.from({ length: 6 }, (_, i) => ({ id: 't' + i, title: i % 2 ? 'A'.repeat(70) : long.repeat(3), notes: long.repeat(3), date: plus(i - 2), start: '', startTime: '', dueTime: '18:30', completedOn: null, important: true, categoryIds: ids(8) }));
+      const routines = [{ id: 'r1', title: long.repeat(2), notes: long, every: 1, unit: 'days', weekdays: null, start: plus(-30), end: '', dueTime: '07:30', lastDone: null, completedOn: null,
+        measurement: { target: 10000000, step: 500000, unit: 'Schritte pro Tag insgesamt', amount: 3500000, occurrence: today }, categoryIds: ids(6) }];
+      const goals = [{ id: 'g1', title: long.repeat(3), notes: long, date: plus(100), start: '', startTime: '', dueTime: '', direction: 'decrease', target: 77, progress: 99.5, step: 0.5, unit: 'Kilogramm Körpergewicht', startValue: 120, milestones: milestones(12, 110), categoryIds: ids(8) },
+        { id: 'g2', title: 'Wunschgewicht', date: '', start: '', startTime: '', dueTime: '', direction: 'decrease', target: 90, progress: 99.5, step: 1, unit: 'kg', startValue: 120, milestones: milestones(5, 110), categoryIds: [], fitnessSource: { type: 'bodyweight' } }];
+      const weights = {}; const days = {}; let v = 199.95;
+      for (let i = 0; i < 200; i++) { const d = plus(-199 + i); if (i % 7 === 3) continue; v += Math.sin(i / 20) * 0.6 - 0.1; weights[d] = Math.round(v * 100) / 100; days[d] = { alcohol: i % 5 === 0, sick: i > 120 && i < 130, trained: i % 3 === 0 ? 2 : 1 }; for (const k of Object.keys(days[d])) if (!days[d][k]) delete days[d][k]; }
+      const exercise = (n, name) => ({ id: 'e' + n, name, sets: 12, reps: 100, unit: 'reps', weight: n % 2 ? 187.5 : 0, log: { [today]: 100 } });
+      const plans = [{ id: 'p1', name: 'Mein allerlängster Trainingsplan mit sehr vielen Wörtern im Namen', days: [{ id: 'd1', name: 'Oberkörper Tag mit sehr langem Namen', weekdays: [1, 2, 3, 4, 5, 6, 7], exercises: [exercise(0, 'X'.repeat(50)), exercise(1, 'Schrägbankdrücken mit der Langhantel eng')] }] }];
+      const workspace = JSON.parse(localStorage.getItem('daymile-workspace'));
+      workspace.content = { ...workspace.content, categories, tasks, routines, goals, templates: [], fitness: { weights, sessions: { [today]: ['d1'] }, days, plans } };
+      workspace.revision += 5000;
+      localStorage.setItem('daymile-workspace', JSON.stringify(workspace));
+    })();`);
+    await page.reload();
+    await page.metrics(320, 640);
+    const audit = `window.__layout = (scope) => {
+      const root = document.querySelector(scope); const vw = document.documentElement.clientWidth; const issues = [];
+      const visible = (el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && (r.width || r.height); };
+      const scrollable = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p); if (/(auto|scroll)/.test(ps.overflowX) && p.scrollWidth > p.clientWidth) return true; if (p === root) break; } return false; };
+      for (const el of root.querySelectorAll('*')) {
+        if ((el.closest('svg') && el.tagName !== 'svg') || el.closest('.sr-only') || !visible(el)) continue;
+        const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
+        if (!scrollable(el) && (r.right > vw + 1 || r.left < -1) && cs.position !== 'fixed') issues.push('overflow ' + el.tagName + '.' + String(el.className?.baseVal ?? el.className).slice(0, 30) + ' ' + Math.round(r.right));
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const ps = getComputedStyle(p);
+          if (/(hidden|clip)/.test(ps.overflowX) && !/(progress|svg)/i.test(p.tagName)) { const pr = p.getBoundingClientRect(); if (pr.width && (r.right > pr.right + 1.5 || r.left < pr.left - 1.5) && cs.position !== 'absolute') issues.push('cut ' + el.tagName + '.' + String(el.className?.baseVal ?? el.className).slice(0, 30) + ' in ' + String(p.className).slice(0, 30)); break; }
+          if (/(auto|scroll)/.test(ps.overflowX)) break;
+        }
+      }
+      if (document.documentElement.scrollWidth > vw + 1) issues.push('page wider ' + document.documentElement.scrollWidth);
+      return [...new Set(issues)].slice(0, 8);
+    };`;
+    const problems = [];
+    try {
+      await page.eval(audit);
+      for (const hash of ['today', 'tasks', 'routines', 'goals', 'fitness']) {
+        await page.eval(`location.hash = '#${hash}';`);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const found = await page.eval(`return window.__layout('#view-content');`);
+        if (found.length) problems.push(hash + ': ' + found.join('; '));
+      }
+      for (const [name, open] of [['plans view', `document.querySelector('[data-action="fitness-plans"]').click();`], ['weight details', `document.querySelector('[data-action="fitness-weight-details"]').click();`]]) {
+        await page.eval(`location.hash = '#fitness';`);
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await page.eval(open);
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await page.eval(`document.querySelector('[data-wd-stats] > summary')?.click(); document.querySelectorAll('.wd-month').forEach((month, index) => { if (index < 2) month.open = true; });`);
+        const found = await page.eval(`return window.__layout('dialog[open]');`);
+        if (found.length) problems.push(name + ': ' + found.join('; '));
+        await page.eval(`for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();`);
+      }
+    } finally {
+      await page.metrics(1280, 900);
+      await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(original)}); location.hash = '#today';`);
+      await page.reload();
+    }
+    assert.deepEqual(problems, []);
   });
 });

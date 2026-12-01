@@ -68,34 +68,74 @@ const sortedLog = (log) => Object.entries(log ?? {}).sort(([a], [b]) => a.locale
 /** Today's marks as toggle buttons: trained, alcohol, sick. */
 export const MARK_LABELS = () => ({ trained: t('Trained', 'Trainiert'), alcohol: t('Alcohol', 'Alkohol'), sick: t('Sick', 'Krank') });
 export const MARK_ICONS = { trained: 'dumbbell', alcohol: 'glass', sick: 'thermo' };
+/** The marks always appear in this order, left to right, wherever they are shown. */
+export const MARK_ORDER = ['alcohol', 'sick', 'trained'];
+
+/**
+ * The three marks in fixed slots of equal size (an empty slot keeps its place). `numbers` shows the count in each badge;
+ * otherwise only a second training is marked (x2). `wrap` puts the slots into their own grid for use in a table cell.
+ */
+export function markSlots(values, numbers = false, wrap = false) {
+  const slots = MARK_ORDER.map((mark) => {
+    const value = values[mark];
+    if (!value) return '<span class="mark-slot"></span>';
+    const text = numbers ? String(value) : mark === 'trained' && value > 1 ? '×' + value : '';
+    return html`<span class="mark-slot"><span class="mark-badge" data-mark="${mark}" title="${MARK_LABELS()[mark]}">${raw(icon(MARK_ICONS[mark]))}${text}<span class="sr-only">${MARK_LABELS()[mark]}</span></span></span>`;
+  }).join('');
+  return wrap ? '<span class="mark-slots">' + slots + '</span>' : slots;
+}
 
 function markChips(data) {
   const marks = marksOf(data.fitness, data.today);
   const labels = MARK_LABELS();
-  return html`<div class="mark-chips" role="group" aria-label="${t('Today', 'Heute')}">${raw(Object.keys(MARK_ICONS).map((mark) => html`<button type="button" class="mark-chip" data-mark="${mark}" data-action="fitness-mark" aria-pressed="${Boolean(marks[mark])}"${raw(mark === 'trained' ? ' title="' + t('Tap again for a second training', 'Nochmal tippen für ein zweites Training') + '"' : '')}>${raw(icon(MARK_ICONS[mark]))}${labels[mark]}${raw(mark === 'trained' && marks.trained > 1 ? '<span class="mark-count">×' + marks.trained + '</span>' : '')}</button>`).join(''))}</div>`;
+  return html`<div class="mark-chips" role="group" aria-label="${t('Today', 'Heute')}">${raw(MARK_ORDER.map((mark) => html`<button type="button" class="mark-chip" data-mark="${mark}" data-action="fitness-mark" aria-pressed="${Boolean(marks[mark])}"${raw(mark === 'trained' ? ' title="' + t('Tap again for a second training', 'Nochmal tippen für ein zweites Training') + '"' : '')}>${raw(icon(MARK_ICONS[mark]))}${labels[mark]}${raw(mark === 'trained' && marks.trained > 1 ? '<span class="mark-count">×' + marks.trained + '</span>' : '')}</button>`).join(''))}</div>`;
 }
 
-/** The milestones of a goal as chips: reached, the current one with its streak, and the ones still ahead. */
-function milestoneChips(goal) {
-  const progress = html`<progress class="goal-bar" value="${Math.round(goal.ratio * 100)}" max="100" aria-label="${t('Progress for ', 'Fortschritt für ') + goal.title}"></progress>`;
-  if (!goal.milestones?.length) return progress;
+/**
+ * The way from the start to the target as one bar. The milestones sit on it as stations at their real position
+ * (reached ones green, the current one ringed), each with its value, so they clearly belong to the goal.
+ */
+function goalTrack(goal) {
+  const from = goal.startValue ?? (goal.direction === 'decrease' ? goal.progress : 0);
+  const span = goal.target - from;
+  const position = (value) => span === 0 ? 100 : Math.min(100, Math.max(0, (value - from) / span * 100));
+  const milestones = goal.milestones ?? [];
+  const current = goal.activeMilestone?.index;
   const bound = goal.direction === 'decrease' ? '≤ ' : '≥ ';
-  const chips = goal.milestones.map((milestone, index) => {
-    const current = goal.activeMilestone?.index === index && !milestone.reachedOn;
-    const state = milestone.reachedOn ? 'reached' : current ? 'current' : 'ahead';
-    const streak = current && milestone.days > 1 ? ' · ' + goal.activeMilestone.streak + '/' + milestone.days + ' ' + t('days', 'Tage') : '';
-    return html`<li class="milestone-chip" data-state="${state}">${raw(milestone.reachedOn ? icon('check') : '')}${bound + kilograms(milestone.target) + streak}</li>`;
+  // Stations that lie close together alternate between a label below and above the track, so no two numbers touch.
+  const placed = milestones.map((milestone, index) => ({ milestone, index, at: position(milestone.target) })).sort((x, y) => x.at - y.at);
+  const lastAt = [-100, -100];
+  for (const station of placed) {
+    station.lane = station.at - lastAt[0] >= 13 ? 0 : station.at - lastAt[1] >= 13 ? 1 : 0;
+    lastAt[station.lane] = station.at;
+  }
+  const upper = placed.some(({ lane }) => lane === 1);
+  const stations = placed.map(({ milestone, index, at, lane }) => {
+    const state = milestone.reachedOn ? 'reached' : index === current ? 'current' : 'ahead';
+    return html`<span class="goal-station" data-state="${state}" data-lane="${lane}" style="left:${at.toFixed(1)}%" title="${bound + kilograms(milestone.target)}">
+        <span class="goal-dot">${raw(milestone.reachedOn ? icon('check') : '')}</span><span class="goal-station-label">${formatDecimal(milestone.target)}</span></span>`;
   }).join('');
-  return progress + html`<ol class="milestone-chips" aria-label="${t('Milestones', 'Zwischenziele')}">${raw(chips)}</ol>`;
+  const active = current === undefined ? undefined : milestones[current];
+  const status = !milestones.length ? '' : active ?
+    html`<p class="goal-status">${t('Milestone ', 'Zwischenziel ')}<strong>${current + 1} ${t('of', 'von')} ${milestones.length}</strong>: ${bound + kilograms(active.target)}${raw(active.days > 1 ? html` · <strong>${goal.activeMilestone.streak} ${t('of', 'von')} ${active.days}</strong> ${t('days in a row', 'Tage in Folge')}` : '')}</p>` :
+    html`<p class="goal-status">${raw(icon('check'))}${t('All milestones reached', 'Alle Zwischenziele erreicht')}</p>`;
+  return html`<div class="goal-track-wrap">
+    <div class="goal-track${upper ? ' has-upper' : ''}" role="img" aria-label="${t('Progress for ', 'Fortschritt für ') + goal.title + ': ' + Math.round(goal.ratio * 100) + ' %'}">
+      <span class="goal-track-fill" style="width:${Math.round(goal.ratio * 100)}%"></span>
+      <span class="goal-station start" style="left:0"><span class="goal-station-label">${formatDecimal(from)}</span></span>
+      ${raw(stations)}
+      <span class="goal-station finish" data-state="${goal.ratio >= 1 ? 'reached' : 'ahead'}" style="left:100%"><span class="goal-dot">${raw(icon('flag'))}</span><span class="goal-station-label">${formatDecimal(goal.target)}</span></span>
+    </div>${raw(status)}</div>`;
 }
 
 /** Goals that follow the body weight, with a button for a new one; the import file input lives here too. */
 function goalsCard(data) {
   const followers = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight');
-  const rows = followers.map((goal) => html`<li class="goal-line"><span class="linked-source">${raw(icon('goal'))}${goal.title}</span><span class="goal-values">${kilograms(goal.progress) + ' → ' + kilograms(goal.target)}</span>
-      ${raw(milestoneChips(goal))}
-      <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="goal" data-id="${goal.id}" aria-label="${t('Edit goal ', 'Ziel bearbeiten: ') + goal.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button>
-      <button type="button" class="icon-button" data-action="menu" data-kind="goal" data-id="${goal.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + goal.title}" title="${t('Postpone, delete …', 'Verschieben, löschen …')}">${raw(icon('more'))}</button></span></li>`).join('');
+  const rows = followers.map((goal) => html`<li class="goal-panel">
+      <div class="goal-panel-head"><span class="goal-panel-title">${raw(icon('goal'))}${goal.title}</span><span class="goal-panel-values">${kilograms(goal.progress)} <span class="hint">→</span> ${kilograms(goal.target)}</span>
+        <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="goal" data-id="${goal.id}" aria-label="${t('Edit goal ', 'Ziel bearbeiten: ') + goal.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button>
+        <button type="button" class="icon-button" data-action="menu" data-kind="goal" data-id="${goal.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + goal.title}" title="${t('Postpone, delete …', 'Verschieben, löschen …')}">${raw(icon('more'))}</button></span></div>
+      ${raw(goalTrack(goal))}</li>`).join('');
   return html`<section class="card fitness-card" id="fitness-goals">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Weight goals', 'Gewichtsziele')}</h2></div>
       <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight">${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button>
@@ -231,7 +271,7 @@ function lastDaysCard(data) {
     const earlier = dates.slice(index + 1).find((day) => fitness.weights[day] !== undefined) ?? before;
     const delta = value !== undefined && earlier ? value - fitness.weights[earlier] : null;
     const set = marksOf(fitness, date);
-    const badges = Object.keys(MARK_ICONS).filter((mark) => set[mark]).map((mark) => html`<span class="mark-badge" data-mark="${mark}" title="${MARK_LABELS()[mark]}">${raw(icon(MARK_ICONS[mark]))}${raw(mark === 'trained' && set.trained > 1 ? '×' + set.trained : '')}<span class="sr-only">${MARK_LABELS()[mark]}</span></span>`).join('');
+    const badges = markSlots(set, false, true);
     const weekday = weekdayName(new Date(date + 'T00:00:00Z').getUTCDay() || 7);
     return html`<tr${raw(index === 0 ? ' class="is-today"' : '')}><td><span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}</td><td class="num">${raw(value === undefined ? '–' : '<strong>' + escapeHtml(kilograms(value)) + '</strong>')}</td>
       <td class="num" data-direction="${delta === null || delta === 0 ? 'same' : delta > 0 ? 'up' : 'down'}">${delta === null ? '–' : (delta > 0 ? '+' : delta < 0 ? '−' : '±') + formatDecimal(Math.abs(Math.round(delta * 100) / 100))}</td><td class="wd-marks">${raw(badges)}</td></tr>`;
@@ -264,10 +304,7 @@ export function plansBody(data) {
 }
 
 export function fitnessPage(data) {
-  return todayEntryCard(data) + lastDaysCard(data) + html`<div class="columns fitness-columns">
-    <div class="stack">${raw(goalsCard(data))}</div>
-    <div class="stack">${raw(fitnessLinks(data))}</div>
-  </div>`;
+  return todayEntryCard(data) + lastDaysCard(data) + goalsCard(data) + fitnessLinks(data);
 }
 
 /** A compact card on Today with the training days planned for today. */

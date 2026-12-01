@@ -10,7 +10,7 @@ import { loggedDates, marksOf, weekStartOf } from '../../../model/fitness.mjs';
 import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, projectedDate, roundTo, summary, weekdayDeviation, weeklySummary, weeklyTrend, weightSeries } from '../../../model/weight-stats.mjs';
 import { downloadTextFile } from './backup.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
-import { MARK_ICONS, MARK_LABELS } from './fitness.mjs';
+import { MARK_ICONS, MARK_LABELS, MARK_ORDER, markSlots } from './fitness.mjs';
 import { escapeHtml, formatDate, formatDecimal, html, parseDecimal, raw, weekdayName } from './format.mjs';
 import { language, locale, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
@@ -25,7 +25,7 @@ const charts = body.querySelector('.wd-charts');
 const tables = body.querySelector('.wd-tables');
 
 const RANGES = [30, 90, 180, 365, 0];
-const MARKS = ['trained', 'alcohol', 'sick'];
+const MARKS = MARK_ORDER;
 let range = 180;
 let editing;
 /** Which marks the charts show. */
@@ -107,9 +107,9 @@ function figureGroup({ data, all, points, targets, counts, trainedDays, span }) 
   const perWeek = formatDecimal(roundTo(counts.trained / span * 7, 1)) + ' ' + t('per week', 'pro Woche');
   const share = (count) => Math.round(count / span * 100) + ' % ' + t('of ', 'von ') + span + ' ' + t('days', 'Tagen');
   cells.push(
-    cell(labels.trained, String(counts.trained), trainedDays + ' ' + t('days', 'Tage') + ' · ' + perWeek, 'mark-trained'),
     cell(labels.alcohol, String(counts.alcohol), share(counts.alcohol), 'mark-alcohol'),
-    cell(labels.sick, String(counts.sick), share(counts.sick), 'mark-sick')
+    cell(labels.sick, String(counts.sick), share(counts.sick), 'mark-sick'),
+    cell(labels.trained, String(counts.trained), trainedDays + ' ' + t('days', 'Tage') + ' · ' + perWeek, 'mark-trained')
   );
   return html`<details class="wd-stats" data-wd-stats${raw(statsOpen ? ' open' : '')}>
     <summary><span class="wd-stats-title">${raw(icon('gauge'))}${t('Figures', 'Kennzahlen')} · ${rangeLabel(range)}</span><span class="wd-stats-headline">${headline}</span></summary>
@@ -218,7 +218,7 @@ function mainChart(width, { points, average, targets: allTargets, marks }) {
     ${raw(yAxis(frame, ticks, y))}${raw(bands)}${raw(xLabels(frame, labels, 56))}${raw(goalLines)}${raw(notes)}
     <polyline class="chart-raw${points.length > 150 ? ' faint' : ''}" points="${line(points)}"/>${raw(dots)}
     <polyline class="chart-average" points="${line(averageLine)}"/>
-    ${raw(mark(lowest, false))}${raw(highest === lowest ? '' : mark(highest, true))}${raw(last === lowest || last === highest ? '' : mark(last, true))}${raw(laneTicks)}
+    ${raw(mark(lowest, false))}${raw(highest === lowest ? '' : mark(highest, true))}${raw(last.value === lowest.value || last.value === highest.value ? '' : mark(last, true))}${raw(laneTicks)}
     <line class="chart-cursor" y1="${MARGIN.top}" y2="${plotBottom}" style="display:none"/><circle class="chart-cursor-dot" r="5" style="display:none"/>
   </svg><div class="chart-tip" hidden></div></div>
   <div class="chart-legend"><span><i class="swatch raw"></i>${t('Weight', 'Gewicht')}</span><span><i class="swatch average"></i>${t('7-day average', '7-Tage-Durchschnitt')}</span>${raw(targets.length ? '<span><i class="swatch target"></i>' + escapeHtml(t('Goal', 'Ziel')) + '</span>' : '')}${raw(overlay.sick ? '<span><i class="swatch sick"></i>' + escapeHtml(MARK_LABELS().sick) + '</span>' : '')}</div>`;
@@ -396,15 +396,14 @@ function renderControls() {
 
 /* ----- Tables ----- */
 
-const markBadges = (set) => MARKS.filter((mark) => set[mark]).map((mark) => html`<span class="mark-badge" data-mark="${mark}" title="${MARK_LABELS()[mark]}">${raw(icon(MARK_ICONS[mark]))}${raw(mark === 'trained' && set.trained > 1 ? '×' + set.trained : '')}<span class="sr-only">${MARK_LABELS()[mark]}</span></span>`).join('');
-
-/** Inputs for the marks of a day: the number of trainings (0 to 3) and tick boxes for alcohol and sick. `formId` ties them to a form elsewhere. */
+/** Inputs for the marks of a day, in the usual order: tick boxes for alcohol and sick, the number of trainings (0 to 3). `formId` ties them to a form elsewhere. */
 function markEditors(set, formId = '') {
   const labels = MARK_LABELS();
   const form = formId ? ' form="' + formId + '"' : '';
   const options = [0, 1, 2, 3].map((count) => '<option value="' + count + '"' + (set.trained === count ? ' selected' : '') + '>' + (count ? count + '×' : '–') + '</option>').join('');
-  return html`<label class="mark-select" data-mark="trained" title="${labels.trained}">${raw(icon(MARK_ICONS.trained))}<span class="sr-only">${labels.trained}</span><select name="trained"${raw(form)} aria-label="${labels.trained}">${raw(options)}</select></label>` +
-    ['alcohol', 'sick'].map((mark) => html`<label class="mark-toggle" data-mark="${mark}" title="${labels[mark]}"><input type="checkbox" name="${mark}"${raw(form + (set[mark] ? ' checked' : ''))}>${raw(icon(MARK_ICONS[mark]))}<span class="sr-only">${labels[mark]}</span></label>`).join('');
+  return MARK_ORDER.map((mark) => mark === 'trained' ?
+    html`<label class="mark-select" data-mark="trained" title="${labels.trained}">${raw(icon(MARK_ICONS.trained))}<span class="sr-only">${labels.trained}</span><select name="trained"${raw(form)} aria-label="${labels.trained}">${raw(options)}</select></label>` :
+    html`<label class="mark-toggle" data-mark="${mark}" title="${labels[mark]}"><input type="checkbox" name="${mark}"${raw(form + (set[mark] ? ' checked' : ''))}>${raw(icon(MARK_ICONS[mark]))}<span class="sr-only">${labels[mark]}</span></label>`).join('');
 }
 
 function entryRow({ date, value, set, delta, average }) {
@@ -429,17 +428,24 @@ function entryRow({ date, value, set, delta, average }) {
   const actions = html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
   return html`<tr><td>${raw(dayLabel)}</td><td class="num">${raw(hasWeight ? html`<strong>${kg(value)}</strong>` : '–')}</td>
     <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signed(delta)}</td><td class="num wd-optional">${average === undefined ? '–' : kg(average, false)}</td>
-    <td class="wd-marks">${raw(markBadges(set))}</td><td class="wd-actions">${raw(actions)}</td></tr>`;
+    <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(actions)}</td></tr>`;
 }
 
-/** A month in two lines, folded or open: its name on the first; on the second the average on the left and the rest on the right. */
+/**
+ * A month in two lines, folded or open: its name on the first; on the second one row of columns that is the same for every
+ * month, so everything lines up: the average on the left, then range and count, the three marks in fixed slots
+ * (alcohol, sick, trained) and the change to the month before at the far right.
+ */
 function monthSection(month, rows, stats, change, counts, open) {
-  const factChips = MARKS.filter((mark) => counts[mark]).map((mark) => html`<span class="mark-badge" data-mark="${mark}" title="${MARK_LABELS()[mark]}">${raw(icon(MARK_ICONS[mark]))}${counts[mark]}</span>`).join('');
-  const rest = (stats ? html`<span class="wd-optional">${kg(stats.min, false)} – ${kg(stats.max, false)} kg</span><span class="wd-optional">${stats.count} ${stats.count === 1 ? t('weight', 'Gewicht') : t('weights', 'Gewichte')}</span>` : '') +
-    factChips + (change === null ? '' : html`<span class="figure-delta" data-direction="${direction(change)}">${signed(change)} kg</span>`);
   return html`<details class="wd-month" data-month="${month}"${raw(open ? ' open' : '')}>
     <summary><span class="wd-month-name">${monthName(month)}</span>
-      <span class="wd-month-facts"><span class="wd-avg">${raw(stats ? 'Ø <strong>' + escapeHtml(kg(stats.average)) + '</strong>' : '')}</span><span class="wd-month-rest">${raw(rest)}</span></span></summary>
+      <span class="wd-month-facts">
+        <span class="wd-avg">${raw(stats ? 'Ø <strong>' + escapeHtml(kg(stats.average)) + '</strong>' : '')}</span>
+        <span class="wd-range wd-optional">${stats ? kg(stats.min, false) + ' – ' + kg(stats.max, false) + ' kg' : ''}</span>
+        <span class="wd-count wd-optional">${stats ? stats.count + ' ' + (stats.count === 1 ? t('weight', 'Gewicht') : t('weights', 'Gewichte')) : ''}</span>
+        ${raw(markSlots(counts, true))}
+        <span class="wd-change-slot">${raw(change === null ? '' : html`<span class="figure-delta" data-direction="${direction(change)}">${signed(change)} kg</span>`)}</span>
+      </span></summary>
     <table class="wd-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num wd-optional">Ø 7 ${t('days', 'Tage')}</th><th>${t('Marks', 'Markiert')}</th><th></th></tr></thead>
       <tbody>${raw(rows.join(''))}</tbody></table></details>`;
 }
