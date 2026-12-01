@@ -65,9 +65,17 @@ export async function launch() {
       pending.delete(message.id);
     }
   };
-  const send = (method, params = {}) => new Promise((resolve) => {
+  // Every browser command gets an answer within 20 s, or the test fails with its name instead of hanging.
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
     const next = ++id;
-    pending.set(next, resolve);
+    const timer = setTimeout(() => {
+      pending.delete(next);
+      reject(new Error('The browser did not answer ' + method + (params.expression ? ': ' + params.expression.slice(0, 120) : '')));
+    }, 20000);
+    pending.set(next, (message) => {
+      clearTimeout(timer);
+      resolve(message);
+    });
     socket.send(JSON.stringify({ id: next, method, params }));
   });
   await send('Page.enable');
@@ -104,7 +112,8 @@ export async function launch() {
     async close() {
       socket.close();
       browser.kill();
-      await new Promise((resolve) => browser.once('exit', resolve).once('error', resolve));
+      await Promise.race([new Promise((resolve) => browser.once('exit', resolve).once('error', resolve)), wait(5000)]);
+      if (browser.exitCode === null) browser.kill('SIGKILL');
       for (let attempt = 0; attempt < 10; attempt++) {
         try { rmSync(profile, { recursive: true, force: true }); break; } catch { await wait(200); }
       }
