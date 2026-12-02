@@ -1531,7 +1531,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .chart .day-bar rect { fill: var(--accent); }
 .chart .day-bar[data-reached="false"] rect { opacity: .5; }
 .chart .avg-line { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; }
-.chart .target-line { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart .target-line { fill: none; stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .chart .target-label { fill: var(--green); font-weight: 650; }
 @media (max-width: 40rem) {
   .steps-month-facts { grid-template-columns: minmax(0, 1fr) 5rem; }
@@ -1547,3 +1547,9 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .today-entry .weight-form .save-note { grid-column: 1 / -1; min-height: 0; }
 .today-entry .weight-form .save-note:not([data-saved="error"]) { display: none; }
 @media (max-width: 40rem) { .today-entry-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Range switch of the detail views: on phones it spans the full width, one equal slot per range (and never wider than the screen) */
+@media (max-width: 40rem) {
+  .wd-bar .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+  .wd-bar .segmented button { min-width: 0; padding-inline: .1rem; font-size: .72rem; white-space: nowrap; }
+}

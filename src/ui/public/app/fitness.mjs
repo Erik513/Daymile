@@ -6,6 +6,7 @@
 import { openWeightGoal } from '../../../model/goals.mjs';
 import { exerciseMetric, exerciseValue, latestWeight, marksOf, stepsProgress, trainedDates, weekStartOf } from '../../../model/fitness.mjs';
 import { addDays, isoWeekday } from '../../../model/calendar.mjs';
+import { routineTargetOn } from '../../../model/routines.mjs';
 import { escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
@@ -97,7 +98,7 @@ function markChips(data) {
  * The way from the start to the target as one bar. The milestones sit on it as stations at their real position
  * (reached ones green, the current one ringed), each with its value, so they clearly belong to the goal.
  */
-function goalTrack(goal) {
+function goalTrack(goal, format = kilograms) {
   const from = goal.startValue ?? (goal.direction === 'decrease' ? goal.progress : 0);
   const span = goal.target - from;
   const position = (value) => span === 0 ? 100 : Math.min(100, Math.max(0, (value - from) / span * 100));
@@ -114,12 +115,12 @@ function goalTrack(goal) {
   const upper = placed.some(({ lane }) => lane === 1);
   const stations = placed.map(({ milestone, index, at, lane }) => {
     const state = milestone.reachedOn ? 'reached' : index === current ? 'current' : 'ahead';
-    return html`<span class="goal-station" data-state="${state}" data-lane="${lane}" style="left:${at.toFixed(1)}%" title="${bound + kilograms(milestone.target)}">
+    return html`<span class="goal-station" data-state="${state}" data-lane="${lane}" style="left:${at.toFixed(1)}%" title="${bound + format(milestone.target)}">
         <span class="goal-dot">${raw(milestone.reachedOn ? icon('check') : '')}</span><span class="goal-station-label">${formatDecimal(milestone.target)}</span></span>`;
   }).join('');
   const active = current === undefined ? undefined : milestones[current];
   const status = !milestones.length ? '' : active ?
-    html`<p class="goal-status">${t('Milestone ', 'Zwischenziel ')}<strong>${current + 1} ${t('of', 'von')} ${milestones.length}</strong>: ${bound + kilograms(active.target)}${raw(active.days > 1 ? html` · <strong>${goal.activeMilestone.streak} ${t('of', 'von')} ${active.days}</strong> ${t('days in a row', 'Tage in Folge')}` : '')}</p>` :
+    html`<p class="goal-status">${t('Milestone ', 'Zwischenziel ')}<strong>${current + 1} ${t('of', 'von')} ${milestones.length}</strong>: ${bound + format(active.target)}${raw(active.days > 1 ? html` · <strong>${goal.activeMilestone.streak} ${t('of', 'von')} ${active.days}</strong> ${t('days in a row', 'Tage in Folge')}` : '')}</p>` :
     html`<p class="goal-status">${raw(icon('check'))}${t('All milestones reached', 'Alle Zwischenziele erreicht')}</p>`;
   return html`<div class="goal-track-wrap">
     <div class="goal-track${upper ? ' has-upper' : ''}" role="img" aria-label="${t('Progress for ', 'Fortschritt für ') + goal.title + ': ' + Math.round(goal.ratio * 100) + ' %'}">
@@ -130,20 +131,41 @@ function goalTrack(goal) {
     </div>${raw(status)}</div>`;
 }
 
-/** Goals that follow the body weight, with a button for a new one; the import file input lives here too. */
-function goalsCard(data) {
-  const followers = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight');
-  const hasOpen = Boolean(openWeightGoal(data.goals));
-  const rows = followers.map((goal) => html`<li class="goal-panel">
-      <div class="goal-panel-head"><span class="goal-panel-title">${raw(icon('goal'))}${goal.title}</span><span class="goal-panel-values">${kilograms(goal.progress)} <span class="hint">→</span> ${kilograms(goal.target)}</span>
+/** A goal that follows a fitness value: title, values, buttons to edit it or open its menu, and its track. */
+function goalPanel(goal, format) {
+  return html`<li class="goal-panel">
+      <div class="goal-panel-head"><span class="goal-panel-title">${raw(icon('goal'))}${goal.title}</span><span class="goal-panel-values">${format(goal.progress)} <span class="hint">→</span> ${format(goal.target)}</span>
         <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="goal" data-id="${goal.id}" aria-label="${t('Edit goal ', 'Ziel bearbeiten: ') + goal.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button>
         <button type="button" class="icon-button" data-action="menu" data-kind="goal" data-id="${goal.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + goal.title}" title="${t('Postpone, delete …', 'Verschieben, löschen …')}">${raw(icon('more'))}</button></span></div>
-      ${raw(goalTrack(goal))}</li>`).join('');
+      ${raw(goalTrack(goal, format))}</li>`;
+}
+
+/** Goals that follow the body weight, with a button for a new one; the import file input lives here too. */
+function goalsCard(data) {
+  const hasOpen = Boolean(openWeightGoal(data.goals));
+  const rows = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight').map((goal) => goalPanel(goal, kilograms)).join('');
   return html`<section class="card fitness-card" id="fitness-goals">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Weight goals', 'Gewichtsziele')}</h2></div>
       <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight"${raw(hasOpen ? ' disabled title="' + t('There is already an open weight goal', 'Es gibt schon ein offenes Gewichtsziel') + '"' : '')}>${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button>
       <input type="file" id="weight-import-file" accept=".csv,.txt,text/csv,text/plain" hidden></header>
     ${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${t('A goal that follows your body weight updates itself with every weight you log.', 'Ein Ziel, das deinem Körpergewicht folgt, aktualisiert sich mit jedem eingetragenen Gewicht.')}</p>`)}
+  </section>`;
+}
+
+/** The step goals in their own box: the daily target (a routine that follows the steps) and the goals that follow them. */
+function stepsGoalsCard(data) {
+  const routine = stepsRoutine(data);
+  const steps = (value) => formatDecimal(value) + ' ' + t('steps', 'Schritte');
+  const daily = routine ? html`<li class="goal-panel">
+      <div class="goal-panel-head"><span class="goal-panel-title">${raw(icon('routine'))}${t('Daily target', 'Tagesziel')}: ${routine.title}</span>
+        <span class="goal-panel-values">${steps(data.fitness.steps[data.today] ?? 0)} <span class="hint">→</span> ${steps(stepsTargetOn(data, data.today))}</span>
+        <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="routine" data-id="${routine.id}" aria-label="${t('Edit daily target', 'Tagesziel bearbeiten')}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button></span></div></li>` : '';
+  const goals = data.goals.filter((goal) => goal.fitnessSource?.type === 'steps').map((goal) => goalPanel(goal, steps)).join('');
+  return html`<section class="card fitness-card" id="fitness-steps-goals">
+    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Step goals', 'Schrittziele')}</h2></div>
+      <div class="button-row">${raw(routine ? '' : html`<button type="button" class="button secondary small" data-action="fitness-steps-routine">${raw(icon('plus'))}${t('Daily target', 'Tagesziel')}</button>`)}
+        <button type="button" class="button secondary small" data-action="fitness-steps-goal">${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button></div></header>
+    ${raw(daily || goals ? '<ul class="weight-list goals">' + daily + goals + '</ul>' : html`<p class="hint">${t('Set a daily target as a routine (it shows up on Today as well) or a goal that follows your steps.', 'Lege ein Tagesziel als Routine fest (sie erscheint auch unter Heute) oder ein Ziel, das deinen Schritten folgt.')}</p>`)}
   </section>`;
 }
 
@@ -281,25 +303,24 @@ function stepsForm(data) {
 /** The routine that follows the steps, if there is one. */
 export const stepsRoutine = (data) => data.routines.find((routine) => routine.fitnessSource?.type === 'steps');
 
+/** The steps that count as the daily target on `date`: the milestone of the routine that was active then, else its final target (0 without a routine). */
+export const stepsTargetOn = (data, date) => {
+  const routine = stepsRoutine(data);
+  return routine ? Math.round(routineTargetOn(routine, date) / 1000) : 0;
+};
+
 /** 6400 → "6,4k", 850 → "850": short enough for the narrowest phones. */
 const compactSteps = (value) => value >= 1000 ? formatDecimal(Math.round(value / 100) / 10) + 'k' : String(value);
 
-/** Today's steps as a bar against the daily target (of the routine that follows them) and against yesterday, with the buttons for target and goal. */
+/** Today's steps as a bar against the daily target (of the routine that follows them) and against yesterday. */
 function stepsSummary(data) {
   const { steps } = data.fitness;
   const routine = stepsRoutine(data);
-  const target = routine ? Math.round(routine.measurement.target / 1000) : 0;
+  const target = stepsTargetOn(data, data.today);
   const yesterday = steps[addDays(data.today, -1)];
   const bar = comparisonBar({ value: (steps[data.today] ?? 0) * 1000, target: target * 1000 || undefined, previous: yesterday === undefined ? undefined : yesterday * 1000,
     previousLabel: t('Yesterday', 'Gestern'), unit: t('steps', 'Schritte') });
-  const targetLine = routine
-    ? html`<span class="hint">${t('Daily target ', 'Tagesziel ')}<strong>${formatDecimal(target)}</strong> ${t('from the routine', 'aus der Routine')} „${routine.title}“</span>`
-    : html`<span class="hint">${t('Set a daily target with a routine; it then shows up on Today as well.', 'Lege mit einer Routine ein Tagesziel fest; sie erscheint dann auch unter Heute.')}</span>`;
-  const routineButton = routine
-    ? html`<button type="button" class="button secondary small" data-action="edit" data-kind="routine" data-id="${routine.id}">${raw(icon('edit'))}${t('Edit daily target', 'Tagesziel bearbeiten')}</button>`
-    : html`<button type="button" class="button secondary small" data-action="fitness-steps-routine">${raw(icon('plus'))}${t('Daily target as routine', 'Tagesziel als Routine')}</button>`;
-  return html`<div class="steps-summary">${raw(bar)}
-    <div class="steps-footer">${raw(targetLine)}<div class="button-row">${raw(routineButton)}<button type="button" class="button secondary small" data-action="fitness-steps-goal">${raw(icon('goal'))}${t('Set a goal', 'Ziel festlegen')}</button></div></div></div>`;
+  return html`<div class="steps-summary">${raw(bar)}</div>`;
 }
 
 /** The routine for the daily step target (amounts in thousandths); it follows the steps of Fitness. */
@@ -337,8 +358,7 @@ function lastDaysCard(data) {
   const walkedDays = dates.filter((date) => fitness.steps[date] !== undefined);
   const stepsAverage = walkedDays.length ? walkedDays.reduce((sum, date) => sum + fitness.steps[date], 0) / walkedDays.length : null;
   const routine = stepsRoutine(data);
-  const stepsTarget = routine ? Math.round(routine.measurement.target / 1000) : 0;
-  const reached = stepsTarget ? walkedDays.filter((date) => fitness.steps[date] >= stepsTarget).length : null;
+  const reached = routine ? walkedDays.filter((date) => fitness.steps[date] >= stepsTargetOn(data, date)).length : null;
   const sets = dates.map((date) => marksOf(fitness, date));
   const trainings = sets.reduce((sum, set) => sum + set.trained, 0);
   const alcohol = sets.filter((set) => set.alcohol).length;
@@ -366,7 +386,7 @@ export function plansBody(data) {
 }
 
 export function fitnessPage(data) {
-  return todayEntryCard(data) + lastDaysCard(data) + goalsCard(data) + fitnessLinks(data);
+  return todayEntryCard(data) + lastDaysCard(data) + goalsCard(data) + stepsGoalsCard(data) + fitnessLinks(data);
 }
 
 /** A compact card on Today with the training days planned for today. */

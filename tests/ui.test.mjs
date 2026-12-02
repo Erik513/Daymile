@@ -507,7 +507,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.waitFor(`!document.querySelector('#editor').open`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.routines.some((routine) => routine.fitnessSource?.type === 'steps' && routine.measurement.amount === 6400000)`);
       assert.equal(await page.eval(`return document.querySelectorAll('#fitness-today .compare-bar .compare-mark.target').length;`), 1, 'the steps bar has a mark for the target');
-      assert.ok(await page.eval(`return document.querySelector('[data-action="fitness-steps-routine"]') === null && document.querySelector('#fitness-today [data-action="edit"]') !== null;`), 'the button turns into an edit button');
+      assert.ok(await page.eval(`return document.querySelector('[data-action="fitness-steps-routine"]') === null && document.querySelector('#fitness-steps-goals [data-action="edit"]') !== null;`), 'the button turns into an edit button');
       // On Today the amount changes the steps.
       await page.eval(`location.hash = '#today';`);
       await page.waitFor(`[...document.querySelectorAll('li, .row')].some((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent))`);

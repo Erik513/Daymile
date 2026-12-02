@@ -516,6 +516,9 @@ function doneValue(routine, date) {
   return milestone ? Math.round(milestone.target * field.QUANTITY_SCALE) : routine.measurement.target;
 }
 
+/** The amount that counted as done on `date` (in thousandths): the milestone active then, else the final target. */
+export const routineTargetOn = (routine, date) => doneValue(routine, date);
+
 /**
  * The last `count` occurrences up to today, newest first:
  * `{ date, value, target, state: 'done' | 'partial' | 'missed' | 'open' | 'unknown' }`.

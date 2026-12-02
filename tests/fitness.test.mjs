@@ -330,3 +330,18 @@ test('steps are logged per day and feed the routine and the goals that follow th
     measurement: { target: 5000, step: 500, unit: 'Schritte' }, fitnessSource: { type: 'steps' } } }), /already follows the steps/);
   await assert.rejects(change({ action: 'save', kind: 'routine', fields: { title: 'Ohne Menge', start: '2026-12-01', every: 1, unit: 'days', fitnessSource: { type: 'steps' } } }), /needs an amount/);
 });
+
+test('the target of a day follows the milestone that was active on it', async () => {
+  const { routineTargetOn } = await import('../src/model/routines.mjs');
+  const { change } = await fixture();
+  let data = await change({ action: 'save', kind: 'routine', fields: { title: 'Schritte', start: '2026-12-01', every: 1, unit: 'days',
+    measurement: { target: 10000, step: 500, unit: 'Schritte' }, milestones: [{ target: 6000, days: 1 }, { target: 8000, days: 1 }] } });
+  const id = data.routines[0].id;
+  const raw = () => change({ action: 'adjustRoutine', kind: 'routine', id, occurrence: '2026-12-01', direction: 1, amount: 6500 });
+  data = await raw();
+  const routine = data.routines[0];
+  // The first milestone (6000) was reached on 1 December; from the next day on the second one (8000) counts, and finally 10000.
+  assert.equal(routineTargetOn(routine, '2026-12-01'), 6000000);
+  assert.equal(routineTargetOn(routine, '2026-12-02'), 8000000);
+  assert.equal(routineTargetOn({ ...routine, milestones: routine.milestones.map((m) => ({ ...m, reachedOn: '2026-12-02' })) }, '2026-12-05'), 10000000);
+});
