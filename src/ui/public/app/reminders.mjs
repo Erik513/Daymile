@@ -18,7 +18,7 @@ export const appBadgeSupported = () => badgeSupported;
 /** Shows the number of entries still to do today on the app icon (installed app only). */
 export function updateAppBadge(data) {
   if (!badgeSupported) return;
-  const count = data && preferences().appBadge ? todayEntries(data).now.length : 0;
+  const count = data && preferences().appBadge ? todayEntries(data).remaining : 0;
   if (count === lastBadge) return;
   lastBadge = count;
   const request = count ? navigator.setAppBadge(count) : navigator.clearAppBadge();

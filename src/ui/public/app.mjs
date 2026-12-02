@@ -12,6 +12,7 @@ import { openEditor } from './app/editor.mjs';
 import { openPlanEditor } from './app/plan-editor.mjs';
 import { openPlansView, renderPlansView } from './app/plans-view.mjs';
 import { openSearch } from './app/search.mjs';
+import { onHoldRelease } from './app/hold.mjs';
 import { openStepsDetails, renderStepsDetails } from './app/steps-details.mjs';
 import { openWeightDetails, renderWeightDetails } from './app/weight-details.mjs';
 import { setupPullToRefresh } from './app/refresh.mjs';
@@ -519,11 +520,14 @@ function applyLanguage() {
 let remainingToday;
 function celebrateFinishedDay() {
   if (!store.data) return;
-  const { now, done } = todayEntries(store.data);
-  const finished = remainingToday > 0 && now.length === 0 && done.length > 0;
-  remainingToday = now.length;
+  const { remaining, doneCount } = todayEntries(store.data);
+  const finished = remainingToday > 0 && remaining === 0 && doneCount > 0;
+  remainingToday = remaining;
   if (finished && preferences().celebrate) celebrate();
 }
+
+// An entry that was held in its place (hold.mjs) goes where it belongs once the hold has run out.
+onHoldRelease(() => render());
 
 onChange(() => {
   scheduleAutoBackup(store.data);

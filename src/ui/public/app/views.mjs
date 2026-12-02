@@ -1,10 +1,12 @@
 /** Page rendering. Every function returns an HTML string built from the current snapshot. */
 import { displayEntry, t } from './i18n.mjs';
 import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName, weekdayOf } from './format.mjs';
+import { placed } from './hold.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { amountBar, weekReview } from './history.mjs';
-import { fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
+import { followsFitness } from '../../../model/fitness.mjs';
+import { fitnessPage, fitnessTodayCard, fitnessWeek } from './fitness.mjs';
 import { tripReminder } from './trip-reminder.mjs';
 
 const PAGES = ['today', 'tasks', 'routines', 'goals', 'fitness', 'trips'];
@@ -398,35 +400,41 @@ function goalCard(data, entry) {
 export function todayEntries(data) {
   const { today } = data;
   const items = [];
+  // `at` is the entry as it counts for placing (the state before a held change); `entry` is shown.
   for (const task of data.tasks) {
-    items.push({ kind: 'task', entry: task, done: Boolean(task.completedOn), doneToday: task.completedOn === today,
-      due: task.date || '9999-12-31', time: task.dueTime || '99:99', dueToday: task.date === today });
+    const at = placed('task', task);
+    items.push({ kind: 'task', entry: task, at, done: Boolean(task.completedOn), doneToday: task.completedOn === today, placedDone: Boolean(at.completedOn),
+      due: at.date || '9999-12-31', time: at.dueTime || '99:99', dueToday: at.date === today });
   }
   for (const routine of data.routines) {
-    const { schedule } = routine;
+    if (followsFitness('routine', routine)) continue;
+    const at = placed('routine', routine);
+    const { schedule } = at;
     if (!schedule.current || schedule.paused || schedule.skipped || schedule.ended) continue;
-    items.push({ kind: 'routine', entry: routine, done: schedule.done, doneToday: schedule.done && schedule.completedOn === today,
-      due: schedule.dueOn ?? '9999-12-31', time: routine.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= today });
+    items.push({ kind: 'routine', entry: routine, at, done: routine.schedule.done, doneToday: routine.schedule.done && routine.schedule.completedOn === today,
+      placedDone: schedule.done, due: schedule.dueOn ?? '9999-12-31', time: at.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= today });
   }
   const byDeadline = (a, b) => a.due.localeCompare(b.due) || a.time.localeCompare(b.time) || a.entry.title.localeCompare(b.entry.title);
-  const isOverdue = (item) => item.entry.status === 'overdue';
-  const open = items.filter((item) => !item.done);
+  const isOverdue = (item) => item.at.status === 'overdue';
+  const open = items.filter((item) => !item.placedDone);
   const now = open.filter((item) => isOverdue(item) || item.dueToday)
     .sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || byImportance(a.entry, b.entry) || byDeadline(a, b));
-  const soon = open.filter((item) => !now.includes(item) && item.entry.status === 'dueSoon')
+  const soon = open.filter((item) => !now.includes(item) && item.at.status === 'dueSoon')
     .sort((a, b) => byImportance(a.entry, b.entry) || byDeadline(a, b));
   const later = open.filter((item) => !now.includes(item) && !soon.includes(item)).sort(byDeadline);
-  const upcoming = data.routines.filter(({ schedule }) => !schedule.current && schedule.next && !schedule.paused)
+  const upcoming = data.routines.filter((routine) => !followsFitness('routine', routine) && !routine.schedule.current && routine.schedule.next && !routine.schedule.paused)
     .sort((a, b) => a.schedule.next.localeCompare(b.schedule.next)).slice(0, 3);
-  const done = items.filter((item) => item.doneToday);
-  return { now, soon, later, upcoming, done, overdue: now.filter(isOverdue).length, total: done.length + now.length };
+  // Finished entries that are no longer held go below the open ones; the counts always use the real state.
+  const done = items.filter((item) => item.doneToday && item.placedDone);
+  const remaining = now.filter((item) => !item.done);
+  const doneCount = items.filter((item) => item.doneToday).length;
+  return { now, soon, later, upcoming, done, remaining: remaining.length, doneCount, overdue: remaining.filter(isOverdue).length, total: doneCount + remaining.length };
 }
 
 const todayRow = (data, { kind, entry }) => kind === 'task' ? taskRow(data, entry, true) : routineRow(data, entry, false, true);
 
 function todayHero(entries) {
-  const remaining = entries.now.length;
-  const doneCount = entries.done.length;
+  const { remaining, doneCount } = entries;
   const state = remaining ? 'todo' : doneCount ? 'done' : 'empty';
   const headline = {
     todo: remaining === 1 ? t('1 thing left for today', 'Noch 1 Sache für heute') :
@@ -513,7 +521,7 @@ function agendaDays(data, offsets) {
     const day = data.agenda[offset];
     const rows = [
       ...day.tasks.map((id) => taskRow(data, tasks.get(id), true)),
-      ...day.routines.map((id) => offset === 0 ? routineRow(data, routines.get(id), false, true) : upcomingRoutineRow(data, routines.get(id))),
+      ...day.routines.filter((id) => !followsFitness('routine', routines.get(id))).map((id) => offset === 0 ? routineRow(data, routines.get(id), false, true) : upcomingRoutineRow(data, routines.get(id))),
       ...day.goals.map((id) => goalDeadlineRow(data, goals.get(id)))
     ];
     return html`<section class="card week-day${raw(offset === 0 ? ' is-today' : '')}${raw(rows.length ? '' : ' is-empty')}">
@@ -538,21 +546,23 @@ function todayPage(data) {
   const link = (hash, text) => html`<a class="link" href="#${hash}">${text}</a>`;
   const laterRows = rows(entries.later)
     .concat(prefs.showUpcoming ? entries.upcoming.map((routine) => routineRow(data, routine, true, true)) : []);
-  const openGoals = data.goals.filter((goal) => goal.status !== 'done');
+  const isDone = (goal) => placed('goal', goal).status === 'done';
+  const planGoals = data.goals.filter((goal) => !followsFitness('goal', goal));
+  const openGoals = planGoals.filter((goal) => !isDone(goal));
   const goals = prefs.todayGoals ? html`<section class="section">
       <header class="section-head"><h2>${t('Goals', 'Ziele')}</h2>${raw(link('goals', t('All goals', 'Alle Ziele')))}</header>
-      ${raw(data.goals.length ? '<div class="goal-grid">' + openGoals.concat(data.goals.filter((goal) => goal.status === 'done'))
+      ${raw(planGoals.length ? '<div class="goal-grid">' + openGoals.concat(planGoals.filter(isDone))
         .slice(0, prefs.todayGoals).map((goal) => goalCard(data, goal)).join('') + '</div>' :
         '<div class="card">' + emptyState(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
     </section>` : '';
   const trip = prefs.pageTrips ? tripReminder(data) : '';
-  const training = prefs.pageFitness ? trainingTodayCard(data) : '';
+  const training = prefs.pageFitness ? fitnessTodayCard(data) : '';
   return todaySwitch() + trip + todayHero(entries) + training +
     // Entries finished today stay in "Do today", below the open ones, so they can still be adjusted.
     todaySection('now', t('Do today', 'Heute erledigen'),
-      entries.now.length ? t('Overdue and due today', 'Überfällig und heute fällig') : t('All done', 'Alles erledigt'),
+      entries.remaining ? t('Overdue and due today', 'Überfällig und heute fällig') : t('All done', 'Alles erledigt'),
       rows(entries.now).concat(prefs.showCompletedToday ? rows(entries.done) : []),
-      prefs.showCompletedToday && entries.done.length ? entries.done.length + '/' + entries.total : entries.now.length) +
+      prefs.showCompletedToday && entries.doneCount ? entries.doneCount + '/' + entries.total : entries.remaining) +
     todaySection('soon', t('Due soon', 'Bald fällig'), t('Not today, but soon', 'Nicht heute, aber bald'), rows(entries.soon)) +
     todayDisclosure('later', t('Later', 'Später'), laterRows) +
     goals;
@@ -569,8 +579,8 @@ function listCard(kind, title, link, items, empty, footer = '') {
 function tasksPage(data) {
   const filter = view.taskFilter;
   const tasks = data.tasks.filter(matchesFilters)
-    .filter((task) => filter === 'all' || Boolean(task.completedOn) === (filter === 'done'))
-    .sort((a, b) => Number(Boolean(a.completedOn)) - Number(Boolean(b.completedOn)) || (manualOrder('task') ? 0 : byImportance(a, b) ||
+    .filter((task) => filter === 'all' || Boolean(placed('task', task).completedOn) === (filter === 'done'))
+    .sort((a, b) => Number(Boolean(placed('task', a).completedOn)) - Number(Boolean(placed('task', b).completedOn)) || (manualOrder('task') ? 0 : byImportance(a, b) ||
       (a.date || '9999').localeCompare(b.date || '9999') || (a.dueTime || '99').localeCompare(b.dueTime || '99')));
   const counts = { open: data.tasks.filter((task) => !task.completedOn).length, done: data.tasks.filter((task) => task.completedOn).length };
   counts.all = data.tasks.length;
@@ -586,8 +596,8 @@ function tasksPage(data) {
 
 function routinesPage(data) {
   const dueKey = (routine) => routine.schedule.dueOn ?? routine.schedule.next ?? '9999';
-  const routines = data.routines.filter(matchesFilters)
-    .sort((a, b) => manualOrder('routine') ? 0 : byImportance(a, b) || dueKey(a).localeCompare(dueKey(b)));
+  const routines = data.routines.filter((routine) => !followsFitness('routine', routine) && matchesFilters(routine))
+    .sort((a, b) => manualOrder('routine') ? 0 : byImportance(a, b) || dueKey(placed('routine', a)).localeCompare(dueKey(placed('routine', b))));
   const daily = routines.filter(({ every, unit, weekdays }) => !weekdays?.length && every === 1 && unit === 'days');
   const other = routines.filter((entry) => !daily.includes(entry));
   const filtered = view.search || view.categoryFilter || view.importantOnly;
@@ -601,7 +611,7 @@ function routinesPage(data) {
 }
 
 function goalsPage(data) {
-  const goals = data.goals.filter(matchesFilters)
+  const goals = data.goals.filter((goal) => !followsFitness('goal', goal) && matchesFilters(goal))
     .sort((a, b) => manualOrder('goal') ? 0 : byImportance(a, b) || (a.date || '9999').localeCompare(b.date || '9999'));
   const filtered = view.search || view.categoryFilter || view.importantOnly;
   return toolbar(data, 'goal') + (goals.length ?
@@ -630,9 +640,10 @@ export function pageProgress(key, data) {
   if (key === 'trips') return view.tripProgress;
   if (key === 'fitness') return fitnessWeek(data);
   if (key === 'today') {
-    const { done, total } = todayEntries(data);
-    return { done: done.length, total };
+    const { doneCount, total } = todayEntries(data);
+    return { done: doneCount, total };
   }
-  const entries = data[key].filter((entry) => key !== 'routines' || (entry.schedule.current && !entry.schedule.skipped));
+  const kind = { tasks: 'task', routines: 'routine', goals: 'goal' }[key];
+  const entries = data[key].filter((entry) => !followsFitness(kind, entry) && (key !== 'routines' || (entry.schedule.current && !entry.schedule.skipped)));
   return { total: entries.length, done: entries.filter((entry) => entry.status === 'done').length };
 }

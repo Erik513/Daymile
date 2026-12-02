@@ -1,5 +1,5 @@
 /** History views: recent routine dates, amounts over time, goal progress and the weekly review. */
-import { loggedDates, marksOf, trainingCount, weekStartOf } from '../../../model/fitness.mjs';
+import { followsFitness, loggedDates, marksOf, trainingCount, weekStartOf } from '../../../model/fitness.mjs';
 import { routineHistory } from '../../../model/routines.mjs';
 import { addDays } from '../../../model/calendar.mjs';
 import { formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, statChip } from './format.mjs';
@@ -169,7 +169,7 @@ export function weekReview(data, offset = 0) {
   const to = addDays(from, 6);
   const upto = to > data.today ? data.today : to;
   const tasks = data.tasks.filter(({ completedOn }) => inRange(completedOn, from, upto));
-  const routines = data.routines.map((routine) => ({
+  const routines = data.routines.filter((routine) => !followsFitness('routine', routine)).map((routine) => ({
     routine,
     dates: routineHistory(routine, data.today, 120).filter(({ date, state }) => inRange(date, from, upto) && state !== 'unknown' && state !== 'open').reverse()
   })).filter(({ dates }) => dates.length)
@@ -180,7 +180,7 @@ export function weekReview(data, offset = 0) {
   const rate = total ? Math.round(kept / total * 100) + ' %' : '–';
   const best = [...routines].sort((a, b) => b.ratio - a.ratio || b.dates.length - a.dates.length)[0];
   const worst = [...routines].sort((a, b) => a.ratio - b.ratio || b.dates.length - a.dates.length)[0];
-  const goals = data.goals.map((goal) => ({ goal, before: valueOn(goal.log, addDays(from, -1)), after: valueOn(goal.log, upto) }))
+  const goals = data.goals.filter((goal) => !followsFitness('goal', goal)).map((goal) => ({ goal, before: valueOn(goal.log, addDays(from, -1)), after: valueOn(goal.log, upto) }))
     .filter(({ before, after }) => after !== undefined && before !== after);
   const trainings = data.fitness ? trainingCount(data.fitness, loggedDates(data.fitness).filter((date) => inRange(date, from, upto))) : 0;
   const sickDays = data.fitness ? loggedDates(data.fitness).filter((date) => inRange(date, from, upto) && marksOf(data.fitness, date).sick).length : 0;

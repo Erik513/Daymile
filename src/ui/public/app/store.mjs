@@ -6,6 +6,7 @@
 import { browserRepository, STORAGE_KEY } from '../../../data/browser-repository.mjs';
 import { plannerService } from '../../../model/planner.mjs';
 import { contentFromSnapshot } from '../../../model/snapshot.mjs';
+import { holdEntry } from './hold.mjs';
 import { t } from './i18n.mjs';
 
 const OWNER = 'owner';
@@ -60,6 +61,10 @@ export async function refresh() {
   }
 }
 
+/** Changes of progress; the entry behind them keeps its place in the lists for a while (see hold.mjs). */
+const PROGRESS_ACTIONS = new Set(['complete', 'adjustTask', 'adjustRoutine', 'adjustGoal', 'setGoalProgress', 'toggleTime', 'toggleChecklistItem']);
+const LISTS = { task: 'tasks', routine: 'routines', goal: 'goals' };
+
 /**
  * Applies a change command. Returns `false` if another change is in flight
  * (unless `queue` is set, then it waits). Throws with a user-facing message.
@@ -67,6 +72,8 @@ export async function refresh() {
 export async function change(command, queue = false) {
   if (store.pending && !queue) return false;
   while (store.pending) await store.pending.catch(() => {});
+  const before = PROGRESS_ACTIONS.has(command.action) && store.data?.[LISTS[command.kind]]?.find(({ id }) => id === command.id);
+  if (before) holdEntry(command.kind, command.id, structuredClone(before));
   store.pending = planner.change(OWNER, command);
   try {
     store.data = await store.pending;

@@ -60,6 +60,13 @@ export const trainedDates = (fitness) => loggedDates(fitness).filter((date) => m
 /** Stored fitness data merged over an empty one. */
 export const fitnessOf = (content) => ({ ...emptyFitness(), ...(content.fitness ?? {}) });
 
+/**
+ * Routines that follow the steps and goals that follow the body weight or the steps live in Fitness (and in its
+ * card on Today), not in the lists of tasks, routines and goals.
+ */
+export const followsFitness = (kind, entry) => kind === 'routine' ? entry.fitnessSource?.type === 'steps' :
+  kind === 'goal' && ['bodyweight', 'steps'].includes(entry.fitnessSource?.type);
+
 /** The value an exercise is measured by: its weight, or reps/seconds for body-weight exercises. */
 export const exerciseMetric = (exercise) => exercise.weight > 0 ? 'weight' : 'reps';
 export const exerciseValue = (exercise) => exercise.weight > 0 ? exercise.weight : exercise.reps;

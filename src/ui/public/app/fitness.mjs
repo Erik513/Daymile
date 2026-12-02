@@ -154,22 +154,24 @@ function goalsCard(data) {
   </section>`;
 }
 
-/** The step goals in their own box: the daily target (a routine that follows the steps) and the goals that follow them. */
+/** The step goals in their own box: the daily target (a routine) and one-time goals, each in its own group. */
 function stepsGoalsCard(data) {
   const routine = stepsRoutine(data);
   const steps = (value) => formatDecimal(value) + ' ' + t('steps', 'Schritte');
+  const today = data.fitness.steps[data.today] ?? 0;
+  const dailyTarget = routine ? Math.round(routine.measurement.target / 1000) : 0;
   const daily = routine ? goalPanel({
-    id: routine.id, title: t('Daily target', 'Tagesziel') + ': ' + routine.title, direction: 'increase', startValue: 0,
-    target: Math.round(routine.measurement.target / 1000), progress: data.fitness.steps[data.today] ?? 0,
-    ratio: Math.min(1, (data.fitness.steps[data.today] ?? 0) / Math.round(routine.measurement.target / 1000)),
+    id: routine.id, title: routine.title, direction: 'increase', startValue: 0, target: dailyTarget, progress: today, ratio: Math.min(1, today / dailyTarget),
     milestones: routine.milestones ?? [], activeMilestone: routine.schedule.activeMilestone ?? undefined
   }, steps, 'routine', formatDecimal) : '';
   const goals = data.goals.filter((goal) => goal.fitnessSource?.type === 'steps').map((goal) => goalPanel(goal, steps, 'goal', formatDecimal)).join('');
+  const group = (title, hint, rows) => html`<h3 class="goal-group">${title}</h3>${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${hint}</p>`)}`;
   return html`<section class="card fitness-card" id="fitness-steps-goals">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Step goals', 'Schrittziele')}</h2></div>
       <div class="button-row">${raw(routine ? '' : html`<button type="button" class="button secondary small" data-action="fitness-steps-routine">${raw(icon('plus'))}${t('Daily target', 'Tagesziel')}</button>`)}
-        <button type="button" class="button secondary small" data-action="fitness-steps-goal">${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button></div></header>
-    ${raw(daily || goals ? '<ul class="weight-list goals">' + daily + goals + '</ul>' : html`<p class="hint">${t('Set a daily target as a routine (it shows up on Today as well) or a goal that follows your steps.', 'Lege ein Tagesziel als Routine fest (sie erscheint auch unter Heute) oder ein Ziel, das deinen Schritten folgt.')}</p>`)}
+        <button type="button" class="button secondary small" data-action="fitness-steps-goal">${raw(icon('plus'))}${t('One-time goal', 'Einmaliges Ziel')}</button></div></header>
+    ${raw(group(t('Every day (routine)', 'Jeden Tag (Routine)'), t('How many steps do you want to reach every day? A daily target is a routine that follows your steps.', 'Wie viele Schritte willst du jeden Tag erreichen? Ein Tagesziel ist eine Routine, die deinen Schritten folgt.'), daily))}
+    ${raw(group(t('One-time goal', 'Einmaliges Ziel'), t('E.g. 100,000 steps in total. A goal follows the sum of your steps.', 'Z. B. 100.000 Schritte insgesamt. Ein Ziel folgt der Summe deiner Schritte.'), goals))}
   </section>`;
 }
 
@@ -271,14 +273,14 @@ function emptyPlans() {
 /* ----- Page and Today ----- */
 
 /** Everything for today in one place: weight, trained / alcohol / sick, and the training days planned for today. */
-function todayEntryCard(data) {
+function todayEntryCard(data, title = t('Today', 'Heute')) {
   const { weights } = data.fitness;
   const latest = latestWeight(weights);
   const todayValue = weights[data.today];
   const days = trainingToday(data);
   const plans = days.map(({ plan, day, done }) => html`<button type="button" class="button small ${done ? 'primary' : 'secondary'}" data-action="fitness-session" data-plan="${plan.id}" data-day="${day.id}" data-done="${!done}" aria-pressed="${done}">${raw(icon('check'))}${day.name}${raw(done ? '' : '<span class="hint"> · ' + escapeHtml(plan.name) + '</span>')}</button>`).join('');
   return html`<section class="card fitness-card today-entry" id="fitness-today">
-    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('today'))}</span><h2>${t('Today', 'Heute')}</h2><span class="row-text">${formatDate(data.today)}</span></div></header>
+    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('today'))}</span><h2>${title}</h2><span class="row-text">${formatDate(data.today)}</span></div></header>
     <div class="today-entry-grid">
       <form class="weight-form" data-fitness-form="weight">
         <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" data-saved-value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
@@ -393,21 +395,8 @@ export function fitnessPage(data) {
   return todayEntryCard(data) + lastDaysCard(data) + goalsCard(data) + stepsGoalsCard(data) + fitnessLinks(data);
 }
 
-/** A compact card on Today with the training days planned for today. */
-export function trainingTodayCard(data) {
-  const days = trainingToday(data);
-  if (!days.length) return '';
-  const rows = days.map(({ plan, day, done }) => html`<li class="row${raw(done ? ' is-done' : '')}">
-      <button type="button" class="check${raw(done ? ' is-done' : '')}" data-action="fitness-session" data-plan="${plan.id}" data-day="${day.id}" data-done="${!done}" aria-pressed="${done}" aria-label="${t('Training done: ', 'Training erledigt: ') + day.name}"><span class="check-box">${raw(done ? icon('check') : '')}</span></button>
-      <div class="row-body"><span class="entry-title">${day.name}</span>
-        <div class="row-meta"><span class="kind-icon fitness">${raw(icon('dumbbell'))}</span><span class="row-text">${plan.name + ' · ' + day.exercises.length + ' ' + (day.exercises.length === 1 ? t('exercise', 'Übung') : t('exercises', 'Übungen'))}</span></div></div>
-      <a class="link" href="#fitness">${t('Open', 'Öffnen')}</a>
-    </li>`).join('');
-  return html`<section class="card today-section" data-tone="fitness">
-    <header class="section-title"><span class="tone-dot"></span><h2>${t('Training today', 'Training heute')}</h2></header>
-    <ul class="rows">${raw(rows)}</ul>
-  </section>`;
-}
+/** The card of the Today page: today's weight and steps to enter, the marks and the training, with the current state below. */
+export const fitnessTodayCard = (data) => todayEntryCard(data, t('Fitness', 'Fitness'));
 
 /* ----- Starting values for the editors ----- */
 

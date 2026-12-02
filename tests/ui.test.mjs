@@ -508,13 +508,16 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.routines.some((routine) => routine.fitnessSource?.type === 'steps' && routine.measurement.amount === 6400000)`);
       assert.equal(await page.eval(`return document.querySelectorAll('#fitness-today .compare-bar .compare-mark.target').length;`), 1, 'the steps bar has a mark for the target');
       assert.ok(await page.eval(`return document.querySelector('[data-action="fitness-steps-routine"]') === null && document.querySelector('#fitness-steps-goals [data-action="edit"]') !== null;`), 'the button turns into an edit button');
-      // On Today the amount changes the steps.
+      // Fitness has its own card on Today, apart from the lists; the steps are entered there. The routine stays out of the lists.
       await page.eval(`location.hash = '#today';`);
-      await page.waitFor(`[...document.querySelectorAll('li, .row')].some((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent))`);
-      await page.eval(`[...document.querySelectorAll('li, .row')].find((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent)).querySelector('[data-action="expand"]').click();`);
-      await page.waitFor(`document.querySelector('.progress-editor [data-direction="1"]')`);
-      await page.eval(`document.querySelector('.progress-editor [data-direction="1"]').click();`);
+      await page.waitFor(`document.querySelector('#fitness-today [name="steps"]')`);
+      assert.equal(await page.eval(`return [...document.querySelectorAll('#view-content .row')].some((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent));`), false, 'the steps routine is not a row of the lists');
+      await page.eval(`const input = document.querySelector('#fitness-today [name="steps"]'); input.value = '6900'; input.dispatchEvent(new Event('change', { bubbles: true }));`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps?.[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })] === 6900`);
+      // The routine and goals that follow the steps or the weight are not listed under Plan either.
+      await page.eval(`location.hash = '#routines';`);
+      await page.waitFor(`document.querySelector('.plan-switch')`);
+      assert.equal(await page.eval(`return [...document.querySelectorAll('#view-content .row')].some((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent));`), false);
     } finally {
       await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(original)}); location.hash = '#today';`);
       await page.reload();
@@ -552,6 +555,28 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps['${long}'] === undefined`);
     } finally {
       await page.eval(`document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close()); localStorage.setItem('daymile-workspace', ${JSON.stringify(original)}); location.hash = '#today';`);
+      await page.reload();
+    }
+  });
+
+  test('a task that was just ticked keeps its place and is not struck through', async () => {
+    const original = await page.eval(`return localStorage.getItem('daymile-workspace');`);
+    try {
+      await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+        const task = (id, title) => ({ id, title, notes: '', date: today, start: '', startTime: '', dueTime: '', completedOn: null, important: false, categoryIds: [] });
+        w.content.tasks = [task('hold-a', 'AAA zuerst'), task('hold-b', 'BBB danach'), task('hold-c', 'CCC zuletzt')]; w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+      await page.reload();
+      await page.eval(`location.hash = '#today';`);
+      await page.waitFor(`[...document.querySelectorAll('.row')].some((row) => row.textContent.includes('AAA zuerst'))`);
+      const order = () => page.eval(`return [...document.querySelectorAll('#view-content .row')].map((row) => row.querySelector('.entry-title').textContent.trim()).filter((title) => /^(AAA|BBB|CCC)/.test(title));`);
+      assert.deepEqual(await order(), ['AAA zuerst', 'BBB danach', 'CCC zuletzt']);
+      await page.eval(`[...document.querySelectorAll('#view-content .row')].find((row) => row.textContent.includes('AAA zuerst')).querySelector('[data-action="toggle"]').click();`);
+      await page.waitFor(`[...document.querySelectorAll('#view-content .row.is-done')].some((row) => row.textContent.includes('AAA zuerst'))`);
+      // It is done, but still on top, and nothing is struck through.
+      assert.deepEqual(await order(), ['AAA zuerst', 'BBB danach', 'CCC zuletzt'], 'the ticked task did not jump');
+      assert.equal(await page.eval(`return getComputedStyle([...document.querySelectorAll('#view-content .row.is-done .entry-title')][0]).textDecorationLine;`), 'none');
+    } finally {
+      await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(original)});`);
       await page.reload();
     }
   });
