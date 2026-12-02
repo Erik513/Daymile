@@ -1553,3 +1553,6 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .wd-bar .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
   .wd-bar .segmented button { min-width: 0; padding-inline: .1rem; font-size: .72rem; white-space: nowrap; }
 }
+
+/* Goal panels (weight and steps): one column as wide as the card, so both boxes look the same */
+.weight-list.goals li.goal-panel { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
