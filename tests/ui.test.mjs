@@ -206,7 +206,12 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`document.querySelector('.weight-form')`);
     // The goal shows its progress and milestones right in the weight goals.
     await page.waitFor(`document.querySelector('#fitness-goals .goal-panel .goal-track') && document.querySelector('#fitness-goals .goal-station[data-state="current"], #fitness-goals .goal-station[data-state="ahead"]')`);
-    assert.equal(await page.eval(`return document.querySelector('#fitness-today .weight-form button[type="submit"]') === null;`), true, 'the weight has no save button');
+    // Every field has its save button; it is off while the shown value is the saved one and on once it was changed.
+    assert.equal(await page.eval(`return [...document.querySelectorAll('#fitness-today .weight-form button[type="submit"]')].every((button) => button.disabled) && document.querySelectorAll('#fitness-today .weight-form button[type="submit"]').length === 2;`), true, 'both save buttons start off');
+    await page.eval(`const input = document.querySelector('#fitness-today [name="steps"]'); input.value = '1234'; input.dispatchEvent(new Event('input', { bubbles: true }));`);
+    assert.equal(await page.eval(`return document.querySelector('#fitness-today .steps-form button[type="submit"]').disabled;`), false, 'a changed value turns the button on');
+    await page.eval(`const input = document.querySelector('#fitness-today [name="steps"]'); input.value = input.dataset.savedValue; input.dispatchEvent(new Event('input', { bubbles: true }));`);
+    assert.equal(await page.eval(`return document.querySelector('#fitness-today .steps-form button[type="submit"]').disabled;`), true, 'the saved value turns it off again');
     // A routine from an exercise starts the editor with its sets and repetitions.
     await click('[data-action="fitness-plans"]');
     await page.waitFor(`document.querySelector('#plans-view').open && document.querySelector('[data-action="fitness-exercise-routine"]')`);

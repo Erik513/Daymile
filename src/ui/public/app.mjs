@@ -316,6 +316,17 @@ async function importWeightFile(input) {
   }
 }
 
+// The save button of a field in the Today card is on only while the typed value differs from the saved one.
+main.addEventListener('input', (event) => {
+  const input = event.target;
+  if (!input.matches('.weight-form input[data-saved-value]')) return;
+  const value = input.value.trim();
+  input.form.querySelector('button[type="submit"]').disabled = value === input.dataset.savedValue || (input.name === 'weight' && !value);
+  input.removeAttribute('aria-invalid');
+  input.form.querySelector('.save-note').dataset.saved = '';
+  input.form.querySelector('.save-note').textContent = '';
+});
+
 main.addEventListener('change', (event) => {
   if (event.target.matches('.weight-form [name="weight"]')) {
     saveTodayWeight(event.target);

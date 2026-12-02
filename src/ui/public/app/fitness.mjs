@@ -255,8 +255,8 @@ function todayEntryCard(data) {
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('today'))}</span><h2>${t('Today', 'Heute')}</h2><span class="row-text">${formatDate(data.today)}</span></div></header>
     <div class="today-entry-grid">
       <form class="weight-form" data-fitness-form="weight">
-        <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
-        <span class="save-note" data-saved="${todayValue !== undefined}">${raw(icon('check'))}${todayValue === undefined ? t('Saved automatically', 'Wird automatisch gespeichert') : t('Saved', 'Gespeichert')}</span>
+        <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" data-saved-value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
+        ${raw(saveControls())}
       </form>
       ${raw(stepsForm(data))}
       <div class="today-marks"><span class="label">${t('Mark today', 'Heute markieren')}</span>${raw(markChips(data))}</div>
@@ -266,12 +266,15 @@ function todayEntryCard(data) {
   </section>`;
 }
 
+/** The save button of a field in the Today card (off until the value differs from the saved one) and the place for a message about a refused value. */
+const saveControls = () => html`<button type="submit" class="icon-button solid" aria-label="${t('Save', 'Speichern')}" title="${t('Save', 'Speichern')}" disabled>${raw(icon('check'))}</button><span class="save-note" role="status"></span>`;
+
 /** Today's steps; they save by themselves, like the weight. */
 function stepsForm(data) {
   const today = data.fitness.steps[data.today];
   return html`<form class="weight-form steps-form" data-fitness-form="steps">
-    <label class="field">${t('Steps', 'Schritte')}<input name="steps" type="text" inputmode="numeric" pattern="[0-9]{1,6}" value="${today === undefined ? '' : today}" placeholder="${t('e.g. 8000', 'z. B. 8000')}" autocomplete="off" enterkeyhint="done"></label>
-    <span class="save-note" data-saved="${today !== undefined}">${raw(icon('check'))}${today === undefined ? t('Saved automatically', 'Wird automatisch gespeichert') : t('Saved', 'Gespeichert')}</span>
+    <label class="field">${t('Steps', 'Schritte')}<input name="steps" data-saved-value="${today === undefined ? '' : today}" type="text" inputmode="numeric" pattern="[0-9]{1,6}" value="${today === undefined ? '' : today}" placeholder="${t('e.g. 8000', 'z. B. 8000')}" autocomplete="off" enterkeyhint="done"></label>
+    ${raw(saveControls())}
   </form>`;
 }
 
@@ -342,8 +345,8 @@ function lastDaysCard(data) {
   const sick = sets.filter((set) => set.sick).length;
   return html`<section class="card fitness-card last-days">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('clock'))}</span><h2>${t('Last 7 days', 'Letzte 7 Tage')}</h2></div>
-      <div class="button-row">${raw(Object.keys(fitness.steps).length ? html`<button type="button" class="button secondary small" data-action="fitness-steps-details">${raw(icon('gauge'))}${t('Steps & statistics', 'Schritte & Statistik')}</button>` : '')}
-      ${raw(Object.keys(fitness.weights).length || Object.keys(fitness.days).length ? html`<button type="button" class="button secondary small" data-action="fitness-weight-details">${raw(icon('gauge'))}${t('Weight & statistics', 'Gewicht & Statistik')}</button>` : '')}</div></header>
+      <div class="button-row"><button type="button" class="button secondary small" data-action="fitness-steps-details">${raw(icon('gauge'))}${t('Steps & statistics', 'Schritte & Statistik')}</button>
+      <button type="button" class="button secondary small" data-action="fitness-weight-details">${raw(icon('gauge'))}${t('Weight & statistics', 'Gewicht & Statistik')}</button></div></header>
     <div class="stat-chips">
       ${raw(average === null ? '' : statChip('Ø ' + t('weight', 'Gewicht'), kilograms(Math.round(average * 10) / 10)))}
       ${raw(change === null ? '' : statChip(t('Change', 'Änderung'), signedDecimal(change, 1) + ' kg'))}

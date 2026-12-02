@@ -1539,3 +1539,11 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .wd-month .steps-table th:nth-child(2), .wd-month .steps-table th:nth-child(4) { width: 5rem; }
   .wd-month .steps-table th:nth-child(5) { width: 5rem; }
 }
+
+/* Today card: every field has its save button next to it (greyed out while there is nothing to save); no text that squeezes the field */
+.today-entry .weight-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 .5rem; }
+.today-entry .weight-form .icon-button { width: var(--control-height); height: var(--control-height); }
+.today-entry .weight-form .icon-button:disabled { opacity: .4; cursor: default; }
+.today-entry .weight-form .save-note { grid-column: 1 / -1; min-height: 0; }
+.today-entry .weight-form .save-note:not([data-saved="error"]) { display: none; }
+@media (max-width: 40rem) { .today-entry-grid { grid-template-columns: minmax(0, 1fr); } }
