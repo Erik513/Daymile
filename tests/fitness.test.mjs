@@ -290,3 +290,43 @@ test('only one open goal can follow the body weight', async () => {
   data = await change(goal('Drittes', { type: 'bodyweight' }));
   assert.equal(data.goals.filter((entry) => entry.fitnessSource?.type === 'bodyweight').length, 2);
 });
+
+test('steps are logged per day and feed the routine and the goals that follow them', async () => {
+  const { change, setDay } = await fixture();
+  setDay('2026-12-02');
+  let data = await change({ action: 'save', kind: 'routine', fields: { title: '10k Schritte', start: '2026-12-01', every: 1, unit: 'days',
+    measurement: { target: 10000, step: 500, unit: 'Schritte' }, fitnessSource: { type: 'steps' } } });
+  const routineId = data.routines[0].id;
+  assert.deepEqual(data.routines[0].fitnessSource, { type: 'steps' });
+  data = await change({ action: 'save', kind: 'goal', fields: { title: 'Eine Million', date: '', direction: 'increase', progress: 0, startValue: 0, target: 100000, unit: 'Schritte',
+    fitnessSource: { type: 'steps', metric: 'total' } } });
+  data = await change({ action: 'save', kind: 'goal', fields: { title: 'Bester Tag', date: '', direction: 'increase', progress: 0, startValue: 0, target: 20000, unit: 'Schritte',
+    fitnessSource: { type: 'steps', metric: 'best' } } });
+  // Steps logged in Fitness set the amount of today's routine and finish it at the target.
+  data = await change({ action: 'logSteps', steps: 6400 });
+  assert.equal(data.fitness.steps['2026-12-02'], 6400);
+  let routine = data.routines.find((entry) => entry.id === routineId);
+  assert.equal(routine.schedule.amount, 6400000);
+  assert.equal(routine.schedule.done, false);
+  data = await change({ action: 'logSteps', steps: '10500' });
+  routine = data.routines.find((entry) => entry.id === routineId);
+  assert.equal(routine.schedule.done, true);
+  assert.equal(data.goals.find((goal) => goal.title === 'Eine Million').progress, 10500);
+  assert.equal(data.goals.find((goal) => goal.title === 'Bester Tag').progress, 10500);
+  // Entering the amount on the routine (Today) hands it over to Fitness.
+  data = await change({ action: 'adjustRoutine', kind: 'routine', id: routineId, occurrence: '2026-12-02', direction: -1, amount: 2500 });
+  assert.equal(data.fitness.steps['2026-12-02'], 8000);
+  assert.equal(data.goals.find((goal) => goal.title === 'Eine Million').progress, 8000);
+  // A past day can be corrected; 0 takes the day back.
+  data = await change({ action: 'logSteps', date: '2026-12-01', steps: 12000 });
+  assert.equal(data.goals.find((goal) => goal.title === 'Eine Million').progress, 20000);
+  assert.equal(data.goals.find((goal) => goal.title === 'Bester Tag').progress, 12000);
+  data = await change({ action: 'logSteps', date: '2026-12-01', steps: 0 });
+  assert.equal(data.fitness.steps['2026-12-01'], undefined);
+  // Invalid values and a second routine are refused.
+  for (const steps of [-1, 1.5, 'viele', 200001, NaN, null]) await assert.rejects(change({ action: 'logSteps', steps }), /whole number/);
+  await assert.rejects(change({ action: 'logSteps', date: '2027-01-01', steps: 5 }), /future/);
+  await assert.rejects(change({ action: 'save', kind: 'routine', fields: { title: 'Noch eine', start: '2026-12-01', every: 1, unit: 'days',
+    measurement: { target: 5000, step: 500, unit: 'Schritte' }, fitnessSource: { type: 'steps' } } }), /already follows the steps/);
+  await assert.rejects(change({ action: 'save', kind: 'routine', fields: { title: 'Ohne Menge', start: '2026-12-01', every: 1, unit: 'days', fitnessSource: { type: 'steps' } } }), /needs an amount/);
+});

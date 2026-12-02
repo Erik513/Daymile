@@ -4,7 +4,7 @@ import { openActions, renderActions } from './app/actions.mjs';
 import { backupNotice, downloadBackup, snoozeBackupReminder } from './app/backup.mjs';
 import { scheduleAutoBackup } from './app/autobackup.mjs';
 import { celebrate } from './app/celebrate.mjs';
-import { dayRoutinePrefill, exerciseGoalPrefill, exerciseRoutinePrefill, fitnessView, presetPlans, weightGoalPrefill } from './app/fitness.mjs';
+import { dayRoutinePrefill, exerciseGoalPrefill, exerciseRoutinePrefill, fitnessView, presetPlans, stepsGoalPrefill, stepsRoutinePrefill, weightGoalPrefill } from './app/fitness.mjs';
 import { showDailySummary, updateAppBadge } from './app/reminders.mjs';
 import { openInstallGuide } from './app/install-guide.mjs';
 import { installState, onInstallChange } from './app/install.mjs';
@@ -170,6 +170,8 @@ const actions = {
     render();
     renderPlansView();
   },
+  'fitness-steps-routine': () => store.data && openEditor('routine', undefined, stepsRoutinePrefill(store.data)),
+  'fitness-steps-goal': () => store.data && openEditor('goal', undefined, stepsGoalPrefill(store.data)),
   'fitness-goal': () => {
     if (!store.data) return;
     if (openWeightGoal(store.data.goals)) notify(t('There is already an open weight goal. Edit or finish it first.', 'Es gibt schon ein offenes Gewichtsziel. Bearbeite oder beende es zuerst.'), 'error');
@@ -297,6 +299,10 @@ main.addEventListener('change', (event) => {
     saveTodayWeight(event.target);
     return;
   }
+  if (event.target.matches('.steps-form [name="steps"]')) {
+    saveTodaySteps(event.target);
+    return;
+  }
   if (event.target.id === 'weight-import-file') {
     importWeightFile(event.target);
     return;
@@ -310,10 +316,10 @@ main.addEventListener('change', (event) => {
   render();
 });
 
-/** Shows next to the weight field that the typed value was not saved (and why), and marks the field. */
+/** Shows next to a Fitness field that the typed value was not saved (and why), and marks the field. */
 function rejectWeight(input, message) {
   input.setAttribute('aria-invalid', 'true');
-  const note = input.closest('.weight-form')?.querySelector('.save-note');
+  const note = input.closest('form')?.querySelector('.save-note');
   if (note) {
     note.dataset.saved = 'error';
     note.textContent = t('Not saved: ', 'Nicht gespeichert: ') + message;
@@ -339,6 +345,23 @@ async function saveTodayWeight(input) {
   }
 }
 
+/** Saves the steps typed into today's field when they changed and are valid (emptying the field takes them back). */
+async function saveTodaySteps(input) {
+  const text = input.value.trim();
+  input.removeAttribute('aria-invalid');
+  if (!input.checkValidity()) {
+    rejectWeight(input, t('Enter the steps as a whole number, e.g. 8000', 'Gib die Schritte als ganze Zahl ein, z. B. 8000'));
+    return;
+  }
+  const steps = text ? Number(text) : 0;
+  if (steps === (store.data.fitness.steps[store.data.today] ?? 0)) return;
+  try {
+    if (await change({ action: 'logSteps', steps })) notify(steps ? t('Steps saved', 'Schritte gespeichert') : t('Steps removed', 'Schritte entfernt'));
+  } catch (error) {
+    rejectWeight(input, error.message);
+  }
+}
+
 /** The weight and exercise forms on the Fitness page. */
 async function submitFitnessForm(form, event) {
   event.preventDefault();
@@ -347,6 +370,8 @@ async function submitFitnessForm(form, event) {
   try {
     if (form.dataset.fitnessForm === 'weight') {
       await saveTodayWeight(form.elements.weight);
+    } else if (form.dataset.fitnessForm === 'steps') {
+      await saveTodaySteps(form.elements.steps);
     } else if (await change({ action: 'setExerciseValue', planId: form.dataset.plan, dayId: form.dataset.day, exerciseId: form.dataset.exercise,
       weight: parseDecimal(form.elements.weight.value), reps: Number(form.elements.reps.value) })) {
       notify(t('Values saved', 'Werte gespeichert'));

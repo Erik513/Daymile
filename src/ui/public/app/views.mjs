@@ -1,13 +1,13 @@
 /** Page rendering. Every function returns an HTML string built from the current snapshot. */
 import { displayEntry, t } from './i18n.mjs';
-import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName } from './format.mjs';
+import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName, weekdayOf } from './format.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { amountChart, weekReview } from './history.mjs';
 import { fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
 import { tripReminder } from './trip-reminder.mjs';
 
-export const PAGES = ['today', 'tasks', 'routines', 'goals', 'fitness', 'trips'];
+const PAGES = ['today', 'tasks', 'routines', 'goals', 'fitness', 'trips'];
 /** Preference that switches an area on or off (Today is always shown). */
 export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', fitness: 'pageFitness', trips: 'pageTrips' };
 export const visiblePages = () => PAGES.filter((key) => !PAGE_PREFERENCE[key] || preferences()[PAGE_PREFERENCE[key]]);
@@ -63,7 +63,7 @@ export function statusBadge(status) {
   return label ? html`<span class="badge" data-status="${status}">${label}</span>` : '';
 }
 
-export function categoryBadge(data, entry) {
+function categoryBadge(data, entry) {
   return (entry.categoryIds ?? []).map((id) => data.categories.find((category) => category.id === id)).filter(Boolean)
     .map((category) => html`<span class="badge category" data-color="${category.color ?? 'slate'}"><span class="dot"></span>${category.name}</span>`).join('');
 }
@@ -174,7 +174,7 @@ function measuredProgress(entry, kind) {
     ${raw(quick(1, t('Add ', 'Hinzufügen ') + portion, '+' + portion))}
     <span class="divider" aria-hidden="true"></span>
     <label class="sr-only" for="progress-${id}">${t('Amount', 'Menge')}</label>
-    <input id="progress-${id}" name="amount" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" placeholder="${t('Amount', 'Menge') + (unit ? ' ' + unit : '')}" required>
+    <input id="progress-${id}" name="amount" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" placeholder="${t('Amount', 'Menge')}" title="${unit ? t('Amount in ', 'Menge in ') + unit : t('Amount', 'Menge')}" required>
     <button type="submit" class="icon-button solid" value="1" aria-label="${t('Add amount', 'Menge hinzufügen')}" title="${t('Add', 'Hinzufügen')}">${raw(icon('plus'))}</button>
     <button type="submit" class="icon-button" value="-1" aria-label="${t('Subtract amount', 'Menge abziehen')}" title="${t('Subtract', 'Abziehen')}">${raw(icon('minus'))}</button>
   </form>`;
@@ -236,7 +236,7 @@ function entryDetails(entry, kind, today) {
 const importantFlag = (entry) => entry.important ?
   html`<span class="important-flag" title="${t('Important', 'Wichtig')}">${raw(icon('flag'))}<span class="sr-only">${t('Important', 'Wichtig')}</span></span>` : '';
 /** Sorts important entries first. */
-export const byImportance = (a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important));
+const byImportance = (a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important));
 
 const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${kind === 'task' ? t('Task', 'Aufgabe') : t('Routine', 'Routine')}">${raw(icon(kind))}</span>`;
 
@@ -334,6 +334,7 @@ function goalMeter(goal) {
 /** "Body weight" or "Squats" for the fitness value a goal follows. */
 export function fitnessSourceLabel(data, source) {
   if (source.type === 'bodyweight') return t('Body weight', 'Körpergewicht');
+  if (source.type === 'steps') return source.metric === 'best' ? t('Steps (best day)', 'Schritte (bester Tag)') : t('Steps (total)', 'Schritte (Summe)');
   const exercise = data.fitness?.plans.flatMap((plan) => plan.days.flatMap((day) => day.exercises)).find(({ id }) => id === source.id);
   return exercise?.name ?? t('Exercise', 'Übung');
 }
@@ -461,10 +462,8 @@ function todayDisclosure(tone, title, rows) {
 function dayLabel(data, date, offset) {
   if (offset === 0) return t('Today', 'Heute');
   if (offset === 1) return t('Tomorrow', 'Morgen');
-  return weekdayName(isoWeekdayOf(date), 'long');
+  return weekdayOf(date, 'long');
 }
-
-const isoWeekdayOf = (date) => ((Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000) + 3) % 7 + 7) % 7 + 1;
 
 /** A compact line for a routine occurrence on a later day (it cannot be ticked yet). */
 function upcomingRoutineRow(data, entry) {
@@ -488,12 +487,14 @@ function goalDeadlineRow(data, entry) {
   </li>`;
 }
 
-function weekPage(data) {
+/** The cards of the agenda days `offsets` (0 = today): what is due, by tasks, routines and goal dates. */
+function agendaDays(data, offsets) {
   const byId = (list) => new Map(data[list].map((entry) => [entry.id, entry]));
   const tasks = byId('tasks');
   const routines = byId('routines');
   const goals = byId('goals');
-  return '<div class="week">' + data.agenda.map((day, offset) => {
+  return '<div class="week">' + offsets.map((offset) => {
+    const day = data.agenda[offset];
     const rows = [
       ...day.tasks.map((id) => taskRow(data, tasks.get(id), true)),
       ...day.routines.map((id) => offset === 0 ? routineRow(data, routines.get(id), false, true) : upcomingRoutineRow(data, routines.get(id))),
@@ -509,11 +510,12 @@ function weekPage(data) {
 
 function todaySwitch() {
   const option = (mode, label) => html`<button type="button" data-action="today-mode" data-mode="${mode}" aria-pressed="${view.todayMode === mode}">${label}</button>`;
-  return html`<div class="segmented today-switch" role="group" aria-label="${t('View', 'Ansicht')}">${raw(option('day', t('Day', 'Tag')))}${raw(option('week', t('Week', 'Woche')))}</div>`;
+  return html`<div class="segmented today-switch" role="group" aria-label="${t('View', 'Ansicht')}">${raw(option('day', t('Day', 'Tag')))}${raw(option('tomorrow', t('Tomorrow', 'Morgen')))}${raw(option('week', t('Week', 'Woche')))}</div>`;
 }
 
 function todayPage(data) {
-  if (view.todayMode === 'week') return todaySwitch() + weekReview(data, view.reviewOffset) + weekPage(data);
+  if (view.todayMode === 'week') return todaySwitch() + weekReview(data, view.reviewOffset) + agendaDays(data, [...data.agenda.keys()]);
+  if (view.todayMode === 'tomorrow') return todaySwitch() + agendaDays(data, [1]);
   const entries = todayEntries(data);
   const prefs = preferences();
   const rows = (items) => items.map((item) => todayRow(data, item));

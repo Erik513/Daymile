@@ -23,7 +23,7 @@ function readTrip() {
 }
 
 /** What the planner knows about the trip: destination, first and last day and how much is ticked. */
-export function tripSummary(state) {
+function tripSummary(state) {
   const info = state?.info ?? {};
   const dates = [info.outDate, info.checkin, info.retDate, info.checkout].filter(isDate).sort();
   if (!dates.length) return null;

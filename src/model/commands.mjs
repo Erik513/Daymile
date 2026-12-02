@@ -9,14 +9,15 @@ import { isEntryOfKind } from '../data/workspace-schema.mjs';
 import { addDays } from './calendar.mjs';
 import { categoriesForEntry, categoryIdsOf, deleteCategory, saveCategory, setCategories } from './categories.mjs';
 import { duplicateEntry, ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateChecklistCompletion, updateTaskCompletion } from './entries.mjs';
-import { conflict, notFound, PlannerError } from './errors.mjs';
+import { conflict, entryGone, notFound, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
-import { fitnessCommands, validatedSource } from './fitness.mjs';
+import { feedStepGoals, fitnessCommands, validatedSource, writeSteps } from './fitness.mjs';
+import { writeLog } from './history.mjs';
 import { openWeightGoal, setGoalProgress, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
-  completeAllTimes, recordRoutineLog, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
+  completeAllTimes, recordRoutineLog, routineSchedule, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
 import { saveSettings } from './settings.mjs';
 import { templateCommands } from './templates.mjs';
 
@@ -45,6 +46,10 @@ const workspaceCommands = {
   saveCategory: (state, command) => { saveCategory(state, command); },
   deleteCategory: (state, command) => deleteCategory(state, command),
   ...fitnessCommands,
+  logSteps(state, command, context) {
+    fitnessCommands.logSteps(state, command, context);
+    syncStepRoutine(state, command.date || context.today, context.today);
+  },
   ...templateCommands,
   clearExamples(state) {
     for (const collection of Object.values(ENTRY_KINDS)) {
@@ -89,6 +94,41 @@ function linkFitness(state, goal, input, entry) {
   goal.fitnessSource = source;
 }
 
+/** Only one routine follows the steps; it takes its daily amount from them (and gives it back). */
+function linkSteps(state, routine, input, entry) {
+  const wanted = Object.hasOwn(input, 'fitnessSource') ? input.fitnessSource : entry?.fitnessSource;
+  if (wanted === null || wanted === undefined || wanted === '') return;
+  if (wanted.type !== 'steps') throw new PlannerError('Choose where the amount comes from.', 'Wähle, woher die Menge kommt.');
+  if (!routine.measurement) throw new PlannerError('A routine that follows the steps needs an amount to track.', 'Eine Routine, die den Schritten folgt, muss eine Menge erfassen.');
+  if (state.routines.some((other) => other.id !== entry?.id && other.fitnessSource?.type === 'steps')) {
+    throw new PlannerError('Another routine already follows the steps.', 'Eine andere Routine folgt schon den Schritten.');
+  }
+  routine.fitnessSource = { type: 'steps' };
+}
+
+/** Takes the steps logged for `date` into the routine that follows them (the amount of its current occurrence, or its history). */
+function syncStepRoutine(state, date, today) {
+  const steps = state.fitness?.steps?.[date] ?? 0;
+  for (const routine of state.routines) {
+    if (routine.fitnessSource?.type !== 'steps' || !routine.measurement) continue;
+    const schedule = routineSchedule(routine, today);
+    const amount = steps * field.QUANTITY_SCALE;
+    if (schedule.current === date) {
+      const delta = amount - schedule.amount;
+      routine.measurement.occurrence = date;
+      routine.measurement.amount = amount;
+      updateRoutineCompletion(routine, schedule, today);
+      recordRoutineLog(routine, today);
+      feedLinkedGoals(state, routine, delta, today);
+    } else if (date < today && date >= routine.start) {
+      const before = routine.log?.[date] ?? 0;
+      routine.log = writeLog(routine.log, date, amount || null);
+      routine.logSince ??= date;
+      feedLinkedGoals(state, routine, amount - before, today);
+    }
+  }
+}
+
 /** Adds a change of a routine's recorded amount (in thousandths) to every goal linked to it. */
 function feedLinkedGoals(state, routine, delta, today) {
   if (!delta) return;
@@ -110,8 +150,16 @@ function save(state, entries, entry, command, { today, calendar }) {
     linkRoutine(state, next, command.fields, entry);
     linkFitness(state, next, command.fields, entry);
   }
+  if (command.kind === 'routine') linkSteps(state, next, command.fields, entry);
   if (entry) entries[entries.indexOf(entry)] = next;
   else entries.push(next);
+  if (command.kind === 'goal' && next.fitnessSource?.type === 'steps') feedStepGoals(state, today);
+  if (command.kind === 'routine' && next.fitnessSource) {
+    // An amount already logged today is kept as the steps; otherwise the logged steps set the amount.
+    const alreadyLogged = next.measurement.occurrence === today ? Math.round(next.measurement.amount / field.QUANTITY_SCALE) : 0;
+    if (alreadyLogged && !state.fitness?.steps?.[today]) writeSteps(state, today, alreadyLogged, today);
+    else syncStepRoutine(state, today, today);
+  }
 }
 
 /** Commands on an existing entry, keyed by `action`, then by `kind` (or `*` for all kinds). */
@@ -153,6 +201,8 @@ const entryCommands = {
       entry.measurement.amount = adjustedAmount(schedule.amount, command);
       updateRoutineCompletion(entry, schedule, today);
       feedLinkedGoals(state, entry, entry.measurement.amount - schedule.amount, today);
+      // The routine that follows the steps hands the amount over to Fitness.
+      if (entry.fitnessSource?.type === 'steps') writeSteps(state, schedule.current, Math.round(entry.measurement.amount / field.QUANTITY_SCALE), today);
     }
   },
   adjustGoal: {
@@ -240,7 +290,7 @@ export function applyChange(state, command, context) {
   const entries = state[collection];
   const entry = entries.find(({ id }) => id === command.id);
   if (!entry && (command.id || command.action !== 'save')) {
-    throw notFound('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
+    throw entryGone();
   }
   if (command.action === 'save') return save(state, entries, entry, command, context);
 

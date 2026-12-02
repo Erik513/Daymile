@@ -1,7 +1,8 @@
 /** History views: recent routine dates, amounts over time, goal progress and the weekly review. */
 import { loggedDates, marksOf, trainingCount, weekStartOf } from '../../../model/fitness.mjs';
 import { routineHistory } from '../../../model/routines.mjs';
-import { addDaysTo, formatAmount, formatDate, formatDecimal, html, raw } from './format.mjs';
+import { addDays } from '../../../model/calendar.mjs';
+import { formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, statChip } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -55,24 +56,30 @@ export function routineHistorySection(routine, today) {
 /* ----- Amounts over time ----- */
 
 /** How many dates the amount chart shows. */
-export const AMOUNT_RANGES = [7, 30];
+const AMOUNT_RANGES = [7, 30];
 let amountRange = 7;
 export const setAmountRange = (range) => { if (AMOUNT_RANGES.includes(range)) amountRange = range; };
+
+/** What the colours of the amount bars mean. */
+const amountLegend = () => html`<div class="amount-legend"><span data-state="done">${t('Target reached', 'Ziel erreicht')}</span><span data-state="partial">${t('Below target', 'Unter dem Ziel')}</span><span data-state="missed">${t('Nothing logged', 'Nichts erfasst')}</span><span class="line">${t('Dashed: target', 'Gestrichelt: Ziel')}</span></div>`;
 
 /** Bars of the amount logged on each date, with the target as a dashed line. `compact` is the small version for folded details. */
 export function amountChart(routine, today, range = amountRange, compact = false) {
   if (!routine.measurement) return '';
   const bars = routineHistory(routine, today, range).filter(({ state }) => state !== 'unknown').reverse();
   if (!bars.length) return '';
-  const { target, unit } = routine.measurement;
+  const { unit } = routine.measurement;
+  // The dashed line is the target of the newest bar (a milestone's amount while one is active).
+  const target = bars.at(-1).target;
   const max = Math.max(target, ...bars.map(({ value }) => value)) || 1;
   const slot = 300 / bars.length;
-  const width = Math.max(2, slot * 0.68);
+  // A few days must not become fat blocks: a bar is at most 18 wide (of 300).
+  const width = Math.min(18, Math.max(2, slot * 0.68));
   const height = compact ? 44 : 84;
   const y = (value) => height - 3 - (value / max) * (height - 8);
   const rects = bars.map(({ date, value, state }, index) => html`<rect x="${(index * slot + (slot - width) / 2).toFixed(1)}" y="${Math.min(y(value), height - 5).toFixed(1)}" width="${width.toFixed(1)}" height="${Math.max(value || state === 'missed' ? 2 : 0, height - 3 - y(value)).toFixed(1)}" rx="1.5" data-state="${state}"><title>${formatDate(date) + ': ' + formatAmount(value, unit)}</title></rect>`).join('');
   return html`<svg class="amount-chart${raw(compact ? ' compact' : '')}" viewBox="0 0 300 ${height}" preserveAspectRatio="none" role="img" aria-label="${t('Amount per date', 'Menge pro Termin')}">
-    <line x1="0" x2="300" y1="${y(target).toFixed(1)}" y2="${y(target).toFixed(1)}" class="amount-chart-target"></line>${raw(rects)}</svg>`;
+    <line x1="0" x2="300" y1="${y(target).toFixed(1)}" y2="${y(target).toFixed(1)}" class="amount-chart-target"></line>${raw(rects)}</svg>${raw(amountLegend())}`;
 }
 
 function amountSection(routine, today) {
@@ -84,9 +91,8 @@ function amountSection(routine, today) {
   const best = counted.reduce((top, entry) => entry.value > top.value ? entry : top, { value: 0 });
   const hit = counted.filter(({ state }) => state === 'done').length;
   const range = (days) => html`<button type="button" data-history-range="${days}" aria-pressed="${amountRange === days}">${t('Last ' + days, 'Letzte ' + days)}</button>`;
-  const chip = (label, value) => html`<span class="stat-chip">${label}: <strong>${value}</strong></span>`;
-  const chips = counted.length ? chip(t('Total', 'Summe'), formatAmount(total, unit)) + chip('Ø', formatAmount(Math.round(total / counted.length), unit)) +
-    chip(t('Best', 'Bester Wert'), formatAmount(best.value, unit)) + chip(t('Target reached', 'Ziel erreicht'), hit + '/' + counted.length) : '';
+  const chips = counted.length ? statChip(t('Total', 'Summe'), formatAmount(total, unit)) + statChip('Ø', formatAmount(Math.round(total / counted.length), unit)) +
+    statChip(t('Best', 'Bester Wert'), formatAmount(best.value, unit)) + statChip(t('Target reached', 'Ziel erreicht'), hit + '/' + counted.length) : '';
   return html`<div class="amount-block">
     <div class="amount-head"><h4>${t('Amount per date', 'Menge pro Termin')}</h4><div class="segmented small" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(AMOUNT_RANGES.map(range).join(''))}</div></div>
     ${raw(amountChart(routine, today))}
@@ -133,15 +139,11 @@ const valueOn = (log, date) => {
   const day = Object.keys(log ?? {}).filter((key) => key <= date).sort().at(-1);
   return day === undefined ? undefined : log[day];
 };
-const signed = (value, digits = 1) => {
-  const rounded = Math.round(value * 10 ** digits) / 10 ** digits;
-  return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + formatDecimal(Math.abs(rounded));
-};
 
 /** What happened in the week `offset` weeks before the current one: tasks, routines, goals, trainings and weight. */
 export function weekReview(data, offset = 0) {
-  const from = addDaysTo(weekStartOf(data.today, preferences().weekStart), offset * 7);
-  const to = addDaysTo(from, 6);
+  const from = addDays(weekStartOf(data.today, preferences().weekStart), offset * 7);
+  const to = addDays(from, 6);
   const upto = to > data.today ? data.today : to;
   const tasks = data.tasks.filter(({ completedOn }) => inRange(completedOn, from, upto));
   const routines = data.routines.map((routine) => ({
@@ -155,13 +157,13 @@ export function weekReview(data, offset = 0) {
   const rate = total ? Math.round(kept / total * 100) + ' %' : '–';
   const best = [...routines].sort((a, b) => b.ratio - a.ratio || b.dates.length - a.dates.length)[0];
   const worst = [...routines].sort((a, b) => a.ratio - b.ratio || b.dates.length - a.dates.length)[0];
-  const goals = data.goals.map((goal) => ({ goal, before: valueOn(goal.log, addDaysTo(from, -1)), after: valueOn(goal.log, upto) }))
+  const goals = data.goals.map((goal) => ({ goal, before: valueOn(goal.log, addDays(from, -1)), after: valueOn(goal.log, upto) }))
     .filter(({ before, after }) => after !== undefined && before !== after);
   const trainings = data.fitness ? trainingCount(data.fitness, loggedDates(data.fitness).filter((date) => inRange(date, from, upto))) : 0;
   const sickDays = data.fitness ? loggedDates(data.fitness).filter((date) => inRange(date, from, upto) && marksOf(data.fitness, date).sick).length : 0;
   const weights = data.fitness?.weights ?? {};
   const loggedInWeek = Object.keys(weights).filter((date) => inRange(date, from, upto)).sort();
-  const weightBefore = valueOn(weights, addDaysTo(from, -1)) ?? weights[loggedInWeek[0]];
+  const weightBefore = valueOn(weights, addDays(from, -1)) ?? weights[loggedInWeek[0]];
   const weightChange = loggedInWeek.length && weightBefore !== undefined ? weights[loggedInWeek.at(-1)] - weightBefore : null;
 
   const label = offset === 0 ? t('This week', 'Diese Woche') : offset === -1 ? t('Last week', 'Letzte Woche') : formatDate(from) + ' – ' + formatDate(to);
@@ -173,7 +175,7 @@ export function weekReview(data, offset = 0) {
     return html`<li class="review-row"><span class="review-title">${routine.title}</span><span class="history-days compact">${raw(strip(dates))}</span><span class="review-count">${done + '/' + dates.length + sum}</span></li>`;
   }).join('');
   const goalRows = goals.slice(0, 5).map(({ goal, before, after }) => html`<li class="review-row"><span class="review-title">${goal.title}</span>
-      <span class="review-count">${formatDecimal(after) + (goal.unit ? ' ' + goal.unit : '')} (${before === undefined ? t('new', 'neu') : signed(after - before, 3)})</span></li>`).join('');
+      <span class="review-count">${formatDecimal(after) + (goal.unit ? ' ' + goal.unit : '')} (${before === undefined ? t('new', 'neu') : signedDecimal(after - before, 3)})</span></li>`).join('');
   const taskRows = tasks.slice(0, 8).map((task) => html`<li class="review-row"><span class="review-title">${task.title}</span><span class="review-count">${formatDate(task.completedOn)}</span></li>`).join('');
   const highlight = (symbol, text, entry) => html`<p>${raw(icon(symbol))}<span>${text}<strong>${entry.routine.title}</strong> (${entry.done + '/' + entry.dates.length})</span></p>`;
   const highlights = best && routines.length > 1 ? highlight('sparkle', t('Strongest: ', 'Am besten: '), best) +
@@ -188,7 +190,7 @@ export function weekReview(data, offset = 0) {
       ${raw(chip(kept + '/' + total, t('routine dates kept', 'Routinen-Termine eingehalten') + ' (' + rate + ')'))}
       ${raw(trainings ? chip(String(trainings), trainings === 1 ? t('training', 'Training') : t('trainings', 'Trainings')) : '')}
       ${raw(sickDays ? chip(String(sickDays), sickDays === 1 ? t('sick day', 'Krankheitstag') : t('sick days', 'Krankheitstage')) : '')}
-      ${raw(weightChange === null ? '' : chip(signed(weightChange) + ' kg', t('body weight', 'Körpergewicht')))}
+      ${raw(weightChange === null ? '' : chip(signedDecimal(weightChange, 1) + ' kg', t('body weight', 'Körpergewicht')))}
     </div>
     ${raw(empty ? html`<p class="hint">${t('Nothing was recorded in this week.', 'In dieser Woche wurde nichts erfasst.')}</p>` : '')}
     ${raw(highlights ? '<div class="review-highlights">' + highlights + '</div>' : '')}

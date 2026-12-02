@@ -74,13 +74,15 @@ const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
   (entry.weekdays == null || (Array.isArray(entry.weekdays) &&
     entry.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7))) &&
   isMeasurement(entry.measurement) && isMilestoneList(entry.milestones) &&
-  (!entry.milestones?.length || Boolean(entry.measurement));
+  (!entry.milestones?.length || Boolean(entry.measurement)) &&
+  (entry.fitnessSource === undefined || (Boolean(entry.measurement) && entry.fitnessSource?.type === 'steps' && Object.keys(entry.fitnessSource).length === 1));
 
 /** `{ 'YYYY-MM-DD': number }` history log. */
 const isLog = (value) => value === undefined || (value !== null && typeof value === 'object' && !Array.isArray(value) &&
   Object.entries(value).every(([date, amount]) => isDate(date) && isAmount(amount)));
 
 const isFitnessSource = (value) => value === undefined || (value && (value.type === 'bodyweight' ||
+  (value.type === 'steps' && ['total', 'best'].includes(value.metric)) ||
   (value.type === 'exercise' && typeof value.id === 'string' && ['weight', 'reps'].includes(value.metric))));
 
 const isGoal = (entry) => isEntry(entry) && isAmount(entry.target) && isAmount(entry.progress) &&
@@ -100,7 +102,10 @@ const isDayMarks = (value) => value && typeof value === 'object' && !Array.isArr
   Object.entries(value).every(([key, flag]) => key === 'trained' ? typeof flag === 'boolean' || (Number.isInteger(flag) && flag >= 0 && flag <= 9) :
     ['alcohol', 'sick'].includes(key) && typeof flag === 'boolean');
 
-const isFitness = (value) => value === undefined || (value && typeof value === 'object' && isLog(value.weights ?? {}) &&
+const isSteps = (value) => value === undefined || (value !== null && typeof value === 'object' && !Array.isArray(value) &&
+  Object.entries(value).every(([date, steps]) => isDate(date) && Number.isInteger(steps) && steps > 0 && steps <= 200000));
+
+const isFitness = (value) => value === undefined || (value && typeof value === 'object' && isLog(value.weights ?? {}) && isSteps(value.steps) &&
   (value.days === undefined || (typeof value.days === 'object' && !Array.isArray(value.days) && Object.entries(value.days).every(([date, marks]) => isDate(date) && isDayMarks(marks)))) &&
   (value.sessions === undefined || (typeof value.sessions === 'object' && Object.entries(value.sessions).every(([date, ids]) =>
     isDate(date) && Array.isArray(ids) && ids.every((id) => typeof id === 'string')))) &&

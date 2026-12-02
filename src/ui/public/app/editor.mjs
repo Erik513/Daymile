@@ -6,7 +6,7 @@
  * show their current value (e.g. "Off", "6000 steps") until opened.
  */
 import { openWeightGoal } from '../../../model/goals.mjs';
-import { exerciseValue, latestWeight } from '../../../model/fitness.mjs';
+import { exerciseValue, latestWeight, stepsProgress } from '../../../model/fitness.mjs';
 import { decimalInputValue, formatDate, html, orderedWeekdays, parseDecimal, raw, unitLabel, weekdayName } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
@@ -57,7 +57,7 @@ function categoryField(entry) {
   </fieldset>`;
 }
 
-function measurementOption(measurement, milestones = '') {
+function measurementOption(measurement, milestones = '', followSteps = '') {
   const off = !measurement;
   const number = (name, label, value) => html`<label class="field">${label}<input name="${name}" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" value="${value}" required${disabled(off)}></label>`;
   return optionRow('measurement', 'gauge', t('Track an amount', 'Menge erfassen'), html`
@@ -69,8 +69,17 @@ function measurementOption(measurement, milestones = '') {
         ${raw(number('stepAmount', t('Step', 'Schritt'), (measurement?.step ?? 1000) / 1000))}
         <label class="field">${t('Unit', 'Einheit')}${raw(optional())}<input name="measurementUnit" maxlength="25" placeholder="${t('L, km, pages', 'l, km, Seiten')}" value="${measurement?.unit ?? ''}"${disabled(off)}></label>
       </div>
+      ${raw(followSteps)}
       ${raw(milestones)}
     </div>`);
+}
+
+/** A routine can take its daily amount from the steps of Fitness (and give it back); only one routine does. */
+function followStepsField(entry) {
+  const taken = store.data.routines.some((other) => other.id !== entry?.id && other.fitnessSource?.type === 'steps');
+  if (taken) return html`<p class="hint">${t('Another routine already follows the steps from Fitness.', 'Eine andere Routine folgt schon den Schritten aus Fitness.')}</p>`;
+  return html`<label class="switch"><input type="checkbox" name="followSteps"${checked(entry?.fitnessSource?.type === 'steps')}><span>${t('Take the steps from Fitness', 'Schritte aus Fitness übernehmen')}</span></label>
+    <p class="hint">${t('The steps you log in Fitness set this amount, and the amount you enter here is logged as steps.', 'Die Schritte aus Fitness setzen diese Menge, und die hier eingetragene Menge zählt als Schritte.')}</p>`;
 }
 
 const INTERVAL_CADENCES = ['days', 'weeks', 'months', 'years'];
@@ -245,9 +254,11 @@ function fitnessSources(current, goalId) {
   // Only one open goal can follow the body weight; the option stays for the goal that already does.
   const weightTaken = current?.type !== 'bodyweight' && Boolean(openWeightGoal(store.data.goals, goalId));
   const sources = [...(weightTaken ? [] : [{ source: { type: 'bodyweight' }, label: t('Body weight', 'Körpergewicht') }]),
+    { source: { type: 'steps', metric: 'total' }, label: t('Steps (total)', 'Schritte (Summe)') },
+    { source: { type: 'steps', metric: 'best' }, label: t('Steps (best day)', 'Schritte (bester Tag)') },
     ...exercises.map((exercise) => ({ source: { type: 'exercise', id: exercise.id, metric: exercise.weight > 0 ? 'weight' : 'reps' },
       label: exercise.name + ' (' + (exercise.weight > 0 ? t('weight', 'Gewicht') : exercise.unit === 'seconds' ? t('seconds', 'Sekunden') : t('repetitions', 'Wiederholungen')) + ')' }))];
-  const same = ({ source }) => source.type === current?.type && source.id === current?.id;
+  const same = ({ source }) => source.type === current?.type && source.id === current?.id && (source.type !== 'steps' || source.metric === current?.metric);
   if (current && !sources.some(same)) sources.push({ source: current, label: fitnessSourceLabel(store.data, current) });
   return { sources, same };
 }
@@ -334,7 +345,7 @@ function fieldsFor(kind, entry) {
   const category = categoryField(entry);
   if (kind === 'routine') {
     return head + cadenceFields(entry) + routineDateFields(entry) + category +
-      optionList([timesOption(entry), measurementOption(entry?.measurement, routineMilestones(entry)), pauseOption(entry), notesOption(entry)]);
+      optionList([timesOption(entry), measurementOption(entry?.measurement, routineMilestones(entry), followStepsField(entry)), pauseOption(entry), notesOption(entry)]);
   }
   if (kind === 'task') {
     return head + dueFields(kind, entry) + category +
@@ -405,9 +416,9 @@ const changeHandlers = {
     if (form.elements.linkedRoutineId) form.elements.linkedRoutineId.value = '';
     const { fitness } = store.data;
     const exercise = source.type === 'exercise' && fitness.plans.flatMap((plan) => plan.days.flatMap((day) => day.exercises)).find(({ id }) => id === source.id);
-    const value = source.type === 'bodyweight' ? latestWeight(fitness.weights)?.weight : exercise && exerciseValue(exercise);
+    const value = source.type === 'bodyweight' ? latestWeight(fitness.weights)?.weight : source.type === 'steps' ? stepsProgress(fitness.steps, source.metric) : exercise && exerciseValue(exercise);
     if (value !== undefined) form.elements.progress.value = decimalInputValue(value);
-    if (!form.elements.unit.value) form.elements.unit.value = source.type === 'bodyweight' ? 'kg' : source.metric === 'weight' ? 'kg' : '';
+    if (!form.elements.unit.value) form.elements.unit.value = source.type === 'bodyweight' ? 'kg' : source.type === 'steps' ? t('steps', 'Schritte') : source.metric === 'weight' ? 'kg' : '';
   },
   linkedRoutineId(target) {
     if (target.value && form.elements.fitnessSource) form.elements.fitnessSource.value = '';
@@ -548,6 +559,10 @@ function readFields(kind) {
     const { trackQuantity, targetAmount, stepAmount, measurementUnit } = fields;
     fields.measurement = trackQuantity ? { target: Number(targetAmount), step: Number(stepAmount), unit: measurementUnit } : null;
     for (const key of ['trackQuantity', 'targetAmount', 'stepAmount', 'measurementUnit']) delete fields[key];
+  }
+  if (kind === 'routine') {
+    fields.fitnessSource = fields.followSteps && fields.measurement ? { type: 'steps' } : null;
+    delete fields.followSteps;
   }
   if (kind === 'goal' || (kind === 'routine' && fields.measurement)) {
     const days = formData.getAll('milestoneDays');

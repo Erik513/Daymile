@@ -17,7 +17,7 @@ export const activeGoalMilestone = (goal, today) =>
   goal.milestones?.length ? activeMilestone(goal.milestones, today, addDays(today, -1)) : null;
 
 /** Counts today toward the active milestone streak if today's value meets its threshold. */
-export function recordGoalMilestone(goal, today) {
+function recordGoalMilestone(goal, today) {
   const active = activeGoalMilestone(goal, today);
   if (!active) return;
   const milestone = goal.milestones[active.index];

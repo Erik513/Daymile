@@ -2,7 +2,8 @@
  * Quick actions for one entry: postpone, skip, pause/resume, edit and delete.
  * Opened from the ⋯ button of every task, routine and goal.
  */
-import { addDaysTo, formatDate, html, raw, weekdayName } from './format.mjs';
+import { addDays } from '../../../model/calendar.mjs';
+import { formatDate, html, raw, weekdayOf } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { change, store } from './store.mjs';
@@ -53,7 +54,7 @@ function postponeSection(kind, entry) {
   if (mode === 'monthly') {
     hint = t('Date: ', 'Termin: ') + formatDate(occurrence) + '. ' + t('Moves only this date.', 'Verschiebt nur diesen Termin.');
   } else if (mode === 'weekdays') {
-    hint = t('Date: ', 'Termin: ') + weekdayName(isoDay(occurrence), 'long') + ', ' + formatDate(occurrence);
+    hint = t('Date: ', 'Termin: ') + weekdayOf(occurrence, 'long') + ', ' + formatDate(occurrence);
     scope = html`<fieldset class="field"><legend>${t('What should move?', 'Was soll verschoben werden?')}</legend>
       <div class="choice-cards compact">
         <label class="choice"><input type="radio" name="scope" value="once" checked><span><strong>${t('Only this date', 'Nur diesen Termin')}</strong><small>${t('The rest of the plan stays.', 'Der restliche Plan bleibt.')}</small></span></label>
@@ -74,8 +75,6 @@ function postponeSection(kind, entry) {
     <button type="submit" class="button secondary">${t('Postpone', 'Verschieben')}</button>
   </form>`;
 }
-
-const isoDay = (date) => ((Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000) + 3) % 7 + 7) % 7 + 1;
 
 function skipSection(entry) {
   const { schedule } = entry;
@@ -106,7 +105,7 @@ function pauseSection(entry) {
     <p class="hint">${t('Nothing is due during the pause and streaks continue afterwards.', 'In der Pause ist nichts fällig, Serien laufen danach weiter.')}</p>
     <div class="grid-2">
       <label class="field">${t('From', 'Von')}<input type="date" name="from" required value="${today}" min="${today}"></label>
-      <label class="field">${t('To', 'Bis')}<input type="date" name="to" required value="${addDaysTo(today, 6)}" min="${today}"></label>
+      <label class="field">${t('To', 'Bis')}<input type="date" name="to" required value="${addDays(today, 6)}" min="${today}"></label>
     </div>
     <button type="submit" class="button secondary">${t('Pause', 'Pausieren')}</button>
   </form>`;

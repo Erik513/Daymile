@@ -23,7 +23,7 @@ function dateWindow(input, entry, calendar, dateLabel) {
   return { date, start, startTime, dueTime };
 }
 
-export const MAX_CHECKLIST_ITEMS = 30;
+const MAX_CHECKLIST_ITEMS = 30;
 
 const freshMilestones = (milestones) => milestones?.map(({ target, days }) => ({ target, days, streak: 0, lastQualifiedOn: null, reachedOn: null }));
 

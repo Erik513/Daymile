@@ -11,7 +11,7 @@ import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, proj
 import { downloadTextFile } from './backup.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
 import { MARK_ICONS, MARK_LABELS, MARK_ORDER, markSlots } from './fitness.mjs';
-import { escapeHtml, formatDate, formatDecimal, html, parseDecimal, raw, weekdayName } from './format.mjs';
+import { escapeHtml, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf, weekdayName, weekdayOf } from './format.mjs';
 import { language, locale, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -40,16 +40,11 @@ let statsOpen = false;
 const kg = (value, unit = true) => formatDecimal(roundTo(value, 2)) + (unit ? ' kg' : '');
 /** Always two decimals, so a column of averages lines up. */
 const twoDecimals = (value) => new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-const signed = (value, digits = 2) => {
-  const rounded = roundTo(value, digits);
-  return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + formatDecimal(Math.abs(rounded));
-};
 const dateFormat = (options) => new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', ...options });
 const monthName = (month) => dateFormat({ month: 'long', year: 'numeric' }).format(new Date(month + '-01T00:00:00Z'));
 const shortMonth = (month) => dateFormat({ month: 'short', year: '2-digit' }).format(new Date(month + '-01T00:00:00Z'));
 const shortDay = (date) => dateFormat({ day: 'numeric', month: 'short' }).format(new Date(date + 'T00:00:00Z'));
 const rangeLabel = (days) => ({ 30: t('1 month', '1 Monat'), 90: t('3 months', '3 Monate'), 180: t('6 months', '6 Monate'), 365: t('1 year', '1 Jahr'), 0: t('All', 'Alles') })[days];
-const direction = (value) => value > 0 ? 'up' : value < 0 ? 'down' : 'same';
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 /* ----- Data for the chosen range ----- */
@@ -88,13 +83,13 @@ function figureGroup({ data, all, points, targets, counts, trainedDays, span }) 
     const trend = weeklyTrend(all);
     const total = summary(all);
     const days = range ? rangeLabel(range) : t('all entries', 'alle Einträge');
-    headline = kg(stats.last.value) + ' · ' + signed(stats.change) + ' kg · ' + (trend === null ? '' : signed(trend) + ' kg / ' + t('week', 'Woche'));
+    headline = kg(stats.last.value) + ' · ' + signedDecimal(stats.change) + ' kg · ' + (trend === null ? '' : signedDecimal(trend) + ' kg / ' + t('week', 'Woche'));
     cells.push(
       cell(t('Current', 'Aktuell'), kg(stats.last.value), formatDate(stats.last.date)),
-      cell(t('Change', 'Veränderung'), signed(stats.change) + ' kg', t('since ', 'seit ') + shortDay(stats.first.date) + ' (' + days + ') · ' + t('overall ', 'gesamt ') + signed(total.change) + ' kg', direction(stats.change)),
+      cell(t('Change', 'Veränderung'), signedDecimal(stats.change) + ' kg', t('since ', 'seit ') + shortDay(stats.first.date) + ' (' + days + ') · ' + t('overall ', 'gesamt ') + signedDecimal(total.change) + ' kg', trendOf(stats.change)),
       cell(t('Average', 'Durchschnitt'), kg(stats.average), t('median ', 'Median ') + kg(stats.median, false) + ' · ± ' + kg(stats.deviation, false)),
       cell(t('Range', 'Spanne'), kg(stats.min.value, false) + ' – ' + kg(stats.max.value), t('low ', 'tief ') + shortDay(stats.min.date) + ' · ' + t('high ', 'hoch ') + shortDay(stats.max.date)),
-      cell(t('Trend', 'Trend'), trend === null ? '–' : signed(trend) + ' kg / ' + t('week', 'Woche'), trend === null ? t('needs 5 weights in 4 weeks', 'braucht 5 Gewichte in 4 Wochen') : t('last 4 weeks', 'letzte 4 Wochen'), trend === null ? '' : direction(trend)),
+      cell(t('Trend', 'Trend'), trend === null ? '–' : signedDecimal(trend) + ' kg / ' + t('week', 'Woche'), trend === null ? t('needs 5 weights in 4 weeks', 'braucht 5 Gewichte in 4 Wochen') : t('last 4 weeks', 'letzte 4 Wochen'), trend === null ? '' : trendOf(trend)),
       cell(t('Weighed', 'Gewogen'), String(stats.count), Math.round(stats.coverage * 100) + ' % ' + t('of ', 'von ') + stats.span + ' ' + t('days', 'Tagen') + ' · ' + t('streak ', 'Serie ') + loggingStreak(data.fitness.weights, data.today))
     );
     for (const goal of targets) {
@@ -256,7 +251,7 @@ function attachTooltip(width, { points, average, marks }) {
     const previous = points[index - 1];
     const set = marks.get(point.date);
     const marked = set ? MARKS.filter((key) => set[key]).map((key) => MARK_LABELS()[key] + (key === 'trained' && set.trained > 1 ? ' ×' + set.trained : '')).join(' · ') : '';
-    tip.innerHTML = html`<strong>${formatDate(point.date)}</strong><span>${kg(point.value)}</span><span class="hint">Ø 7 ${t('days', 'Tage')}: ${kg(average.get(point.date))}</span>${raw(previous ? html`<span class="hint">${signed(point.value - previous.value)} kg ${t('to the entry before', 'zum Eintrag davor')}</span>` : '')}${raw(marked ? html`<span class="hint">${marked}</span>` : '')}`;
+    tip.innerHTML = html`<strong>${formatDate(point.date)}</strong><span>${kg(point.value)}</span><span class="hint">Ø 7 ${t('days', 'Tage')}: ${kg(average.get(point.date))}</span>${raw(previous ? html`<span class="hint">${signedDecimal(point.value - previous.value)} kg ${t('to the entry before', 'zum Eintrag davor')}</span>` : '')}${raw(marked ? html`<span class="hint">${marked}</span>` : '')}`;
     tip.hidden = false;
     const tipWidth = tip.offsetWidth;
     tip.style.left = Math.min(Math.max(4, x * (rect.width / width) - tipWidth / 2), rect.width - tipWidth - 4) + 'px';
@@ -296,9 +291,9 @@ function deviationChart(width, items, { height = 220, valueLabels = false, minGa
   const barWidth = Math.min(36, Math.max(3, slot * 0.62));
   const centre = (index) => MARGIN.left + slot * (index + 0.5);
   const showValues = valueLabels || slot >= 36;
-  const bars = items.map((item, index) => `<g class="dev-bar" data-direction="${direction(item.value)}"><title>${escapeHtml(item.title)}</title>` +
+  const bars = items.map((item, index) => `<g class="dev-bar" data-direction="${trendOf(item.value)}"><title>${escapeHtml(item.title)}</title>` +
     `<rect x="${(centre(index) - barWidth / 2).toFixed(1)}" y="${Math.min(y(item.value), y(0)).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${Math.max(1.5, Math.abs(y(item.value) - y(0))).toFixed(1)}" rx="2"/>` +
-    (showValues ? `<text class="chart-value" x="${centre(index).toFixed(1)}" y="${clamp(item.value >= 0 ? y(item.value) - 5 : y(item.value) + 13, 13, frame.height - MARGIN.bottom - 3).toFixed(1)}" text-anchor="middle">${escapeHtml(signed(item.value))}</text>` : '') + '</g>').join('');
+    (showValues ? `<text class="chart-value" x="${centre(index).toFixed(1)}" y="${clamp(item.value >= 0 ? y(item.value) - 5 : y(item.value) + 13, 13, frame.height - MARGIN.bottom - 3).toFixed(1)}" text-anchor="middle">${escapeHtml(signedDecimal(item.value))}</text>` : '') + '</g>').join('');
   return html`<svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${ariaLabel}">
     ${raw(yAxis(frame, ticks, y))}<line class="chart-zero" x1="${MARGIN.left}" x2="${frame.width - MARGIN.right}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>
     ${raw(xLabels(frame, items.map((item, index) => ({ x: centre(index), label: item.label })), minGap))}${raw(bars)}</svg>`;
@@ -308,7 +303,7 @@ function weekChart(width, { points }) {
   const weeks = weeklySummary(points, preferences().weekStart).filter(({ change: weekChange }) => weekChange !== null).slice(-52);
   if (weeks.length < 2) return empty(t('Needs weights from at least three weeks.', 'Braucht Gewichte aus mindestens drei Wochen.'));
   return deviationChart(width, weeks.map((week) => ({ label: shortDay(week.from), value: week.change,
-    title: t('Week of ', 'Woche ab ') + formatDate(week.from) + ': Ø ' + kg(week.average) + ' (' + signed(week.change) + ' kg, ' + week.count + ')' })),
+    title: t('Week of ', 'Woche ab ') + formatDate(week.from) + ': Ø ' + kg(week.average) + ' (' + signedDecimal(week.change) + ' kg, ' + week.count + ')' })),
     { ariaLabel: t('Change per week', 'Veränderung pro Woche'), minGap: 56 });
 }
 
@@ -410,10 +405,10 @@ function markEditors(set, formId = '') {
 
 function entryRow({ date, value, set, delta, average }) {
   const isEditing = editing === date;
-  const weekday = weekdayName(new Date(date + 'T00:00:00Z').getUTCDay() || 7);
+  const weekday = weekdayOf(date);
   const hasWeight = value !== undefined;
   const dayLabel = html`<span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}`;
-  const deltaTone = delta === null ? 'same' : direction(delta);
+  const deltaTone = delta === null ? 'same' : trendOf(delta);
 
   // A day being corrected takes two lines, so the table never gets wider than the screen:
   // the weight on the first, the marks and the buttons on the second.
@@ -421,7 +416,7 @@ function entryRow({ date, value, set, delta, average }) {
     return html`<tr class="is-editing"><td colspan="6"><div class="wd-edit">
       <div class="wd-edit-line"><strong class="wd-edit-day">${raw(dayLabel)}</strong>
         <input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${hasWeight ? formatDecimal(value) : ''}"${raw(hasWeight ? ' required' : '')} placeholder="–" aria-label="${t('Weight in kg', 'Gewicht in kg')}"><span class="hint">kg</span>
-        <span class="wd-edit-facts">${t('Change', 'Änderung')} <span data-direction="${deltaTone}">${delta === null ? '–' : signed(delta)}</span> · Ø 7 ${t('days', 'Tage')} ${average === undefined ? '–' : twoDecimals(average)}</span></div>
+        <span class="wd-edit-facts">${t('Change', 'Änderung')} <span data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta)}</span> · Ø 7 ${t('days', 'Tage')} ${average === undefined ? '–' : twoDecimals(average)}</span></div>
       <div class="wd-edit-line"><span class="wd-edit-marks">${raw(markEditors(set, 'wd-row-form'))}</span>
         <span class="wd-actions"><button type="submit" form="wd-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-wd-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button></span></div>
     </div></td></tr>`;
@@ -429,7 +424,7 @@ function entryRow({ date, value, set, delta, average }) {
 
   const actions = html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
   return html`<tr><td>${raw(dayLabel)}</td><td class="num">${raw(hasWeight ? html`<strong>${kg(value)}</strong>` : '–')}</td>
-    <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signed(delta)}</td><td class="num wd-optional">${average === undefined ? '–' : kg(average, false)}</td>
+    <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta)}</td><td class="num wd-optional">${average === undefined ? '–' : kg(average, false)}</td>
     <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(actions)}</td></tr>`;
 }
 
@@ -446,7 +441,7 @@ function monthSection(month, rows, stats, change, counts, open) {
         <span class="wd-range wd-optional">${stats ? kg(stats.min, false) + ' – ' + kg(stats.max, false) + ' kg' : ''}</span>
         <span class="wd-count wd-optional">${stats ? stats.count + ' ' + (stats.count === 1 ? t('weight', 'Gewicht') : t('weights', 'Gewichte')) : ''}</span>
         ${raw(markSlots(counts, true))}
-        <span class="wd-change-slot">${raw(change === null ? '' : html`<span class="figure-delta" data-direction="${direction(change)}">${signed(change)} kg</span>`)}</span>
+        <span class="wd-change-slot">${raw(change === null ? '' : html`<span class="figure-delta" data-direction="${trendOf(change)}">${signedDecimal(change)} kg</span>`)}</span>
       </span></summary>
     <table class="wd-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num wd-optional">Ø 7 ${t('days', 'Tage')}</th><th>${t('Marks', 'Markiert')}</th><th></th></tr></thead>
       <tbody>${raw(rows.join(''))}</tbody></table></details>`;

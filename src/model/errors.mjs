@@ -11,3 +11,6 @@ export class PlannerError extends Error {
 
 export const notFound = (english, german) => new PlannerError(english, german, 404);
 export const conflict = (english, german) => new PlannerError(english, german, 409);
+
+/** The error for an entry another device (or tab) already removed. */
+export const entryGone = () => notFound('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');

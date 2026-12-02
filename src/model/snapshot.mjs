@@ -33,7 +33,7 @@ function routineStatus(routine, schedule, now, calendar, dueSoon) {
   return windowStatus(now, calendar.dayBegins(schedule.current), calendar.deadline(schedule.dueOn, time), dueSoon);
 }
 
-export const AGENDA_DAYS = 7;
+const AGENDA_DAYS = 7;
 
 /**
  * What is due on each of the next days, as entry ids per day: tasks and goals by

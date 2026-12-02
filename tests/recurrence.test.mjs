@@ -392,7 +392,10 @@ test('weekday routines record ticks and skip days without a date', async () => {
   await run('complete', { done: false });
   const { routineHistory } = await import('../src/model/routines.mjs');
   const history = routineHistory(await routine(), '2026-12-03', 3);
-  assert.deepEqual(history.map(({ date, state }) => [date, state]), [['2026-12-03', 'open'], ['2026-12-01', 'done'], ['2026-11-26', 'unknown']]);
+  assert.deepEqual(history.map(({ date, state }) => [date, state]), [['2026-12-03', 'open'], ['2026-12-01', 'done']]);
+  // Dates before the start are no occurrences: a routine that has not begun has no history (and nothing red).
+  const early = { ...(await routine()), start: '2026-12-10', log: {}, logSince: undefined, lastDone: null };
+  assert.deepEqual(routineHistory(early, '2026-12-03', 5), []);
 });
 
 test('goals log their value per day', async () => {

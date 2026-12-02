@@ -42,7 +42,7 @@ const hasOwnData = (data) => ['tasks', 'routines', 'goals'].some((list) => data[
   Object.keys(data.fitness?.weights ?? {}).length > 0 || (data.fitness?.plans.length ?? 0) > 0;
 
 /** Stores today's copy and drops the ones beyond the last seven days. */
-export async function saveAutoBackup(data) {
+async function saveAutoBackup(data) {
   if (!available() || !data || !hasOwnData(data)) return false;
   await transaction('readwrite', (store) => store.put({ date: data.today, savedAt: Date.now(), json: JSON.stringify(data) }));
   const dates = (await transaction('readonly', (store) => store.getAllKeys())).sort();

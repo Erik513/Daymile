@@ -47,6 +47,9 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     }
   });
   afterEach((context) => {
+    // A page that throws while rendering is a failure, even when the test's own checks happen to pass.
+    const errors = page.errors.splice(0);
+    if (errors.length) throw new Error('The page threw: ' + errors.join(' | '));
     process.stderr.write('[ui] done: ' + context.name + ' (' + (Date.now() - started) + ' ms)\n');
   });
 
@@ -308,11 +311,19 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
   });
 
   test('the weekly review, the amount chart, templates and the search work together', async () => {
+    // A goal whose value changed during the week shows up in the review.
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+      w.content.goals.push({ id: 'review-goal', title: 'Review-Ziel', date: '', direction: 'increase', target: 10, progress: 5, startValue: 0, step: 1, unit: 'x', milestones: [], categoryIds: [], log: { [day(-9)]: 2, [day(0)]: 5 } });
+      w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
     await page.eval(`location.hash = '#today';`);
     await click('[data-action="today-mode"][data-mode="week"]');
     await page.waitFor(`document.querySelector('.week-review')?.textContent.includes('UI-Test Aufgabe')`);
     await click('[data-action="review-week"][data-offset="-1"]');
     await page.waitFor(`document.querySelector('.week-review .review-nav span').textContent.length > 0 && document.querySelector('[data-action="review-week"][data-offset="0"]')`);
+    // The tomorrow tab shows only the next day.
+    await click('[data-action="today-mode"][data-mode="tomorrow"]');
+    await page.waitFor(`document.querySelectorAll('.week-day').length === 1 && /Tomorrow|Morgen/.test(document.querySelector('.week-day h2').textContent) && document.querySelector('[data-mode="tomorrow"][aria-pressed="true"]')`);
     await click('[data-action="today-mode"][data-mode="day"]');
     // The steps routine shows an amount chart in its history.
     await page.eval(`location.hash = '#routines';`);
@@ -407,7 +418,8 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       const exercise = (n, name) => ({ id: 'e' + n, name, sets: 12, reps: 100, unit: 'reps', weight: n % 2 ? 187.5 : 0, log: { [today]: 100 } });
       const plans = [{ id: 'p1', name: 'Mein allerlängster Trainingsplan mit sehr vielen Wörtern im Namen', days: [{ id: 'd1', name: 'Oberkörper Tag mit sehr langem Namen', weekdays: [1, 2, 3, 4, 5, 6, 7], exercises: [exercise(0, 'X'.repeat(50)), exercise(1, 'Schrägbankdrücken mit der Langhantel eng')] }] }];
       const workspace = JSON.parse(localStorage.getItem('daymile-workspace'));
-      workspace.content = { ...workspace.content, categories, tasks, routines, goals, templates: [], fitness: { weights, sessions: { [today]: ['d1'] }, days, plans } };
+      const steps = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [plus(-i), i % 3 === 2 ? 200000 : 99999 - i * 7]));
+      workspace.content = { ...workspace.content, categories, tasks, routines, goals, templates: [], fitness: { weights, steps, sessions: { [today]: ['d1'] }, days, plans } };
       workspace.revision += 5000;
       localStorage.setItem('daymile-workspace', JSON.stringify(workspace));
     })();`);
@@ -436,6 +448,9 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       for (const hash of ['today', 'tasks', 'routines', 'goals', 'fitness']) {
         await page.eval(`location.hash = '#${hash}';`);
         await new Promise((resolve) => setTimeout(resolve, 500));
+        // Open the details with the amount form and chart, so they are checked too.
+        await page.eval(`document.querySelectorAll('#view-content [data-action="expand"][aria-expanded="false"]').forEach((button) => button.click());`);
+        await new Promise((resolve) => setTimeout(resolve, 300));
         const found = await page.eval(`return window.__layout('#view-content');`);
         if (found.length) problems.push(hash + ': ' + found.join('; '));
       }
@@ -455,5 +470,59 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.reload();
     }
     assert.deepEqual(problems, []);
+  });
+
+  test('steps: typed in Fitness, followed by a routine, shown and changed on Today', async () => {
+    const original = await page.eval(`return localStorage.getItem('daymile-workspace');`);
+    try {
+      await page.eval(`location.hash = '#fitness';`);
+      await page.waitFor(`document.querySelector('#fitness-steps .steps-form [name="steps"]')`);
+      // A wrong value is refused with a reason, a good one saves by itself.
+      await page.eval(`const input = document.querySelector('.steps-form [name="steps"]'); input.value = '12abc'; input.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await page.waitFor(`document.querySelector('.steps-form [name="steps"]').getAttribute('aria-invalid') === 'true' && document.querySelector('.steps-form .save-note').dataset.saved === 'error'`);
+      await page.eval(`const input = document.querySelector('.steps-form [name="steps"]'); input.value = '6400'; input.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps?.[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })] === 6400`);
+      // The daily target is a routine that follows the steps.
+      await click('[data-action="fitness-steps-routine"]');
+      await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#editor [name="followSteps"]')?.checked`);
+      await page.eval(`document.querySelector('#editor form').requestSubmit();`);
+      await page.waitFor(`!document.querySelector('#editor').open`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.routines.some((routine) => routine.fitnessSource?.type === 'steps' && routine.measurement.amount === 6400000)`);
+      assert.equal(await page.eval(`return document.querySelectorAll('.steps-week li').length;`), 7);
+      assert.ok(await page.eval(`return document.querySelector('[data-action="fitness-steps-routine"]') === null && document.querySelector('#fitness-steps [data-action="edit"]') !== null;`), 'the button turns into an edit button');
+      // On Today the amount changes the steps.
+      await page.eval(`location.hash = '#today';`);
+      await page.waitFor(`[...document.querySelectorAll('li, .row')].some((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent))`);
+      await page.eval(`[...document.querySelectorAll('li, .row')].find((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent)).querySelector('[data-action="expand"]').click();`);
+      await page.waitFor(`document.querySelector('.progress-editor [data-direction="1"]')`);
+      await page.eval(`document.querySelector('.progress-editor [data-direction="1"]').click();`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps?.[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })] === 6900`);
+    } finally {
+      await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(original)}); location.hash = '#today';`);
+      await page.reload();
+    }
+  });
+
+  test('the amount form of a routine is orderly on a phone', async () => {
+    await page.eval(`location.hash = '#routines';`);
+    await page.waitFor(`document.querySelector('#view-content [data-action="expand"]')`);
+    await page.metrics(320, 640);
+    try {
+      const result = await page.eval(`const original = localStorage.getItem('daymile-workspace'); const w = JSON.parse(original); const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+        w.content.routines.push({ id: 'steps', title: '6k Schritte', notes: '', every: 1, unit: 'days', weekdays: null, start: today, end: '', dueTime: '', lastDone: null, completedOn: null, measurement: { target: 6000000, step: 500000, unit: 'Schritte', amount: 6400000, occurrence: today }, log: { [today]: 6400000 }, logSince: today, categoryIds: [] });
+        w.revision += 10; localStorage.setItem('daymile-workspace', JSON.stringify(w)); return original;`);
+      await page.reload();
+      await page.eval(`location.hash = '#routines';`);
+      await page.waitFor(`[...document.querySelectorAll('li, .row')].some((row) => row.textContent.includes('6k Schritte'))`);
+      await page.eval(`[...document.querySelectorAll('li, .row')].find((row) => row.textContent.includes('6k Schritte')).querySelector('[data-action="expand"]').click();`);
+      await page.waitFor(`document.querySelector('.progress-editor')`);
+      const layout = await page.eval(`const box = (el) => el.getBoundingClientRect(); const form = document.querySelector('.progress-editor'); const [minus, plus] = form.querySelectorAll(':scope > .button.small'); const input = form.querySelector('input'); const card = form.closest('.entry-details');
+        return { equal: Math.abs(box(minus).width - box(plus).width) < 1.5, inside: [...form.children].every((el) => !box(el).width || (box(el).right <= box(card).right + 1 && box(el).left >= box(card).left - 1)), inputWide: box(input).width > 150, legend: document.querySelectorAll('.entry-details .amount-legend span').length === 4 };`);
+      assert.deepEqual(layout, { equal: true, inside: true, inputWide: true, legend: true });
+      await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(result)});`);
+    } finally {
+      await page.metrics(1280, 900);
+      await page.reload();
+    }
   });
 });

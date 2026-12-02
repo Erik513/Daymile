@@ -2,7 +2,8 @@
  * Backups and the reminder to make one. The planner lives only in this
  * browser, so Daymile nudges you to download a copy every few days.
  */
-import { addDaysTo, formatDate, html, raw } from './format.mjs';
+import { addDays } from '../../../model/calendar.mjs';
+import { formatDate, html, raw } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -15,7 +16,7 @@ const SNOOZED_UNTIL = 'daymile-backup-snoozed';
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* Storage is optional. */ } };
 
-export const lastBackup = () => read(LAST_BACKUP);
+const lastBackup = () => read(LAST_BACKUP);
 
 /** Downloads the whole planner as JSON and remembers the day. */
 export function downloadBackup() {
@@ -30,7 +31,7 @@ export function downloadBackup() {
 const daysSince = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
 /** Days since the last backup (or since Daymile was first used here), or null when no reminder is due. */
-export function backupDue(data) {
+function backupDue(data) {
   const interval = preferences().backupReminder;
   if (!data || !interval) return null;
   const hasOwnEntries = ['tasks', 'routines', 'goals'].some((list) => data[list].some((entry) => !entry.sample));
@@ -44,7 +45,7 @@ export function backupDue(data) {
 }
 
 export function snoozeBackupReminder(data) {
-  write(SNOOZED_UNTIL, addDaysTo(data.today, Math.min(7, preferences().backupReminder || 7)));
+  write(SNOOZED_UNTIL, addDays(data.today, Math.min(7, preferences().backupReminder || 7)));
 }
 
 /** The reminder card shown on Today. */

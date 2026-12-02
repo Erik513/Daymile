@@ -5,11 +5,11 @@
  */
 import { isEntryOfKind } from '../data/workspace-schema.mjs';
 import { duplicateEntry, ENTRY_KINDS } from './entries.mjs';
-import { notFound, PlannerError } from './errors.mjs';
+import { entryGone, notFound, PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { newId } from './ids.mjs';
 
-export const MAX_TEMPLATES = 50;
+const MAX_TEMPLATES = 50;
 
 /** The entry as a template keeps: settings stay, progress, dates and links to other things go. */
 function templateEntry(kind, entry) {
@@ -30,7 +30,7 @@ export const templateCommands = {
     const collection = Object.hasOwn(ENTRY_KINDS, kind) && ENTRY_KINDS[kind];
     if (!collection) throw new PlannerError('Invalid entry type.', 'Ungültiger Eintragstyp.');
     const entry = state[collection].find((candidate) => candidate.id === id);
-    if (!entry) throw notFound('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
+    if (!entry) throw entryGone();
     state.templates ??= [];
     if (state.templates.length >= MAX_TEMPLATES) {
       throw new PlannerError('You can keep up to ' + MAX_TEMPLATES + ' templates.', 'Du kannst bis zu ' + MAX_TEMPLATES + ' Vorlagen behalten.');

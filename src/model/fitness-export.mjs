@@ -1,7 +1,7 @@
 /** Exports the fitness data: a table (CSV) that Daymile can import again, and everything as JSON. */
 import { loggedDates, marksOf } from './fitness.mjs';
 
-export const CSV_HEADER = ['Datum', 'Gewicht', 'Trainiert', 'Alkohol', 'Krank'];
+const CSV_HEADER = ['Datum', 'Gewicht', 'Trainiert', 'Alkohol', 'Krank'];
 
 /**
  * One line per day with a weight or a mark: `Datum;Gewicht;Trainiert;Alkohol;Krank`, marks as x (one x per training).

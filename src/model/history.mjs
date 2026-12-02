@@ -2,7 +2,7 @@
  * Date-keyed history logs: `{ 'YYYY-MM-DD': value }`, kept to the most recent
  * `HISTORY_LIMIT` entries so the stored planner stays small.
  */
-export const HISTORY_LIMIT = 400;
+const HISTORY_LIMIT = 400;
 
 /** Sets (or, for `null`, removes) the value for `date` and drops the oldest entries over the limit. */
 export function writeLog(log, date, value, limit = HISTORY_LIMIT) {

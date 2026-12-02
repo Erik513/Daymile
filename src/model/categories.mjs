@@ -29,7 +29,7 @@ function add(categories, name, color) {
   return category;
 }
 
-export const MAX_CATEGORIES_PER_ENTRY = 10;
+const MAX_CATEGORIES_PER_ENTRY = 10;
 
 /** The categories of a stored entry; older entries store a single `categoryId`. */
 export const categoryIdsOf = (entry) => entry?.categoryIds ?? (entry?.categoryId ? [entry.categoryId] : []);

@@ -25,16 +25,16 @@ import { measurementConfig } from './measurement.mjs';
 import { writeLog } from './history.mjs';
 import { activeMilestone, configureMilestones, recordMilestone, undoLastMilestone } from './milestones.mjs';
 
-export const ROUTINE_UNITS = ['days', 'weeks', 'months', 'years'];
-export const REPEAT_MODES = ['fixed', 'afterCompletion'];
+const ROUTINE_UNITS = ['days', 'weeks', 'months', 'years'];
+const REPEAT_MODES = ['fixed', 'afterCompletion'];
 const MAX_PAUSES = 12;
 const MAX_ADJUSTMENTS = 60;
 /** Moves, skips and pauses older than this are dropped when a routine is saved. */
 const HISTORY_DAYS = 60;
 const SCAN_LIMIT = 400;
 
-export const DUE_MODES = ['end', 'start'];
-export const MAX_TIMES = 8;
+const DUE_MODES = ['end', 'start'];
+const MAX_TIMES = 8;
 const MONTH_LAST_DAY = -1;
 
 /** Routines whose occurrences are single days picked by a rule (weekdays or month rules). */
@@ -506,11 +506,19 @@ export function recordRoutineLog(routine, today) {
   routine.log = writeLog(routine.log, schedule.current, value || null);
 }
 
-const doneValue = (routine) => routine.measurement ? routine.measurement.target : routine.times?.length || 1;
+/**
+ * What counted as done on `date`: the amount of the milestone that was active then (a milestone is active
+ * until the day it was reached), else the final target; one time or one tick for routines without an amount.
+ */
+function doneValue(routine, date) {
+  if (!routine.measurement) return routine.times?.length || 1;
+  const milestone = routine.milestones?.find(({ reachedOn }) => !reachedOn || reachedOn >= date);
+  return milestone ? Math.round(milestone.target * field.QUANTITY_SCALE) : routine.measurement.target;
+}
 
 /**
  * The last `count` occurrences up to today, newest first:
- * `{ date, value, state: 'done' | 'partial' | 'missed' | 'open' | 'unknown' }`.
+ * `{ date, value, target, state: 'done' | 'partial' | 'missed' | 'open' | 'unknown' }`.
  * 'open' is today's unfinished occurrence; 'unknown' is before recording began.
  */
 export function routineHistory(routine, today, count = 12) {
@@ -528,13 +536,14 @@ export function routineHistory(routine, today, count = 12) {
       occurrence = previousOccurrence(routine, occurrence);
     }
   }
-  const target = doneValue(routine);
-  return dates.slice(0, count).map((date) => {
+  // Dates before the routine starts are not occurrences (a routine that has not begun has no history yet).
+  return dates.filter((date) => date >= routine.start).slice(0, count).map((date) => {
+    const target = doneValue(routine, date);
     const value = log[date] ?? (routine.lastDone === date ? target : 0);
     let state = value >= target ? 'done' : value > 0 ? 'partial' : 'missed';
     if (state === 'missed' && date === schedule.current) state = 'open';
     if (state === 'missed' && date < since) state = 'unknown';
-    return { date, value, state };
+    return { date, value, target, state };
   });
 }
 

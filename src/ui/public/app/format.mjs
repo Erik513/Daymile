@@ -1,4 +1,5 @@
 /** HTML escaping, number and date formatting. */
+import { isoWeekday } from '../../../model/calendar.mjs';
 import { locale, t } from './i18n.mjs';
 
 export const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) =>
@@ -31,6 +32,9 @@ export const formatPercent = (ratio) => new Intl.NumberFormat(locale(), { style:
 export const formatDecimal = (value) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 3 }).format(value);
 /** Amounts of tasks and routines are stored in thousandths. */
 export const formatAmount = (scaled, unit = '') => formatDecimal(scaled / 1000) + (unit ? ' ' + unit : '');
+
+/** The name of the weekday of an ISO date. */
+export const weekdayOf = (date, width = 'short') => weekdayName(isoWeekday(date), width);
 
 export function weekdayName(day, width = 'short') {
   return new Intl.DateTimeFormat(locale(), { weekday: width, timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, day)));
@@ -82,8 +86,17 @@ export function unitLabel(unit, count = 2) {
   }[unit];
 }
 
-/** ISO date `days` after `date`. */
-export const addDaysTo = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86_400_000).toISOString().slice(0, 10);
+/** A small "label: value" chip. */
+export const statChip = (label, value) => html`<span class="stat-chip">${label}: <strong>${value}</strong></span>`;
+
+/** A change with its sign always shown: "+1,5", "−0,2" or "±0". */
+export function signedDecimal(value, digits = 2) {
+  const rounded = Math.round(value * 10 ** digits) / 10 ** digits;
+  return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + formatDecimal(Math.abs(rounded));
+}
+
+/** 'up', 'down' or 'same': the direction of a change (for the colour of its figure). */
+export const trendOf = (value) => value > 0 ? 'up' : value < 0 ? 'down' : 'same';
 
 /** Parses a decimal typed with either a point or a comma. */
 export const parseDecimal = (value) => Number(String(value).trim().replace(',', '.'));

@@ -3,6 +3,7 @@
  *
  *   fitness: {
  *     weights:  { 'YYYY-MM-DD': kg },
+ *     steps:    { 'YYYY-MM-DD': steps (whole number) },
  *     sessions: { 'YYYY-MM-DD': [dayId, …] },
  *     plans:    [{ id, name, days: [{ id, name, weekdays?, exercises: [
  *                 { id, name, sets, reps, unit: 'reps' | 'seconds', weight, log } ] }] }]
@@ -11,28 +12,31 @@
  * Goals can take their progress from the body weight or from one exercise
  * (`goal.fitnessSource`); they follow every value logged here.
  */
-import { addDays } from './calendar.mjs';
-import { notFound, PlannerError } from './errors.mjs';
+import { addDays, isoWeekday } from './calendar.mjs';
+import { entryGone, notFound, PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { setGoalProgress } from './goals.mjs';
 import { writeLog } from './history.mjs';
 import { newId } from './ids.mjs';
 
-export const MAX_PLANS = 12;
-export const MAX_DAYS = 14;
-export const MAX_EXERCISES = 30;
+const MAX_PLANS = 12;
+const MAX_DAYS = 14;
+const MAX_EXERCISES = 30;
 export const MIN_BODY_WEIGHT = 10;
 export const MAX_BODY_WEIGHT = 700;
 /** Body weights are kept far longer than other histories (about thirteen years of daily entries). */
-export const WEIGHT_LIMIT = 5000;
+const WEIGHT_LIMIT = 5000;
 
 /** The marks a day can carry besides the weight: trained, drank alcohol, was sick. */
 export const MARKS = Object.freeze(['trained', 'alcohol', 'sick']);
 
-export const emptyFitness = () => ({ weights: {}, sessions: {}, days: {}, plans: [] });
+/** The most steps one day can hold. */
+const MAX_STEPS = 200000;
+
+const emptyFitness = () => ({ weights: {}, steps: {}, sessions: {}, days: {}, plans: [] });
 
 /** The most trainings that can be marked on one day. */
-export const MAX_TRAININGS = 9;
+const MAX_TRAININGS = 9;
 
 /**
  * The marks of one day: `trained` is the number of trainings (0, 1, 2 …; training days of a plan that were
@@ -63,6 +67,7 @@ export const exerciseValue = (exercise) => exercise.weight > 0 ? exercise.weight
 const own = (state) => {
   state.fitness ??= emptyFitness();
   state.fitness.weights ??= {};
+  state.fitness.steps ??= {};
   state.fitness.sessions ??= {};
   state.fitness.days ??= {};
   state.fitness.plans ??= [];
@@ -75,25 +80,39 @@ export function latestWeight(weights) {
   return date ? { date, weight: weights[date] } : null;
 }
 
-/** Goals that follow the body weight take the newest logged value. */
-function feedWeightGoals(state, today) {
-  const latest = latestWeight(state.fitness?.weights);
-  if (!latest) return;
+/** Lets every goal that follows a fitness source of `type` take the value `valueFor(source)` (undefined leaves the goal alone). */
+function feedGoals(state, today, type, valueFor) {
   for (const goal of state.goals) {
-    if (goal.fitnessSource?.type === 'bodyweight' && goal.progress !== latest.weight) setGoalProgress(goal, latest.weight, today);
+    if (goal.fitnessSource?.type !== type) continue;
+    const value = valueFor(goal.fitnessSource);
+    if (value !== undefined && goal.progress !== value) setGoalProgress(goal, value, today);
   }
 }
 
-/** Goals that follow an exercise take its current weight (or reps) while the metric still matches. */
-function feedExerciseGoals(state, exercise, today) {
-  for (const goal of state.goals) {
-    const source = goal.fitnessSource;
-    if (source?.type === 'exercise' && source.id === exercise.id && source.metric === exerciseMetric(exercise) &&
-        goal.progress !== exerciseValue(exercise)) {
-      setGoalProgress(goal, exerciseValue(exercise), today);
-    }
-  }
+/** Goals that follow the body weight take the newest logged value. */
+const feedWeightGoals = (state, today) => feedGoals(state, today, 'bodyweight', () => latestWeight(state.fitness?.weights)?.weight);
+
+/** The value a goal that follows the steps shows: all steps ever logged (`total`) or the best day (`best`). */
+export function stepsProgress(steps, metric) {
+  const values = Object.values(steps ?? {});
+  const value = metric === 'best' ? Math.max(0, ...values) : values.reduce((sum, entry) => sum + entry, 0);
+  // A goal's value stops at the largest amount a goal can hold.
+  return Math.min(value, field.MAX_QUANTITY / field.QUANTITY_SCALE);
 }
+
+/** Goals that follow the steps take the current total (or best day). */
+export const feedStepGoals = (state, today) => feedGoals(state, today, 'steps', ({ metric }) => stepsProgress(state.fitness?.steps, metric));
+
+/** Stores the steps of one day (0 removes them) and lets the goals that follow the steps know. */
+export function writeSteps(state, day, steps, today) {
+  const fitness = own(state);
+  fitness.steps = writeLog(fitness.steps, day, steps || null, WEIGHT_LIMIT);
+  feedStepGoals(state, today);
+}
+
+/** Goals that follow an exercise take its current weight (or reps) while the metric still matches. */
+const feedExerciseGoals = (state, exercise, today) => feedGoals(state, today, 'exercise', (source) =>
+  source.id === exercise.id && source.metric === exerciseMetric(exercise) ? exerciseValue(exercise) : undefined);
 
 /** Removes the link of goals that followed an exercise that no longer exists. */
 function dropGoalLinks(state, exerciseIds) {
@@ -110,6 +129,10 @@ export function validatedSource(state, input) {
   const invalid = () => new PlannerError('Choose where the progress comes from.', 'Wähle, woher der Fortschritt kommt.');
   if (typeof input !== 'object') throw invalid();
   if (input.type === 'bodyweight') return { type: 'bodyweight' };
+  if (input.type === 'steps') {
+    if (!['total', 'best'].includes(input.metric)) throw invalid();
+    return { type: 'steps', metric: input.metric };
+  }
   if (input.type === 'exercise') {
     const exercise = state.fitness?.plans?.flatMap(allExercises).find(({ id }) => id === input.id);
     if (!exercise || !['weight', 'reps'].includes(input.metric)) throw invalid();
@@ -201,7 +224,21 @@ const writeMarks = (fitness, day, marks) => {
   fitness.days = writeLog(fitness.days, day, Object.keys(marks).length ? marks : null, WEIGHT_LIMIT);
 };
 
+/** The steps of a day: a whole number from 0 (removes the entry) to MAX_STEPS. */
+function stepsValue(value) {
+  const steps = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  if (!Number.isInteger(steps) || steps < 0 || steps > MAX_STEPS) {
+    throw new PlannerError('Enter the steps as a whole number up to ' + MAX_STEPS + '.', 'Gib die Schritte als ganze Zahl bis ' + MAX_STEPS + ' ein.');
+  }
+  return steps;
+}
+
 export const fitnessCommands = {
+  /** Logs the steps of a day (today unless a date is given); 0 takes the entry back. */
+  logSteps(state, { date, steps }, { today }) {
+    writeSteps(state, pastDate(date, today), stepsValue(steps), today);
+  },
+
   /**
    * Saves one day: its weight (omit to leave it, null to remove it) and/or its marks (replaced as a whole).
    */
@@ -230,7 +267,7 @@ export const fitnessCommands = {
   deleteDay(state, { date }, { today }) {
     const fitness = own(state);
     if (!Object.hasOwn(fitness.weights, date) && !Object.hasOwn(fitness.days, date)) {
-      throw notFound('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
+      throw entryGone();
     }
     fitness.weights = writeLog(fitness.weights, date, null, WEIGHT_LIMIT);
     fitness.days = writeLog(fitness.days, date, null, WEIGHT_LIMIT);
@@ -238,10 +275,8 @@ export const fitnessCommands = {
   },
 
   logWeight(state, { date, weight }, { today }) {
-    const day = field.date(date === undefined || date === '' ? today : date, ['The date', 'Das Datum'], true);
-    if (day > today) throw new PlannerError('The date cannot be in the future.', 'Das Datum darf nicht in der Zukunft liegen.');
     const fitness = own(state);
-    fitness.weights = writeLog(fitness.weights, day, weightValue(weight), WEIGHT_LIMIT);
+    fitness.weights = writeLog(fitness.weights, pastDate(date, today), weightValue(weight), WEIGHT_LIMIT);
     feedWeightGoals(state, today);
   },
 
@@ -255,9 +290,7 @@ export const fitnessCommands = {
     const fitness = own(state);
     const next = { ...fitness.weights };
     for (const [date, weight] of entries) {
-      if (field.date(date, ['The date', 'Das Datum'], true) > today) {
-        throw new PlannerError('The date cannot be in the future.', 'Das Datum darf nicht in der Zukunft liegen.');
-      }
+      pastDate(date, today);
       next[date] = weightValue(weight);
     }
     const nextDays = { ...fitness.days };
@@ -276,7 +309,7 @@ export const fitnessCommands = {
 
   deleteWeight(state, { date }, { today }) {
     const fitness = own(state);
-    if (!Object.hasOwn(fitness.weights, date)) throw notFound('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
+    if (!Object.hasOwn(fitness.weights, date)) throw entryGone();
     fitness.weights = writeLog(fitness.weights, date, null, WEIGHT_LIMIT);
     feedWeightGoals(state, today);
   },
@@ -331,6 +364,5 @@ export const fitnessCommands = {
 
 /** Trainings done in the week of `date` (ISO weekday of the first day: 1 = Monday, 7 = Sunday). */
 export function weekStartOf(date, weekStart = 1) {
-  const weekday = ((Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000) + 3) % 7 + 7) % 7 + 1;
-  return addDays(date, -((weekday - weekStart + 7) % 7));
+  return addDays(date, -((isoWeekday(date) - weekStart + 7) % 7));
 }

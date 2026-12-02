@@ -4,9 +4,9 @@ import { addDays, DEFAULT_DAY_START, DEFAULT_TIME_ZONE, plannerCalendar } from '
 import { PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 
-export const MAX_TASK_RETENTION_DAYS = 3650;
+const MAX_TASK_RETENTION_DAYS = 3650;
 
-export const DEFAULT_SETTINGS = Object.freeze({
+const DEFAULT_SETTINGS = Object.freeze({
   dayStart: DEFAULT_DAY_START,
   timeZone: DEFAULT_TIME_ZONE,
   dueSoon: 25,

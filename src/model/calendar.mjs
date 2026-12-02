@@ -6,7 +6,7 @@
  * midnight, so late-night completions can still count toward the previous day.
  */
 
-export const DAY_MS = 86_400_000;
+const DAY_MS = 86_400_000;
 export const DEFAULT_TIME_ZONE = 'Europe/Berlin';
 export const DEFAULT_DAY_START = '00:00';
 
@@ -32,13 +32,6 @@ export const daysBetween = (from, to) => dayNumber(to) - dayNumber(from);
 
 /** ISO weekday: 1 = Monday … 7 = Sunday. */
 export const isoWeekday = (date) => (((dayNumber(date) + 3) % 7) + 7) % 7 + 1;
-
-/** Returns the selected weekday closest to `date`, searching forward (1) or backward (-1). */
-export function nearestWeekday(weekdays, date, direction = 1) {
-  const weekday = isoWeekday(date);
-  const offset = Math.min(...weekdays.map((day) => (7 + (day - weekday) * direction) % 7));
-  return addDays(date, offset * direction);
-}
 
 const formatters = new Map();
 function wallClockFormatter(timeZone) {

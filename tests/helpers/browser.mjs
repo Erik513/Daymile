@@ -65,6 +65,10 @@ export async function launch() {
   const pending = new Map();
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
+    if (message.method === 'Runtime.exceptionThrown') {
+      const { exception, text } = message.params.exceptionDetails;
+      page.errors.push(exception?.description?.split('\n')[0] ?? text);
+    }
     if (pending.has(message.id)) {
       pending.get(message.id)(message);
       pending.delete(message.id);
@@ -84,9 +88,12 @@ export async function launch() {
     socket.send(JSON.stringify({ id: next, method, params }));
   });
   await send('Page.enable');
+  await send('Runtime.enable');
   await send('Network.enable');
 
   const page = {
+    /** Errors the page threw by itself (not inside page.eval) since the last time they were taken. */
+    errors: [],
     /** Evaluates `expression` (may be async) in the page and returns its value. */
     async eval(expression) {
       const { result } = await send('Runtime.evaluate', { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true });
