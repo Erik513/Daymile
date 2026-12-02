@@ -966,7 +966,6 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .amount-head h4 { font-size: .85rem; font-weight: 650; }
 .segmented.small button { min-height: 1.7rem; padding: 0 .55rem; font-size: .78rem; }
 .amount-chart { width: 100%; height: 5.2rem; }
-.amount-chart.compact { height: 2.8rem; margin-top: .4rem; }
 .amount-chart rect { fill: var(--accent); }
 .amount-chart rect[data-state="partial"] { fill: var(--amber); }
 .amount-chart rect[data-state="missed"] { fill: var(--red); opacity: .7; }
@@ -1470,17 +1469,73 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .progress-editor .icon-button { width: 100%; height: 2.4rem; }
 }
 
-/* ----- Steps card ----- */
-.steps-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; max-width: 28rem; }
-.steps-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .4rem; margin: 1rem 0 .2rem; padding: 0; list-style: none; }
-.steps-week li { display: grid; grid-template-rows: 1rem 4.5rem 1rem; gap: .25rem; justify-items: center; min-width: 0; }
-.steps-value { color: var(--text-muted); font-size: .72rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.steps-day { color: var(--text-subtle); font-size: .72rem; }
-.steps-week [aria-current="date"] .steps-day { color: var(--text); font-weight: 700; }
-.steps-bar { position: relative; align-self: stretch; width: min(100%, 1.6rem); margin-inline: auto; border-radius: 4px; background: var(--surface-hover); overflow: hidden; }
-.steps-bar::after { content: ''; position: absolute; inset: auto 0 0 0; height: var(--fill, 0%); border-radius: 4px; background: var(--accent); }
-.steps-week [data-state="partial"] .steps-bar::after { background: var(--amber); }
-.steps-week [data-state="none"] .steps-bar::after { display: none; }
+/* ----- Steps (in the Today card) ----- */
 .steps-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-top: .8rem; }
 .steps-footer .hint { min-width: 0; flex: 1 1 12rem; }
-@media (max-width: 24rem) { .steps-form { grid-template-columns: minmax(0, 1fr); } .steps-week { gap: .2rem; } }
+@media (max-width: 24rem) { .steps-form { grid-template-columns: minmax(0, 1fr); } }
+
+/* ----- Comparison bar: the amount from left to right, a mark for the target, a mark for the value before ----- */
+.compare-bar { margin: 1rem 0 .2rem; }
+.compare-track { position: relative; height: 1rem; border-radius: 999px; background: var(--surface-hover); }
+.compare-fill { position: absolute; inset: 0 auto 0 0; min-width: 4px; border-radius: 999px; background: var(--accent); transition: width .3s; }
+.compare-fill[data-reached="true"] { background: var(--green); }
+.compare-mark { position: absolute; top: -.25rem; bottom: -.25rem; width: 3px; margin-left: -1.5px; border-radius: 2px; box-shadow: 0 0 0 1px var(--surface); }
+.compare-mark.target { background: var(--text); }
+.compare-mark.previous { background: var(--amber); }
+.compare-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem 1rem; margin-top: .45rem; color: var(--text-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.compare-legend strong { color: var(--text); font-size: .9rem; }
+.compare-legend .target::before, .compare-legend .previous::before { content: ''; display: inline-block; width: 3px; height: .8rem; margin-right: .4rem; vertical-align: -.1rem; border-radius: 2px; }
+.compare-legend .target::before { background: var(--text); }
+.compare-legend .previous::before { background: var(--amber); }
+
+/* ----- Plan area: one switch for tasks, routines and goals; one "New" button that asks what to add ----- */
+.plan-switch { margin-bottom: 1rem; }
+.new-links { display: grid; gap: .5rem; }
+.new-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .8rem; width: 100%; padding: .8rem 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); text-align: left; }
+.new-choice:hover { background: var(--surface-hover); border-color: var(--accent); }
+.new-choice .icon { width: 1.3rem; height: 1.3rem; color: var(--accent); }
+.new-choice strong { display: block; font-size: .95rem; }
+.new-choice small { display: block; color: var(--text-muted); font-size: .8rem; }
+
+/* The Today card: weight and steps side by side, the marks below, then the steps bar */
+.today-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.today-entry-grid .today-marks { grid-column: 1 / -1; }
+.steps-summary { margin-top: .4rem; }
+.steps-summary .compare-bar { margin-top: .6rem; }
+
+/* Last 7 days with steps: fixed columns again (weight, change, steps, marks) */
+.last-days-table th:nth-child(2), .last-days-table th:nth-child(3) { width: 6rem; }
+.last-days-table th:nth-child(4) { width: 6rem; }
+.last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 12rem; }
+.last-days-table .short { display: none; }
+@media (max-width: 40rem) {
+  .last-days-table th:nth-child(3), .last-days-table td:nth-child(3) { display: none; }
+  .last-days-table th:nth-child(2) { width: 5.2rem; }
+  .last-days-table th:nth-child(4) { width: 4.6rem; }
+  .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 8.1rem; }
+}
+@media (max-width: 24rem) {
+  .last-days-table th:nth-child(2) { width: 4.2rem; }
+  .last-days-table th:nth-child(4) { width: 3.1rem; }
+  .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 7.3rem; }
+  .last-days-table .unit, .last-days-table .long { display: none; }
+  .last-days-table .short { display: inline; }
+}
+
+/* Steps in detail */
+.steps-month-facts { grid-template-columns: minmax(0, 1fr) 8rem 6.5rem 5.8rem; }
+.steps-table { table-layout: fixed; }
+.wd-month .steps-table th:nth-child(2), .wd-month .steps-table th:nth-child(3), .wd-month .steps-table th:nth-child(4) { width: 7rem; }
+.wd-month .steps-table th:nth-child(5) { width: 5.5rem; }
+.steps-reached { color: var(--green); font-weight: 700; }
+.chart .day-bar rect { fill: var(--accent); }
+.chart .day-bar[data-reached="false"] rect { opacity: .5; }
+.chart .avg-line { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; }
+.chart .target-line { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart .target-label { fill: var(--green); font-weight: 650; }
+@media (max-width: 40rem) {
+  .steps-month-facts { grid-template-columns: minmax(0, 1fr) 5rem; }
+  .steps-month-facts .wd-optional { display: none; }
+  .wd-month .steps-table th:nth-child(2), .wd-month .steps-table th:nth-child(4) { width: 5rem; }
+  .wd-month .steps-table th:nth-child(5) { width: 5rem; }
+}

@@ -53,6 +53,12 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     process.stderr.write('[ui] done: ' + context.name + ' (' + (Date.now() - started) + ' ms)\n');
   });
 
+  /** Adds an entry the way a person does: the New button asks for the kind first. */
+  const addEntry = async (kind) => {
+    await page.eval(`document.querySelector('.hero-actions [data-action="new-choose"]').click();`);
+    await page.waitFor(`document.querySelector('#new-menu').open`);
+    await page.eval(`document.querySelector('#new-menu [data-action="new-kind"][data-kind="${kind}"]').click();`);
+  };
   const click = (selector) => page.eval(`document.querySelector(${JSON.stringify(selector)}).click();`);
   const text = (selector) => page.eval(`return document.querySelector(${JSON.stringify(selector)})?.textContent.replace(/\\s+/g, ' ').trim() ?? null;`);
   const titles = () => page.eval(`return [...document.querySelectorAll('.entry-title')].map((element) => element.textContent.trim());`);
@@ -63,7 +69,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
   });
 
   test('a task can be created, ticked and is counted as done', async () => {
-    await click('.hero-actions [data-kind="task"]');
+    await addEntry('task');
     await page.waitFor(`document.querySelector('#editor').open`);
     await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = 'UI-Test Aufgabe'; form.requestSubmit();`);
     await page.waitFor(`[...document.querySelectorAll('.entry-title')].some((element) => element.textContent.trim() === 'UI-Test Aufgabe')`);
@@ -72,7 +78,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
   });
 
   test('a reached amount stays in "Do today" and can go beyond the target', async () => {
-    await click('.hero-actions [data-kind="routine"]');
+    await addEntry('routine');
     await page.waitFor(`document.querySelector('#editor').open`);
     await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = 'Schritte';
       form.elements.trackQuantity.checked = true; form.elements.trackQuantity.dispatchEvent(new Event('change', { bubbles: true }));`);
@@ -333,7 +339,10 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     // Save it as a template and start a new routine from it.
     await click('#actions [data-quick="template"]');
     await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.templates?.length === 1`);
-    await click('[data-action="new"][data-kind="routine"]');
+    // The one New button asks what to add.
+    await click('[data-action="new-choose"]');
+    await page.waitFor(`document.querySelector('#new-menu').open && document.querySelectorAll('#new-menu [data-action="new-kind"]').length === 3`);
+    await click('#new-menu [data-action="new-kind"][data-kind="routine"]');
     await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#template-picker')`);
     await page.eval(`const picker = document.querySelector('#template-picker'); picker.value = picker.options[1].value; picker.dispatchEvent(new Event('change', { bubbles: true }));`);
     await page.waitFor(`document.querySelector('#editor form').elements.title.value === 'Schritte' && document.querySelector('#editor form').elements.trackQuantity.checked`);
@@ -359,7 +368,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.eval(`${original === null ? "localStorage.removeItem('trip-planner-v1')" : `localStorage.setItem('trip-planner-v1', ${JSON.stringify(original)})`};`);
     }
     // The copy of the day appears in the browser database a few seconds after a change.
-    await page.eval(`document.querySelector('.hero-actions [data-kind="task"]').click();`);
+    await addEntry('task');
     await page.waitFor(`document.querySelector('#editor').open`);
     await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = 'Kopie-Test'; form.requestSubmit();`);
     await page.waitFor(`(await new Promise((resolve) => { const open = indexedDB.open('daymile-auto-backups', 1);
@@ -368,17 +377,21 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       open.onerror = () => resolve(false); }))`, 15000);
   });
 
-  test('phones show a "More" menu for the further areas', async () => {
+  test('tasks, routines and goals share one area; four areas fill the bottom bar', async () => {
     await page.eval(`location.hash = '#today';`);
     await page.metrics(390, 844);
     try {
-      await page.waitFor(`getComputedStyle(document.querySelector('.nav-more')).display !== 'none'`);
-      await click('.nav-more');
-      await page.waitFor(`document.querySelector('#more-menu').open`);
-      const links = await page.eval(`return [...document.querySelectorAll('#more-menu a')].map((link) => link.getAttribute('href'));`);
-      assert.deepEqual(links, ['#goals', '#fitness', '#trips']);
-      await page.eval(`document.querySelector('#more-menu a[href="#goals"]').click();`);
-      await page.waitFor(`!document.querySelector('#more-menu').open && location.hash === '#goals'`);
+      const areas = await page.eval(`return [...document.querySelectorAll('#navigation > a')].map((link) => link.getAttribute('href'));`);
+      assert.deepEqual(areas, ['#today', '#tasks', '#fitness', '#trips']);
+      assert.equal(await page.eval(`return document.querySelector('.nav-more');`), null, 'four areas need no More menu');
+      // The switch opens the other lists; the Plan entry then leads to the list used last.
+      await page.eval(`location.hash = '#tasks';`);
+      await page.waitFor(`document.querySelector('.plan-switch [data-page="goals"]')`);
+      await click('.plan-switch [data-page="goals"]');
+      await page.waitFor(`location.hash === '#goals' && document.querySelector('.plan-switch [data-page="goals"][aria-pressed="true"]')`);
+      await page.eval(`location.hash = '#fitness';`);
+      await page.waitFor(`document.querySelector('#navigation a[href="#goals"][aria-current], #navigation a[href="#goals"]')`);
+      assert.equal(await page.eval(`return document.querySelector('#navigation > a:nth-child(2)').getAttribute('href');`), '#goals');
     } finally {
       await page.metrics(1280, 900);
     }
@@ -476,7 +489,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     const original = await page.eval(`return localStorage.getItem('daymile-workspace');`);
     try {
       await page.eval(`location.hash = '#fitness';`);
-      await page.waitFor(`document.querySelector('#fitness-steps .steps-form [name="steps"]')`);
+      await page.waitFor(`document.querySelector('#fitness-today .steps-form [name="steps"]')`);
       // A wrong value is refused with a reason, a good one saves by itself.
       await page.eval(`const input = document.querySelector('.steps-form [name="steps"]'); input.value = '12abc'; input.dispatchEvent(new Event('change', { bubbles: true }));`);
       await page.waitFor(`document.querySelector('.steps-form [name="steps"]').getAttribute('aria-invalid') === 'true' && document.querySelector('.steps-form .save-note').dataset.saved === 'error'`);
@@ -488,8 +501,8 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.eval(`document.querySelector('#editor form').requestSubmit();`);
       await page.waitFor(`!document.querySelector('#editor').open`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.routines.some((routine) => routine.fitnessSource?.type === 'steps' && routine.measurement.amount === 6400000)`);
-      assert.equal(await page.eval(`return document.querySelectorAll('.steps-week li').length;`), 7);
-      assert.ok(await page.eval(`return document.querySelector('[data-action="fitness-steps-routine"]') === null && document.querySelector('#fitness-steps [data-action="edit"]') !== null;`), 'the button turns into an edit button');
+      assert.equal(await page.eval(`return document.querySelectorAll('#fitness-today .compare-bar .compare-mark.target').length;`), 1, 'the steps bar has a mark for the target');
+      assert.ok(await page.eval(`return document.querySelector('[data-action="fitness-steps-routine"]') === null && document.querySelector('#fitness-today [data-action="edit"]') !== null;`), 'the button turns into an edit button');
       // On Today the amount changes the steps.
       await page.eval(`location.hash = '#today';`);
       await page.waitFor(`[...document.querySelectorAll('li, .row')].some((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent))`);
@@ -499,6 +512,41 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps?.[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })] === 6900`);
     } finally {
       await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(original)}); location.hash = '#today';`);
+      await page.reload();
+    }
+  });
+
+  test('steps in detail: figures, charts, days added later, corrected and deleted', async () => {
+    const original = await page.eval(`return localStorage.getItem('daymile-workspace');`);
+    try {
+      // Two weeks of steps to look at.
+      await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); const steps = {};
+        for (let day = 0; day < 14; day++) steps[new Date(Date.now() - day * 86400000).toISOString().slice(0, 10)] = 4000 + day * 450;
+        w.content.fitness = { ...(w.content.fitness ?? {}), steps }; w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+      await page.reload();
+      await page.eval(`location.hash = '#fitness';`);
+      await page.waitFor(`document.querySelector('[data-action="fitness-steps-details"]')`);
+      // The last days show the steps column, and the details open with figures and three charts.
+      assert.ok(await page.eval(`return document.querySelectorAll('.last-days-table tbody tr td:nth-child(4)').length === 7 && document.querySelector('.last-days .stat-chips').textContent.includes('Ø');`));
+      await click('[data-action="fitness-steps-details"]');
+      await page.waitFor(`document.querySelector('#steps-details').open && document.querySelectorAll('#steps-details .chart-card .chart, #steps-details .chart-card .chart-empty').length === 3`);
+      assert.ok(await page.eval(`return document.querySelectorAll('#steps-details .stat-cell').length >= 5 && document.querySelectorAll('#steps-details .wd-month').length >= 1;`));
+      // A day is added later, corrected and deleted (with a confirmation).
+      const long = await page.eval(`return new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);`);
+      await page.eval(`document.querySelector('#steps-details .wd-add').open = true; const form = document.querySelector('#steps-details [data-sd-form="add"]'); form.elements.date.value = '${long}'; form.elements.steps.value = '9100'; form.requestSubmit();`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps['${long}'] === 9100`);
+      await page.eval(`document.querySelector('#steps-details [data-sd-form="add"]').elements.steps.value = 'viel'; document.querySelector('#steps-details [data-sd-form="add"]').requestSubmit();`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps['${long}'] === 9100`);
+      await page.eval(`document.querySelectorAll('#steps-details .wd-month').forEach((month) => { month.open = true; }); document.querySelector('#steps-details [data-sd-edit="${long}"]').click();`);
+      await page.waitFor(`document.querySelector('#steps-details .wd-input')`);
+      await page.eval(`const input = document.querySelector('#steps-details .wd-input'); input.value = '9200'; input.form.requestSubmit();`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps['${long}'] === 9200`);
+      await page.eval(`document.querySelectorAll('#steps-details .wd-month').forEach((month) => { month.open = true; }); document.querySelector('#steps-details [data-sd-delete="${long}"]').click();`);
+      await page.waitFor(`document.querySelector('#confirmation').open`);
+      await click('#confirm-action');
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps['${long}'] === undefined`);
+    } finally {
+      await page.eval(`document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close()); localStorage.setItem('daymile-workspace', ${JSON.stringify(original)}); location.hash = '#today';`);
       await page.reload();
     }
   });
@@ -517,7 +565,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.eval(`[...document.querySelectorAll('li, .row')].find((row) => row.textContent.includes('6k Schritte')).querySelector('[data-action="expand"]').click();`);
       await page.waitFor(`document.querySelector('.progress-editor')`);
       const layout = await page.eval(`const box = (el) => el.getBoundingClientRect(); const form = document.querySelector('.progress-editor'); const [minus, plus] = form.querySelectorAll(':scope > .button.small'); const input = form.querySelector('input'); const card = form.closest('.entry-details');
-        return { equal: Math.abs(box(minus).width - box(plus).width) < 1.5, inside: [...form.children].every((el) => !box(el).width || (box(el).right <= box(card).right + 1 && box(el).left >= box(card).left - 1)), inputWide: box(input).width > 150, legend: document.querySelectorAll('.entry-details .amount-legend span').length === 4 };`);
+        return { equal: Math.abs(box(minus).width - box(plus).width) < 1.5, inside: [...form.children].every((el) => !box(el).width || (box(el).right <= box(card).right + 1 && box(el).left >= box(card).left - 1)), inputWide: box(input).width > 150, legend: document.querySelectorAll('.entry-details .compare-bar .compare-mark').length >= 1 };`);
       assert.deepEqual(layout, { equal: true, inside: true, inputWide: true, legend: true });
       await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(result)});`);
     } finally {

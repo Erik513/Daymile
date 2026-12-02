@@ -3,7 +3,7 @@ import { displayEntry, t } from './i18n.mjs';
 import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName, weekdayOf } from './format.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
-import { amountChart, weekReview } from './history.mjs';
+import { amountBar, weekReview } from './history.mjs';
 import { fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
 import { tripReminder } from './trip-reminder.mjs';
 
@@ -14,11 +14,23 @@ export const visiblePages = () => PAGES.filter((key) => !PAGE_PREFERENCE[key] ||
 /** Phones show this many areas in the bottom bar; the rest goes into "More". */
 export const BOTTOM_BAR_SLOTS = 4;
 export const KIND_LIST = { task: 'tasks', routine: 'routines', goal: 'goals' };
+/** The pages that make up the Plan area, in the order of its switch. */
+export const PLAN_PAGES = ['tasks', 'routines', 'goals'];
+/** The areas of the navigation: Today, Plan (the three lists), Fitness, Trips. `plan` leads to the list used last. */
+export const navigationAreas = () => {
+  const lists = visiblePages().filter((key) => PLAN_PAGES.includes(key));
+  return ['today', ...(lists.length ? ['plan'] : []), ...visiblePages().filter((key) => ['fitness', 'trips'].includes(key))];
+};
+/** The page a navigation area opens, and the area a page belongs to. */
+export const areaTarget = (area) => area === 'plan' ? (visiblePages().includes(view.lastPlan) ? view.lastPlan : visiblePages().find((key) => PLAN_PAGES.includes(key))) : area;
+export const areaOf = (page) => PLAN_PAGES.includes(page) ? 'plan' : page;
 
 export function pageInfo(key) {
   return {
     today: { icon: 'today', title: t('Today', 'Heute'),
       description: t('Everything due on this planner day.', 'Alles, was an diesem Planertag ansteht.') },
+    plan: { icon: 'list', title: t('Plan', 'Planen'),
+      description: t('Tasks, routines and goals.', 'Aufgaben, Routinen und Ziele.') },
     tasks: { icon: 'task', title: t('Tasks', 'Aufgaben'),
       description: t('One-time to-dos and their deadlines.', 'Einmalige To-dos und ihre Fälligkeiten.') },
     routines: { icon: 'routine', title: t('Routines', 'Routinen'),
@@ -35,6 +47,8 @@ export function pageInfo(key) {
 /** UI-only view state (not persisted). */
 export const view = {
   todayMode: 'day',
+  /** The list of the Plan area opened last (the Plan entry of the navigation leads there). */
+  lastPlan: 'tasks',
   taskFilter: 'open',
   categoryFilter: '',
   importantOnly: false,
@@ -77,6 +91,9 @@ export const addLabel = (kind) => ({
   task: t('New task', 'Neue Aufgabe'), routine: t('New routine', 'Neue Routine'), goal: t('New goal', 'Neues Ziel')
 })[kind];
 
+/** The one button that adds an entry: it asks for the kind (task, routine or goal) first. */
+export const newButton = (classes) => html`<button type="button" class="${classes}" data-action="new-choose">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button>`;
+
 const addRow = (kind) => html`<button type="button" class="add-row" data-action="new" data-kind="${kind}">${raw(icon('plus'))}${addLabel(kind)}</button>`;
 
 function emptyState(message, kind) {
@@ -111,7 +128,7 @@ function toolbar(data, kind, extra = '') {
     ${raw(categories)}
     <button type="button" class="filter-chip" data-action="toggle-important" aria-pressed="${view.importantOnly}" title="${t('Show only important entries', 'Nur wichtige Einträge zeigen')}">${raw(icon('flag'))}<span>${t('Important', 'Wichtig')}</span></button>
     ${raw(sortSelect(kind))}
-    <button type="button" class="button primary" data-action="new" data-kind="${kind}">${raw(icon('plus'))}<span>${addLabel(kind)}</span></button>
+    ${raw(newButton('button primary'))}
   </div>`;
 }
 
@@ -229,7 +246,7 @@ function entryDetails(entry, kind, today) {
   if (!isExpanded(kind, entry.id)) return '';
   const body = kind === 'goal' ? goalProgressForm(entry) : entry.checklist?.length ? checklistDetails(entry) : measuredProgress(entry, kind);
   const notes = entry.notes ? html`<p class="entry-notes">${entry.notes}</p>` : '';
-  const chart = kind === 'routine' && entry.measurement && today ? amountChart(entry, today, 7, true) : '';
+  const chart = kind === 'routine' && entry.measurement && today ? amountBar(entry, today) : '';
   return html`<div class="entry-details" id="details-${entry.id}">${raw(body)}${raw(chart)}${raw(milestoneList(entry, kind === 'routine'))}${raw(notes)}</div>`;
 }
 
@@ -435,8 +452,7 @@ function todayHero(entries) {
       ${raw(progress)}
     </div>
     <div class="hero-actions">
-      <button type="button" class="button secondary small" data-action="new" data-kind="task">${raw(icon('plus'))}${t('Task', 'Aufgabe')}</button>
-      <button type="button" class="button secondary small" data-action="new" data-kind="routine">${raw(icon('plus'))}${t('Routine', 'Routine')}</button>
+      ${raw(newButton('button secondary small'))}
     </div>
   </section>`;
 }
@@ -599,7 +615,15 @@ function tripsPage() {
   return html`<iframe class="trips-frame" src="./trips/index.html" title="${t('Trip planner', 'Reiseplaner')}"></iframe>`;
 }
 
-export const renderPage = (key, data) => ({ today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, fitness: fitnessPage, trips: tripsPage })[key](data);
+/** Switch between the lists of the Plan area (only the areas that are switched on in the settings). */
+function planSwitch(active) {
+  const buttons = visiblePages().filter((key) => PLAN_PAGES.includes(key))
+    .map((key) => html`<button type="button" data-action="plan-page" data-page="${key}" aria-pressed="${key === active}">${pageInfo(key).title}</button>`).join('');
+  return html`<div class="segmented plan-switch" role="group" aria-label="${t('Plan', 'Planen')}">${raw(buttons)}</div>`;
+}
+
+const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, fitness: fitnessPage, trips: tripsPage };
+export const renderPage = (key, data) => (PLAN_PAGES.includes(key) ? planSwitch(key) : '') + pages[key](data);
 
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {

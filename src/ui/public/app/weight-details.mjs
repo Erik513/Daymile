@@ -16,6 +16,7 @@ import { language, locale, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { change, store } from './store.mjs';
+import { chartFrame, clamp, dateFormat, empty, MARGIN, monthName, paddedTicks, rangeLabel, RANGES, shortDay, shortMonth, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
 
 const dialog = document.querySelector('#weight-details');
 const body = dialog.querySelector('#weight-details-body');
@@ -24,7 +25,6 @@ const figures = body.querySelector('.wd-figures');
 const charts = body.querySelector('.wd-charts');
 const tables = body.querySelector('.wd-tables');
 
-const RANGES = [30, 90, 180, 365, 0];
 const MARKS = MARK_ORDER;
 let range = 180;
 let editing;
@@ -40,12 +40,6 @@ let statsOpen = false;
 const kg = (value, unit = true) => formatDecimal(roundTo(value, 2)) + (unit ? ' kg' : '');
 /** Always two decimals, so a column of averages lines up. */
 const twoDecimals = (value) => new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-const dateFormat = (options) => new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', ...options });
-const monthName = (month) => dateFormat({ month: 'long', year: 'numeric' }).format(new Date(month + '-01T00:00:00Z'));
-const shortMonth = (month) => dateFormat({ month: 'short', year: '2-digit' }).format(new Date(month + '-01T00:00:00Z'));
-const shortDay = (date) => dateFormat({ day: 'numeric', month: 'short' }).format(new Date(date + 'T00:00:00Z'));
-const rangeLabel = (days) => ({ 30: t('1 month', '1 Monat'), 90: t('3 months', '3 Monate'), 180: t('6 months', '6 Monate'), 365: t('1 year', '1 Jahr'), 0: t('All', 'Alles') })[days];
-const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 /* ----- Data for the chosen range ----- */
 
@@ -115,37 +109,8 @@ function figureGroup({ data, all, points, targets, counts, trainedDays, span }) 
 
 /* ----- Charts ----- */
 
-const MARGIN = { left: 50, right: 14, top: 26, bottom: 28 };
 const LANE = 12;
 
-/** Axis ticks with some room above and below, so bars, points and their value labels never reach the frame. */
-function paddedTicks(low, high, count = 5) {
-  const span = high - low || 1;
-  return axisTicks(low - span * 0.06, high + span * 0.16, count);
-}
-
-/** `extra` is additional height below the plot (lanes for marks). */
-function chartFrame(width, height, extra = 0) {
-  return { width, height: height + extra, innerWidth: width - MARGIN.left - MARGIN.right, innerHeight: height - MARGIN.top - MARGIN.bottom };
-}
-
-/** Horizontal grid lines and value labels on the left. */
-function yAxis(frame, ticks, scale) {
-  return ticks.map((tick) => `<line class="chart-grid" x1="${MARGIN.left}" x2="${frame.width - MARGIN.right}" y1="${scale(tick).toFixed(1)}" y2="${scale(tick).toFixed(1)}"/>` +
-    `<text class="chart-label" x="${MARGIN.left - 7}" y="${(scale(tick) + 3.5).toFixed(1)}" text-anchor="end">${escapeHtml(formatDecimal(roundTo(tick, 2)))}</text>`).join('');
-}
-
-/** Labels along the bottom, thinned so they never touch. */
-function xLabels(frame, items, minGap = 52) {
-  const every = Math.max(1, Math.ceil(minGap / (frame.innerWidth / Math.max(1, items.length))));
-  return items.filter((_, index) => index % every === 0)
-    .map(({ x, label }) => `<text class="chart-label" x="${clamp(x, MARGIN.left + 14, frame.width - 22).toFixed(1)}" y="${frame.height - 8}" text-anchor="middle">${escapeHtml(label)}</text>`).join('');
-}
-
-/** Maps a value to a vertical position inside the plot. */
-const verticalScale = (frame, min, max) => (value) => clamp(MARGIN.top + (1 - (value - min) / (max - min)) * frame.innerHeight, MARGIN.top, MARGIN.top + frame.innerHeight);
-
-const empty = (message) => html`<p class="hint chart-empty">${message}</p>`;
 
 /** The geometry of the main chart, kept for the tooltip. */
 let mainGeometry;

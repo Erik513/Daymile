@@ -60,11 +60,34 @@ const AMOUNT_RANGES = [7, 30];
 let amountRange = 7;
 export const setAmountRange = (range) => { if (AMOUNT_RANGES.includes(range)) amountRange = range; };
 
+/**
+ * One bar from left to right: the amount so far, a mark for the target and a mark for the value before, for comparison.
+ * Amounts are in thousandths (as stored); `target` and `previous` may be missing.
+ */
+export function comparisonBar({ value, target, previous, previousLabel, unit = '' }) {
+  const top = Math.max(value, target ?? 0, previous ?? 0, 1) * 1.04;
+  const at = (amount) => (amount / top * 100).toFixed(1) + '%';
+  const reached = Boolean(target) && value >= target;
+  return html`<div class="compare-bar" role="img" aria-label="${formatAmount(value, unit)}">
+    <div class="compare-track"><span class="compare-fill" data-reached="${reached}" style="width: ${at(value)}"></span>${raw(target ? html`<span class="compare-mark target" style="left: ${at(target)}"></span>` : '')}${raw(previous !== undefined ? html`<span class="compare-mark previous" style="left: ${at(previous)}"></span>` : '')}</div>
+    <div class="compare-legend"><strong>${formatAmount(value, unit)}</strong>${raw(target ? html`<span class="target">${t('Target', 'Ziel')} ${formatAmount(target, unit)}</span>` : '')}${raw(previous !== undefined ? html`<span class="previous">${previousLabel} ${formatAmount(previous, unit)}</span>` : '')}</div>
+  </div>`;
+}
+
+/** The comparison bar of a routine with an amount: the newest occurrence against its target and the one before. */
+export function amountBar(routine, today) {
+  const [current, ...earlier] = routineHistory(routine, today, 6);
+  if (!current) return '';
+  const previous = earlier.find(({ state }) => state !== 'unknown');
+  const label = previous && previous.date === addDays(today, -1) ? t('Yesterday', 'Gestern') : previous ? formatDate(previous.date) : '';
+  return comparisonBar({ value: current.value, target: current.target, previous: previous?.value, previousLabel: label, unit: routine.measurement.unit });
+}
+
 /** What the colours of the amount bars mean. */
 const amountLegend = () => html`<div class="amount-legend"><span data-state="done">${t('Target reached', 'Ziel erreicht')}</span><span data-state="partial">${t('Below target', 'Unter dem Ziel')}</span><span data-state="missed">${t('Nothing logged', 'Nichts erfasst')}</span><span class="line">${t('Dashed: target', 'Gestrichelt: Ziel')}</span></div>`;
 
 /** Bars of the amount logged on each date, with the target as a dashed line. `compact` is the small version for folded details. */
-export function amountChart(routine, today, range = amountRange, compact = false) {
+export function amountChart(routine, today, range = amountRange) {
   if (!routine.measurement) return '';
   const bars = routineHistory(routine, today, range).filter(({ state }) => state !== 'unknown').reverse();
   if (!bars.length) return '';
@@ -75,10 +98,10 @@ export function amountChart(routine, today, range = amountRange, compact = false
   const slot = 300 / bars.length;
   // A few days must not become fat blocks: a bar is at most 18 wide (of 300).
   const width = Math.min(18, Math.max(2, slot * 0.68));
-  const height = compact ? 44 : 84;
+  const height = 84;
   const y = (value) => height - 3 - (value / max) * (height - 8);
   const rects = bars.map(({ date, value, state }, index) => html`<rect x="${(index * slot + (slot - width) / 2).toFixed(1)}" y="${Math.min(y(value), height - 5).toFixed(1)}" width="${width.toFixed(1)}" height="${Math.max(value || state === 'missed' ? 2 : 0, height - 3 - y(value)).toFixed(1)}" rx="1.5" data-state="${state}"><title>${formatDate(date) + ': ' + formatAmount(value, unit)}</title></rect>`).join('');
-  return html`<svg class="amount-chart${raw(compact ? ' compact' : '')}" viewBox="0 0 300 ${height}" preserveAspectRatio="none" role="img" aria-label="${t('Amount per date', 'Menge pro Termin')}">
+  return html`<svg class="amount-chart" viewBox="0 0 300 ${height}" preserveAspectRatio="none" role="img" aria-label="${t('Amount per date', 'Menge pro Termin')}">
     <line x1="0" x2="300" y1="${y(target).toFixed(1)}" y2="${y(target).toFixed(1)}" class="amount-chart-target"></line>${raw(rects)}</svg>${raw(amountLegend())}`;
 }
 

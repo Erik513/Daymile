@@ -9,6 +9,7 @@ import { addDays, isoWeekday } from '../../../model/calendar.mjs';
 import { escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
+import { comparisonBar } from './history.mjs';
 import { preferences } from './preferences.mjs';
 
 /** UI-only state of the page. */
@@ -257,50 +258,45 @@ function todayEntryCard(data) {
         <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
         <span class="save-note" data-saved="${todayValue !== undefined}">${raw(icon('check'))}${todayValue === undefined ? t('Saved automatically', 'Wird automatisch gespeichert') : t('Saved', 'Gespeichert')}</span>
       </form>
+      ${raw(stepsForm(data))}
       <div class="today-marks"><span class="label">${t('Mark today', 'Heute markieren')}</span>${raw(markChips(data))}</div>
     </div>
+    ${raw(stepsSummary(data))}
     ${raw(plans ? html`<div class="today-plans"><span class="label">${t('Training planned today', 'Heute geplantes Training')}</span><div class="button-row">${raw(plans)}</div></div>` : '')}
   </section>`;
 }
 
-/** The routine that follows the steps, if there is one. */
-const stepsRoutine = (data) => data.routines.find((routine) => routine.fitnessSource?.type === 'steps');
+/** Today's steps; they save by themselves, like the weight. */
+function stepsForm(data) {
+  const today = data.fitness.steps[data.today];
+  return html`<form class="weight-form steps-form" data-fitness-form="steps">
+    <label class="field">${t('Steps', 'Schritte')}<input name="steps" type="text" inputmode="numeric" pattern="[0-9]{1,6}" value="${today === undefined ? '' : today}" placeholder="${t('e.g. 8000', 'z. B. 8000')}" autocomplete="off" enterkeyhint="done"></label>
+    <span class="save-note" data-saved="${today !== undefined}">${raw(icon('check'))}${today === undefined ? t('Saved automatically', 'Wird automatisch gespeichert') : t('Saved', 'Gespeichert')}</span>
+  </form>`;
+}
 
-/** 6400 → "6,4k", 850 → "850": short enough for seven columns on a phone. */
+/** The routine that follows the steps, if there is one. */
+export const stepsRoutine = (data) => data.routines.find((routine) => routine.fitnessSource?.type === 'steps');
+
+/** 6400 → "6,4k", 850 → "850": short enough for the narrowest phones. */
 const compactSteps = (value) => value >= 1000 ? formatDecimal(Math.round(value / 100) / 10) + 'k' : String(value);
 
-/** Steps: today's entry, the daily target of the routine that follows them and the last seven days as bars. */
-function stepsCard(data) {
+/** Today's steps as a bar against the daily target (of the routine that follows them) and against yesterday, with the buttons for target and goal. */
+function stepsSummary(data) {
   const { steps } = data.fitness;
   const routine = stepsRoutine(data);
   const target = routine ? Math.round(routine.measurement.target / 1000) : 0;
-  const today = steps[data.today];
-  const dates = Array.from({ length: 7 }, (_, index) => addDays(data.today, index - 6));
-  const top = Math.max(target, ...dates.map((date) => steps[date] ?? 0), 1);
-  const bars = dates.map((date) => {
-    const value = steps[date] ?? 0;
-    const state = !value ? 'none' : target && value >= target ? 'done' : target ? 'partial' : 'plain';
-    const weekday = weekdayOf(date);
-    return html`<li data-state="${state}"${raw(date === data.today ? ' aria-current="date"' : '')}><span class="steps-value">${value ? compactSteps(value) : '–'}</span>
-      <span class="steps-bar" style="--fill: ${value ? Math.max(4, Math.round(value / top * 100)) : 0}%"></span><span class="steps-day">${weekday}</span></li>`;
-  }).join('');
+  const yesterday = steps[addDays(data.today, -1)];
+  const bar = comparisonBar({ value: (steps[data.today] ?? 0) * 1000, target: target * 1000 || undefined, previous: yesterday === undefined ? undefined : yesterday * 1000,
+    previousLabel: t('Yesterday', 'Gestern'), unit: t('steps', 'Schritte') });
   const targetLine = routine
     ? html`<span class="hint">${t('Daily target ', 'Tagesziel ')}<strong>${formatDecimal(target)}</strong> ${t('from the routine', 'aus der Routine')} „${routine.title}“</span>`
     : html`<span class="hint">${t('Set a daily target with a routine; it then shows up on Today as well.', 'Lege mit einer Routine ein Tagesziel fest; sie erscheint dann auch unter Heute.')}</span>`;
-  const legend = target ? html`<div class="amount-legend"><span data-state="done">${t('Target reached', 'Ziel erreicht')}</span><span data-state="partial">${t('Below target', 'Unter dem Ziel')}</span></div>` : '';
   const routineButton = routine
     ? html`<button type="button" class="button secondary small" data-action="edit" data-kind="routine" data-id="${routine.id}">${raw(icon('edit'))}${t('Edit daily target', 'Tagesziel bearbeiten')}</button>`
     : html`<button type="button" class="button secondary small" data-action="fitness-steps-routine">${raw(icon('plus'))}${t('Daily target as routine', 'Tagesziel als Routine')}</button>`;
-  return html`<section class="card fitness-card" id="fitness-steps">
-    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('gauge'))}</span><h2>${t('Steps', 'Schritte')}</h2></div></header>
-    <form class="weight-form steps-form" data-fitness-form="steps">
-      <label class="field">${t('Steps today', 'Schritte heute')}<input name="steps" type="text" inputmode="numeric" pattern="[0-9]{1,6}" value="${today === undefined ? '' : today}" placeholder="${t('e.g. 8000', 'z. B. 8000')}" autocomplete="off" enterkeyhint="done"></label>
-      <span class="save-note" data-saved="${today !== undefined}">${raw(icon('check'))}${today === undefined ? t('Saved automatically', 'Wird automatisch gespeichert') : t('Saved', 'Gespeichert')}</span>
-    </form>
-    <ol class="steps-week" aria-label="${t('Steps of the last seven days', 'Schritte der letzten sieben Tage')}">${raw(bars)}</ol>
-    ${raw(legend)}
-    <div class="steps-footer">${raw(targetLine)}<div class="button-row">${raw(routineButton)}<button type="button" class="button secondary small" data-action="fitness-steps-goal">${raw(icon('goal'))}${t('Set a goal', 'Ziel festlegen')}</button></div></div>
-  </section>`;
+  return html`<div class="steps-summary">${raw(bar)}
+    <div class="steps-footer">${raw(targetLine)}<div class="button-row">${raw(routineButton)}<button type="button" class="button secondary small" data-action="fitness-steps-goal">${raw(icon('goal'))}${t('Set a goal', 'Ziel festlegen')}</button></div></div></div>`;
 }
 
 /** The routine for the daily step target (amounts in thousandths); it follows the steps of Fitness. */
@@ -328,25 +324,34 @@ function lastDaysCard(data) {
     const set = marksOf(fitness, date);
     const badges = markSlots(set, false, true);
     const weekday = weekdayOf(date);
-    return html`<tr${raw(index === 0 ? ' class="is-today"' : '')}><td><span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}</td><td class="num">${raw(value === undefined ? '–' : '<strong>' + escapeHtml(kilograms(value)) + '</strong>')}</td>
-      <td class="num" data-direction="${delta === null ? 'same' : trendOf(delta)}">${delta === null ? '–' : signedDecimal(delta)}</td><td class="wd-marks">${raw(badges)}</td></tr>`;
+    const walked = fitness.steps[date];
+    return html`<tr${raw(index === 0 ? ' class="is-today"' : '')}><td><span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}</td><td class="num">${raw(value === undefined ? '–' : '<strong>' + escapeHtml(formatDecimal(value)) + '<span class="unit"> kg</span></strong>')}</td>
+      <td class="num" data-direction="${delta === null ? 'same' : trendOf(delta)}">${delta === null ? '–' : signedDecimal(delta)}</td><td class="num">${raw(walked === undefined ? '–' : '<span class="long">' + escapeHtml(formatDecimal(walked)) + '</span><span class="short">' + escapeHtml(compactSteps(walked)) + '</span>')}</td><td class="wd-marks">${raw(badges)}</td></tr>`;
   }).join('');
   const weighed = dates.filter((date) => fitness.weights[date] !== undefined);
   const average = weighed.length ? weighed.reduce((sum, date) => sum + fitness.weights[date], 0) / weighed.length : null;
   const change = weighed.length > 1 ? fitness.weights[weighed[0]] - fitness.weights[weighed.at(-1)] : null;
+  const walkedDays = dates.filter((date) => fitness.steps[date] !== undefined);
+  const stepsAverage = walkedDays.length ? walkedDays.reduce((sum, date) => sum + fitness.steps[date], 0) / walkedDays.length : null;
+  const routine = stepsRoutine(data);
+  const stepsTarget = routine ? Math.round(routine.measurement.target / 1000) : 0;
+  const reached = stepsTarget ? walkedDays.filter((date) => fitness.steps[date] >= stepsTarget).length : null;
   const sets = dates.map((date) => marksOf(fitness, date));
   const trainings = sets.reduce((sum, set) => sum + set.trained, 0);
   const alcohol = sets.filter((set) => set.alcohol).length;
   const sick = sets.filter((set) => set.sick).length;
   return html`<section class="card fitness-card last-days">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('clock'))}</span><h2>${t('Last 7 days', 'Letzte 7 Tage')}</h2></div>
-      ${raw(Object.keys(fitness.weights).length || Object.keys(fitness.days).length ? html`<button type="button" class="button secondary small" data-action="fitness-weight-details">${raw(icon('gauge'))}${t('All values & statistics', 'Alle Werte & Statistik')}</button>` : '')}</header>
+      <div class="button-row">${raw(Object.keys(fitness.steps).length ? html`<button type="button" class="button secondary small" data-action="fitness-steps-details">${raw(icon('gauge'))}${t('Steps & statistics', 'Schritte & Statistik')}</button>` : '')}
+      ${raw(Object.keys(fitness.weights).length || Object.keys(fitness.days).length ? html`<button type="button" class="button secondary small" data-action="fitness-weight-details">${raw(icon('gauge'))}${t('Weight & statistics', 'Gewicht & Statistik')}</button>` : '')}</div></header>
     <div class="stat-chips">
       ${raw(average === null ? '' : statChip('Ø ' + t('weight', 'Gewicht'), kilograms(Math.round(average * 10) / 10)))}
       ${raw(change === null ? '' : statChip(t('Change', 'Änderung'), signedDecimal(change, 1) + ' kg'))}
+      ${raw(stepsAverage === null ? '' : statChip('Ø ' + t('steps', 'Schritte'), formatDecimal(Math.round(stepsAverage))))}
+      ${raw(reached === null ? '' : statChip(t('Step target', 'Schrittziel'), reached + '/7'))}
       ${raw(statChip(MARK_LABELS().trained, String(trainings)))}${raw(statChip(MARK_LABELS().alcohol, String(alcohol)))}${raw(statChip(MARK_LABELS().sick, String(sick)))}
     </div>
-    <table class="wd-table last-days-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th>${t('Marks', 'Markiert')}</th></tr></thead><tbody>${raw(rows)}</tbody></table>
+    <table class="wd-table last-days-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num">${t('Steps', 'Schritte')}</th><th>${t('Marks', 'Markiert')}</th></tr></thead><tbody>${raw(rows)}</tbody></table>
   </section>`;
 }
 
@@ -358,7 +363,7 @@ export function plansBody(data) {
 }
 
 export function fitnessPage(data) {
-  return todayEntryCard(data) + stepsCard(data) + lastDaysCard(data) + goalsCard(data) + fitnessLinks(data);
+  return todayEntryCard(data) + lastDaysCard(data) + goalsCard(data) + fitnessLinks(data);
 }
 
 /** A compact card on Today with the training days planned for today. */

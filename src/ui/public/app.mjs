@@ -12,6 +12,7 @@ import { openEditor } from './app/editor.mjs';
 import { openPlanEditor } from './app/plan-editor.mjs';
 import { openPlansView, renderPlansView } from './app/plans-view.mjs';
 import { openSearch } from './app/search.mjs';
+import { openStepsDetails, renderStepsDetails } from './app/steps-details.mjs';
 import { openWeightDetails, renderWeightDetails } from './app/weight-details.mjs';
 import { setupPullToRefresh } from './app/refresh.mjs';
 import { formatDate, formatPercent, html, parseDecimal, raw } from './app/format.mjs';
@@ -23,10 +24,11 @@ import { icon } from './app/icons.mjs';
 import { applyAppearance, onPreferenceChange, preferences, setPreference } from './app/preferences.mjs';
 import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, onChange, refresh, store } from './app/store.mjs';
-import { BOTTOM_BAR_SLOTS, KIND_LIST, pageInfo, pageProgress, renderPage, todayEntries, view, visiblePages } from './app/views.mjs';
+import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, KIND_LIST, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, todayEntries, view, visiblePages } from './app/views.mjs';
 
 const main = document.querySelector('main');
 const moreMenu = document.querySelector('#more-menu');
+const newMenu = document.querySelector('#new-menu');
 const navigation = document.querySelector('#navigation');
 const header = document.querySelector('#page-header');
 const viewScroll = document.querySelector('#view-scroll');
@@ -39,19 +41,31 @@ const currentPage = () => {
   return pages.includes(preferences().startPage) ? preferences().startPage : 'today';
 };
 
+/** The dialog that asks what to add: a task, a routine or a goal (the ones that are switched on). */
+function openNewMenu() {
+  newMenu.querySelector('.new-links').innerHTML = PLAN_PAGES.filter((page) => visiblePages().includes(page)).map((page) => {
+    const kind = Object.keys(KIND_LIST).find((name) => KIND_LIST[name] === page);
+    const { icon: name, title } = pageInfo(page);
+    return html`<button type="button" class="new-choice" data-action="new-kind" data-kind="${kind}">${raw(icon(name))}<span><strong>${addLabel(kind)}</strong><small>${pageInfo(page).description}</small></span></button>`;
+  }).join('');
+  newMenu.showModal();
+}
+
 /* ----- Rendering ----- */
 
 function navLink(key, active, extraClass = '') {
   const { icon: name, title } = pageInfo(key);
-  const count = store.data && key !== 'goals' && key !== 'trips' ? pageProgress(key, store.data) : null;
+  const progress = (page) => pageProgress(page, store.data);
+  const count = !store.data || key === 'trips' ? null : key === 'plan' ?
+    ['tasks', 'routines'].filter((page) => visiblePages().includes(page)).map(progress).reduce((sum, item) => ({ done: sum.done + item.done, total: sum.total + item.total }), { done: 0, total: 0 }) : progress(key);
   const open = count ? Math.max(0, count.total - count.done) : 0;
-  return html`<a href="#${key}"${raw(extraClass ? ' class="' + extraClass + '"' : '')}${raw(key === active ? ' aria-current="page"' : '')}>${raw(icon(name))}<span>${title}</span>${raw(open ? '<span class="nav-count">' + open + '</span>' : '')}</a>`;
+  return html`<a href="#${areaTarget(key)}"${raw(extraClass ? ' class="' + extraClass + '"' : '')}${raw(key === active ? ' aria-current="page"' : '')}>${raw(icon(name))}<span>${title}</span>${raw(open ? '<span class="nav-count">' + open + '</span>' : '')}</a>`;
 }
 
 /** Sidebar on computers; on phones the first areas plus "More" when they do not all fit. */
 function renderNavigation() {
-  const active = currentPage();
-  const pages = visiblePages();
+  const active = areaOf(currentPage());
+  const pages = navigationAreas();
   const overflow = pages.length > BOTTOM_BAR_SLOTS ? pages.slice(BOTTOM_BAR_SLOTS - 1) : [];
   const more = overflow.length ? html`<button type="button" class="nav-more"${raw(overflow.includes(active) ? ' aria-current="page"' : '')} data-action="more-menu" aria-haspopup="dialog">${raw(icon('more'))}<span>${t('More', 'Mehr')}</span></button>` : '';
   navigation.innerHTML = pages.map((key) => navLink(key, active, overflow.includes(key) ? 'nav-overflow' : '')).join('') + more;
@@ -109,6 +123,7 @@ function preserveInteraction(renderContent) {
 
 function render() {
   const key = currentPage();
+  if (PLAN_PAGES.includes(key)) view.lastPlan = key;
   renderNavigation();
   document.title = (globalThis.DAYMILE_DEV ? 'DEV · ' : '') + pageInfo(key).title + ' · Daymile';
   renderHeader(key);
@@ -205,8 +220,15 @@ const actions = {
   },
   'fitness-weight-import': () => main.querySelector('#weight-import-file')?.click(),
   'fitness-weight-details': () => openWeightDetails(),
+  'fitness-steps-details': () => openStepsDetails(),
   restore: () => openSettings('data'),
   new: ({ kind }) => store.data && openEditor(kind),
+  'new-choose': () => store.data && openNewMenu(),
+  'new-kind': ({ kind }) => {
+    newMenu.close();
+    openEditor(kind);
+  },
+  'plan-page': ({ page }) => { location.hash = page; },
   edit: ({ kind }, entry) => entry && openEditor(kind, entry),
   menu: ({ kind }, entry) => entry && openActions(kind, entry),
   expand({ kind, id }, entry) {
@@ -439,8 +461,8 @@ document.addEventListener('keydown', (event) => {
     if (main.querySelector('#search')) main.querySelector('#search').focus();
     else openSearch();
     event.preventDefault();
-  } else if (/^[1-9]$/.test(event.key) && visiblePages()[Number(event.key) - 1]) {
-    location.hash = visiblePages()[Number(event.key) - 1];
+  } else if (/^[1-9]$/.test(event.key) && navigationAreas()[Number(event.key) - 1]) {
+    location.hash = areaTarget(navigationAreas()[Number(event.key) - 1]);
   }
 });
 
@@ -495,6 +517,7 @@ function celebrateFinishedDay() {
 onChange(() => {
   scheduleAutoBackup(store.data);
   renderWeightDetails();
+  renderStepsDetails();
   renderPlansView();
   celebrateFinishedDay();
   updateAppBadge(store.data);
