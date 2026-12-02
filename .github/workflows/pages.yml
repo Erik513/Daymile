@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          files=$(ls tests/*.test.mjs | grep -v -e ui.test -e browser.test)
+          files=$(ls tests/*.test.mjs | grep -v -e ui.test -e browser.test -e layout.test)
           timeout 150 node --test --test-timeout=60000 --test-reporter=spec $files 2>&1 | tee test-output.txt
       - name: Run browser tests
         timeout-minutes: 8
@@ -60,8 +60,33 @@ jobs:
         with:
           path: dist
 
+  # The layout over all pages and windows: heavy, so it runs next to the other tests instead of after them.
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run the layout test
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 420 node --test-timeout=240000 --test-reporter=spec tests/layout.test.mjs 2>&1 | tee test-output.txt
+      - name: Show failing tests as a message on the run
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f test-output.txt ]; then
+            details=$(sed -n '/failing tests:/,$p' test-output.txt | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            last=$(tail -n 12 test-output.txt | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Layout test failed::$details%0A--- end of the output ---%0A$last"
+          fi
+
   deploy:
-    needs: test
+    needs: [test, layout]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

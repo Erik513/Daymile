@@ -1574,3 +1574,13 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .wd-month .wd-table .mark-slots { grid-template-columns: repeat(3, 1.9rem); gap: .15rem; }
   .wd-month .wd-table .wd-actions .icon-button { width: 1.8rem; height: 1.8rem; }
 }
+
+/* 320 px, whatever the font: the day table of a month has fixed columns, so it can never be wider than its box */
+@media (max-width: 24rem) {
+  .wd-month { overflow-x: clip; }
+  .wd-month .wd-table:not(.steps-table) { table-layout: fixed; }
+  .wd-month .wd-table:not(.steps-table) th:nth-child(1) { width: 3.4rem; }
+  .wd-month .wd-table:not(.steps-table) th:nth-child(5), .wd-month .wd-table:not(.steps-table) td.wd-marks { width: 6.6rem; }
+  .wd-month .wd-table:not(.steps-table) th:nth-child(6) { width: 4rem; }
+  .wd-month .wd-table:not(.steps-table) td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+}

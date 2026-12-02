@@ -1,0 +1,129 @@
+/**
+ * Layout over everything: no page and no window may get a horizontal scrollbar or grow wider than the screen,
+ * at any width. Every window and page is opened with extreme data (very long names, many entries) and checked.
+ * One browser per width runs side by side, so this heavy test stays quick.
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { browserPath, launch, serve } from './helpers/browser.mjs';
+import { EXTREME_DATA } from './helpers/extreme-data.mjs';
+
+const dist = mkdtempSync(join(tmpdir(), 'daymile-layout-dist-'));
+const WIDTHS = [320, 360, 390, 768, 1280];
+
+describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no Chrome or Edge installed' }, () => {
+  let server;
+
+  before(async () => {
+    execFileSync(process.execPath, ['scripts/build.mjs'], { stdio: 'pipe', env: { ...process.env, DAYMILE_OUT: dist } });
+    server = await serve(dist);
+  }, { timeout: 90000 });
+
+  after(async () => {
+    await server?.close();
+    rmSync(dist, { recursive: true, force: true });
+  });
+
+  /** Opens every page and window in a browser of the given width and returns what is wrong. */
+  async function problemsAt(width) {
+    const page = await launch();
+    try {
+      await page.goto(server.url);
+      await page.eval(`localStorage.setItem('daymile-preferences', JSON.stringify({ language: 'de' })); localStorage.setItem('daymile-last-summary', '9999-12-31');`);
+      await page.reload();
+      await page.eval(EXTREME_DATA);
+      await page.reload();
+      const audit = `window.__hscroll = (selector) => {
+        const root = document.querySelector(selector); const vw = document.documentElement.clientWidth; const out = [];
+        const describe = (el) => el.tagName + '#' + el.id + '.' + String(el.className?.baseVal ?? el.className).slice(0, 40);
+        if (document.documentElement.scrollWidth > vw + 1) out.push('page ' + document.documentElement.scrollWidth + '>' + vw);
+        for (const el of [root, ...root.querySelectorAll('*')]) {
+          if (el.closest('svg') && el.tagName !== 'svg') continue;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none') continue;
+          if (/(auto|scroll)/.test(cs.overflowX) && el.clientWidth && el.scrollWidth > el.clientWidth + 1) out.push('scrolls ' + describe(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
+        }
+        const frame = root.querySelector('iframe.trips-frame');
+        if (frame?.contentDocument?.documentElement) {
+          const inner = frame.contentDocument.documentElement;
+          if (!frame.contentDocument.body?.children.length) out.push('trip planner has not loaded');
+          if (inner.scrollWidth > inner.clientWidth + 1) out.push('trip planner ' + inner.scrollWidth + '>' + inner.clientWidth);
+          for (const el of frame.contentDocument.querySelectorAll('*')) {
+            const cs = frame.contentWindow.getComputedStyle(el);
+            if (cs.display !== 'none' && /(auto|scroll)/.test(cs.overflowX) && el.clientWidth && el.scrollWidth > el.clientWidth + 1) out.push('trip planner scrolls ' + el.tagName + '.' + String(el.className).slice(0, 30) + ' ' + el.scrollWidth + '>' + el.clientWidth);
+          }
+        }
+        return [...new Set(out)].slice(0, 5);
+      };`;
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const closeAll = `document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());`;
+      const day = `document.querySelector('[data-action="today-mode"][data-mode="day"]')?.click();`;
+      const pageState = (name, hash, extra = '') => [name, hash, extra, '#view-content', closeAll + day, 250];
+      const dialogState = (name, hash, open, selector, wait = 300) => [name, hash, open, selector, closeAll, wait];
+      const states = [
+        pageState('today', '#today'),
+        pageState('week', '#today', `document.querySelector('[data-action="today-mode"][data-mode="week"]').click();`),
+        pageState('tomorrow', '#today', `document.querySelector('[data-action="today-mode"][data-mode="tomorrow"]').click();`),
+        pageState('tasks', '#tasks', `document.querySelectorAll('#view-content [data-action="expand"]').forEach((button) => button.click());`),
+        pageState('routines', '#routines', `document.querySelectorAll('#view-content [data-action="expand"]').forEach((button) => button.click());`),
+        pageState('goals', '#goals', `document.querySelectorAll('#view-content [data-action="expand"]').forEach((button) => button.click());`),
+        pageState('fitness', '#fitness'),
+        [...pageState('trips', '#trips').slice(0, 5), 1500],
+        dialogState('new menu', '#tasks', `document.querySelector('[data-action="new-choose"]').click();`, '#new-menu'),
+        dialogState('new task', '#tasks', `document.querySelector('[data-action="new-choose"]').click(); document.querySelector('#new-menu [data-kind="task"]').click(); document.querySelectorAll('#editor details.option').forEach((d) => { d.open = true; });`, '#editor'),
+        dialogState('new routine', '#tasks', `document.querySelector('[data-action="new-choose"]').click(); document.querySelector('#new-menu [data-kind="routine"]').click(); document.querySelectorAll('#editor details.option').forEach((d) => { d.open = true; });`, '#editor'),
+        dialogState('new goal', '#tasks', `document.querySelector('[data-action="new-choose"]').click(); document.querySelector('#new-menu [data-kind="goal"]').click(); document.querySelectorAll('#editor details.option').forEach((d) => { d.open = true; });`, '#editor'),
+        dialogState('edit routine', '#routines', `document.querySelector('#view-content [data-action="menu"][data-kind="routine"]').click(); document.querySelector('#actions [data-quick="edit"]').click(); document.querySelectorAll('#editor details.option').forEach((d) => { d.open = true; });`, '#editor'),
+        dialogState('edit goal', '#goals', `document.querySelector('#view-content [data-action="menu"][data-kind="goal"]').click(); document.querySelector('#actions [data-quick="edit"]').click(); document.querySelectorAll('#editor details.option').forEach((d) => { d.open = true; });`, '#editor'),
+        dialogState('routine menu', '#routines', `document.querySelector('#view-content [data-action="menu"][data-kind="routine"]').click();`, '#actions'),
+        dialogState('task menu', '#tasks', `document.querySelector('#view-content [data-action="menu"][data-kind="task"]').click();`, '#actions'),
+        dialogState('goal menu', '#goals', `document.querySelector('#view-content [data-action="menu"][data-kind="goal"]').click();`, '#actions'),
+        dialogState('search', '', `document.querySelector('#search-button').click();`, '#search-dialog'),
+        dialogState('plans', '#fitness', `document.querySelector('[data-action="fitness-plans"]').click();`, '#plans-view'),
+        dialogState('plan editor', '#fitness', `document.querySelector('[data-action="fitness-plans"]').click(); document.querySelector('#plans-view [data-action="fitness-plan-new"]').click();`, '#plan-editor'),
+        dialogState('weight details', '#fitness', `document.querySelector('[data-action="fitness-weight-details"]').click(); setTimeout(() => document.querySelectorAll('#weight-details .wd-month').forEach((month, index) => { month.open = index < 3; }), 700);`, '#weight-details', 1100),
+        dialogState('steps details', '#fitness', `document.querySelector('[data-action="fitness-steps-details"]').click(); setTimeout(() => document.querySelectorAll('#steps-details .wd-month').forEach((month) => { month.open = true; }), 700);`, '#steps-details', 1100),
+        dialogState('routine menu, all sections', '#routines', `document.querySelector('#view-content [data-action="menu"][data-kind="routine"]').click(); document.querySelectorAll('#actions details').forEach((d) => { d.open = true; });`, '#actions'),
+        dialogState('plans, exercise opened', '#fitness', `document.querySelector('[data-action="fitness-plans"]').click(); setTimeout(() => document.querySelector('#plans-view [data-action="fitness-expand"]')?.click(), 400);`, '#plans-view', 900),
+        dialogState('weight details, editing', '#fitness', `document.querySelector('[data-action="fitness-weight-details"]').click(); setTimeout(() => { document.querySelectorAll('#weight-details .wd-month').forEach((month, index) => { month.open = index < 2; }); document.querySelector('#weight-details .wd-add').open = true; document.querySelector('#weight-details [data-wd-edit]')?.click(); }, 700);`, '#weight-details', 1200),
+        dialogState('steps details, editing', '#fitness', `document.querySelector('[data-action="fitness-steps-details"]').click(); setTimeout(() => { document.querySelectorAll('#steps-details .wd-month').forEach((month) => { month.open = true; }); document.querySelector('#steps-details .wd-add').open = true; document.querySelector('#steps-details [data-sd-edit]')?.click(); }, 700);`, '#steps-details', 1200),
+        dialogState('install guide', '', `document.querySelector('#install-guide').showModal();`, '#install-guide'),
+        dialogState('confirmation', '', `document.querySelector('#confirm-title').textContent = 'Sehr langer Titel einer Rückfrage mit vielen Wörtern'; document.querySelector('#confirm-text').textContent = 'Ein sehr langer Text '.repeat(20); document.querySelector('#confirmation').showModal();`, '#confirmation')
+      ];
+      const settingsPanels = Number(await page.eval(`document.querySelector('#settings-button').click(); const count = document.querySelectorAll('#settings .settings-nav button').length; document.querySelector('#settings').close(); return count;`));
+      for (let index = 0; index < settingsPanels; index++) {
+        states.push(dialogState('settings panel ' + index, '', `document.querySelector('#settings-button').click(); document.querySelectorAll('#settings .settings-nav button')[${index}].click();`, '#settings'));
+      }
+
+      const problems = [];
+      await page.metrics(width, 800);
+      await page.eval(audit);
+          for (const [name, hash, open, selector, close, wait] of states) {
+            try {
+              // A page needs time to render only when the hash changes.
+              if (hash && await page.eval(`if (location.hash === '${hash}') return false; location.hash = '${hash}'; return true;`)) await sleep(350);
+              if (open) await page.eval(open);
+              await sleep(wait);
+              const found = await page.eval(`return window.__hscroll(${JSON.stringify(selector)});`);
+              if (found.length) problems.push(width + ' px, ' + name + ': ' + found.join('; '));
+            } catch (error) {
+              problems.push(width + ' px, ' + name + ': ' + error.message.slice(0, 120));
+            }
+            await page.eval(close);
+          }
+      
+      return problems;
+    } finally {
+      await page.close();
+    }
+  }
+
+  test('no page and no window gets a horizontal scrollbar, at any width', { timeout: 240000 }, async () => {
+    const results = await Promise.all(WIDTHS.map(problemsAt));
+    assert.deepEqual(results.flat(), []);
+  });
+});
