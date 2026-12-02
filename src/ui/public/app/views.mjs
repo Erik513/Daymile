@@ -5,8 +5,9 @@ import { placed } from './hold.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { amountBar, weekReview } from './history.mjs';
+import { MAX_AMOUNT } from '../../../model/fields.mjs';
 import { followsFitness } from '../../../model/fitness.mjs';
-import { fitnessPage, fitnessTodayCard, fitnessWeek } from './fitness.mjs';
+import { fitnessLinkCard, fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
 import { tripReminder } from './trip-reminder.mjs';
 
 const PAGES = ['today', 'tasks', 'routines', 'goals', 'fitness', 'trips'];
@@ -193,7 +194,7 @@ function measuredProgress(entry, kind) {
     ${raw(quick(1, t('Add ', 'Hinzufügen ') + portion, '+' + portion))}
     <span class="divider" aria-hidden="true"></span>
     <label class="sr-only" for="progress-${id}">${t('Amount', 'Menge')}</label>
-    <input id="progress-${id}" name="amount" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" placeholder="${t('Amount', 'Menge')}" title="${unit ? t('Amount in ', 'Menge in ') + unit : t('Amount', 'Menge')}" required>
+    <input id="progress-${id}" name="amount" type="number" min="0.001" max="100000000" step="0.001" inputmode="decimal" placeholder="${t('Amount', 'Menge')}" title="${unit ? t('Amount in ', 'Menge in ') + unit : t('Amount', 'Menge')}" required>
     <button type="submit" class="icon-button solid" value="1" aria-label="${t('Add amount', 'Menge hinzufügen')}" title="${t('Add', 'Hinzufügen')}">${raw(icon('plus'))}</button>
     <button type="submit" class="icon-button" value="-1" aria-label="${t('Subtract amount', 'Menge abziehen')}" title="${t('Subtract', 'Abziehen')}">${raw(icon('minus'))}</button>
   </form>`;
@@ -381,7 +382,7 @@ function goalCard(data, entry) {
     <div class="goal-progress">
       ${raw(miniProgress(meter.value, meter.max, values, t('Progress for ', 'Fortschritt für ') + goal.title))}
       ${raw(stepButton(-1, t('Decrease by ', 'Senken um ') + step, goal.progress === 0))}
-      ${raw(stepButton(1, t('Increase by ', 'Erhöhen um ') + step, goal.progress >= 100000))}
+      ${raw(stepButton(1, t('Increase by ', 'Erhöhen um ') + step, goal.progress >= MAX_AMOUNT))}
     </div>
     ${raw(milestoneSummary(goal))}
     ${raw(entryDetails(goal, 'goal', data.today))}
@@ -556,7 +557,7 @@ function todayPage(data) {
         '<div class="card">' + emptyState(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
     </section>` : '';
   const trip = prefs.pageTrips ? tripReminder(data) : '';
-  const training = prefs.pageFitness ? fitnessTodayCard(data) : '';
+  const training = prefs.pageFitness ? (prefs.todayFitnessLink ? fitnessLinkCard(data) : '') + trainingTodayCard(data) : '';
   return todaySwitch() + trip + todayHero(entries) + training +
     // Entries finished today stay in "Do today", below the open ones, so they can still be adjusted.
     todaySection('now', t('Do today', 'Heute erledigen'),

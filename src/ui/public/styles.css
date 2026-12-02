@@ -417,7 +417,8 @@ dialog[open] { animation: dialog-in .16s ease-out; }
 .sheet { width: min(36rem, 100vw - 2rem); overflow: hidden; }
 
 .sheet form { display: flex; flex-direction: column; max-height: calc(100dvh - 2rem - 2px); }
-.dialog-body { display: grid; gap: 1rem; padding: 1.25rem; overflow-y: auto; }
+/* One column as wide as the window: wide content gives way instead of widening the dialog */
+.dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.25rem; overflow-y: auto; }
 .alert { width: min(26rem, 100vw - 2rem); }
 .dialog-frame { display: grid; gap: .6rem; padding: 1.4rem 1.4rem 0; }
 .dialog-frame h2 { font: 650 1.1rem/1.3 var(--font-display); }
@@ -545,8 +546,9 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .toolbar > .button.primary span { display: none; }
   .settings { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; }
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .settings-nav { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); }
-  .settings-nav button { flex: none; }
+  /* The sections wrap onto further lines instead of making the row scroll sideways. */
+  .settings-nav { display: flex; flex-wrap: wrap; overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); }
+  .settings-nav button { flex: 1 1 auto; justify-content: center; }
   .settings-panels { padding-inline: 1rem; }
   .setting-row { grid-template-columns: minmax(0, 1fr); }
   .setting-control { justify-items: start; }
@@ -1500,8 +1502,6 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 /* The Today card: weight and steps side by side, the marks below, then the steps bar */
 .today-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .today-entry-grid .today-marks { grid-column: 1 / -1; }
-.steps-summary { margin-top: .4rem; }
-.steps-summary .compare-bar { margin-top: .6rem; }
 
 /* Last 7 days with steps: fixed columns again (weight, change, steps, marks) */
 .last-days-table th:nth-child(2), .last-days-table th:nth-child(3) { width: 6rem; }
@@ -1560,3 +1560,17 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 /* Step goals: the groups "every day" and "one-time" */
 .goal-group { margin: .9rem 0 .4rem; color: var(--text-subtle); font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .fitness-card .goal-group:first-of-type { margin-top: .3rem; }
+
+/* Today: the optional link to the Fitness entry */
+.fitness-link-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .8rem 1rem; }
+.fitness-link-copy { display: grid; min-width: 0; }
+.fitness-link-copy .hint { overflow-wrap: anywhere; }
+@media (max-width: 30rem) { .fitness-link-card { grid-template-columns: auto minmax(0, 1fr); } .fitness-link-card .button { grid-column: 1 / -1; justify-content: center; } }
+
+/* The smallest phones: the month tables of the detail views get narrower cells so they never scroll sideways */
+@media (max-width: 24rem) {
+  .wd-month .wd-table .unit { display: none; }
+  .wd-month .wd-table th, .wd-month .wd-table td { padding-inline: .25rem; }
+  .wd-month .wd-table .mark-slots { grid-template-columns: repeat(3, 1.9rem); gap: .15rem; }
+  .wd-month .wd-table .wd-actions .icon-button { width: 1.8rem; height: 1.8rem; }
+}

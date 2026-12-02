@@ -388,7 +388,7 @@ function entryRow({ date, value, set, delta, average }) {
   }
 
   const actions = html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
-  return html`<tr><td>${raw(dayLabel)}</td><td class="num">${raw(hasWeight ? html`<strong>${kg(value)}</strong>` : '–')}</td>
+  return html`<tr><td>${raw(dayLabel)}</td><td class="num">${raw(hasWeight ? html`<strong>${kg(value, false)}<span class="unit"> kg</span></strong>` : '–')}</td>
     <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta)}</td><td class="num wd-optional">${average === undefined ? '–' : kg(average, false)}</td>
     <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(actions)}</td></tr>`;
 }

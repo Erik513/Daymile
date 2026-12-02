@@ -345,3 +345,13 @@ test('the target of a day follows the milestone that was active on it', async ()
   assert.equal(routineTargetOn(routine, '2026-12-02'), 8000000);
   assert.equal(routineTargetOn({ ...routine, milestones: routine.milestones.map((m) => ({ ...m, reachedOn: '2026-12-02' })) }, '2026-12-05'), 10000000);
 });
+
+test('a step goal can reach into the millions', async () => {
+  const { change } = await fixture();
+  const goal = (target) => change({ action: 'save', kind: 'goal', fields: { title: 'Viele Schritte', date: '', direction: 'increase', progress: 0, startValue: 0, target, unit: 'Schritte', fitnessSource: { type: 'steps', metric: 'total' } } });
+  let data = await goal(5_000_000);
+  assert.equal(data.goals[0].target, 5_000_000);
+  for (let day = 1; day <= 3; day++) data = await change({ action: 'logSteps', date: '2026-11-0' + day, steps: 190000 + day });
+  assert.equal(data.goals[0].progress, 570006, 'the sum of all logged days follows');
+  await assert.rejects(goal(100_000_001), /between/);
+});

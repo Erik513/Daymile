@@ -9,7 +9,9 @@ import { PlannerError } from './errors.mjs';
 
 /** Quantities are stored as integers in thousandths to avoid floating point drift. */
 export const QUANTITY_SCALE = 1000;
-export const MAX_QUANTITY = 100_000 * QUANTITY_SCALE;
+/** The largest amount of a goal, a routine or a task: one hundred million (steps add up to many millions). */
+export const MAX_AMOUNT = 100_000_000;
+export const MAX_QUANTITY = MAX_AMOUNT * QUANTITY_SCALE;
 
 export function text(value, max, [english, german], required = false) {
   if (typeof value !== 'string' || value.trim().length > max || (required && !value.trim())) {
@@ -50,8 +52,8 @@ export function quantity(value, [english, german], minimum = 1) {
   const scaled = typeof value === 'number' ? Math.round(value * QUANTITY_SCALE) : NaN;
   if (!Number.isInteger(scaled) || scaled < minimum || scaled > MAX_QUANTITY || scaled / QUANTITY_SCALE !== value) {
     const min = minimum === 0 ? ['0', '0'] : ['0.001', '0,001'];
-    throw new PlannerError(english + ' must be between ' + min[0] + ' and 100,000, with up to three decimal places.',
-      german + ' muss zwischen ' + min[1] + ' und 100.000 liegen und darf bis zu drei Nachkommastellen haben.');
+    throw new PlannerError(english + ' must be between ' + min[0] + ' and ' + MAX_AMOUNT.toLocaleString('en') + ', with up to three decimal places.',
+      german + ' muss zwischen ' + min[1] + ' und ' + MAX_AMOUNT.toLocaleString('de') + ' liegen und darf bis zu drei Nachkommastellen haben.');
   }
   return scaled;
 }

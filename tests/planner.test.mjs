@@ -411,7 +411,7 @@ test('a goal can be created, progressed, edited, and removed', async () => {
   });
   assert.equal(fromDetails.progress, 3);
   await assert.rejects(planner.change('me', { action: 'save', kind: 'goal', id: goal.id,
-    fields: { ...fields, progress: 100001 } }), { status: 400 });
+    fields: { ...fields, progress: 100000001 } }), { status: 400 });
   const { goals: [edited] } = await planner.change('me', { action: 'save', kind: 'goal', id: goal.id,
     fields: { ...fields, progress: 2 } });
   assert.equal(edited.progress, 2);

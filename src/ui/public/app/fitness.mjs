@@ -10,7 +10,6 @@ import { routineTargetOn } from '../../../model/routines.mjs';
 import { escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
-import { comparisonBar } from './history.mjs';
 import { preferences } from './preferences.mjs';
 
 /** UI-only state of the page. */
@@ -171,7 +170,7 @@ function stepsGoalsCard(data) {
       <div class="button-row">${raw(routine ? '' : html`<button type="button" class="button secondary small" data-action="fitness-steps-routine">${raw(icon('plus'))}${t('Daily target', 'Tagesziel')}</button>`)}
         <button type="button" class="button secondary small" data-action="fitness-steps-goal">${raw(icon('plus'))}${t('One-time goal', 'Einmaliges Ziel')}</button></div></header>
     ${raw(group(t('Every day (routine)', 'Jeden Tag (Routine)'), t('How many steps do you want to reach every day? A daily target is a routine that follows your steps.', 'Wie viele Schritte willst du jeden Tag erreichen? Ein Tagesziel ist eine Routine, die deinen Schritten folgt.'), daily))}
-    ${raw(group(t('One-time goal', 'Einmaliges Ziel'), t('E.g. 100,000 steps in total. A goal follows the sum of your steps.', 'Z. B. 100.000 Schritte insgesamt. Ein Ziel folgt der Summe deiner Schritte.'), goals))}
+    ${raw(group(t('One-time goal', 'Einmaliges Ziel'), t('E.g. 1,000,000 steps in total. A goal follows the sum of your steps.', 'Z. B. 1.000.000 Schritte insgesamt. Ein Ziel folgt der Summe deiner Schritte.'), goals))}
   </section>`;
 }
 
@@ -289,7 +288,6 @@ function todayEntryCard(data, title = t('Today', 'Heute')) {
       ${raw(stepsForm(data))}
       <div class="today-marks"><span class="label">${t('Mark today', 'Heute markieren')}</span>${raw(markChips(data))}</div>
     </div>
-    ${raw(stepsSummary(data))}
     ${raw(plans ? html`<div class="today-plans"><span class="label">${t('Training planned today', 'Heute geplantes Training')}</span><div class="button-row">${raw(plans)}</div></div>` : '')}
   </section>`;
 }
@@ -318,27 +316,16 @@ export const stepsTargetOn = (data, date) => {
 /** 6400 → "6,4k", 850 → "850": short enough for the narrowest phones. */
 const compactSteps = (value) => value >= 1000 ? formatDecimal(Math.round(value / 100) / 10) + 'k' : String(value);
 
-/** Today's steps as a bar against the daily target (of the routine that follows them) and against yesterday. */
-function stepsSummary(data) {
-  const { steps } = data.fitness;
-  const routine = stepsRoutine(data);
-  const target = stepsTargetOn(data, data.today);
-  const yesterday = steps[addDays(data.today, -1)];
-  const bar = comparisonBar({ value: (steps[data.today] ?? 0) * 1000, target: target * 1000 || undefined, previous: yesterday === undefined ? undefined : yesterday * 1000,
-    previousLabel: t('Yesterday', 'Gestern'), unit: t('steps', 'Schritte') });
-  return html`<div class="steps-summary">${raw(bar)}</div>`;
-}
-
 /** The routine for the daily step target (amounts in thousandths); it follows the steps of Fitness. */
 export function stepsRoutinePrefill(data) {
   return { title: t('Walk 10,000 steps', '10.000 Schritte gehen'), start: data.today, every: 1, unit: 'days',
     measurement: { target: 10_000_000, step: 500_000, unit: t('steps', 'Schritte'), amount: 0 }, fitnessSource: { type: 'steps' } };
 }
 
-/** A goal that follows the steps: the total of all logged steps (up to what a goal can hold). */
+/** A goal that follows the steps: the total of all logged steps. */
 export function stepsGoalPrefill(data) {
   const value = stepsProgress(data.fitness.steps, 'total');
-  return { title: t('Collect steps', 'Schritte sammeln'), direction: 'increase', progress: value, startValue: value, target: 100_000,
+  return { title: t('Collect steps', 'Schritte sammeln'), direction: 'increase', progress: value, startValue: value, target: 1_000_000,
     unit: t('steps', 'Schritte'), step: 1000, fitnessSource: { type: 'steps', metric: 'total' } };
 }
 
@@ -395,8 +382,33 @@ export function fitnessPage(data) {
   return todayEntryCard(data) + lastDaysCard(data) + goalsCard(data) + stepsGoalsCard(data) + fitnessLinks(data);
 }
 
-/** The card of the Today page: today's weight and steps to enter, the marks and the training, with the current state below. */
-export const fitnessTodayCard = (data) => todayEntryCard(data, t('Fitness', 'Fitness'));
+/** A compact card on Today with the training days planned for today. */
+export function trainingTodayCard(data) {
+  const days = trainingToday(data);
+  if (!days.length) return '';
+  const rows = days.map(({ plan, day, done }) => html`<li class="row${raw(done ? ' is-done' : '')}">
+      <button type="button" class="check${raw(done ? ' is-done' : '')}" data-action="fitness-session" data-plan="${plan.id}" data-day="${day.id}" data-done="${!done}" aria-pressed="${done}" aria-label="${t('Training done: ', 'Training erledigt: ') + day.name}">${raw(icon('check'))}</button>
+      <div class="row-body"><span class="entry-title">${day.name}</span>
+        <div class="row-meta"><span class="kind-icon fitness">${raw(icon('dumbbell'))}</span><span class="row-text">${plan.name + ' · ' + day.exercises.length + ' ' + (day.exercises.length === 1 ? t('exercise', 'Übung') : t('exercises', 'Übungen'))}</span></div></div>
+      <a class="link" href="#fitness">${t('Open', 'Öffnen')}</a>
+    </li>`).join('');
+  return html`<section class="card today-section" data-tone="fitness">
+    <header class="section-title"><span class="tone-dot"></span><h2>${t('Training today', 'Training heute')}</h2></header>
+    <ul class="rows">${raw(rows)}</ul>
+  </section>`;
+}
+
+/** Weight and steps are entered in Fitness only; this card (if switched on in the settings) leads there from Today. */
+export function fitnessLinkCard(data) {
+  const weight = data.fitness.weights[data.today];
+  const steps = data.fitness.steps[data.today];
+  const facts = [weight === undefined ? '' : kilograms(weight), steps === undefined ? '' : formatDecimal(steps) + ' ' + t('steps', 'Schritte')].filter(Boolean).join(' · ');
+  return html`<section class="card fitness-link-card" id="fitness-link">
+    <span class="tile-icon fitness">${raw(icon('dumbbell'))}</span>
+    <div class="fitness-link-copy"><strong>${t('Weight and steps', 'Gewicht und Schritte')}</strong><span class="hint">${facts || t('Nothing entered today yet', 'Heute noch nichts eingetragen')}</span></div>
+    <a class="button primary small" href="#fitness">${raw(icon('plus'))}${t('Enter in Fitness', 'In Fitness eintragen')}</a>
+  </section>`;
+}
 
 /* ----- Starting values for the editors ----- */
 

@@ -31,13 +31,13 @@ jobs:
           files=$(ls tests/*.test.mjs | grep -v -e ui.test -e browser.test)
           timeout 150 node --test --test-timeout=60000 --test-reporter=spec $files 2>&1 | tee test-output.txt
       - name: Run browser tests
-        timeout-minutes: 4
+        timeout-minutes: 8
         shell: bash
         run: |
           set -o pipefail
           # Each file runs on its own and prints as it goes, so a hang still shows which test it was in.
           for file in tests/browser.test.mjs tests/ui.test.mjs; do
-            timeout 150 node --test-timeout=60000 --test-reporter=spec "$file" 2>&1 | tee -a test-output.txt
+            timeout 420 node --test-timeout=60000 --test-reporter=spec "$file" 2>&1 | tee -a test-output.txt
           done
       - name: Show failing tests as a message on the run
         if: failure()

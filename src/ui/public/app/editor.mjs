@@ -59,7 +59,7 @@ function categoryField(entry) {
 
 function measurementOption(measurement, milestones = '', followSteps = '') {
   const off = !measurement;
-  const number = (name, label, value) => html`<label class="field">${label}<input name="${name}" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" value="${value}" required${disabled(off)}></label>`;
+  const number = (name, label, value) => html`<label class="field">${label}<input name="${name}" type="number" min="0.001" max="100000000" step="0.001" inputmode="decimal" value="${value}" required${disabled(off)}></label>`;
   return optionRow('measurement', 'gauge', t('Track an amount', 'Menge erfassen'), html`
     <label class="switch"><input type="checkbox" name="trackQuantity"${checked(measurement)}><span>${t('On', 'Aktiv')}</span></label>
     <p class="hint">${t('Log progress in portions, e.g. 2 L of water or 6000 steps. Use either this or times/checklist.', 'Fortschritt in Portionen erfassen, z. B. 2 l Wasser oder 6000 Schritte. Entweder Menge oder Uhrzeiten/Checkliste.')}</p>

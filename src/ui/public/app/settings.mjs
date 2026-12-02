@@ -77,6 +77,8 @@ function generalPanel() {
       preferenceSwitch('showUpcoming')) +
     settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Finished entries stay at the bottom of “Do today”.', 'Erledigtes bleibt unten in „Heute erledigen“.'),
       preferenceSwitch('showCompletedToday')) +
+    settingRow(t('Link to Fitness', 'Verknüpfung zu Fitness'), t('A card on Today that leads straight to entering weight and steps in Fitness.', 'Eine Karte auf „Heute“, die direkt zur Eingabe von Gewicht und Schritten in Fitness führt.'),
+      preferenceSwitch('todayFitnessLink')) +
     settingRow(t('Celebrate a finished day', 'Erledigten Tag feiern'), t('Confetti when everything for today is done.', 'Konfetti, wenn alles für heute erledigt ist.'),
       preferenceSwitch('celebrate')) +
     html`<h3 class="settings-subhead">${t('Reminders', 'Erinnerungen')}</h3>` +
