@@ -1584,3 +1584,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .wd-month .wd-table:not(.steps-table) th:nth-child(6) { width: 4rem; }
   .wd-month .wd-table:not(.steps-table) td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* Safety net: a few pixels too much (another font, a classic scrollbar that takes room) must never make a window scroll sideways; the content then simply ends in the padding */
+.dialog-body, .settings-panels { overflow-x: hidden; }
+select { max-width: 100%; }
