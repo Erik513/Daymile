@@ -93,6 +93,34 @@ function cadenceOf(entry) {
 }
 
 /** Unit shown next to "Every N" for a cadence. */
+/** "Jede"/"Jeden"/"Jedes" before the number (by the gender of the unit in German). */
+const everyPrefixWord = (unit) => t('Every', { days: 'Jeden', weeks: 'Jede', months: 'Jeden', years: 'Jedes' }[unit]);
+/** The unit after the number: an ordinal in German ("2. Woche"), a plural in English ("2 weeks"). */
+const everyUnitWord = (unit, count) => t(unitLabel(unit, count), '. ' + unitLabel(unit, 1));
+
+/** What the repeat settings mean, as one sentence. */
+function rhythmSentence({ cadence, every, afterCompletion, weekdays, monthDays, nth, weekday }) {
+  const unit = everyUnit(cadence);
+  const each = every === 1
+    ? t({ days: 'every day', weeks: 'every week', months: 'every month', years: 'every year' }[unit], { days: 'jeden Tag', weeks: 'jede Woche', months: 'jeden Monat', years: 'jedes Jahr' }[unit])
+    : t('every ' + every + ' ' + unitLabel(unit, every), everyPrefixWord(unit).toLowerCase() + ' ' + every + '. ' + unitLabel(unit, 1));
+  const list = (items) => items.length > 1 ? items.slice(0, -1).join(', ') + t(' and ', ' und ') + items.at(-1) : items[0] ?? '';
+  let sentence = each;
+  if (cadence === 'weekdays') {
+    const days = orderedWeekdays(preferences().weekStart).filter((day) => weekdays.includes(day));
+    sentence += days.length ? ' ' + t('on ', '') + list(days.map((day) => t(weekdayName(day, 'long'), weekdayName(day, 'long').toLowerCase() + 's'))) : t(' – choose the weekdays', ' – wähle die Wochentage');
+  } else if (cadence === 'monthdays') {
+    const days = [...monthDays].sort((a, b) => (a === -1 ? 99 : a) - (b === -1 ? 99 : b)).map((day) => day === -1 ? t('the last day', 'letzten Tag') : day + '.');
+    sentence += days.length ? ' ' + t('on day ', 'am ') + list(days) : t(' – choose the days', ' – wähle die Tage');
+  } else if (cadence === 'monthweekday') {
+    const which = nth === -1 ? t('last', 'letzten') : t(['first', 'second', 'third', 'fourth'][nth - 1], ['ersten', 'zweiten', 'dritten', 'vierten'][nth - 1]);
+    sentence += ' ' + t('on the ', 'am ') + which + ' ' + weekdayName(weekday, 'long');
+  } else if (afterCompletion) {
+    sentence += t(', counted from the day it was last done', ', gezählt ab der letzten Erledigung');
+  }
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
 const everyUnit = (cadence) => INTERVAL_CADENCES.includes(cadence) ? cadence : cadence === 'weekdays' ? 'weeks' : 'months';
 
 function cadenceFields(entry) {
@@ -127,8 +155,8 @@ function cadenceFields(entry) {
             ${raw(option('monthweekday', t('On a weekday of the month (e.g. 1st Monday)', 'An einem Wochentag im Monat (z. B. 1. Montag)')))}
           </optgroup>
         </select></div>
-      <label class="field" id="routine-count">${t('Every', 'Alle')}
-        <span class="input-unit"><input name="every" type="number" min="1" max="365" inputmode="numeric" required value="${every}"><span id="every-unit">${unitLabel(everyUnit(cadence), every)}</span></span></label>
+      <label class="field" id="routine-count">${t('Rhythm', 'Rhythmus')}
+        <span class="input-unit"><span id="every-prefix">${everyPrefixWord(everyUnit(cadence))}</span><input name="every" type="number" min="1" max="365" inputmode="numeric" required value="${every}"><span id="every-unit">${everyUnitWord(everyUnit(cadence), every)}</span></span></label>
     </div>
     <fieldset class="field"${part('weekdays', cadence === 'weekdays')}><legend>${t('Weekdays', 'Wochentage')}</legend>
       <div class="chips">${raw(weekdayChips)}</div></fieldset>
@@ -139,6 +167,7 @@ function cadenceFields(entry) {
       <label class="field">${t('On the', 'Am')}<select name="monthNth"${disabled(cadence !== 'monthweekday')}>${raw(nthOptions)}</select></label>
       <label class="field">${t('Weekday', 'Wochentag')}<select name="monthWeekdayDay"${disabled(cadence !== 'monthweekday')}>${raw(weekdayOptions)}</select></label>
     </div>
+    <p class="hint cadence-summary" id="cadence-summary" aria-live="polite"></p>
     <div class="grid-2"${part('interval', interval)}>
       <fieldset class="field"><legend>${t('Next date', 'Nächster Termin')}</legend>
         <div class="segmented choice-switch">
@@ -381,6 +410,7 @@ const list = (inputs, value) => [...inputs].map(value).filter(Boolean).join(', '
 const count = (number, one, many) => number ? number + ' ' + (number === 1 ? one : many) : t('None', 'Keine');
 
 function updateSummaries() {
+  updateRhythm();
   for (const option of dialog.querySelectorAll('details.option')) {
     const summary = SUMMARIES[option.dataset.option]?.() ?? '';
     const element = option.querySelector('.option-summary');
@@ -452,7 +482,24 @@ const changeHandlers = {
 
 function updateEveryUnit() {
   const label = dialog.querySelector('#every-unit');
-  if (label) label.textContent = unitLabel(everyUnit(form.elements.cadence.value), form.elements.every.valueAsNumber);
+  if (!label) return;
+  const unit = everyUnit(form.elements.cadence.value);
+  label.textContent = everyUnitWord(unit, form.elements.every.valueAsNumber);
+  dialog.querySelector('#every-prefix').textContent = everyPrefixWord(unit);
+}
+
+/** The sentence below the repeat fields, e.g. "→ Every 2nd week on Tuesday and Thursday". */
+function updateRhythm() {
+  const line = dialog.querySelector('#cadence-summary');
+  if (!line) return;
+  const elements = form.elements;
+  const checkedValues = (name) => [...form.querySelectorAll('input[name="' + name + '"]:checked')].map((input) => Number(input.value));
+  line.textContent = '→ ' + rhythmSentence({
+    cadence: elements.cadence.value, every: Math.max(1, elements.every.valueAsNumber || 1),
+    afterCompletion: form.querySelector('input[name="repeat"][value="afterCompletion"]')?.checked,
+    weekdays: checkedValues('weekdays'), monthDays: checkedValues('monthDays'),
+    nth: Number(elements.monthNth?.value ?? 1), weekday: Number(elements.monthWeekdayDay?.value ?? 1)
+  });
 }
 
 dialog.addEventListener('input', (event) => {

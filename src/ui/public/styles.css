@@ -1611,3 +1611,10 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
 .input-unit { flex-wrap: wrap; row-gap: .3rem; }
 .input-unit input { flex: 0 1 6rem; min-width: 3.5rem; }
 .input-unit span { min-width: 0; }
+
+/* Routine editor: "every [n]. week" in one line, and the sentence that says what the repeat settings mean */
+#routine-count .input-unit { gap: .4rem; }
+.cadence-summary { margin-top: -.3rem; color: var(--accent-text); font-weight: 600; }
+.grid-every { grid-template-columns: minmax(0, 1fr) auto; }
+#routine-count .input-unit input { width: 4.2rem; flex: none; }
+@media (max-width: 30rem) { .grid-every { grid-template-columns: minmax(0, 1fr); } }
