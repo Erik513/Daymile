@@ -25,7 +25,7 @@ import { icon } from './app/icons.mjs';
 import { applyAppearance, onPreferenceChange, preferences, setPreference } from './app/preferences.mjs';
 import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, onChange, refresh, store } from './app/store.mjs';
-import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, KIND_LIST, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, todayEntries, view, visiblePages } from './app/views.mjs';
+import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, KIND_LIST, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, saveView, todayEntries, view, visiblePages } from './app/views.mjs';
 
 const main = document.querySelector('main');
 const moreMenu = document.querySelector('#more-menu');
@@ -125,6 +125,7 @@ function preserveInteraction(renderContent) {
 function render() {
   const key = currentPage();
   if (PLAN_PAGES.includes(key)) view.lastPlan = key;
+  saveView();
   renderNavigation();
   document.title = (globalThis.DAYMILE_DEV ? 'DEV · ' : '') + pageInfo(key).title + ' · Daymile';
   renderHeader(key);
@@ -576,7 +577,9 @@ setupPullToRefresh(viewScroll);
 // Remember which folded sections on Today are open (the toggle event does not bubble).
 viewContent.addEventListener('toggle', (event) => {
   const section = event.target.dataset?.section;
-  if (section) view.openSections[event.target.open ? 'add' : 'delete'](section);
+  if (!section) return;
+  view.openSections[event.target.open ? 'add' : 'delete'](section);
+  saveView();
 }, true);
 applyAppearance();
 applyLanguage();

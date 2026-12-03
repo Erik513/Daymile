@@ -110,7 +110,8 @@ test('a selected weekday follows the configured planner rollover instead of the 
   time = new Date('2026-11-26T00:30:00Z');
   const overnight = (await planner.read('me')).routines[0];
   assert.equal(overnight.schedule.current, '2026-11-25');
-  assert.equal(overnight.status, 'dueSoon');
+  // A date of a single day is never "due soon": it is simply due that day.
+  assert.equal(overnight.status, 'open');
   time = new Date('2026-11-26T03:00:00Z');
   const thursday = (await planner.read('me')).routines[0];
   assert.equal(thursday.schedule.current, null);
@@ -318,46 +319,51 @@ test('a cutoff within the Berlin clock change rolls over only once', async () =>
   assert.equal((await planner.read('me')).today, '2026-10-25');
 });
 
-test('dated status changes at the remaining-time threshold and deadline without a write', async () => {
+test('dated status turns due soon some days before and overdue at the deadline without a write', async () => {
   const { repository } = await fixture();
   let time = new Date('2026-11-29T07:00:00Z');
   const planner = plannerService(repository, () => time);
   await planner.change('me', { action: 'clearExamples' });
-  const fields = { title: 'Train', start: '2026-11-29', startTime: '08:00', date: '2026-11-29', dueTime: '16:00' };
+  const fields = { title: 'Train', start: '2026-11-29', startTime: '08:00', date: '2026-12-03', dueTime: '16:00' };
   const { tasks: [task], revision } = await planner.change('me', { action: 'save', kind: 'task', fields });
+  // Two days before the due date (the default) the task turns "due soon", after its time it is overdue.
   assert.equal(task.status, 'open');
-  assert.equal((await planner.read('me')).dueSoon, 25);
-  time = new Date('2026-11-29T12:59:59Z');
+  assert.equal((await planner.read('me')).dueSoonDays, 2);
+  time = new Date('2026-11-30T22:59:59Z'); // 23:59:59 in Berlin
   assert.equal((await planner.read('me')).tasks[0].status, 'open');
-  time = new Date('2026-11-29T13:00:00Z');
+  time = new Date('2026-11-30T23:00:00Z'); // midnight in Berlin
   const soon = await planner.read('me');
   assert.equal(soon.tasks[0].status, 'dueSoon');
   assert.equal(soon.revision, revision);
-  time = new Date('2026-11-29T15:00:00Z');
+  time = new Date('2026-12-03T15:00:00Z');
   assert.equal((await planner.read('me')).tasks[0].status, 'overdue');
   const completed = await planner.change('me', { action: 'complete', kind: 'task', id: task.id, done: true });
   assert.equal(completed.tasks[0].status, 'done');
   await assert.rejects(planner.change('me', {
-    action: 'save', kind: 'task', fields: { ...fields, dueTime: '07:00' }
+    action: 'save', kind: 'task', fields: { ...fields, date: '2026-11-29', dueTime: '07:00' }
   }), { status: 400 });
 });
 
-test('the shared warning percentage applies to goals and supports open-ended entries', async () => {
+test('the days for "due soon" apply to goals and support open-ended entries', async () => {
   const { repository } = await fixture();
   const planner = plannerService(repository, () => new Date('2026-11-29T11:00:00Z'));
   await planner.change('me', { action: 'clearExamples' });
-  const goal = { title: 'Read', start: '2026-11-29', startTime: '08:00', date: '2026-11-29',
+  const goal = { title: 'Read', start: '2026-11-29', startTime: '08:00', date: '2026-12-09',
     dueTime: '16:00', target: 10, progress: 0 };
   const created = await planner.change('me', { action: 'save', kind: 'goal', fields: goal });
   assert.equal(created.goals[0].status, 'open');
-  const warned = await planner.change('me', { action: 'saveSettings', settings: { dueSoon: 50 } });
-  assert.equal(warned.goals[0].status, 'dueSoon');
-  assert.equal(warned.dueSoon, 50);
+  const early = await planner.change('me', { action: 'saveSettings', settings: { dueSoonDays: 10 } });
+  assert.equal(early.goals[0].status, 'dueSoon', 'ten days before the date');
+  await planner.change('me', { action: 'saveSettings', settings: { dueSoonDays: 2 } });
+  const sameDay = await planner.change('me', { action: 'saveSettings', settings: { dueSoonDays: 0 } });
+  assert.equal(sameDay.goals[0].status, 'open', 'with 0 days it waits for the day itself');
+  assert.equal(sameDay.dueSoonDays, 0);
   const done = await planner.change('me', { action: 'setGoalProgress', kind: 'goal', id: created.goals[0].id, progress: 10 });
   assert.equal(done.goals[0].status, 'done');
   const noDeadline = await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Research', date: '' } });
   assert.equal(noDeadline.tasks[0].status, 'open');
-  await assert.rejects(planner.change('me', { action: 'saveSettings', settings: { dueSoon: 100 } }), { status: 400 });
+  await assert.rejects(planner.change('me', { action: 'saveSettings', settings: { dueSoonDays: 31 } }), { status: 400 });
+  await assert.rejects(planner.change('me', { action: 'saveSettings', settings: { dueSoon: 25 } }), { status: 400 });
 });
 
 test('routine deadlines can become overdue before the configured late-night rollover', async () => {
@@ -371,7 +377,7 @@ test('routine deadlines can become overdue before the configured late-night roll
   });
   assert.equal(routine.status, 'open');
   time = new Date('2026-11-29T19:00:00Z');
-  assert.equal((await planner.read('me')).routines[0].status, 'dueSoon');
+  assert.equal((await planner.read('me')).routines[0].status, 'open');
   time = new Date('2026-11-30T00:00:00Z');
   const late = await planner.read('me');
   assert.equal(late.today, '2026-11-29');

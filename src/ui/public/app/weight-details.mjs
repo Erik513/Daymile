@@ -17,6 +17,7 @@ import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { change, store } from './store.mjs';
 import { chartFrame, clamp, dateFormat, empty, MARGIN, monthName, paddedTicks, rangeLabel, RANGES, shortDay, shortMonth, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
+import { remember, remembered } from './remember.mjs';
 
 const dialog = document.querySelector('#weight-details');
 const body = dialog.querySelector('#weight-details-body');
@@ -26,14 +27,14 @@ const charts = body.querySelector('.wd-charts');
 const tables = body.querySelector('.wd-tables');
 
 const MARKS = MARK_ORDER;
-let range = 180;
+let range = remembered('weightDetailsRange', 180);
 let editing;
 /** Which marks the charts show. */
 const overlay = { trained: true, alcohol: true, sick: true };
-const openMonths = new Set();
-let latestMonthOpened = false;
+const openMonths = new Set(remembered('weightDetailsMonths', []));
+let latestMonthOpened = remembered('weightDetailsMonths', null) !== null;
 /** Whether the group of figures is unfolded (it starts folded so the charts come first). */
-let statsOpen = false;
+let statsOpen = remembered('weightDetailsFigures', false);
 
 /* ----- Formatting ----- */
 
@@ -493,6 +494,7 @@ dialog.addEventListener('click', (event) => {
   const { wdRange, wdEdit, wdDelete, wdOverlay, wdExport } = target.dataset;
   if (wdRange !== undefined) {
     range = Number(wdRange);
+    remember('weightDetailsRange', range);
     renderAll();
   } else if (wdOverlay) {
     overlay[wdOverlay] = !overlay[wdOverlay];
@@ -523,9 +525,15 @@ dialog.addEventListener('click', (event) => {
 });
 
 dialog.addEventListener('toggle', (event) => {
-  if (event.target.matches('[data-wd-stats]')) statsOpen = event.target.open;
+  if (event.target.matches('[data-wd-stats]')) {
+    statsOpen = event.target.open;
+    remember('weightDetailsFigures', statsOpen);
+  }
   const { month } = event.target.dataset ?? {};
-  if (month) openMonths[event.target.open ? 'add' : 'delete'](month);
+  if (month) {
+    openMonths[event.target.open ? 'add' : 'delete'](month);
+    remember('weightDetailsMonths', [...openMonths]);
+  }
 }, true);
 
 const checkedMarks = (form) => Object.fromEntries(MARKS.map((mark) => [mark, mark === 'trained' ? Number(form.elements.trained?.value || 0) : Boolean(form.elements[mark]?.checked)]));

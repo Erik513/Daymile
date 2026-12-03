@@ -12,6 +12,7 @@ import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { change, store } from './store.mjs';
+import { remember, remembered } from './remember.mjs';
 
 const dialog = document.querySelector('#steps-details');
 const body = dialog.querySelector('#steps-details-body');
@@ -20,10 +21,10 @@ const figures = body.querySelector('.wd-figures');
 const charts = body.querySelector('.wd-charts');
 const tables = body.querySelector('.wd-tables');
 
-let range = 90;
+let range = remembered('stepsDetailsRange', 90);
 let editing;
-const openMonths = new Set();
-let latestMonthOpened = false;
+const openMonths = new Set(remembered('stepsDetailsMonths', []));
+let latestMonthOpened = remembered('stepsDetailsMonths', null) !== null;
 
 const count = (value) => formatDecimal(Math.round(value));
 
@@ -239,6 +240,7 @@ dialog.addEventListener('click', (event) => {
   const { sdRange, sdEdit, sdDelete } = target.dataset;
   if (sdRange !== undefined) {
     range = Number(sdRange);
+    remember('stepsDetailsRange', range);
     renderAll();
   } else if (sdEdit) {
     editing = sdEdit;
@@ -261,7 +263,10 @@ dialog.addEventListener('click', (event) => {
 
 dialog.addEventListener('toggle', (event) => {
   const { month } = event.target.dataset ?? {};
-  if (month) openMonths[event.target.open ? 'add' : 'delete'](month);
+  if (month) {
+    openMonths[event.target.open ? 'add' : 'delete'](month);
+    remember('stepsDetailsMonths', [...openMonths]);
+  }
 }, true);
 
 dialog.addEventListener('submit', async (event) => {

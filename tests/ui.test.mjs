@@ -388,7 +388,9 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.metrics(390, 844);
     try {
       const areas = await page.eval(`return [...document.querySelectorAll('#navigation > a')].map((link) => link.getAttribute('href'));`);
-      assert.deepEqual(areas, ['#today', '#tasks', '#fitness', '#trips']);
+      // The Plan entry leads to the list used last (remembered across reloads).
+      assert.deepEqual([areas[0], areas[2], areas[3]], ['#today', '#fitness', '#trips']);
+      assert.match(areas[1], /^#(tasks|routines|goals)$/);
       assert.equal(await page.eval(`return document.querySelector('.nav-more');`), null, 'four areas need no More menu');
       // The switch opens the other lists; the Plan entry then leads to the list used last.
       await page.eval(`location.hash = '#tasks';`);

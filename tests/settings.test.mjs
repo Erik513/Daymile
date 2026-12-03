@@ -24,13 +24,13 @@ test('the planner day follows the configured time zone', async () => {
 
 test('settings are validated together and unknown settings are rejected', async () => {
   const service = await planner('2026-11-10T12:00:00Z');
-  await assert.rejects(service.change('me', { action: 'saveSettings', settings: { dueSoon: 40, dayStart: '25:00' } }),
+  await assert.rejects(service.change('me', { action: 'saveSettings', settings: { dueSoonDays: 5, dayStart: '25:00' } }),
     { status: 400 });
-  assert.equal((await service.read('me')).dueSoon, 25);
+  assert.equal((await service.read('me')).dueSoonDays, 2);
   await assert.rejects(service.change('me', { action: 'saveSettings', settings: { theme: 'dark' } }), { status: 400 });
   await assert.rejects(service.change('me', { action: 'saveSettings', settings: {} }), { status: 400 });
-  const saved = await service.change('me', { action: 'saveSettings', settings: { dueSoon: 40, dayStart: '03:00' } });
-  assert.equal(saved.dueSoon, 40);
+  const saved = await service.change('me', { action: 'saveSettings', settings: { dueSoonDays: 5, dayStart: '03:00' } });
+  assert.equal(saved.dueSoonDays, 5);
   assert.equal(saved.dayStart, '03:00');
 });
 

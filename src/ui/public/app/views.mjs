@@ -2,6 +2,7 @@
 import { displayEntry, t } from './i18n.mjs';
 import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName, weekdayOf } from './format.mjs';
 import { placed } from './hold.mjs';
+import { remember, remembered } from './remember.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { amountBar, weekReview } from './history.mjs';
@@ -49,21 +50,32 @@ export function pageInfo(key) {
 
 /** UI-only view state (not persisted). */
 export const view = {
-  todayMode: 'day',
+  todayMode: remembered('todayMode', 'day'),
   /** The list of the Plan area opened last (the Plan entry of the navigation leads there). */
-  lastPlan: 'tasks',
-  taskFilter: 'open',
-  categoryFilter: '',
-  importantOnly: false,
+  lastPlan: remembered('lastPlan', 'tasks'),
+  taskFilter: remembered('taskFilter', 'open'),
+  categoryFilter: remembered('categoryFilter', ''),
+  importantOnly: remembered('importantOnly', false),
   search: '',
   /** Weeks back shown in the weekly review (0 = this week). */
   reviewOffset: 0,
-  expanded: undefined,
-  /** Folded sections on Today the user opened; they stay open when the page re-renders. */
-  openSections: new Set(),
+  expanded: remembered('expanded', undefined),
+  /** Folded sections on Today the user opened; they stay open when the page re-renders and after a reload. */
+  openSections: new Set(remembered('openSections', [])),
   /** Progress of the trip planner, reported by its frame. */
   tripProgress: { done: 0, total: 0 }
 };
+
+/** Keeps the view state for the next visit (called after every render). */
+export function saveView() {
+  remember('todayMode', view.todayMode);
+  remember('lastPlan', view.lastPlan);
+  remember('taskFilter', view.taskFilter);
+  remember('categoryFilter', view.categoryFilter);
+  remember('importantOnly', view.importantOnly);
+  remember('expanded', view.expanded ?? null);
+  remember('openSections', [...view.openSections]);
+}
 
 const isExpanded = (kind, id) => view.expanded?.kind === kind && view.expanded.id === id;
 const actionAttributes = (action, kind, id) => raw(html` data-action="${action}" data-kind="${kind}" data-id="${id}"`);

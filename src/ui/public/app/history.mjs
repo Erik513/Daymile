@@ -6,6 +6,7 @@ import { formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, stat
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
+import { remember, remembered } from './remember.mjs';
 
 const STATE_LABELS = () => ({
   done: t('done', 'erledigt'), partial: t('partly done', 'teilweise'), missed: t('missed', 'verpasst'),
@@ -57,8 +58,12 @@ export function routineHistorySection(routine, today) {
 
 /** How many dates the amount chart shows. */
 const AMOUNT_RANGES = [7, 30];
-let amountRange = 7;
-export const setAmountRange = (range) => { if (AMOUNT_RANGES.includes(range)) amountRange = range; };
+let amountRange = remembered('amountRange', 7);
+export const setAmountRange = (range) => {
+  if (!AMOUNT_RANGES.includes(range)) return;
+  amountRange = range;
+  remember('amountRange', range);
+};
 
 /**
  * One bar from left to right: the amount so far, a mark for the target and a mark for the value before, for comparison.

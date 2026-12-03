@@ -10,27 +10,31 @@ import { routineSchedule } from './routines.mjs';
 import { fitnessOf } from './fitness.mjs';
 import { calendarOf, entryCalendar, settingsOf } from './settings.mjs';
 
-function windowStatus(now, start, end, dueSoon) {
-  const remaining = end - now;
-  if (remaining <= 0) return 'overdue';
-  return remaining * 100 <= (end - start) * dueSoon ? 'dueSoon' : 'open';
+/**
+ * Overdue once the deadline has passed; "due soon" from the start of the planner day `days` days before the
+ * due date (`from`), open before that.
+ */
+function deadlineStatus(now, from, deadline, calendar) {
+  if (now >= deadline) return 'overdue';
+  return from && now >= calendar.dayBegins(from) ? 'dueSoon' : 'open';
 }
 
-function datedStatus(entry, done, now, calendar, dueSoon) {
+function datedStatus(entry, done, now, calendar, days) {
   if (done) return 'done';
   if (!entry.date) return 'open';
-  const start = calendar.inPlannerDay(entry.start || entry.date, entry.startTime || calendar.dayStart);
-  return windowStatus(now, start, calendar.deadline(entry.date, entry.dueTime), dueSoon);
+  return deadlineStatus(now, addDays(entry.date, -days), calendar.deadline(entry.date, entry.dueTime), calendar);
 }
 
-function routineStatus(routine, schedule, now, calendar, dueSoon) {
+function routineStatus(routine, schedule, now, calendar, days) {
   if (schedule.ended) return routineSchedule(routine, schedule.endedOn ?? routine.end).done ? 'done' : 'overdue';
   if (schedule.paused) return 'paused';
   if (schedule.done) return 'done';
   if (schedule.skipped) return 'skipped';
   if (!schedule.current) return 'open';
   const time = routine.dueTime === calendar.dayStart ? '' : routine.dueTime;
-  return windowStatus(now, calendar.dayBegins(schedule.current), calendar.deadline(schedule.dueOn, time), dueSoon);
+  // Only dates that span several days can come up soon; a date of a single day is simply due that day.
+  const from = addDays(schedule.dueOn, -days);
+  return deadlineStatus(now, from > schedule.current ? from : null, calendar.deadline(schedule.dueOn, time), calendar);
 }
 
 const AGENDA_DAYS = 7;
@@ -71,13 +75,13 @@ export function buildSnapshot(workspace, now) {
     templates: content.templates ?? [],
     fitness: fitnessOf(content),
     tasks: content.tasks.map((task) => ({
-      ...task, categoryIds: categoryIdsOf(task), status: datedStatus(task, task.completedOn, instant, entryCalendar(calendar, task), settings.dueSoon)
+      ...task, categoryIds: categoryIdsOf(task), status: datedStatus(task, task.completedOn, instant, entryCalendar(calendar, task), settings.dueSoonDays)
     })),
     routines: content.routines.map((routine) => {
       // A routine whose day ends at midnight moves on to its next date at midnight, not at the end of the planner day.
       const own = entryCalendar(calendar, routine);
       const schedule = routineSchedule(routine, own.today(now));
-      return { ...routine, categoryIds: categoryIdsOf(routine), schedule, status: routineStatus(routine, schedule, instant, own, settings.dueSoon) };
+      return { ...routine, categoryIds: categoryIdsOf(routine), schedule, status: routineStatus(routine, schedule, instant, own, settings.dueSoonDays) };
     }),
     goals: content.goals.map((goal) => {
       const reached = goalReached(goal);
@@ -86,7 +90,7 @@ export function buildSnapshot(workspace, now) {
         categoryIds: categoryIdsOf(goal),
         activeMilestone: activeGoalMilestone(goal, today),
         ratio: goalRatio(goal, reached),
-        status: datedStatus(goal, reached, instant, calendar, settings.dueSoon)
+        status: datedStatus(goal, reached, instant, calendar, settings.dueSoonDays)
       };
     }),
     agenda: agenda(content, today)
@@ -106,9 +110,9 @@ export function contentFromSnapshot(snapshot) {
       !isDate(snapshot.today) || !isWorkspaceContent(snapshot)) {
     throw new Error('This file is not a Daymile workspace snapshot.');
   }
-  const { dayStart, timeZone, dueSoon, taskRetentionDays, categories, templates, fitness } = snapshot;
+  const { dayStart, timeZone, dueSoonDays, taskRetentionDays, categories, templates, fitness } = snapshot;
   const content = {
-    dayStart, timeZone, dueSoon, taskRetentionDays, categories: categories ?? [],
+    dayStart, timeZone, dueSoonDays, taskRetentionDays, categories: categories ?? [],
     ...(templates?.length ? { templates } : {}),
     ...(fitness ? { fitness } : {}),
     tasks: snapshot.tasks.map(({ status, ...task }) => withCategories(task)),

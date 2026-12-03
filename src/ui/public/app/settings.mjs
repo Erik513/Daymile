@@ -107,7 +107,7 @@ function timeZones() {
 
 function plannerPanel() {
   if (!store.data) return html`<p class="hint">${t('Connect your workspace to change these settings.', 'Verbinde deinen Arbeitsbereich, um diese Einstellungen zu ändern.')}</p>`;
-  const { timeZone, dayStart, dueSoon, taskRetentionDays } = store.data;
+  const { timeZone, dayStart, dueSoonDays, taskRetentionDays } = store.data;
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zones = timeZones().map((zone) => html`<option value="${zone}"${raw(zone === timeZone ? ' selected' : '')}>${timeZoneLabel(zone)}</option>`).join('');
   return plannerNote() + html`<form id="planner-settings" class="stack">
@@ -116,8 +116,8 @@ function plannerPanel() {
         html`<button type="button" class="link small" data-use-device-zone="${deviceZone}">${t('Use ', 'Verwende ') + timeZoneLabel(deviceZone)}</button>` : '')}`, 'setting-timeZone'))}
     ${raw(settingRow(t('Day starts at', 'Tageswechsel um'), t('Until this time, completions count toward the previous day.', 'Bis zu dieser Uhrzeit zählt Erledigtes noch zum Vortag.'),
       html`<input id="setting-dayStart" name="dayStart" type="time" required value="${dayStart}">`, 'setting-dayStart'))}
-    ${raw(settingRow(t('“Due soon” threshold', 'Schwelle „Bald fällig“'), t('Share of the time window that is left when an entry turns yellow.', 'Anteil der verbleibenden Zeit, ab dem ein Eintrag gelb wird.'),
-      html`<div class="input-unit"><input id="setting-dueSoon" name="dueSoon" type="number" min="1" max="99" step="1" required value="${dueSoon}"><span>%</span></div>`, 'setting-dueSoon'))}
+    ${raw(settingRow(t('“Due soon”', '„Bald fällig“'), t('How many days before its due date an entry turns yellow (0: only on the day itself).', 'So viele Tage vor dem Fälligkeitstag wird ein Eintrag gelb (0: erst am Tag selbst).'),
+      html`<div class="input-unit"><input id="setting-dueSoon" name="dueSoonDays" type="number" min="0" max="30" step="1" required value="${dueSoonDays}"><span>${t('days before', 'Tage vorher')}</span></div>`, 'setting-dueSoon'))}
     ${raw(settingRow(t('Delete completed tasks after', 'Erledigte Aufgaben löschen nach'), t('0 keeps them forever. Saving deletes tasks that are already older.', '0 behält sie für immer. Beim Speichern werden ältere sofort gelöscht.'),
       html`<div class="input-unit"><input id="setting-taskRetentionDays" name="taskRetentionDays" type="number" min="0" max="3650" step="1" required value="${taskRetentionDays}"><span>${t('days', 'Tagen')}</span></div>`, 'setting-taskRetentionDays'))}
     <div class="form-footer"><p class="form-status" role="status" hidden></p><button type="submit" class="button primary">${t('Save changes', 'Änderungen speichern')}</button></div>
@@ -408,12 +408,12 @@ panels.addEventListener('submit', async (event) => {
 
 async function savePlannerSettings(form) {
   const status = form.querySelector('.form-status');
-  const { timeZone, dayStart, dueSoon, taskRetentionDays } = form.elements;
+  const { timeZone, dayStart, dueSoonDays, taskRetentionDays } = form.elements;
   status.hidden = true;
   try {
     const saved = await change({ action: 'saveSettings', settings: {
       timeZone: timeZone.value, dayStart: dayStart.value,
-      dueSoon: dueSoon.valueAsNumber, taskRetentionDays: taskRetentionDays.valueAsNumber
+      dueSoonDays: dueSoonDays.valueAsNumber, taskRetentionDays: taskRetentionDays.valueAsNumber
     } });
     if (!saved) return;
     for (const element of form.elements) if ('defaultValue' in element) element.defaultValue = element.value;

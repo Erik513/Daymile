@@ -9,7 +9,8 @@ const MAX_TASK_RETENTION_DAYS = 3650;
 const DEFAULT_SETTINGS = Object.freeze({
   dayStart: DEFAULT_DAY_START,
   timeZone: DEFAULT_TIME_ZONE,
-  dueSoon: 25,
+  /** How many days before its due date an entry turns "due soon" (0: only on the day itself). */
+  dueSoonDays: 2,
   taskRetentionDays: 0
 });
 
@@ -31,7 +32,7 @@ export const entryCalendar = (calendar, entry) => entry?.dayEnd === 'midnight' &
 
 const validators = {
   dayStart: (value) => field.time(value, ['The day start', 'Die Uhrzeit für den Tageswechsel'], true),
-  dueSoon: (value) => field.integer(value, 1, 99, ['The remaining-time threshold', 'Der Schwellenwert für die Restzeit']),
+  dueSoonDays: (value) => field.integer(value, 0, 30, ['The days for “due soon”', 'Die Tage für „Bald fällig“']),
   taskRetentionDays: (value) => field.integer(value, 0, MAX_TASK_RETENTION_DAYS,
     ['The retention period', 'Die Aufbewahrungsdauer']),
   timeZone(value) {

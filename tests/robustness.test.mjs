@@ -66,7 +66,7 @@ function bases(data) {
     setImportant: { action: 'setImportant', ...task$, important: true },
     undoMilestone: { action: 'undoMilestone', ...goal$ },
     restoreEntry: { action: 'restoreEntry', kind: 'task', entry: { ...JSON.parse(JSON.stringify(task)), id: 'restored' }, index: 0, linkedGoals: [] },
-    saveSettings: { action: 'saveSettings', settings: { dayStart: '04:00', dueSoon: 30, taskRetentionDays: 7, timeZone: 'Europe/Berlin' } },
+    saveSettings: { action: 'saveSettings', settings: { dayStart: '04:00', dueSoonDays: 3, taskRetentionDays: 7, timeZone: 'Europe/Berlin' } },
     saveCategory: { action: 'saveCategory', name: 'Neu', color: 'red' },
     editCategory: { action: 'saveCategory', id: category.id, name: 'Umbenannt', color: 'green' },
     deleteCategory: { action: 'deleteCategory', id: category.id },
