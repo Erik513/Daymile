@@ -18,7 +18,8 @@ import { openWeightGoal, setGoalProgress, undoGoalMilestone } from './goals.mjs'
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
   completeAllTimes, recordRoutineLog, routineSchedule, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
-import { entryCalendar, saveSettings } from './settings.mjs';
+import { fitnessCalendar, saveSettings } from './settings.mjs';
+import { DAY_WINDOWS, endCalendar, entryToday } from './day-window.mjs';
 import { templateCommands } from './templates.mjs';
 
 const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
@@ -139,12 +140,12 @@ function feedLinkedGoals(state, routine, delta, today) {
   }
 }
 
-/** Tasks and routines can end their day at midnight instead of at the end of the planner day. */
-function setDayEnd(next, input, entry) {
-  const value = Object.hasOwn(input, 'dayEnd') ? input.dayEnd : entry?.dayEnd;
-  if (value === undefined || value === null || value === '') return;
-  if (value !== 'midnight') throw new PlannerError('Choose when the day of this entry ends.', 'Wähle, wann der Tag dieses Eintrags endet.');
-  next.dayEnd = 'midnight';
+/** The day of a task or routine (see day-window.mjs); the planner day needs no field. */
+function setDayWindow(next, input, entry) {
+  const value = Object.hasOwn(input, 'dayWindow') ? input.dayWindow : Object.hasOwn(input, 'dayEnd') ? ({ midnight: 'calendar', '': '', null: '' }[input.dayEnd] ?? input.dayEnd) : entry?.dayWindow ?? (entry?.dayEnd === 'midnight' ? 'calendar' : '');
+  if (value === undefined || value === null || value === '' || value === 'planner') return;
+  if (!DAY_WINDOWS.includes(value)) throw new PlannerError('Choose when the day of this entry ends.', 'Wähle, wann der Tag dieses Eintrags endet.');
+  next.dayWindow = value;
 }
 
 function save(state, entries, entry, command, { today, calendar }) {
@@ -159,7 +160,7 @@ function save(state, entries, entry, command, { today, calendar }) {
     linkFitness(state, next, command.fields, entry);
   }
   if (command.kind === 'routine') linkSteps(state, next, command.fields, entry);
-  if (command.kind !== 'goal') setDayEnd(next, command.fields, entry);
+  if (command.kind !== 'goal') setDayWindow(next, command.fields, entry);
   if (entry) entries[entries.indexOf(entry)] = next;
   else entries.push(next);
   if (command.kind === 'goal' && next.fitnessSource?.type === 'steps') feedStepGoals(state, today);
@@ -292,7 +293,12 @@ function postponeDated(entry, { days }) {
 export function applyChange(state, command, context) {
   if (!command || typeof command !== 'object') throw invalid();
   state.categories ??= [];
-  if (Object.hasOwn(workspaceCommands, command.action)) return workspaceCommands[command.action](state, command, context);
+  if (Object.hasOwn(workspaceCommands, command.action)) {
+    // Fitness data has its own day (by default it ends at midnight).
+    const own = Object.hasOwn(fitnessCommands, command.action) && context.now ? fitnessCalendar(state, context.calendar) : context.calendar;
+    const workspaceContext = own === context.calendar ? context : { ...context, calendar: own, today: own.today(context.now) };
+    return workspaceCommands[command.action](state, command, workspaceContext);
+  }
 
   const collection = Object.hasOwn(ENTRY_KINDS, command.kind) && ENTRY_KINDS[command.kind];
   if (!collection) throw new PlannerError('Invalid entry type.', 'Ungültiger Eintragstyp.');
@@ -312,9 +318,9 @@ export function applyChange(state, command, context) {
       throw conflict('Use the progress controls for this entry.', 'Nutze für diesen Eintrag die Fortschrittsanzeige.');
     }
   }
-  // An entry whose day ends at midnight has its own "today" between midnight and the end of the planner day.
-  const own = entryCalendar(context.calendar, entry);
-  const entryContext = own === context.calendar || !context.now ? context : { ...context, calendar: own, today: own.today(context.now) };
+  // Every task and routine has its own day (see day-window.mjs).
+  const entryContext = !context.now || command.kind === 'goal' ? context :
+    { ...context, calendar: endCalendar(context.calendar, entry), today: entryToday(context.calendar, entry, context.now, command.kind) };
   handler(entry, command, { ...entryContext, state }, entries);
   if (command.action !== 'delete') adoptExample(entry);
   if (command.kind === 'routine' && ['complete', 'adjustRoutine', 'toggleTime'].includes(command.action)) {

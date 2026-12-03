@@ -8,7 +8,9 @@ import { addDays } from './calendar.mjs';
 import { categoryIdsOf } from './categories.mjs';
 import { routineSchedule } from './routines.mjs';
 import { fitnessOf } from './fitness.mjs';
-import { calendarOf, entryCalendar, settingsOf } from './settings.mjs';
+import { calendarOf, fitnessCalendar, settingsOf } from './settings.mjs';
+import { endCalendar, entryToday } from './day-window.mjs';
+import { plannerCalendar } from './calendar.mjs';
 
 /**
  * Overdue once the deadline has passed; "due soon" from the start of the planner day `days` days before the
@@ -70,18 +72,24 @@ export function buildSnapshot(workspace, now) {
   return {
     revision: workspace.revision,
     today,
+    /** The calendar date, for entries whose day ends at midnight (it differs from `today` between midnight and the end of the planner day). */
+    midnightToday: plannerCalendar({ timeZone: calendar.timeZone, dayStart: '00:00' }).today(now),
+    /** The day of the fitness data (weight, steps, marks): by default the calendar date. */
+    fitnessToday: fitnessCalendar(content, calendar).today(now),
     ...settings,
     categories: content.categories ?? [],
     templates: content.templates ?? [],
     fitness: fitnessOf(content),
     tasks: content.tasks.map((task) => ({
-      ...task, categoryIds: categoryIdsOf(task), status: datedStatus(task, task.completedOn, instant, entryCalendar(calendar, task), settings.dueSoonDays)
+      ...task, categoryIds: categoryIdsOf(task), today: entryToday(calendar, task, now, 'task'),
+      status: datedStatus(task, task.completedOn, instant, endCalendar(calendar, task), settings.dueSoonDays)
     })),
     routines: content.routines.map((routine) => {
       // A routine whose day ends at midnight moves on to its next date at midnight, not at the end of the planner day.
-      const own = entryCalendar(calendar, routine);
-      const schedule = routineSchedule(routine, own.today(now));
-      return { ...routine, categoryIds: categoryIdsOf(routine), schedule, status: routineStatus(routine, schedule, instant, own, settings.dueSoonDays) };
+      // Each routine has its own day (see day-window.mjs): its start says which date is today, its end when it is overdue.
+      const own = entryToday(calendar, routine, now, 'routine');
+      const schedule = routineSchedule(routine, own);
+      return { ...routine, categoryIds: categoryIdsOf(routine), today: own, schedule, status: routineStatus(routine, schedule, instant, endCalendar(calendar, routine), settings.dueSoonDays) };
     }),
     goals: content.goals.map((goal) => {
       const reached = goalReached(goal);
@@ -110,13 +118,13 @@ export function contentFromSnapshot(snapshot) {
       !isDate(snapshot.today) || !isWorkspaceContent(snapshot)) {
     throw new Error('This file is not a Daymile workspace snapshot.');
   }
-  const { dayStart, timeZone, dueSoonDays, taskRetentionDays, categories, templates, fitness } = snapshot;
+  const { dayStart, timeZone, dueSoonDays, taskRetentionDays, fitnessDayEnd, categories, templates, fitness } = snapshot;
   const content = {
-    dayStart, timeZone, dueSoonDays, taskRetentionDays, categories: categories ?? [],
+    dayStart, timeZone, dueSoonDays, taskRetentionDays, fitnessDayEnd, categories: categories ?? [],
     ...(templates?.length ? { templates } : {}),
     ...(fitness ? { fitness } : {}),
-    tasks: snapshot.tasks.map(({ status, ...task }) => withCategories(task)),
-    routines: snapshot.routines.map(({ status, schedule, ...routine }) => withCategories(routine)),
+    tasks: snapshot.tasks.map(({ status, today, ...task }) => withCategories(task)),
+    routines: snapshot.routines.map(({ status, schedule, today, ...routine }) => withCategories(routine)),
     goals: snapshot.goals.map(({ status, ratio, activeMilestone, ...goal }) => withCategories(goal))
   };
   buildSnapshot({ revision: 0, content }, new Date()); // Throws on content the planner cannot read.

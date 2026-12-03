@@ -11,7 +11,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   timeZone: DEFAULT_TIME_ZONE,
   /** How many days before its due date an entry turns "due soon" (0: only on the day itself). */
   dueSoonDays: 2,
-  taskRetentionDays: 0
+  taskRetentionDays: 0,
+  /** When the day of weight, steps and marks ends: at midnight (like a step counter) or with the planner day. */
+  fitnessDayEnd: 'midnight'
 });
 
 /** Stored settings merged over the defaults. */
@@ -23,15 +25,13 @@ export function settingsOf(content) {
 
 export const calendarOf = (content) => plannerCalendar(settingsOf(content));
 
-/**
- * The calendar of one entry: the planner day (which may end after midnight, e.g. at 4:00) or, for an entry
- * marked `dayEnd: 'midnight'`, a day that ends at midnight.
- */
-export const entryCalendar = (calendar, entry) => entry?.dayEnd === 'midnight' && calendar.dayStart !== '00:00' ?
-  plannerCalendar({ timeZone: calendar.timeZone, dayStart: '00:00' }) : calendar;
 
 const validators = {
   dayStart: (value) => field.time(value, ['The day start', 'Die Uhrzeit für den Tageswechsel'], true),
+  fitnessDayEnd(value) {
+    if (!['midnight', 'planner'].includes(value)) throw new PlannerError('Choose when the fitness day ends.', 'Wähle, wann der Fitness-Tag endet.');
+    return value;
+  },
   dueSoonDays: (value) => field.integer(value, 0, 30, ['The days for “due soon”', 'Die Tage für „Bald fällig“']),
   taskRetentionDays: (value) => field.integer(value, 0, MAX_TASK_RETENTION_DAYS,
     ['The retention period', 'Die Aufbewahrungsdauer']),
@@ -68,3 +68,7 @@ export function saveSettings(state, settings, now) {
   // Day start and time zone change which planner day it is, so recompute.
   removeExpiredTasks(state, calendarOf(state).today(now));
 }
+
+/** The calendar of the fitness data (weight, steps, marks, trainings): its day ends at midnight unless set otherwise. */
+export const fitnessCalendar = (content, calendar) => settingsOf(content).fitnessDayEnd === 'midnight' && calendar.dayStart !== '00:00' ?
+  plannerCalendar({ timeZone: calendar.timeZone, dayStart: '00:00' }) : calendar;

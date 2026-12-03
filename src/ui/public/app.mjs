@@ -216,7 +216,7 @@ const actions = {
     if (plan && await change({ action: 'savePlan', plan })) notify(t('Plan added. Adjust it to your needs.', 'Plan angelegt. Passe ihn an deine Bedürfnisse an.'));
   },
   'fitness-mark'({ mark }) {
-    const current = marksOf(store.data.fitness, store.data.today)[mark];
+    const current = marksOf(store.data.fitness, store.data.fitnessToday ?? store.data.today)[mark];
     // Trainings count up to two (xx) and then start over; alcohol and sick are on or off.
     return change({ action: 'setMark', mark, value: mark === 'trained' ? (current + 1) % 3 : !current }, true);
   },
@@ -301,7 +301,7 @@ async function importWeightFile(input) {
   if (!file) return;
   try {
     if (file.size > 1_000_000) throw new Error(t('This file is too large.', 'Diese Datei ist zu groß.'));
-    const { weights, marks, skipped } = parseWeights(await file.text(), store.data.today);
+    const { weights, marks, skipped } = parseWeights(await file.text(), store.data.fitnessToday ?? store.data.today);
     const dates = [...new Set([...Object.keys(weights), ...Object.keys(marks)])].sort();
     if (!dates.length) throw new Error(t('No weights found. Use one line per day, e.g. 2026-12-01;82,4', 'Keine Gewichte gefunden. Nutze eine Zeile pro Tag, z. B. 2026-12-01;82,4'));
     const replaced = Object.keys(weights).filter((date) => Object.hasOwn(store.data.fitness.weights, date)).length;
@@ -372,7 +372,7 @@ async function saveTodayWeight(input) {
     rejectWeight(input, t('Enter the weight like 82.4', 'Gib das Gewicht so ein: 82,4'));
     return;
   }
-  if (weight === store.data.fitness.weights[store.data.today]) return;
+  if (weight === store.data.fitness.weights[store.data.fitnessToday ?? store.data.today]) return;
   try {
     if (await change({ action: 'logWeight', weight })) notify(t('Weight saved', 'Gewicht gespeichert'));
   } catch (error) {
@@ -389,7 +389,7 @@ async function saveTodaySteps(input) {
     return;
   }
   const steps = text ? Number(text) : 0;
-  if (steps === (store.data.fitness.steps[store.data.today] ?? 0)) return;
+  if (steps === (store.data.fitness.steps[store.data.fitnessToday ?? store.data.today] ?? 0)) return;
   try {
     if (await change({ action: 'logSteps', steps })) notify(steps ? t('Steps saved', 'Schritte gespeichert') : t('Steps removed', 'Schritte entfernt'));
   } catch (error) {

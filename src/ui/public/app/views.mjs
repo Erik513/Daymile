@@ -77,6 +77,9 @@ export function saveView() {
   remember('openSections', [...view.openSections]);
 }
 
+/** "Today" for an entry: the snapshot gives every task and routine its own day (see day-window.mjs). */
+export const todayOf = (data, entry) => entry?.today ?? data.today;
+
 const isExpanded = (kind, id) => view.expanded?.kind === kind && view.expanded.id === id;
 const actionAttributes = (action, kind, id) => raw(html` data-action="${action}" data-kind="${kind}" data-id="${id}"`);
 const expandedAttributes = (kind, id) => raw(' aria-expanded="' + isExpanded(kind, id) + '"' +
@@ -296,14 +299,14 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', 
 
 function taskDate(data, task) {
   if (!task.date) return t('No due date', 'Ohne Termin');
-  const date = task.date === data.today ? t('Today', 'Heute') : formatDate(task.date);
+  const date = task.date === todayOf(data, task) ? t('Today', 'Heute') : formatDate(task.date);
   return date + (task.dueTime ? t(' at ', ' um ') + task.dueTime : '');
 }
 
 function taskRow(data, entry, showKind = false) {
   const task = displayEntry(entry);
   const details = task.measurement ? '' : task.notes;
-  const dueToday = task.date === data.today;
+  const dueToday = task.date === todayOf(data, task);
   const when = dueToday ? '' : taskDate(data, task);
   return listRow(data, task, 'task', { meta: [when, details].filter(Boolean).join(' · '), done: Boolean(task.completedOn), showKind,
     dueToday, dueTime: task.dueTime });
@@ -322,7 +325,7 @@ function timeSlots(routine) {
 function routineRow(data, entry, upcoming = false, showKind = false) {
   const routine = displayEntry(entry);
   const { schedule } = routine;
-  const { today } = data;
+  const today = todayOf(data, routine);
   let date = schedule.dueOn === today ? t('Due today', 'Heute fällig') :
     schedule.current && schedule.dueOn ? t('Due ', 'Fällig am ') + formatDate(schedule.dueOn) : '';
   if (schedule.paused) date = t('Paused until ', 'Pausiert bis ') + formatDate(schedule.pausedUntil);
@@ -416,16 +419,18 @@ export function todayEntries(data) {
   // `at` is the entry as it counts for placing (the state before a held change); `entry` is shown.
   for (const task of data.tasks) {
     const at = placed('task', task);
-    items.push({ kind: 'task', entry: task, at, done: Boolean(task.completedOn), doneToday: task.completedOn === today, placedDone: Boolean(at.completedOn),
-      due: at.date || '9999-12-31', time: at.dueTime || '99:99', dueToday: at.date === today });
+    const own = todayOf(data, task);
+    items.push({ kind: 'task', entry: task, at, done: Boolean(task.completedOn), doneToday: task.completedOn === own, placedDone: Boolean(at.completedOn),
+      due: at.date || '9999-12-31', time: at.dueTime || '99:99', dueToday: at.date === own });
   }
   for (const routine of data.routines) {
     if (followsFitness('routine', routine)) continue;
     const at = placed('routine', routine);
     const { schedule } = at;
     if (!schedule.current || schedule.paused || schedule.skipped || schedule.ended) continue;
-    items.push({ kind: 'routine', entry: routine, at, done: routine.schedule.done, doneToday: routine.schedule.done && routine.schedule.completedOn === today,
-      placedDone: schedule.done, due: schedule.dueOn ?? '9999-12-31', time: at.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= today });
+    const own = todayOf(data, routine);
+    items.push({ kind: 'routine', entry: routine, at, done: routine.schedule.done, doneToday: routine.schedule.done && routine.schedule.completedOn === own,
+      placedDone: schedule.done, due: schedule.dueOn ?? '9999-12-31', time: at.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= own });
   }
   const byDeadline = (a, b) => a.due.localeCompare(b.due) || a.time.localeCompare(b.time) || a.entry.title.localeCompare(b.entry.title);
   const isOverdue = (item) => item.at.status === 'overdue';

@@ -366,12 +366,20 @@ function routineDateFields(entry) {
     </div>`;
 }
 
-/** When the day of this entry ends: with the planner day (set in the settings) or already at midnight. */
-function dayEndOption(entry) {
-  const plannerEnd = store.data?.dayStart ?? '00:00';
-  if (plannerEnd === '00:00') return '';
-  return optionRow('dayend', 'clock', t('End of day', 'Tagesende'), html`<label class="switch"><input type="checkbox" name="dayEndMidnight"${checked(entry?.dayEnd === 'midnight')}><span>${t('The day ends at midnight', 'Tag endet um Mitternacht')}</span></label>
-    <p class="hint">${t('Your planner day ends at ' + plannerEnd + '. For this entry the next day begins at midnight already, e.g. for things to be done before going to bed.', 'Dein Planertag endet um ' + plannerEnd + ' Uhr. Für diesen Eintrag beginnt der neue Tag schon um 0 Uhr, z. B. für Dinge, die vor dem Schlafengehen erledigt sein sollen.')}</p>`);
+/** From when to when the day of this entry runs: planner day, calendar day, or one end at midnight. */
+function dayWindowOption(entry) {
+  const planner = store.data?.dayStart ?? '00:00';
+  if (planner === '00:00') return '';
+  const current = entry?.dayWindow ?? (entry?.dayEnd === 'midnight' ? 'calendar' : 'planner');
+  const hour = planner.replace(/^0(?=\d)/, '').replace(/:00$/, ''); // "04:00" → "4", "04:30" → "4:30"
+  const choices = [
+    ['planner', t(planner + ' to ' + planner + ' (planner day)', hour + ' bis ' + hour + ' Uhr (Planertag)')],
+    ['calendar', t('00:00 to 24:00 (calendar day)', '0 bis 24 Uhr (Kalendertag)')],
+    ['evening', t(planner + ' to 24:00', hour + ' bis 24 Uhr')],
+    ['night', t('00:00 to ' + planner + ' the next night', '0 bis ' + hour + ' Uhr der nächsten Nacht')]
+  ];
+  return optionRow('daywindow', 'moon', t('Time of day', 'Tageszeitraum'), html`<select name="dayWindow" aria-label="${t('Time of day', 'Tageszeitraum')}">${raw(choices.map(([value, label]) => html`<option value="${value}"${selected(current === value)}>${label}</option>`).join(''))}</select>
+    <p class="hint">${t('From when the entry counts for a day and until when it can be done.', 'Ab wann der Eintrag für einen Tag gilt und bis wann er erledigt werden kann.')}</p>`);
 }
 
 const notesOption = (entry) => optionRow('notes', 'note', t('Notes', 'Notizen'),
@@ -382,11 +390,11 @@ function fieldsFor(kind, entry) {
   const category = categoryField(entry);
   if (kind === 'routine') {
     return head + cadenceFields(entry) + routineDateFields(entry) + category +
-      optionList([timesOption(entry), measurementOption(entry?.measurement, routineMilestones(entry), followStepsField(entry)), pauseOption(entry), dayEndOption(entry), notesOption(entry)].filter(Boolean));
+      optionList([timesOption(entry), measurementOption(entry?.measurement, routineMilestones(entry), followStepsField(entry)), pauseOption(entry), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
   }
   if (kind === 'task') {
     return head + dueFields(kind, entry) + category +
-      optionList([startOption(entry), checklistOption(entry), measurementOption(entry?.measurement), dayEndOption(entry), notesOption(entry)].filter(Boolean));
+      optionList([startOption(entry), checklistOption(entry), measurementOption(entry?.measurement), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
   }
   return head + goalValueFields(entry) + dueFields(kind, entry) + category +
     optionList([fitnessOption(entry), linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Milestones', 'Zwischenziele'), milestoneBody(entry, false)), startOption(entry), notesOption(entry)]);
@@ -394,7 +402,7 @@ function fieldsFor(kind, entry) {
 
 /** Short current value of each option, shown while it is folded. */
 const SUMMARIES = {
-  dayend: () => form.elements.dayEndMidnight?.checked ? t('Midnight', 'Mitternacht') : t('Planner day', 'Planertag') + ' (' + store.data.dayStart + ')',
+  daywindow: () => form.elements.dayWindow?.selectedOptions[0]?.textContent ?? '',
   times: () => list(form.querySelectorAll('[name="timeOfDay"]'), (input) => input.value) || t('Off', 'Aus'),
   measurement: () => form.elements.trackQuantity?.checked ?
     [form.elements.targetAmount.value, form.elements.measurementUnit.value].filter(Boolean).join(' ') : t('Off', 'Aus'),
@@ -617,8 +625,7 @@ function readFields(kind) {
     for (const key of ['trackQuantity', 'targetAmount', 'stepAmount', 'measurementUnit']) delete fields[key];
   }
   if (kind === 'task' || kind === 'routine') {
-    fields.dayEnd = fields.dayEndMidnight ? 'midnight' : '';
-    delete fields.dayEndMidnight;
+    fields.dayWindow = fields.dayWindow ?? '';
   }
   if (kind === 'routine') {
     fields.fitnessSource = fields.followSteps && fields.measurement ? { type: 'steps' } : null;

@@ -6,7 +6,7 @@ import { addDays, daysBetween } from '../../../model/calendar.mjs';
 import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, summary, weeklySummary, weightSeries } from '../../../model/weight-stats.mjs';
 import { chartFrame, empty, MARGIN, monthName, rangeLabel, RANGES, shortDay, shortMonth, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
-import { stepsTargetOn } from './fitness.mjs';
+import { fitnessData, stepsTargetOn } from './fitness.mjs';
 import { escapeHtml, formatDate, formatDecimal, html, raw, signedDecimal, trendOf, weekdayOf } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
@@ -31,7 +31,7 @@ const count = (value) => formatDecimal(Math.round(value));
 /* ----- Data for the chosen range ----- */
 
 function dataset() {
-  const data = store.data;
+  const data = fitnessData(store.data);
   const all = weightSeries(data.fitness.steps);
   return {
     data, all, points: lastDays(all, data.today, range),
@@ -142,7 +142,7 @@ function renderCharts() {
 /* ----- Controls and tables ----- */
 
 function renderControls() {
-  const today = store.data.today;
+  const today = fitnessData(store.data).today;
   controls.innerHTML = html`<div class="wd-bar">
       <div class="segmented" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(RANGES.map((days) => html`<button type="button" data-sd-range="${days}" aria-pressed="${range === days}">${rangeLabel(days)}</button>`).join(''))}</div>
     </div>

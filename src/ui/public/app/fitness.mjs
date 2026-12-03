@@ -12,6 +12,9 @@ import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 
+/** The snapshot as Fitness sees it: "today" is the day of the fitness data (by default the calendar date). */
+export const fitnessData = (data) => data.fitnessToday && data.fitnessToday !== data.today ? { ...data, today: data.fitnessToday } : data;
+
 /** UI-only state of the page. */
 export const fitnessView = { expanded: undefined };
 
@@ -29,7 +32,8 @@ function exerciseSummary(exercise) {
 /* ----- Numbers for the header, the week and Today ----- */
 
 /** Trainings done this week and planned for it (a day with weekdays counts once per weekday). */
-export function fitnessWeek(data) {
+export function fitnessWeek(snapshot) {
+  const data = fitnessData(snapshot);
   const { plans, sessions } = data.fitness;
   const from = weekStartOf(data.today, preferences().weekStart);
   const to = addDays(from, 6);
@@ -372,18 +376,21 @@ function lastDaysCard(data) {
 }
 
 /** The body of the training plans view (a dialog): every plan, or the templates to start from. */
-export function plansBody(data) {
+export function plansBody(snapshot) {
+  const data = fitnessData(snapshot);
   const plans = data.fitness.plans;
   const newButton = plans.length ? html`<div class="toolbar-line"><button type="button" class="button secondary small" data-action="fitness-plan-new">${raw(icon('plus'))}${t('New plan', 'Neuer Plan')}</button></div>` : '';
   return plans.length ? plans.map((plan) => planCard(data, plan)).join('') + newButton : emptyPlans();
 }
 
-export function fitnessPage(data) {
+export function fitnessPage(snapshot) {
+  const data = fitnessData(snapshot);
   return todayEntryCard(data) + lastDaysCard(data) + goalsCard(data) + stepsGoalsCard(data) + fitnessLinks(data);
 }
 
 /** A compact card on Today with the training days planned for today. */
-export function trainingTodayCard(data) {
+export function trainingTodayCard(snapshot) {
+  const data = fitnessData(snapshot);
   const days = trainingToday(data);
   if (!days.length) return '';
   const rows = days.map(({ plan, day, done }) => html`<li class="row${raw(done ? ' is-done' : '')}">
@@ -399,7 +406,8 @@ export function trainingTodayCard(data) {
 }
 
 /** Weight and steps are entered in Fitness only; this card (if switched on in the settings) leads there from Today. */
-export function fitnessLinkCard(data) {
+export function fitnessLinkCard(snapshot) {
+  const data = fitnessData(snapshot);
   const weight = data.fitness.weights[data.today];
   const steps = data.fitness.steps[data.today];
   const facts = [weight === undefined ? '' : kilograms(weight), steps === undefined ? '' : formatDecimal(steps) + ' ' + t('steps', 'Schritte')].filter(Boolean).join(' · ');

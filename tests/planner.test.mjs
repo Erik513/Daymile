@@ -734,8 +734,8 @@ test('an entry can end its day at midnight while the planner day runs until 4:00
   let data = await routine('Bis Mitternacht', 'midnight');
   const task = await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Heute bis 0 Uhr', date: '2026-11-29', dayEnd: 'midnight' } });
   const byTitle = (snapshot, title) => snapshot.routines.find((entry) => entry.title === title);
-  assert.equal(byTitle(data, 'Bis Mitternacht').dayEnd, 'midnight');
-  assert.equal(byTitle(data, 'Planertag').dayEnd, undefined);
+  assert.equal(byTitle(data, 'Bis Mitternacht').dayWindow, 'calendar');
+  assert.equal(byTitle(data, 'Planertag').dayWindow, undefined);
   // 01:00: the planner day is still the 29th, the midnight routine already shows the 30th; the task of the 29th is overdue.
   time = new Date('2026-11-30T01:00:00Z');
   data = await planner.read('me');
@@ -749,6 +749,71 @@ test('an entry can end its day at midnight while the planner day runs until 4:00
   assert.equal(byTitle(data, 'Bis Mitternacht').schedule.completedOn, '2026-11-30');
   // The setting can be switched off again, and only "midnight" is accepted.
   data = await planner.change('me', { action: 'save', kind: 'routine', id: byTitle(data, 'Bis Mitternacht').id, fields: { title: 'Bis Mitternacht', start: '2026-11-29', every: 1, unit: 'days', dayEnd: '' } });
-  assert.equal(byTitle(data, 'Bis Mitternacht').dayEnd, undefined);
+  assert.equal(byTitle(data, 'Bis Mitternacht').dayWindow, undefined);
   await assert.rejects(routine('Falsch', 'noon'), /day of this entry ends/);
+});
+
+test('the snapshot tells the calendar date for entries whose day ends at midnight', async () => {
+  const { repository } = await fixture();
+  let time = new Date('2026-11-30T01:00:00Z');
+  const planner = plannerService(repository, () => time);
+  await planner.change('me', { action: 'saveSettings', settings: { dayStart: '04:00', timeZone: 'UTC' } });
+  const data = await planner.read('me');
+  assert.equal(data.today, '2026-11-29');
+  assert.equal(data.midnightToday, '2026-11-30');
+  time = new Date('2026-11-30T05:00:00Z');
+  const later = await planner.read('me');
+  assert.equal(later.today, '2026-11-30');
+  assert.equal(later.midnightToday, '2026-11-30');
+});
+
+test('weight and steps after midnight count for the new day unless the fitness day follows the planner day', async () => {
+  const { repository } = await fixture();
+  let time = new Date('2026-11-30T01:00:00Z');
+  const planner = plannerService(repository, () => time);
+  await planner.change('me', { action: 'clearExamples' });
+  await planner.change('me', { action: 'saveSettings', settings: { dayStart: '04:00', timeZone: 'UTC' } });
+  let data = await planner.change('me', { action: 'logSteps', steps: 900 });
+  assert.equal(data.today, '2026-11-29');
+  assert.equal(data.fitnessToday, '2026-11-30');
+  assert.equal(data.fitness.steps['2026-11-30'], 900, 'by default the fitness day ends at midnight');
+  data = await planner.change('me', { action: 'saveSettings', settings: { fitnessDayEnd: 'planner' } });
+  assert.equal(data.fitnessToday, '2026-11-29');
+  data = await planner.change('me', { action: 'logWeight', weight: 80 });
+  assert.equal(data.fitness.weights['2026-11-29'], 80, 'with the planner day it still counts for the day before');
+  await assert.rejects(planner.change('me', { action: 'saveSettings', settings: { fitnessDayEnd: 'noon' } }), { status: 400 });
+});
+
+test('a task or routine can run 0–24, 4–24 or 0–4 of the next night instead of the planner day', async () => {
+  const { repository } = await fixture();
+  let time = new Date('2026-11-29T12:00:00Z');
+  const planner = plannerService(repository, () => time);
+  await planner.change('me', { action: 'clearExamples' });
+  await planner.change('me', { action: 'saveSettings', settings: { dayStart: '04:00', timeZone: 'UTC' } });
+  const routine = (title, dayWindow) => planner.change('me', { action: 'save', kind: 'routine', fields: { title, start: '2026-11-28', every: 1, unit: 'days', dayWindow } });
+  for (const window of ['planner', 'calendar', 'evening', 'night']) await routine(window, window);
+  const byTitle = (snapshot, title) => snapshot.routines.find((entry) => entry.title === title);
+  let data = await planner.read('me');
+  assert.equal(byTitle(data, 'planner').dayWindow, undefined, 'the planner day needs no field');
+  assert.equal(byTitle(data, 'night').dayWindow, 'night');
+  // 01:00 on the 30th: the planner day is still the 29th.
+  time = new Date('2026-11-30T01:00:00Z');
+  data = await planner.read('me');
+  assert.equal(byTitle(data, 'planner').today, '2026-11-29');
+  assert.equal(byTitle(data, 'calendar').today, '2026-11-30');
+  assert.equal(byTitle(data, 'evening').today, '2026-11-29');
+  assert.equal(byTitle(data, 'evening').status, 'overdue', '4–24: the day ended at midnight');
+  assert.equal(byTitle(data, 'night').today, '2026-11-29', '0–4: the open day before still runs until 4:00');
+  assert.notEqual(byTitle(data, 'night').status, 'overdue');
+  // Done for the 29th at 01:00, the night routine moves on to the 30th at once.
+  data = await planner.change('me', { action: 'complete', kind: 'routine', id: byTitle(data, 'night').id, occurrence: '2026-11-29', done: true });
+  assert.equal(byTitle(data, 'night').today, '2026-11-30');
+  assert.equal(byTitle(data, 'night').schedule.current, '2026-11-30');
+  // A task of the 29th in the night window is not overdue before 4:00; an evening task is.
+  const task = (title, dayWindow) => planner.change('me', { action: 'save', kind: 'task', fields: { title, date: '2026-11-29', dayWindow } });
+  await task('Nacht-Aufgabe', 'night');
+  data = await task('Abend-Aufgabe', 'evening');
+  assert.equal(data.tasks.find((entry) => entry.title === 'Nacht-Aufgabe').status, 'dueSoon');
+  assert.equal(data.tasks.find((entry) => entry.title === 'Abend-Aufgabe').status, 'overdue');
+  await assert.rejects(routine('falsch', 'noon'), /day of this entry/);
 });

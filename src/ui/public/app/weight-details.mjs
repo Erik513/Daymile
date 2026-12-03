@@ -10,7 +10,7 @@ import { loggedDates, marksOf, weekStartOf } from '../../../model/fitness.mjs';
 import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, projectedDate, roundTo, summary, weekdayDeviation, weeklySummary, weeklyTrend, weightSeries } from '../../../model/weight-stats.mjs';
 import { downloadTextFile } from './backup.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
-import { MARK_ICONS, MARK_LABELS, MARK_ORDER, markSlots } from './fitness.mjs';
+import { fitnessData, MARK_ICONS, MARK_LABELS, MARK_ORDER, markSlots } from './fitness.mjs';
 import { escapeHtml, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf, weekdayName, weekdayOf } from './format.mjs';
 import { language, locale, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
@@ -46,7 +46,7 @@ const twoDecimals = (value) => new Intl.NumberFormat(locale(), { minimumFraction
 
 function dataset() {
   const { data } = store;
-  const { fitness, today } = data;
+  const { fitness, today } = fitnessData(data);
   const all = weightSeries(fitness.weights);
   const dates = loggedDates(fitness);
   const first = range ? addDays(today, -(range - 1)) : (dates[0] ?? today);
@@ -287,7 +287,7 @@ function activityChart(width, { marks, first, data }) {
   if (!marks.size || !shown.length) return empty(t('Nothing marked in this range. Mark today as trained, alcohol or sick on the Fitness page, or fill in the table below.', 'In diesem Zeitraum ist nichts markiert. Markiere heute auf der Fitness-Seite als trainiert, Alkohol oder krank, oder trage es unten in der Tabelle ein.'));
   const weekStart = preferences().weekStart;
   const weeks = [];
-  for (let from = weekStartOf(first, weekStart); from <= data.today; from = addDays(from, 7)) {
+  for (let from = weekStartOf(first, weekStart); from <= fitnessData(data).today; from = addDays(from, 7)) {
     const entries = [...marks].filter(([date]) => date >= from && date < addDays(from, 7));
     weeks.push({ from, ...Object.fromEntries(MARKS.map((mark) => [mark, mark === 'trained' ? entries.reduce((sum, [, set]) => sum + set.trained, 0) : entries.filter(([, set]) => set[mark]).length])) });
   }
@@ -339,7 +339,7 @@ function renderCharts() {
 /* ----- Controls ----- */
 
 function renderControls() {
-  const today = store.data.today;
+  const today = fitnessData(store.data).today;
   const labels = MARK_LABELS();
   controls.innerHTML = html`<div class="wd-bar">
       <div class="segmented" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(RANGES.map((days) => html`<button type="button" data-wd-range="${days}" aria-pressed="${range === days}">${rangeLabel(days)}</button>`).join(''))}</div>
@@ -482,7 +482,7 @@ export function renderWeightDetails() {
 /* ----- Input ----- */
 
 function exportFile(kind) {
-  const { fitness, today } = store.data;
+  const { fitness, today } = fitnessData(store.data);
   if (kind === 'csv') downloadTextFile('daymile-fitness-' + today + '.csv', fitnessCsv(fitness, language() === 'de' ? ',' : '.'), 'text/csv;charset=utf-8');
   else downloadTextFile('daymile-fitness-' + today + '.json', fitnessJson(fitness, today), 'application/json');
   notify(t('Fitness data exported', 'Fitness-Daten exportiert'));
