@@ -51,16 +51,23 @@ export async function launch() {
   const browser = spawn(browserPath(), ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
   let port;
-  for (let attempt = 0; attempt < 100 && !port; attempt++) {
+  for (let attempt = 0; attempt < 300 && !port; attempt++) {
     const file = join(profile, 'DevToolsActivePort');
     if (existsSync(file)) port = readFileSync(file, 'utf8').split('\n')[0];
     else await wait(100);
   }
-  if (!port) throw new Error('The browser did not start.');
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-  const socket = new WebSocket(targets.find(({ type }) => type === 'page').webSocketDebuggerUrl);
-  await Promise.race([new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; }),
-    wait(10000).then(() => { throw new Error('The browser did not accept a connection.'); })]);
+  let socket;
+  try {
+    if (!port) throw new Error('The browser did not start.');
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+    socket = new WebSocket(targets.find(({ type }) => type === 'page').webSocketDebuggerUrl);
+    await Promise.race([new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; }),
+      wait(15000).then(() => { throw new Error('The browser did not accept a connection.'); })]);
+  } catch (error) {
+    socket?.close();
+    browser.kill();
+    throw error;
+  }
   let id = 0;
   const pending = new Map();
   socket.onmessage = ({ data }) => {

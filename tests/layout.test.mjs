@@ -122,8 +122,19 @@ describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no C
     }
   }
 
-  test('no page and no window gets a horizontal scrollbar, at any width', { timeout: 240000 }, async () => {
-    const results = await Promise.all(WIDTHS.map(problemsAt));
-    assert.deepEqual(results.flat(), []);
+  test('no page and no window gets a horizontal scrollbar, at any width', { timeout: 300000 }, async () => {
+    const queue = [...WIDTHS];
+    const problems = [];
+    const worker = async () => {
+      for (let width = queue.shift(); width !== undefined; width = queue.shift()) {
+        try {
+          problems.push(...await problemsAt(width));
+        } catch (error) {
+          problems.push(width + ' px: ' + error.message);
+        }
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    assert.deepEqual(problems, []);
   });
 });

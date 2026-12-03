@@ -74,7 +74,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          timeout 420 node --test-timeout=240000 --test-reporter=spec tests/layout.test.mjs 2>&1 | tee test-output.txt
+          timeout 360 node --test-force-exit --test-timeout=300000 --test-reporter=spec tests/layout.test.mjs 2>&1 | tee test-output.txt
       - name: Show failing tests as a message on the run
         if: failure()
         shell: bash
