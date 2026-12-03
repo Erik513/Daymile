@@ -1588,3 +1588,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 /* Safety net: a few pixels too much (another font, a classic scrollbar that takes room) must never make a window scroll sideways; the content then simply ends in the padding */
 .dialog-body, .settings-panels { overflow-x: hidden; }
 select { max-width: 100%; }
+
+/* Goal track: the start point sits exactly in the round left end of the track instead of half beside it */
+.goal-station.start { left: .425rem !important; }
+.goal-station.start::before { width: .85rem; height: .85rem; }

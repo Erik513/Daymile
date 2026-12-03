@@ -716,3 +716,33 @@ test('invalid entries and duplicate category names leave the shared workspace in
   await assert.rejects(planner.change('me', { action: 'saveCategory', name: 'HEALTH' }), { status: 409 });
   assert.equal((await planner.read('me')).categories.length, 1);
 });
+
+test('an entry can end its day at midnight while the planner day runs until 4:00', async () => {
+  const { repository } = await fixture();
+  let time = new Date('2026-11-29T12:00:00Z');
+  const planner = plannerService(repository, () => time);
+  await planner.change('me', { action: 'clearExamples' });
+  await planner.change('me', { action: 'saveSettings', settings: { dayStart: '04:00', timeZone: 'UTC' } });
+  const routine = (title, dayEnd) => planner.change('me', { action: 'save', kind: 'routine', fields: { title, start: '2026-11-29', every: 1, unit: 'days', dayEnd } });
+  await routine('Planertag', '');
+  let data = await routine('Bis Mitternacht', 'midnight');
+  const task = await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Heute bis 0 Uhr', date: '2026-11-29', dayEnd: 'midnight' } });
+  const byTitle = (snapshot, title) => snapshot.routines.find((entry) => entry.title === title);
+  assert.equal(byTitle(data, 'Bis Mitternacht').dayEnd, 'midnight');
+  assert.equal(byTitle(data, 'Planertag').dayEnd, undefined);
+  // 01:00: the planner day is still the 29th, the midnight routine already shows the 30th; the task of the 29th is overdue.
+  time = new Date('2026-11-30T01:00:00Z');
+  data = await planner.read('me');
+  assert.equal(data.today, '2026-11-29');
+  assert.equal(byTitle(data, 'Planertag').schedule.current, '2026-11-29');
+  assert.equal(byTitle(data, 'Bis Mitternacht').schedule.current, '2026-11-30');
+  assert.equal(data.tasks.find((entry) => entry.id === task.tasks[0].id).status, 'overdue');
+  // Ticking it off at 01:00 counts for its own day, the 30th.
+  data = await planner.change('me', { action: 'complete', kind: 'routine', id: byTitle(data, 'Bis Mitternacht').id, occurrence: '2026-11-30', done: true });
+  assert.equal(byTitle(data, 'Bis Mitternacht').schedule.done, true);
+  assert.equal(byTitle(data, 'Bis Mitternacht').schedule.completedOn, '2026-11-30');
+  // The setting can be switched off again, and only "midnight" is accepted.
+  data = await planner.change('me', { action: 'save', kind: 'routine', id: byTitle(data, 'Bis Mitternacht').id, fields: { title: 'Bis Mitternacht', start: '2026-11-29', every: 1, unit: 'days', dayEnd: '' } });
+  assert.equal(byTitle(data, 'Bis Mitternacht').dayEnd, undefined);
+  await assert.rejects(routine('Falsch', 'noon'), /day of this entry ends/);
+});

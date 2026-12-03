@@ -8,7 +8,7 @@ import { addDays } from './calendar.mjs';
 import { categoryIdsOf } from './categories.mjs';
 import { routineSchedule } from './routines.mjs';
 import { fitnessOf } from './fitness.mjs';
-import { calendarOf, settingsOf } from './settings.mjs';
+import { calendarOf, entryCalendar, settingsOf } from './settings.mjs';
 
 function windowStatus(now, start, end, dueSoon) {
   const remaining = end - now;
@@ -71,11 +71,13 @@ export function buildSnapshot(workspace, now) {
     templates: content.templates ?? [],
     fitness: fitnessOf(content),
     tasks: content.tasks.map((task) => ({
-      ...task, categoryIds: categoryIdsOf(task), status: datedStatus(task, task.completedOn, instant, calendar, settings.dueSoon)
+      ...task, categoryIds: categoryIdsOf(task), status: datedStatus(task, task.completedOn, instant, entryCalendar(calendar, task), settings.dueSoon)
     })),
     routines: content.routines.map((routine) => {
-      const schedule = routineSchedule(routine, today);
-      return { ...routine, categoryIds: categoryIdsOf(routine), schedule, status: routineStatus(routine, schedule, instant, calendar, settings.dueSoon) };
+      // A routine whose day ends at midnight moves on to its next date at midnight, not at the end of the planner day.
+      const own = entryCalendar(calendar, routine);
+      const schedule = routineSchedule(routine, own.today(now));
+      return { ...routine, categoryIds: categoryIdsOf(routine), schedule, status: routineStatus(routine, schedule, instant, own, settings.dueSoon) };
     }),
     goals: content.goals.map((goal) => {
       const reached = goalReached(goal);

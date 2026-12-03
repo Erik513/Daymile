@@ -18,7 +18,7 @@ import { openWeightGoal, setGoalProgress, undoGoalMilestone } from './goals.mjs'
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
   completeAllTimes, recordRoutineLog, routineSchedule, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
-import { saveSettings } from './settings.mjs';
+import { entryCalendar, saveSettings } from './settings.mjs';
 import { templateCommands } from './templates.mjs';
 
 const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
@@ -139,6 +139,14 @@ function feedLinkedGoals(state, routine, delta, today) {
   }
 }
 
+/** Tasks and routines can end their day at midnight instead of at the end of the planner day. */
+function setDayEnd(next, input, entry) {
+  const value = Object.hasOwn(input, 'dayEnd') ? input.dayEnd : entry?.dayEnd;
+  if (value === undefined || value === null || value === '') return;
+  if (value !== 'midnight') throw new PlannerError('Choose when the day of this entry ends.', 'Wähle, wann der Tag dieses Eintrags endet.');
+  next.dayEnd = 'midnight';
+}
+
 function save(state, entries, entry, command, { today, calendar }) {
   if (!entry) checkLimit(entries);
   if (!command.fields || typeof command.fields !== 'object') {
@@ -151,6 +159,7 @@ function save(state, entries, entry, command, { today, calendar }) {
     linkFitness(state, next, command.fields, entry);
   }
   if (command.kind === 'routine') linkSteps(state, next, command.fields, entry);
+  if (command.kind !== 'goal') setDayEnd(next, command.fields, entry);
   if (entry) entries[entries.indexOf(entry)] = next;
   else entries.push(next);
   if (command.kind === 'goal' && next.fitnessSource?.type === 'steps') feedStepGoals(state, today);
@@ -303,9 +312,12 @@ export function applyChange(state, command, context) {
       throw conflict('Use the progress controls for this entry.', 'Nutze für diesen Eintrag die Fortschrittsanzeige.');
     }
   }
-  handler(entry, command, { ...context, state }, entries);
+  // An entry whose day ends at midnight has its own "today" between midnight and the end of the planner day.
+  const own = entryCalendar(context.calendar, entry);
+  const entryContext = own === context.calendar || !context.now ? context : { ...context, calendar: own, today: own.today(context.now) };
+  handler(entry, command, { ...entryContext, state }, entries);
   if (command.action !== 'delete') adoptExample(entry);
   if (command.kind === 'routine' && ['complete', 'adjustRoutine', 'toggleTime'].includes(command.action)) {
-    recordRoutineLog(entry, context.today);
+    recordRoutineLog(entry, entryContext.today);
   }
 }

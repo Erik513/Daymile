@@ -22,6 +22,13 @@ export function settingsOf(content) {
 
 export const calendarOf = (content) => plannerCalendar(settingsOf(content));
 
+/**
+ * The calendar of one entry: the planner day (which may end after midnight, e.g. at 4:00) or, for an entry
+ * marked `dayEnd: 'midnight'`, a day that ends at midnight.
+ */
+export const entryCalendar = (calendar, entry) => entry?.dayEnd === 'midnight' && calendar.dayStart !== '00:00' ?
+  plannerCalendar({ timeZone: calendar.timeZone, dayStart: '00:00' }) : calendar;
+
 const validators = {
   dayStart: (value) => field.time(value, ['The day start', 'Die Uhrzeit für den Tageswechsel'], true),
   dueSoon: (value) => field.integer(value, 1, 99, ['The remaining-time threshold', 'Der Schwellenwert für die Restzeit']),
