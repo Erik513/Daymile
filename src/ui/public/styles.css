@@ -1592,3 +1592,22 @@ select { max-width: 100%; }
 /* Goal track: the start point sits exactly in the round left end of the track instead of half beside it */
 .goal-station.start { left: .425rem !important; }
 .goal-station.start::before { width: .85rem; height: .85rem; }
+
+/* Routine editor on phones: the repeat choice gets the full width, "every [n] weeks" its own line below, nothing cut off */
+@media (max-width: 30rem) {
+  .grid-every { grid-template-columns: minmax(0, 1fr); }
+  .grid-every .input-unit input { width: 5rem; }
+}
+
+/* =====================================================================
+   Layout rules for everything: nothing may be wider than its box.
+   Controls shrink to their box, text wraps instead of running out,
+   rows of controls wrap onto a further line instead of being cut off.
+   ===================================================================== */
+input, select, textarea, button, .button { max-width: 100%; min-width: 0; }
+.field, .option-body, .row-body, .setting-control, .setting-row > *, .dialog-body > *, .card > *, .grid-auto > *, .grid-every > * { min-width: 0; }
+label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option-summary, .stat-label, .stat-note, .badge, .button { overflow-wrap: anywhere; }
+.button { white-space: normal; text-align: center; }
+.input-unit { flex-wrap: wrap; row-gap: .3rem; }
+.input-unit input { flex: 0 1 6rem; min-width: 3.5rem; }
+.input-unit span { min-width: 0; }
