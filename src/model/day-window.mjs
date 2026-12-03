@@ -26,14 +26,15 @@ export const endCalendar = (calendar, entry) => ['calendar', 'evening'].includes
 const startCalendar = (calendar, entry) => ['calendar', 'night'].includes(dayWindowOf(entry)) ? midnight(calendar) : calendar;
 
 /**
- * "Today" for an entry. In the night window a routine of the day before stays current until 4:00 unless it is
- * already done; once it is done (or 4:00 has passed) the new day's date takes over.
+ * "Today" for an entry. In the night window a task or routine of the day before stays current until 4:00 unless
+ * it is already done; once it is done (or 4:00 has passed) the new day's date takes over.
  */
 export function entryToday(calendar, entry, now, kind) {
   const today = startCalendar(calendar, entry).today(now);
-  if (kind !== 'routine' || dayWindowOf(entry) !== 'night') return today;
+  if (kind === 'goal' || dayWindowOf(entry) !== 'night') return today;
   const before = calendar.today(now);
   if (before === today) return today;
+  if (kind === 'task') return entry.date === before && !entry.completedOn ? before : today;
   const schedule = routineSchedule(entry, before);
   return schedule.current && !schedule.done && !schedule.skipped && !schedule.paused ? before : today;
 }

@@ -814,6 +814,7 @@ test('a task or routine can run 0–24, 4–24 or 0–4 of the next night instea
   await task('Nacht-Aufgabe', 'night');
   data = await task('Abend-Aufgabe', 'evening');
   assert.equal(data.tasks.find((entry) => entry.title === 'Nacht-Aufgabe').status, 'dueSoon');
+  assert.equal(data.tasks.find((entry) => entry.title === 'Nacht-Aufgabe').today, '2026-11-29', 'an open night task of the day before still belongs to it until 4:00');
   assert.equal(data.tasks.find((entry) => entry.title === 'Abend-Aufgabe').status, 'overdue');
   await assert.rejects(routine('falsch', 'noon'), /day of this entry/);
 });

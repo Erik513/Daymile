@@ -276,7 +276,8 @@ const byImportance = (a, b) => Number(Boolean(b.important)) - Number(Boolean(a.i
 const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${kind === 'task' ? t('Task', 'Aufgabe') : t('Routine', 'Routine')}">${raw(icon(kind))}</span>`;
 
 /** A filled badge for open entries due today, so they stand out from the rest. */
-const dueTodayBadge = (time) => html`<span class="badge due-today">${raw(icon('today'))}${t('Due today', 'Heute fällig') + (time ? ' · ' + time : '')}</span>`;
+/** "Due today"; for an entry already on the new date (between midnight and the planner day change) "Due from midnight". */
+const dueTodayBadge = (time, newDay) => html`<span class="badge due-today">${raw(icon('today'))}${(newDay ? t('Due from midnight', 'Fällig ab 0 Uhr') : t('Due today', 'Heute fällig')) + (time ? ' · ' + time : '')}</span>`;
 
 function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', showKind = false, dueToday = false, dueTime = '' }) {
   const checklist = checkable && entry.checklist?.length ? entry.checklist : null;
@@ -287,7 +288,7 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', 
     ${raw(check)}
     <div class="row-body">
       ${raw(entryTitle(entry, kind, measured))}
-      <div class="row-meta">${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
+      <div class="row-meta">${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime, todayOf(data, entry) > data.today) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
       ${raw(checklist ? miniProgress(checklist.filter(({ done }) => done).length, checklist.length, checklist.filter(({ done }) => done).length + '/' + checklist.length, t('Checklist for ', 'Checkliste für ') + entry.title) :
         measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
       ${raw(extra)}
@@ -412,6 +413,8 @@ function goalCard(data, entry) {
  *  - soon:  "due soon" but not due today
  *  - later: everything else that is open, plus upcoming routines
  *  - done:  completed today
+ *  - next:  between midnight and the planner day change, what already belongs to the new date (entries whose day
+ *           starts at midnight, see day-window.mjs); kept apart and not counted for the planner day that still runs
  */
 export function todayEntries(data) {
   const { today } = data;
@@ -421,7 +424,7 @@ export function todayEntries(data) {
     const at = placed('task', task);
     const own = todayOf(data, task);
     items.push({ kind: 'task', entry: task, at, done: Boolean(task.completedOn), doneToday: task.completedOn === own, placedDone: Boolean(at.completedOn),
-      due: at.date || '9999-12-31', time: at.dueTime || '99:99', dueToday: at.date === own });
+      due: at.date || '9999-12-31', time: at.dueTime || '99:99', dueToday: at.date === own, newDay: own > today });
   }
   for (const routine of data.routines) {
     if (followsFitness('routine', routine)) continue;
@@ -430,23 +433,28 @@ export function todayEntries(data) {
     if (!schedule.current || schedule.paused || schedule.skipped || schedule.ended) continue;
     const own = todayOf(data, routine);
     items.push({ kind: 'routine', entry: routine, at, done: routine.schedule.done, doneToday: routine.schedule.done && routine.schedule.completedOn === own,
-      placedDone: schedule.done, due: schedule.dueOn ?? '9999-12-31', time: at.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= own });
+      placedDone: schedule.done, due: schedule.dueOn ?? '9999-12-31', time: at.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= own, newDay: own > today });
   }
   const byDeadline = (a, b) => a.due.localeCompare(b.due) || a.time.localeCompare(b.time) || a.entry.title.localeCompare(b.entry.title);
   const isOverdue = (item) => item.at.status === 'overdue';
+  // Due on the new date (and not overdue): belongs to the next day, not to the planner day that still runs.
+  const isNext = (item) => item.newDay && item.dueToday && !isOverdue(item);
   const open = items.filter((item) => !item.placedDone);
-  const now = open.filter((item) => isOverdue(item) || item.dueToday)
+  const next = open.filter(isNext).sort((a, b) => byImportance(a.entry, b.entry) || byDeadline(a, b));
+  const now = open.filter((item) => !isNext(item) && (isOverdue(item) || item.dueToday))
     .sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || byImportance(a.entry, b.entry) || byDeadline(a, b));
-  const soon = open.filter((item) => !now.includes(item) && item.at.status === 'dueSoon')
+  const soon = open.filter((item) => !now.includes(item) && !next.includes(item) && item.at.status === 'dueSoon')
     .sort((a, b) => byImportance(a.entry, b.entry) || byDeadline(a, b));
-  const later = open.filter((item) => !now.includes(item) && !soon.includes(item)).sort(byDeadline);
+  const later = open.filter((item) => !now.includes(item) && !next.includes(item) && !soon.includes(item)).sort(byDeadline);
   const upcoming = data.routines.filter((routine) => !followsFitness('routine', routine) && !routine.schedule.current && routine.schedule.next && !routine.schedule.paused)
     .sort((a, b) => a.schedule.next.localeCompare(b.schedule.next)).slice(0, 3);
   // Finished entries that are no longer held go below the open ones; the counts always use the real state.
-  const done = items.filter((item) => item.doneToday && item.placedDone);
+  const done = items.filter((item) => item.doneToday && item.placedDone && !item.newDay);
+  const nextDone = items.filter((item) => item.doneToday && item.placedDone && item.newDay);
   const remaining = now.filter((item) => !item.done);
-  const doneCount = items.filter((item) => item.doneToday).length;
-  return { now, soon, later, upcoming, done, remaining: remaining.length, doneCount, overdue: remaining.filter(isOverdue).length, total: doneCount + remaining.length };
+  const doneCount = items.filter((item) => item.doneToday && !item.newDay).length;
+  const nextDate = items.find((item) => item.newDay)?.entry.today;
+  return { now, soon, later, upcoming, done, next, nextDone, nextDate, remaining: remaining.length, doneCount, overdue: remaining.filter(isOverdue).length, total: doneCount + remaining.length };
 }
 
 const todayRow = (data, { kind, entry }) => kind === 'task' ? taskRow(data, entry, true) : routineRow(data, entry, false, true);
@@ -581,6 +589,9 @@ function todayPage(data) {
       entries.remaining ? t('Overdue and due today', 'Überfällig und heute fällig') : t('All done', 'Alles erledigt'),
       rows(entries.now).concat(prefs.showCompletedToday ? rows(entries.done) : []),
       prefs.showCompletedToday && entries.doneCount ? entries.doneCount + '/' + entries.total : entries.remaining) +
+    // From midnight until the planner day changes: what already belongs to the new date.
+    todaySection('next', t('New day', 'Neuer Tag'), t('From midnight', 'Ab 0 Uhr') + ' · ' + (entries.nextDate ? formatDate(entries.nextDate) : ''),
+      rows(entries.next).concat(prefs.showCompletedToday ? rows(entries.nextDone) : []), entries.next.length) +
     todaySection('soon', t('Due soon', 'Bald fällig'), t('Not today, but soon', 'Nicht heute, aber bald'), rows(entries.soon)) +
     todayDisclosure('later', t('Later', 'Später'), laterRows) +
     goals;
