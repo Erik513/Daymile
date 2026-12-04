@@ -266,6 +266,11 @@ const entryCommands = {
       entries.splice(entries.indexOf(target) + (command.place === 'after' ? 1 : 0), 0, entry);
     }
   },
+  setNotes: {
+    '*'(entry, command) {
+      entry.notes = field.text(command.notes ?? '', 1000, ['The note', 'Die Notiz']);
+    }
+  },
   setImportant: {
     '*'(entry, command) {
       if (typeof command.important !== 'boolean') throw invalid();

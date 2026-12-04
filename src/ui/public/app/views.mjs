@@ -284,7 +284,7 @@ const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${{ task:
 /** "Due today"; for an entry already on the new date (between midnight and the planner day change) "Due from midnight". */
 const dueTodayBadge = (time, newDay) => html`<span class="badge due-today">${raw(icon('today'))}${(newDay ? t('Due from midnight', 'Fällig ab 0 Uhr') : t('Due today', 'Heute fällig')) + (time ? ' · ' + time : '')}</span>`;
 
-function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', showKind = false, dueToday = false, dueTime = '' }) {
+function listRow(data, entry, kind, { meta, notes = '', done, checkable = true, extra = '', showKind = false, dueToday = false, dueTime = '' }) {
   const checklist = checkable && entry.checklist?.length ? entry.checklist : null;
   const measured = checkable && (Boolean(entry.measurement) || Boolean(checklist));
   const check = checkable ? html`<button type="button" class="check${raw(done ? ' is-done' : '')}"${actionAttributes(measured ? 'expand' : 'toggle', kind, entry.id)} data-control="check" aria-label="${(measured ? t('Progress for ', 'Fortschritt für ') : '') + entry.title}"${raw(measured ? expandedAttributes(kind, entry.id) : ' aria-pressed="' + done + '"')}><span class="check-box">${raw(done ? icon('check') : measured ? icon('plus') : '')}</span></button>` :
@@ -294,6 +294,7 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', 
     <div class="row-body">
       ${raw(entryTitle(entry, kind, measured))}
       <div class="row-meta">${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime, todayOf(data, entry) > data.today) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
+      ${raw(notes ? html`<p class="row-notes">${notes}</p>` : '')}
       ${raw(checklist ? miniProgress(checklist.filter(({ done }) => done).length, checklist.length, checklist.filter(({ done }) => done).length + '/' + checklist.length, t('Checklist for ', 'Checkliste für ') + entry.title) :
         measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
       ${raw(extra)}
@@ -311,10 +312,10 @@ function taskDate(data, task) {
 
 function taskRow(data, entry, showKind = false) {
   const task = displayEntry(entry);
-  const details = task.measurement ? '' : task.notes;
   const dueToday = task.date === todayOf(data, task);
   const when = dueToday ? '' : taskDate(data, task);
-  return listRow(data, task, 'task', { meta: [when, details].filter(Boolean).join(' · '), done: Boolean(task.completedOn), showKind,
+  // The note goes on its own line below; with an amount it is in the details that open.
+  return listRow(data, task, 'task', { meta: when, notes: task.measurement ? '' : task.notes, done: Boolean(task.completedOn), showKind,
     dueToday, dueTime: task.dueTime });
 }
 
@@ -342,7 +343,7 @@ function eventWhen(data, event, day) {
 function eventRow(data, entry, day, showKind = false) {
   const event = displayEntry(entry);
   const meta = [...eventWhen(data, event, day), event.location, RECURRENCE_LABELS()[event.recurrence]].filter(Boolean).join(' · ');
-  return listRow(data, event, 'event', { meta, checkable: false, showKind });
+  return listRow(data, event, 'event', { meta, notes: event.notes, checkable: false, showKind });
 }
 
 /** Events in the order of the day: all-day ones first, then by start time. */

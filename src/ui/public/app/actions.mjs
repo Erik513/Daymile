@@ -134,7 +134,11 @@ function render() {
     </div>`;
   // The notes come first: they are often the reason to open the entry.
   const notes = displayEntry(entry).notes?.trim();
-  const noteSection = notes ? html`<div class="action-section action-notes"><h3>${raw(icon('note'))}${t('Notes', 'Notizen')}</h3><p>${notes}</p></div>` : '';
+  const noteSection = html`<form class="action-section action-notes" data-form="notes">
+      <h3>${raw(icon('note'))}${t('Notes', 'Notizen')}</h3>
+      <textarea name="notes" maxlength="1000" rows="${Math.min(6, Math.max(2, (notes ?? '').split(/\n/).length))}" aria-label="${t('Notes', 'Notizen')}" placeholder="${t('Add a note …', 'Notiz hinzufügen …')}" data-saved="${notes ?? ''}">${notes ?? ''}</textarea>
+      <button type="submit" class="button secondary" disabled>${t('Save note', 'Notiz speichern')}</button>
+    </form>`;
   const history = kind === 'routine' ? routineHistorySection(entry, store.data.today) : kind === 'goal' ? goalHistorySection(entry) : '';
   const sections = noteSection + importance + history + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry));
   body.innerHTML = sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`;
@@ -163,12 +167,13 @@ const renderWhenIdle = deferWhileEditing(body, () => {
   if (dialog.open && current) render();
 });
 
-async function send(command, message) {
+async function send(command, message, keepOpen = false) {
   errorText.hidden = true;
   try {
     if (await change({ kind: current.kind, id: current.id, ...command })) {
       notify(message);
-      dialog.close();
+      if (!keepOpen) dialog.close();
+      return true;
     }
   } catch (error) {
     errorText.textContent = error.message;
@@ -229,12 +234,25 @@ body.addEventListener('submit', async (event) => {
       if (!days) return;
       await send({ action: 'postpone', occurrence: form.dataset.occurrence, days, scope }, t('Moved to ', 'Verschoben auf ') + formatDate(addDays(form.dataset.from, days)));
     }
+    if (form.dataset.form === 'notes') {
+      // The note is saved in place; the dialog stays open. The button is active again only after the next change.
+      const notes = form.elements.notes;
+      if (await send({ action: 'setNotes', notes: notes.value }, t('Note saved', 'Notiz gespeichert'), true)) notes.dataset.saved = notes.value.trim();
+      submit.disabled = notes.value.trim() === notes.dataset.saved;
+      return;
+    }
     if (form.dataset.form === 'pause') {
       await send({ action: 'pause', from: form.elements.from.value, to: form.elements.to.value }, t('Paused', 'Pausiert'));
     }
   } finally {
-    submit.disabled = false;
+    if (form.dataset.form !== 'notes') submit.disabled = false;
   }
+});
+
+// The note's save button is active only while the text differs from the saved note.
+body.addEventListener('input', (event) => {
+  const notes = event.target.closest('[data-form="notes"] textarea');
+  if (notes) notes.form.querySelector('[type="submit"]').disabled = notes.value.trim() === notes.dataset.saved;
 });
 
 dialog.addEventListener('click', (event) => {

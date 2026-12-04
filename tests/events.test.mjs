@@ -56,3 +56,14 @@ test('events repeat every week, month or year; a past event has no next date', a
   setDay('2026-12-08');
   await assert.rejects(save({ title: 'Zu lang', date: '2026-12-01', endDate: '2026-12-09', recurrence: 'weekly' }), /at most 7 days/);
 });
+
+test('the note of any entry can be changed on its own', async () => {
+  const { planner, save } = await setup('2026-12-04');
+  const { events: [event] } = await save({ title: 'Zahnarzt', date: '2026-12-07' });
+  let data = await planner.change('me', { action: 'setNotes', kind: 'event', id: event.id, notes: '  Versichertenkarte mitnehmen  ' });
+  assert.equal(data.events[0].notes, 'Versichertenkarte mitnehmen');
+  const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Anrufen', date: '' } });
+  data = await planner.change('me', { action: 'setNotes', kind: 'task', id: task.id, notes: '' });
+  assert.equal(data.tasks[0].notes, '');
+  await assert.rejects(planner.change('me', { action: 'setNotes', kind: 'task', id: task.id, notes: 'x'.repeat(1001) }), /1000/);
+});

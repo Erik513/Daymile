@@ -586,7 +586,6 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .action-section.inline { grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: var(--surface-sunken); }
 /* Quick actions: notes first; the buttons stay at the bottom: the smaller actions side by side in equal
    columns, the main action below over the full width. */
-.action-notes p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .action-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
 .action-more { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; }
 .action-footer .button { justify-content: center; white-space: nowrap; }
@@ -1636,3 +1635,8 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
 .grid-every { grid-template-columns: minmax(0, 1fr) auto; }
 #routine-count .input-unit input { width: 4.2rem; flex: none; }
 @media (max-width: 30rem) { .grid-every { grid-template-columns: minmax(0, 1fr); } }
+
+/* The note of an entry in a list: its own line below the date, at most two lines. */
+.row-notes { margin-top: .2rem; color: var(--text-muted); font-size: .82rem; line-height: 1.4; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.action-notes textarea { resize: vertical; }
