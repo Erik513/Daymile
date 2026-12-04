@@ -1432,7 +1432,8 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .mark-toggle:hover:not(:has(input:checked)), .mark-select:hover { background: var(--surface-hover); color: var(--text); }
 .mark-select:hover { border-color: var(--text-subtle); }
 .chip:hover input:not(:checked):not(:disabled) + span { background: var(--surface-hover); color: var(--text); border-color: var(--text-subtle); }
-.chip:hover input:checked + span { background: var(--accent-hover); border-color: var(--accent-hover); }
+.chip:not(.category-chip):hover input:checked + span { background: var(--accent-hover); border-color: var(--accent-hover); }
+.category-chip:hover input:checked + span { filter: brightness(.96); }
 .flag-toggle:hover input:not(:checked) + span { background: var(--surface-hover); color: var(--text); }
 .flag-toggle:hover input:checked + span { filter: brightness(.96); }
 .choice-switch label:hover input:not(:checked):not(:disabled) + span { color: var(--text); background: var(--surface-hover); }
