@@ -8,19 +8,21 @@ import { preferences } from './preferences.mjs';
 import { amountBar, weekReview } from './history.mjs';
 import { MAX_AMOUNT } from '../../../model/fields.mjs';
 import { followsFitness } from '../../../model/fitness.mjs';
+import { eventOccurrences } from '../../../model/events.mjs';
+import { addDays } from '../../../model/calendar.mjs';
 import { fitnessLinkCard, fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
 import { tripReminder } from './trip-reminder.mjs';
 
-const PAGES = ['today', 'tasks', 'routines', 'goals', 'fitness', 'trips'];
+const PAGES = ['today', 'tasks', 'routines', 'goals', 'events', 'fitness', 'trips'];
 /** Preference that switches an area on or off (Today is always shown). */
-export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', fitness: 'pageFitness', trips: 'pageTrips' };
+export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', events: 'pageEvents', fitness: 'pageFitness', trips: 'pageTrips' };
 export const visiblePages = () => PAGES.filter((key) => !PAGE_PREFERENCE[key] || preferences()[PAGE_PREFERENCE[key]]);
 /** Phones show this many areas in the bottom bar; the rest goes into "More". */
 export const BOTTOM_BAR_SLOTS = 4;
-export const KIND_LIST = { task: 'tasks', routine: 'routines', goal: 'goals' };
+export const KIND_LIST = { task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' };
 /** The pages that make up the Plan area, in the order of its switch. */
-export const PLAN_PAGES = ['tasks', 'routines', 'goals'];
-/** The areas of the navigation: Today, Plan (the three lists), Fitness, Trips. `plan` leads to the list used last. */
+export const PLAN_PAGES = ['tasks', 'routines', 'goals', 'events'];
+/** The areas of the navigation: Today, Plan (the lists), Fitness, Trips. `plan` leads to the list used last. */
 export const navigationAreas = () => {
   const lists = visiblePages().filter((key) => PLAN_PAGES.includes(key));
   return ['today', ...(lists.length ? ['plan'] : []), ...visiblePages().filter((key) => ['fitness', 'trips'].includes(key))];
@@ -34,13 +36,15 @@ export function pageInfo(key) {
     today: { icon: 'today', title: t('Today', 'Heute'),
       description: t('Everything due on this planner day.', 'Alles, was an diesem Planertag ansteht.') },
     plan: { icon: 'list', title: t('Plan', 'Planen'),
-      description: t('Tasks, routines and goals.', 'Aufgaben, Routinen und Ziele.') },
+      description: t('Tasks, routines, goals and events.', 'Aufgaben, Routinen, Ziele und Termine.') },
     tasks: { icon: 'task', title: t('Tasks', 'Aufgaben'),
       description: t('One-time to-dos and their deadlines.', 'Einmalige To-dos und ihre Fälligkeiten.') },
     routines: { icon: 'routine', title: t('Routines', 'Routinen'),
       description: t('Habits and chores that repeat on your schedule.', 'Gewohnheiten und Aufgaben im eigenen Rhythmus.') },
     goals: { icon: 'goal', title: t('Goals', 'Ziele'),
       description: t('Long-term targets and your progress toward them.', 'Langfristige Ziele und dein Fortschritt.') },
+    events: { icon: 'event', title: t('Events', 'Termine'),
+      description: t('Appointments, birthdays and everything with a fixed date.', 'Verabredungen, Geburtstage und alles mit festem Datum.') },
     fitness: { icon: 'dumbbell', title: t('Fitness', 'Fitness'),
       description: t('Training plans, body weight and goals from your workouts.', 'Trainingspläne, Körpergewicht und Ziele aus deinem Training.') },
     trips: { icon: 'trip', title: t('Trips', 'Reisen'),
@@ -106,10 +110,10 @@ export function sortedCategories(data) {
 }
 
 export const addLabel = (kind) => ({
-  task: t('New task', 'Neue Aufgabe'), routine: t('New routine', 'Neue Routine'), goal: t('New goal', 'Neues Ziel')
+  task: t('New task', 'Neue Aufgabe'), routine: t('New routine', 'Neue Routine'), goal: t('New goal', 'Neues Ziel'), event: t('New event', 'Neuer Termin')
 })[kind];
 
-/** The one button that adds an entry: it asks for the kind (task, routine or goal) first. */
+/** The one button that adds an entry: it asks for the kind (task, routine, goal or event) first. */
 export const newButton = (classes) => html`<button type="button" class="${classes}" data-action="new-choose">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button>`;
 
 const addRow = (kind) => html`<button type="button" class="add-row" data-action="new" data-kind="${kind}">${raw(icon('plus'))}${addLabel(kind)}</button>`;
@@ -128,7 +132,7 @@ function matchesFilters(entry) {
   if (categoryFilter && categoryFilter !== 'uncategorized' && !ids.includes(categoryFilter)) return false;
   if (!search) return true;
   const shown = displayEntry(entry);
-  return (shown.title + ' ' + (shown.notes ?? '')).toLocaleLowerCase().includes(search.toLocaleLowerCase());
+  return (shown.title + ' ' + (shown.notes ?? '') + ' ' + (shown.location ?? '')).toLocaleLowerCase().includes(search.toLocaleLowerCase());
 }
 
 function toolbar(data, kind, extra = '') {
@@ -179,6 +183,7 @@ function withReorder(kind, entries, render) {
 
 function sortSelect(kind) {
   const key = SORT_PREFERENCE[kind];
+  if (!key) return '';
   const option = (value, label) => html`<option value="${value}"${raw(preferences()[key] === value ? ' selected' : '')}>${label}</option>`;
   return html`<label class="select-field compact">${raw(icon('sort'))}<span class="sr-only">${t('Order', 'Reihenfolge')}</span>
     <select class="sort-mode" data-preference-key="${key}">${raw(option('due', t('By due date', 'Nach Fälligkeit')))}${raw(option('manual', t('My own order', 'Eigene Reihenfolge')))}</select></label>`;
@@ -273,7 +278,7 @@ const importantFlag = (entry) => entry.important ?
 /** Sorts important entries first. */
 const byImportance = (a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important));
 
-const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${kind === 'task' ? t('Task', 'Aufgabe') : t('Routine', 'Routine')}">${raw(icon(kind))}</span>`;
+const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${{ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), event: t('Event', 'Termin') }[kind]}">${raw(icon(kind))}</span>`;
 
 /** A filled badge for open entries due today, so they stand out from the rest. */
 /** "Due today"; for an entry already on the new date (between midnight and the planner day change) "Due from midnight". */
@@ -283,7 +288,7 @@ function listRow(data, entry, kind, { meta, done, checkable = true, extra = '', 
   const checklist = checkable && entry.checklist?.length ? entry.checklist : null;
   const measured = checkable && (Boolean(entry.measurement) || Boolean(checklist));
   const check = checkable ? html`<button type="button" class="check${raw(done ? ' is-done' : '')}"${actionAttributes(measured ? 'expand' : 'toggle', kind, entry.id)} data-control="check" aria-label="${(measured ? t('Progress for ', 'Fortschritt für ') : '') + entry.title}"${raw(measured ? expandedAttributes(kind, entry.id) : ' aria-pressed="' + done + '"')}><span class="check-box">${raw(done ? icon('check') : measured ? icon('plus') : '')}</span></button>` :
-    html`<span class="check placeholder">${raw(icon('calendar'))}</span>`;
+    html`<span class="check placeholder">${raw(icon(kind === 'event' ? 'event' : 'calendar'))}</span>`;
   return html`<li class="row${raw(done ? ' is-done' : '')}${raw(dueToday && !done ? ' is-due-today' : '')}" data-status="${entry.status}">
     ${raw(check)}
     <div class="row-body">
@@ -312,6 +317,36 @@ function taskRow(data, entry, showKind = false) {
   return listRow(data, task, 'task', { meta: [when, details].filter(Boolean).join(' · '), done: Boolean(task.completedOn), showKind,
     dueToday, dueTime: task.dueTime });
 }
+
+/** "Today", "Tomorrow" or the date. */
+function relativeDay(data, date) {
+  if (date === data.today) return t('Today', 'Heute');
+  if (date === addDays(data.today, 1)) return t('Tomorrow', 'Morgen');
+  return formatDate(date);
+}
+
+const RECURRENCE_LABELS = () => ({ weekly: t('Weekly', 'Wöchentlich'), monthly: t('Monthly', 'Monatlich'), yearly: t('Yearly', 'Jährlich') });
+
+/** When an event takes place: on a page of days only the time (and until when it runs), in lists also the date. */
+function eventWhen(data, event, day) {
+  const occurrence = day ? eventOccurrences(event, day, day)[0] : event.next;
+  const time = event.startTime ? event.startTime + (event.endTime ? '–' + event.endTime : '') : t('All day', 'Ganztägig');
+  if (!occurrence) return [t('Over', 'Vorbei') + ' · ' + formatDate(event.endDate ?? event.date)];
+  const several = occurrence.end !== occurrence.start;
+  const date = day ? (several ? t('until ', 'bis ') + formatDate(occurrence.end) : '') :
+    relativeDay(data, occurrence.start) + (several ? ' – ' + formatDate(occurrence.end) : '');
+  return [date, time];
+}
+
+/** An event: not tickable; the time first, then place and repetition. */
+function eventRow(data, entry, day, showKind = false) {
+  const event = displayEntry(entry);
+  const meta = [...eventWhen(data, event, day), event.location, RECURRENCE_LABELS()[event.recurrence]].filter(Boolean).join(' · ');
+  return listRow(data, event, 'event', { meta, checkable: false, showKind });
+}
+
+/** Events in the order of the day: all-day ones first, then by start time. */
+const byEventTime = (a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? '') || a.title.localeCompare(b.title);
 
 /** Tickable chips for routines that repeat several times per day. */
 function timeSlots(routine) {
@@ -543,9 +578,11 @@ function agendaDays(data, offsets) {
   const tasks = byId('tasks');
   const routines = byId('routines');
   const goals = byId('goals');
+  const events = byId('events');
   return '<div class="week">' + offsets.map((offset) => {
     const day = data.agenda[offset];
     const rows = [
+      ...day.events.map((id) => events.get(id)).filter(Boolean).sort(byEventTime).map((event) => eventRow(data, event, day.date, true)),
       ...day.tasks.map((id) => taskRow(data, tasks.get(id), true)),
       ...day.routines.filter((id) => !followsFitness('routine', routines.get(id))).map((id) => offset === 0 ? routineRow(data, routines.get(id), false, true) : upcomingRoutineRow(data, routines.get(id))),
       ...day.goals.map((id) => goalDeadlineRow(data, goals.get(id)))
@@ -583,7 +620,9 @@ function todayPage(data) {
     </section>` : '';
   const trip = prefs.pageTrips ? tripReminder(data) : '';
   const training = prefs.pageFitness ? (prefs.todayFitnessLink ? fitnessLinkCard(data) : '') + trainingTodayCard(data) : '';
+  const events = data.agenda[0].events.map((id) => data.events.find((event) => event.id === id)).filter(Boolean).sort(byEventTime);
   return todaySwitch() + trip + todayHero(entries) + training +
+    todaySection('event', t('Events', 'Termine'), t('What takes place today', 'Was heute stattfindet'), events.map((event) => eventRow(data, event, data.today))) +
     // Entries finished today stay in "Do today", below the open ones, so they can still be adjusted.
     todaySection('now', t('Do today', 'Heute erledigen'),
       entries.remaining ? t('Overdue and due today', 'Überfällig und heute fällig') : t('All done', 'Alles erledigt'),
@@ -649,6 +688,23 @@ function goalsPage(data) {
       t('You have no goals yet.', 'Du hast noch keine Ziele.'), filtered ? '' : 'goal') + '</div>');
 }
 
+function eventsPage(data) {
+  const events = data.events.filter(matchesFilters);
+  const startOf = (event) => (event.next?.start ?? '') + (event.startTime ?? '');
+  const upcoming = events.filter((event) => event.next).sort((a, b) => startOf(a).localeCompare(startOf(b)) || a.title.localeCompare(b.title));
+  const weekEnd = addDays(data.today, 6);
+  const soon = upcoming.filter((event) => event.next.start <= weekEnd);
+  const later = upcoming.filter((event) => event.next.start > weekEnd);
+  const past = events.filter((event) => !event.next).sort((a, b) => (b.endDate ?? b.date).localeCompare(a.endDate ?? a.date));
+  const filtered = view.search || view.categoryFilter || view.importantOnly;
+  const rows = (list) => list.map((event) => eventRow(data, event));
+  const empty = filtered ? t('No events match these filters.', 'Keine Termine entsprechen diesen Filtern.') : t('Nothing planned in the next 7 days.', 'In den nächsten 7 Tagen steht nichts an.');
+  return toolbar(data, 'event') + html`<div class="columns">
+    ${raw(listCard('event', t('Next 7 days', 'Nächste 7 Tage'), '', rows(soon), empty))}
+    ${raw(listCard('event', t('Later', 'Später'), '', rows(later), filtered ? t('No events match these filters.', 'Keine Termine entsprechen diesen Filtern.') : t('No later events yet.', 'Noch keine späteren Termine.')))}
+  </div>` + (past.length ? todayDisclosure('past-events', t('Past', 'Vergangen'), rows(past)) : '');
+}
+
 /** The trip planner runs as its own page in a frame; it shares this browser's storage. */
 function tripsPage() {
   return html`<iframe class="trips-frame" src="./trips/index.html" title="${t('Trip planner', 'Reiseplaner')}"></iframe>`;
@@ -661,12 +717,14 @@ function planSwitch(active) {
   return html`<div class="segmented plan-switch" role="group" aria-label="${t('Plan', 'Planen')}">${raw(buttons)}</div>`;
 }
 
-const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, fitness: fitnessPage, trips: tripsPage };
+const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, events: eventsPage, fitness: fitnessPage, trips: tripsPage };
 export const renderPage = (key, data) => (PLAN_PAGES.includes(key) ? planSwitch(key) : '') + pages[key](data);
 
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {
   if (key === 'trips') return view.tripProgress;
+  // Events are not done; they have no progress.
+  if (key === 'events') return { done: 0, total: 0 };
   if (key === 'fitness') return fitnessWeek(data);
   if (key === 'today') {
     const { doneCount, total } = todayEntries(data);

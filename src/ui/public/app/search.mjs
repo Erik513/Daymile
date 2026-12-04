@@ -25,10 +25,10 @@ function findMatches(data, query) {
     const rank = words.every((word) => fold(title).includes(word)) ? (fold(title).startsWith(words[0]) ? 0 : 1) : 2;
     found.push({ kind, entry, rank, title });
   };
-  for (const kind of ['task', 'routine', 'goal']) {
+  for (const kind of ['task', 'routine', 'goal', 'event']) {
     for (const entry of data[kind + 's']) {
       const shown = displayEntry(entry);
-      consider(kind, entry, shown.title, (shown.notes ?? '') + ' ' + categoryName(entry), '');
+      consider(kind, entry, shown.title, (shown.notes ?? '') + ' ' + (shown.location ?? '') + ' ' + categoryName(entry), '');
     }
   }
   for (const plan of data.fitness.plans) {
@@ -40,11 +40,12 @@ function findMatches(data, query) {
 function meta(data, { kind, entry }) {
   if (kind === 'fitness') return t('Training plan', 'Trainingsplan') + ' · ' + entry.days.map((day) => day.name).join(', ');
   if (kind === 'routine') return intervalLabel(entry);
+  if (kind === 'event') return entry.next ? formatDate(entry.next.start) + (entry.startTime ? ' · ' + entry.startTime : '') : t('Over', 'Vorbei');
   if (!entry.date) return kind === 'task' ? t('No due date', 'Ohne Termin') : '';
   return (kind === 'goal' ? t('By ', 'Bis ') : '') + formatDate(entry.date);
 }
 
-const kindName = (kind) => ({ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), goal: t('Goal', 'Ziel'), fitness: 'Fitness' })[kind];
+const kindName = (kind) => ({ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), goal: t('Goal', 'Ziel'), event: t('Event', 'Termin'), fitness: 'Fitness' })[kind];
 const kindSymbol = (kind) => kind === 'fitness' ? 'dumbbell' : kind;
 
 function render() {

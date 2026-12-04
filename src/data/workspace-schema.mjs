@@ -92,6 +92,11 @@ const isGoal = (entry) => isEntry(entry) && isAmount(entry.target) && isAmount(e
   (entry.linkedRoutineId === undefined || typeof entry.linkedRoutineId === 'string') && isLog(entry.log) &&
   isFitnessSource(entry.fitnessSource);
 
+const isEvent = (entry) => isEntry(entry) && isDate(entry.date) && optional(isDate)(entry.endDate) &&
+  ['startTime', 'endTime'].every((key) => optional(isTime)(entry[key])) &&
+  (entry.location === undefined || typeof entry.location === 'string') &&
+  (entry.recurrence === undefined || ['weekly', 'monthly', 'yearly'].includes(entry.recurrence));
+
 const isExercise = (value) => hasId(value) && typeof value.name === 'string' && Number.isInteger(value.sets) && value.sets > 0 &&
   Number.isInteger(value.reps) && value.reps > 0 && ['reps', 'seconds'].includes(value.unit) && isAmount(value.weight) && isLog(value.log);
 
@@ -116,9 +121,9 @@ const isFitness = (value) => value === undefined || (value && typeof value === '
 const isTemplate = (value) => hasId(value) && typeof value.name === 'string' && ['task', 'routine', 'goal'].includes(value.kind) &&
   isEntryOfKind(value.kind, value.entry);
 
-/** Validates a single stored entry of `kind` ('task', 'routine' or 'goal'). */
+/** Validates a single stored entry of `kind` ('task', 'routine', 'goal' or 'event'). */
 export function isEntryOfKind(kind, entry) {
-  return ({ task: isTask, routine: isRoutine, goal: isGoal })[kind]?.(entry) ?? false;
+  return ({ task: isTask, routine: isRoutine, goal: isGoal, event: isEvent })[kind]?.(entry) ?? false;
 }
 
 export function isWorkspaceContent(content) {
@@ -129,6 +134,7 @@ export function isWorkspaceContent(content) {
     Array.isArray(content.tasks) && content.tasks.every(isTask) &&
     Array.isArray(content.routines) && content.routines.every(isRoutine) &&
     Array.isArray(content.goals) && content.goals.every(isGoal) &&
+    (content.events === undefined || (Array.isArray(content.events) && content.events.every(isEvent))) &&
     isFitness(content.fitness) &&
     (content.templates === undefined || (Array.isArray(content.templates) && content.templates.every(isTemplate)));
 }

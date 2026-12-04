@@ -664,10 +664,19 @@ function occurrencesThisWeek(routine, first) {
  *  - Fixed rhythm: shifts the whole rhythm.
  *  - After completion: extends the current deadline.
  */
+/**
+ * Moves an occurrence by `days`. A negative number moves it earlier again: down to its original day (or today),
+ * so a date moved too far can be taken back.
+ */
 export function postponeOccurrence(routine, { occurrence, days, scope = 'once' }, today) {
-  field.integer(days, 1, 365, ['The number of days', 'Die Anzahl der Tage']);
+  field.integer(days, -365, 365, ['The number of days', 'Die Anzahl der Tage']);
+  if (!days) throw new PlannerError('Choose another date.', 'Wähle ein anderes Datum.');
   const { schedule, active } = targetOccurrence(routine, today, occurrence);
   if (active && schedule.done) throw conflict('This date is already done.', 'Dieser Termin ist bereits erledigt.');
+  const notBefore = (date, earliest) => {
+    if (date < earliest) throw new PlannerError('A date can be moved back to its original day at the earliest, and not into the past.', 'Ein Termin lässt sich höchstens bis zu seinem ursprünglichen Tag vorziehen, nicht in die Vergangenheit.');
+  };
+  if (days < 0 && scope !== 'once') throw new PlannerError('Only a single date can be moved earlier.', 'Nur ein einzelner Termin lässt sich vorziehen.');
 
   if (isDayBased(routine)) {
     if (!routine.weekdays?.length && scope !== 'once') {
@@ -685,7 +694,8 @@ export function postponeOccurrence(routine, { occurrence, days, scope = 'once' }
       return;
     }
     if (scope !== 'once' && scope !== 'week') throw new PlannerError('Choose what to postpone.', 'Wähle, was verschoben werden soll.');
-    if (scope === 'once' && days > 6) {
+    const original = routine.moves?.find(({ to }) => to === occurrence)?.from ?? occurrence;
+    if (scope === 'once' && Math.abs(daysBetween(original, addDays(occurrence, days))) > 6) {
       throw new PlannerError('A single date can be moved by up to 6 days.', 'Ein einzelner Termin kann um bis zu 6 Tage verschoben werden.');
     }
     const occurrences = scope === 'week' ? occurrencesThisWeek(routine, occurrence) : [occurrence];
@@ -695,23 +705,29 @@ export function postponeOccurrence(routine, { occurrence, days, scope = 'once' }
 
   if (isRelative(routine)) {
     if (!active) {
+      notBefore(addDays(occurrence, days), today);
       routine.anchor = addDays(occurrence, days);
       return;
     }
+    notBefore(addDays(schedule.dueOn, days), occurrence > today ? occurrence : today);
     routine.extension = { occurrence, dueOn: addDays(schedule.dueOn, days) };
     return;
   }
 
   // Fixed rhythm: this period ends `days` later and every following period moves along.
   if (!active) {
+    notBefore(addDays(occurrence, days), today);
     routine.start = addDays(routine.start, days);
     return;
   }
   const shift = (routine.extension?.occurrence === occurrence ? routine.extension.shift : 0) + days;
-  routine.extension = { occurrence, dueOn: addDays(schedule.dueOn, days), shift };
+  notBefore(shift, 0);
+  // Moved back to its original day: the period is plain again.
+  if (shift === 0) delete routine.extension;
+  else routine.extension = { occurrence, dueOn: addDays(schedule.dueOn, days), shift };
   routine.start = addDays(routine.start, days);
   routine.skips = routine.skips?.map((date) => date > occurrence ? addDays(date, days) : date);
-  if (routine.end && routine.end < routine.extension.dueOn) routine.end = routine.extension.dueOn;
+  if (routine.extension && routine.end && routine.end < routine.extension.dueOn) routine.end = routine.extension.dueOn;
   for (const milestone of routine.milestones ?? []) {
     if (!milestone.reachedOn && milestone.lastQualifiedOn && milestone.lastQualifiedOn < occurrence) {
       milestone.lastQualifiedOn = addDays(milestone.lastQualifiedOn, days);

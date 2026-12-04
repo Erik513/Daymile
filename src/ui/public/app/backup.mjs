@@ -34,7 +34,7 @@ const daysSince = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) /
 function backupDue(data) {
   const interval = preferences().backupReminder;
   if (!data || !interval) return null;
-  const hasOwnEntries = ['tasks', 'routines', 'goals'].some((list) => data[list].some((entry) => !entry.sample));
+  const hasOwnEntries = ['tasks', 'routines', 'goals', 'events'].some((list) => data[list].some((entry) => !entry.sample));
   if (!hasOwnEntries) return null;
   if (!read(FIRST_SEEN)) write(FIRST_SEEN, data.today);
   const snoozed = read(SNOOZED_UNTIL);

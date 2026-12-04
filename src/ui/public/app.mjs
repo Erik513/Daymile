@@ -78,7 +78,7 @@ function renderHeader(key) {
   const date = store.data ? formatDate(store.data.today, 'full') : '';
   let progress = '';
   // Today shows its own summary card instead of the header ring.
-  if (store.data && key !== 'today') {
+  if (store.data && key !== 'today' && key !== 'events') {
     const { done, total } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
     const message = !total ? (key === 'trips' ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :

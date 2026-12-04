@@ -40,7 +40,7 @@ const optionList = (rows) => html`<div class="option-list">${raw(rows.join(''))}
 
 function titleField(kind, entry) {
   const placeholder = { task: t('e.g. Plan the week', 'z. B. Woche planen'),
-    routine: t('e.g. Water the plants', 'z. B. Pflanzen gießen'), goal: t('e.g. Read 12 books', 'z. B. 12 Bücher lesen') }[kind];
+    routine: t('e.g. Water the plants', 'z. B. Pflanzen gießen'), goal: t('e.g. Read 12 books', 'z. B. 12 Bücher lesen'), event: t('e.g. Dentist', 'z. B. Zahnarzt') }[kind];
   return html`<div class="title-row">
     <label class="field">${t('Title', 'Titel')}<input name="title" required maxlength="110" placeholder="${placeholder}" value="${entry?.title ?? ''}"></label>
     <label class="flag-toggle" title="${t('Important', 'Wichtig')}"><input type="checkbox" name="important"${checked(entry?.important)}><span>${raw(icon('flag'))}${t('Important', 'Wichtig')}</span></label>
@@ -382,6 +382,24 @@ function dayWindowOption(entry) {
     <p class="hint">${t('From when the entry counts for a day and until when it can be done.', 'Ab wann der Eintrag für einen Tag gilt und bis wann er erledigt werden kann.')}</p>`);
 }
 
+/** When an event takes place: the day, all day or from–to, optionally until a later day, and how it repeats. */
+function eventDateFields(entry) {
+  const allDay = !entry?.startTime;
+  const date = entry?.date ?? store.data.today;
+  const repeat = (value, label) => html`<option value="${value}"${selected((entry?.recurrence ?? '') === value)}>${label}</option>`;
+  return html`<div class="grid-auto">
+      <label class="field">${t('Date', 'Datum')}<input name="date" type="date" required value="${date}"></label>
+      <label class="field">${t('Ends', 'Endet am')}${raw(optional())}<input name="endDate" type="date" min="${date}" value="${entry?.endDate ?? ''}"></label>
+      <label class="field">${t('Repeat', 'Wiederholung')}<select name="recurrence">${raw(repeat('', t('Never', 'Nie')) + repeat('weekly', t('Every week', 'Jede Woche')) + repeat('monthly', t('Every month', 'Jeden Monat')) + repeat('yearly', t('Every year', 'Jedes Jahr')))}</select></label>
+    </div>
+    <label class="switch"><input type="checkbox" name="allDay"${checked(allDay)}><span>${t('All day', 'Ganztägig')}</span></label>
+    <div class="grid-auto" id="event-times"${raw(allDay ? ' hidden' : '')}>
+      <label class="field">${t('From', 'Von')}<input name="startTime" type="time" required value="${entry?.startTime ?? ''}"${disabled(allDay)}></label>
+      <label class="field">${t('To', 'Bis')}${raw(optional())}<input name="endTime" type="time" value="${entry?.endTime ?? ''}"${disabled(allDay)}></label>
+    </div>
+    <label class="field">${t('Place', 'Ort')}${raw(optional())}<input name="location" maxlength="110" placeholder="${t('e.g. Main Street 5', 'z. B. Hauptstraße 5')}" value="${entry?.location ?? ''}"></label>`;
+}
+
 const notesOption = (entry) => optionRow('notes', 'note', t('Notes', 'Notizen'),
   html`<textarea name="notes" maxlength="1000" rows="3" aria-label="${t('Notes', 'Notizen')}">${entry?.notes ?? ''}</textarea>`);
 
@@ -392,6 +410,7 @@ function fieldsFor(kind, entry) {
     return head + cadenceFields(entry) + routineDateFields(entry) + category +
       optionList([timesOption(entry), measurementOption(entry?.measurement, routineMilestones(entry), followStepsField(entry)), pauseOption(entry), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
   }
+  if (kind === 'event') return head + eventDateFields(entry) + category + optionList([notesOption(entry)]);
   if (kind === 'task') {
     return head + dueFields(kind, entry) + category +
       optionList([startOption(entry), checklistOption(entry), measurementOption(entry?.measurement), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
@@ -433,7 +452,7 @@ function updateSummaries() {
  */
 export function openEditor(kind, entry, prefill, templateId) {
   editing = { kind, entry, templateId };
-  const titles = { task: t('Edit task', 'Aufgabe bearbeiten'), routine: t('Edit routine', 'Routine bearbeiten'), goal: t('Edit goal', 'Ziel bearbeiten') };
+  const titles = { task: t('Edit task', 'Aufgabe bearbeiten'), routine: t('Edit routine', 'Routine bearbeiten'), goal: t('Edit goal', 'Ziel bearbeiten'), event: t('Edit event', 'Termin bearbeiten') };
   dialog.querySelector('#editor-title').textContent = entry ? titles[kind] : addLabel(kind);
   dialog.dataset.kind = kind;
   errorText.hidden = true;
@@ -485,7 +504,11 @@ const changeHandlers = {
     if (end) end.min = target.value;
     if (form.elements.startTime) form.elements.startTime.disabled = !target.value;
   },
-  date(target) { form.elements.dueTime.disabled = !target.value; }
+  date(target) {
+    if (form.elements.dueTime) form.elements.dueTime.disabled = !target.value;
+    if (form.elements.endDate) form.elements.endDate.min = target.value;
+  },
+  allDay(target) { toggleFields(dialog.querySelector('#event-times'), !target.checked); }
 };
 
 function updateEveryUnit() {
@@ -611,6 +634,7 @@ function readFields(kind) {
     delete fields.cadence;
   }
   fields.important = formData.has('important');
+  if (kind === 'event') fields.allDay = formData.has('allDay');
   if (kind === 'goal' && form.elements.fitnessSource) fields.fitnessSource = formData.get('fitnessSource') ? JSON.parse(formData.get('fitnessSource')) : null;
   if (kind === 'goal') fields.linkedRoutineId = formData.get('linkedRoutineId') ?? '';
   if (kind === 'task') {

@@ -54,7 +54,7 @@ const workspaceCommands = {
   ...templateCommands,
   clearExamples(state) {
     for (const collection of Object.values(ENTRY_KINDS)) {
-      state[collection] = state[collection].filter((entry) => !entry.sample);
+      state[collection] = (state[collection] ?? []).filter((entry) => !entry.sample);
     }
   }
 };
@@ -162,7 +162,7 @@ function save(state, entries, entry, command, { today, calendar }) {
     linkFitness(state, next, command.fields, entry);
   }
   if (command.kind === 'routine') linkSteps(state, next, command.fields, entry);
-  if (command.kind !== 'goal') setDayWindow(next, command.fields, entry);
+  if (['task', 'routine'].includes(command.kind)) setDayWindow(next, command.fields, entry);
   if (entry) entries[entries.indexOf(entry)] = next;
   else entries.push(next);
   if (command.kind === 'goal' && next.fitnessSource?.type === 'steps') feedStepGoals(state, today);
@@ -227,7 +227,8 @@ const entryCommands = {
   postpone: {
     routine: (entry, command, { today }) => postponeOccurrence(entry, command, today),
     task: (entry, command) => postponeDated(entry, command),
-    goal: (entry, command) => postponeDated(entry, command)
+    goal: (entry, command) => postponeDated(entry, command),
+    event: (entry, command) => postponeDated(entry, command)
   },
   skip: {
     routine: (entry, command, { today }) => skipOccurrence(entry, command, today)
@@ -283,18 +284,21 @@ const entryCommands = {
   }
 };
 
-/** Moves the deadline (and start) of a task or goal by `days`. */
+/** Moves the deadline (and start) of a task or goal, or the dates of an event, by `days` (negative: earlier). */
 function postponeDated(entry, { days }) {
-  field.integer(days, 1, 365, ['The number of days', 'Die Anzahl der Tage']);
+  field.integer(days, -3650, 3650, ['The number of days', 'Die Anzahl der Tage']);
+  if (!days) throw new PlannerError('Choose another date.', 'Wähle ein anderes Datum.');
   if (!entry.date) throw new PlannerError('This entry has no due date.', 'Dieser Eintrag hat kein Fälligkeitsdatum.');
   entry.date = addDays(entry.date, days);
   if (entry.start) entry.start = addDays(entry.start, days);
+  if (entry.endDate) entry.endDate = addDays(entry.endDate, days);
 }
 
 /** Applies `command` to the workspace content `state`. Throws a `PlannerError` for invalid commands. */
 export function applyChange(state, command, context) {
   if (!command || typeof command !== 'object') throw invalid();
   state.categories ??= [];
+  state.events ??= [];
   if (Object.hasOwn(workspaceCommands, command.action)) {
     // Fitness data has its own day (by default it ends at midnight).
     const own = Object.hasOwn(fitnessCommands, command.action) && context.now ? fitnessCalendar(state, context.calendar) : context.calendar;
@@ -321,7 +325,7 @@ export function applyChange(state, command, context) {
     }
   }
   // Every task and routine has its own day (see day-window.mjs).
-  const entryContext = !context.now || command.kind === 'goal' ? context :
+  const entryContext = !context.now || !['task', 'routine'].includes(command.kind) ? context :
     { ...context, calendar: endCalendar(context.calendar, entry), today: entryToday(context.calendar, entry, context.now, command.kind) };
   handler(entry, command, { ...entryContext, state }, entries);
   if (command.action !== 'delete') adoptExample(entry);

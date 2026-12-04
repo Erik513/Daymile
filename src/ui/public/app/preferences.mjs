@@ -22,6 +22,7 @@ export const PREFERENCE_OPTIONS = Object.freeze({
   pageTasks: [true, false],
   pageRoutines: [true, false],
   pageGoals: [true, false],
+  pageEvents: [true, false],
   pageFitness: [true, false],
   pageTrips: [true, false],
   sortTasks: ['due', 'manual'],
@@ -36,7 +37,7 @@ function defaults() {
     language: systemLanguage(), theme: 'system', accent: 'blue', density: 'comfortable', startPage: 'today',
     weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true, todayFitnessLink: false, celebrate: true,
     appBadge: true, dailySummary: true, backupReminder: 30,
-    pageTasks: true, pageRoutines: true, pageGoals: true, pageFitness: true, pageTrips: true,
+    pageTasks: true, pageRoutines: true, pageGoals: true, pageEvents: true, pageFitness: true, pageTrips: true,
     sortTasks: 'due', sortRoutines: 'due', sortGoals: 'due'
   };
 }

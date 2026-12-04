@@ -132,7 +132,7 @@ function categoriesPanel() {
   const editing = categoryEditing && store.data.categories.find(({ id }) => id === categoryEditing);
   const list = sortedCategories(store.data).map((category) => html`<li data-color="${category.color ?? 'slate'}">
       <span class="dot"></span><span class="category-name">${category.name}</span>
-      <span class="count">${['tasks', 'routines', 'goals'].reduce((sum, list) => sum + store.data[list].filter((entry) => entry.categoryIds?.includes(category.id)).length, 0)}</span>
+      <span class="count">${['tasks', 'routines', 'goals', 'events'].reduce((sum, list) => sum + store.data[list].filter((entry) => entry.categoryIds?.includes(category.id)).length, 0)}</span>
       <button type="button" class="icon-button" data-category-edit="${category.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + category.name}">${raw(icon('edit'))}</button>
       <button type="button" class="icon-button danger" data-category-delete="${category.id}" aria-label="${t('Delete ', 'Löschen: ') + category.name}">${raw(icon('remove'))}</button>
     </li>`).join('');
@@ -145,7 +145,7 @@ function categoriesPanel() {
         <button type="submit" class="button primary">${editing ? t('Save', 'Speichern') : t('Add category', 'Kategorie anlegen')}</button></div>
     </form>
     ${raw(list ? '<ul class="category-list">' + list + '</ul>' :
-      html`<p class="hint">${t('Create categories to group tasks, routines and goals.', 'Lege Kategorien an, um Aufgaben, Routinen und Ziele zu gruppieren.')}</p>`)}`;
+      html`<p class="hint">${t('Create categories to group tasks, routines, goals and events.', 'Lege Kategorien an, um Aufgaben, Routinen, Ziele und Termine zu gruppieren.')}</p>`)}`;
 }
 
 const KIND_NAMES = () => ({ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), goal: t('Goal', 'Ziel') });
@@ -217,7 +217,7 @@ function installRow() {
 function aboutPanel() {
   const examples = store.data && ['tasks', 'routines', 'goals'].some((list) => store.data[list].some((entry) => entry.sample));
   return html`<div class="about-brand"><img src="./mark.svg" width="48" height="48" alt=""><div><strong>Daymile</strong>
-      <p class="hint">${t('Personal planner for tasks, routines and goals.', 'Persönlicher Planer für Aufgaben, Routinen und Ziele.')}</p></div></div>
+      <p class="hint">${t('Personal planner for tasks, routines, goals and events.', 'Persönlicher Planer für Aufgaben, Routinen, Ziele und Termine.')}</p></div></div>
     ${raw(installRow())}
     ${raw(settingRow(t('Reload app', 'App neu laden'), t('Loads the latest version. You can also pull down at the top of a page.', 'Lädt die neueste Version. Du kannst auch oben auf einer Seite nach unten ziehen.'),
       html`<button type="button" class="button secondary" data-reload-app>${raw(icon('refresh'))}${t('Reload', 'Neu laden')}</button>`))}

@@ -409,3 +409,27 @@ test('goals log their value per day', async () => {
   const { goals: [edited] } = await planner.change('me', { action: 'save', kind: 'goal', id: goal.id, fields: { title: 'Books!', date: '', progress: 5, target: 12 } });
   assert.deepEqual(edited.log, later.log, 'editing without a new value keeps the log');
 });
+
+test('a date moved too far can be moved back, but not before its original day or into the past', async () => {
+  const { planner, create, routine, run } = await setup('2026-11-02');
+  await create({ title: 'Water plants', every: 14, unit: 'days', start: '2026-11-01' });
+  await run('postpone', { days: 10 });
+  let back = await run('postpone', { days: -7 });
+  assert.equal(back.schedule.dueOn, '2026-11-17', 'three days later than planned are left');
+  back = await run('postpone', { days: -3 });
+  assert.equal(back.schedule.dueOn, '2026-11-14');
+  assert.equal(back.extension, undefined, 'back on the original day, nothing is moved any more');
+  assert.equal(back.start, '2026-11-01');
+  await assert.rejects(run('postpone', { days: -1 }), /original day/);
+  // Weekdays: a moved date goes back.
+  await planner.change('me', { action: 'delete', kind: 'routine', id: (await routine()).id });
+  await create({ title: 'Training', start: '2026-11-02', weekdays: [3] });
+  await run('postpone', { days: 2, scope: 'once' });
+  back = await run('postpone', { days: -2, scope: 'once' });
+  assert.equal(back.moves, undefined);
+  assert.equal(back.schedule.next, '2026-11-04');
+  // Tasks move to any date, also an earlier one.
+  const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task', fields: { title: 'Call', date: '2026-11-20' } });
+  const { tasks: [moved] } = await planner.change('me', { action: 'postpone', kind: 'task', id: task.id, days: -15 });
+  assert.equal(moved.date, '2026-11-05');
+});

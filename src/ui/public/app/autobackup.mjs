@@ -38,7 +38,7 @@ async function transaction(mode, work) {
   }
 }
 
-const hasOwnData = (data) => ['tasks', 'routines', 'goals'].some((list) => data[list].some((entry) => !entry.sample)) ||
+const hasOwnData = (data) => ['tasks', 'routines', 'goals', 'events'].some((list) => data[list].some((entry) => !entry.sample)) ||
   Object.keys(data.fitness?.weights ?? {}).length > 0 || (data.fitness?.plans.length ?? 0) > 0;
 
 /** Stores today's copy and drops the ones beyond the last seven days. */

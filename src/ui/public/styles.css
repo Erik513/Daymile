@@ -284,6 +284,7 @@ input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent)
 .tile-icon.task { background: var(--accent-soft); color: var(--accent); }
 .tile-icon.routine { background: var(--teal-soft); color: var(--teal); }
 .tile-icon.goal { background: var(--violet-soft); color: var(--violet); }
+.tile-icon.event { background: var(--blue-soft); color: var(--blue); }
 
 .rows { display: grid; }
 .row {
@@ -583,9 +584,23 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .action-section h3 .icon { width: 1rem; height: 1rem; color: var(--accent); }
 .action-section > .button { justify-self: start; }
 .action-section.inline { grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: var(--surface-sunken); }
-.action-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding-top: .25rem; }
-.action-footer .danger { margin-right: auto; }
-.chips .custom-days { width: 6rem; min-height: 2.3rem; }
+/* Quick actions: notes first; the buttons stay at the bottom: the smaller actions side by side in equal
+   columns, the main action below over the full width. */
+.action-notes p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.action-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+.action-more { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; }
+.action-footer .button { justify-content: center; white-space: nowrap; }
+.action-more .danger { margin-right: 0; }
+/* Pause: from, to and the button in one row; on phones the button goes below. */
+.pause-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: .6rem; }
+@media (max-width: 30rem) {
+  .pause-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
+  .pause-fields .button { grid-column: 1 / -1; }
+  .pause-fields input { padding-inline: .45rem; }
+  /* Narrow phones: the icon above the word, so "Duplizieren" fits its column. */
+  .action-more .button { flex-direction: column; gap: .15rem; padding: .35rem .25rem; font-size: .78rem; }
+}
+.chips .custom-date { width: 10rem; min-height: 2.3rem; }
 .choice-cards { display: grid; gap: .5rem; margin-top: .35rem; }
 .choice { position: relative; display: flex; gap: .65rem; align-items: flex-start; padding: .7rem .8rem; border: 1px solid var(--border-strong);
   border-radius: var(--radius); background: var(--surface); cursor: pointer; font-weight: 400; }
@@ -900,6 +915,8 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .kind-icon.fitness, .kind-icon.dumbbell { background: var(--amber-soft); color: var(--amber); }
 .tile-icon.trip { background: var(--accent-soft); color: var(--accent); }
 .kind-icon.goal { background: var(--violet-soft); color: var(--violet); }
+.kind-icon.event { background: var(--blue-soft); color: var(--blue); }
+.today-section[data-tone="event"], .today-section[data-tone="past-events"] { --tone: var(--blue); }
 .today-section[data-tone="fitness"] { --tone: var(--amber); }
 
 .filter-chip { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.25rem; padding: 0 .75rem; border: 1px solid var(--border-strong);

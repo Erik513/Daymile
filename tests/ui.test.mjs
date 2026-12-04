@@ -347,7 +347,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.templates?.length === 1`);
     // The one New button asks what to add.
     await click('[data-action="new-choose"]');
-    await page.waitFor(`document.querySelector('#new-menu').open && document.querySelectorAll('#new-menu [data-action="new-kind"]').length === 3`);
+    await page.waitFor(`document.querySelector('#new-menu').open && document.querySelectorAll('#new-menu [data-action="new-kind"]').length === 4`);
     await click('#new-menu [data-action="new-kind"][data-kind="routine"]');
     await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#template-picker')`);
     await page.eval(`const picker = document.querySelector('#template-picker'); picker.value = picker.options[1].value; picker.dispatchEvent(new Event('change', { bubbles: true }));`);

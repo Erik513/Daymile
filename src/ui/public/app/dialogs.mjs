@@ -29,14 +29,14 @@ export function notify(message, tone = 'info', duration = 4200, action) {
 
 /** The stored form of an entry from the UI snapshot (without derived fields). */
 function storedEntry(entry) {
-  const { status, schedule, ratio, activeMilestone, categoryId, categoryIds, ...stored } = entry;
+  const { status, schedule, ratio, activeMilestone, today, next, categoryId, categoryIds, ...stored } = entry;
   const ids = categoryIds ?? (categoryId ? [categoryId] : []);
   return structuredClone(ids.length ? { ...stored, categoryIds: ids } : stored);
 }
 
 /** Deletes an entry right away and offers to undo it for a few seconds. */
 export async function deleteWithUndo(kind, entry, title) {
-  const list = { task: 'tasks', routine: 'routines', goal: 'goals' }[kind];
+  const list = { task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' }[kind];
   const index = store.data[list].findIndex(({ id }) => id === entry.id);
   const linkedGoals = kind === 'routine' ? store.data.goals.filter((goal) => goal.linkedRoutineId === entry.id).map(({ id }) => id) : [];
   const backup = storedEntry(entry);

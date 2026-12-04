@@ -2,7 +2,7 @@
  * Quick actions for one entry: postpone, skip, pause/resume, edit and delete.
  * Opened from the ⋯ button of every task, routine and goal.
  */
-import { addDays } from '../../../model/calendar.mjs';
+import { addDays, daysBetween } from '../../../model/calendar.mjs';
 import { formatDate, html, raw, weekdayOf } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
@@ -16,6 +16,7 @@ const dialog = document.querySelector('#actions');
 const body = dialog.querySelector('.dialog-body');
 const title = dialog.querySelector('#actions-title');
 const errorText = dialog.querySelector('#actions-error');
+const footer = dialog.querySelector('#actions-footer');
 let current;
 
 const entryNow = () => store.data?.[KIND_LIST[current.kind]]?.find(({ id }) => id === current.id);
@@ -29,17 +30,25 @@ function routineMode(routine) {
 function dayChoices(name = 'days', options = [1, 2, 3, 7]) {
   return html`<div class="chips" role="radiogroup" aria-label="${t('Days', 'Tage')}">${raw(options.map((days, index) =>
     html`<label class="chip"><input type="radio" name="${name}" value="${days}"${raw(index === 0 ? ' checked' : '')}><span>${days === 7 ? t('1 week', '1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
-    <label class="chip custom"><input type="radio" name="${name}" value="custom"><span>${t('Other', 'Andere')}</span></label>
-    <input class="custom-days" type="number" name="${name}Custom" min="1" max="365" inputmode="numeric" placeholder="${t('days', 'Tage')}" aria-label="${t('Number of days', 'Anzahl Tage')}" hidden>
+    <label class="chip custom"><input type="radio" name="${name}" value="custom"><span>${t('Date', 'Datum')}</span></label>
+    <input class="custom-date" type="date" name="${name}Date" aria-label="${t('New date', 'Neues Datum')}" hidden>
   </div>`;
 }
+
+/** Ends a sentence after a date: "4. Dez." already ends with a dot, "4. Mai" does not. */
+const sentence = (text) => text + (text.endsWith('.') ? ' ' : '. ');
 
 function postponeSection(kind, entry) {
   if (kind !== 'routine') {
     if (!entry.date) return '';
-    return html`<form class="action-section" data-form="postpone">
+    // A repeating event moves as a whole series, counted from its next date.
+    const from = kind === 'event' ? entry.next?.start ?? entry.date : entry.date;
+    const hint = kind !== 'event' ? t('Currently due ', 'Aktuell fällig am ') + formatDate(from) :
+      entry.recurrence ? t('Next date: ', 'Nächster Termin: ') + sentence(formatDate(from)) + t('Moving it moves the whole series.', 'Verschieben verlegt die ganze Serie.') :
+      t('Takes place on ', 'Findet statt am ') + formatDate(from);
+    return html`<form class="action-section" data-form="postpone" data-from="${from}">
       <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
-      <p class="hint">${t('Currently due ', 'Aktuell fällig am ') + formatDate(entry.date)}</p>
+      <p class="hint">${hint}</p>
       ${raw(dayChoices())}
       <button type="submit" class="button secondary">${t('Postpone', 'Verschieben')}</button>
     </form>`;
@@ -52,7 +61,7 @@ function postponeSection(kind, entry) {
   let hint;
   let scope = '';
   if (mode === 'monthly') {
-    hint = t('Date: ', 'Termin: ') + formatDate(occurrence) + '. ' + t('Moves only this date.', 'Verschiebt nur diesen Termin.');
+    hint = t('Date: ', 'Termin: ') + sentence(formatDate(occurrence)) + t('Moves only this date.', 'Verschiebt nur diesen Termin.');
   } else if (mode === 'weekdays') {
     hint = t('Date: ', 'Termin: ') + weekdayOf(occurrence, 'long') + ', ' + formatDate(occurrence);
     scope = html`<fieldset class="field"><legend>${t('What should move?', 'Was soll verschoben werden?')}</legend>
@@ -62,12 +71,12 @@ function postponeSection(kind, entry) {
         <label class="choice"><input type="radio" name="scope" value="following"><span><strong>${t('All following dates', 'Alle folgenden Termine')}</strong><small>${t('Changes your weekdays permanently.', 'Ändert deine Wochentage dauerhaft.')}</small></span></label>
       </div></fieldset>`;
   } else if (mode === 'fixed') {
-    hint = t('Due ', 'Fällig am ') + formatDate(date) + '. ' +
+    hint = t('Due ', 'Fällig am ') + sentence(formatDate(date)) +
       t('Postponing moves this date and the whole rhythm after it.', 'Verschieben verlegt diesen Termin und den Rhythmus danach.');
   } else {
-    hint = t('Due ', 'Fällig am ') + formatDate(date) + '. ' + t('Postponing gives you more time for this round.', 'Verschieben gibt dir mehr Zeit für diese Runde.');
+    hint = t('Due ', 'Fällig am ') + sentence(formatDate(date)) + t('Postponing gives you more time for this round.', 'Verschieben gibt dir mehr Zeit für diese Runde.');
   }
-  return html`<form class="action-section" data-form="postpone" data-occurrence="${occurrence}">
+  return html`<form class="action-section" data-form="postpone" data-occurrence="${occurrence}" data-from="${date}">
     <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
     <p class="hint">${hint}</p>
     ${raw(dayChoices('days', mode === 'weekdays' || mode === 'monthly' ? [1, 2, 3] : [1, 2, 3, 7]))}
@@ -103,11 +112,11 @@ function pauseSection(entry) {
   return status + html`<form class="action-section" data-form="pause">
     <h3>${raw(icon('clock'))}${t('Pause, e.g. for a vacation', 'Pausieren, z. B. im Urlaub')}</h3>
     <p class="hint">${t('Nothing is due during the pause and streaks continue afterwards.', 'In der Pause ist nichts fällig, Serien laufen danach weiter.')}</p>
-    <div class="grid-2">
+    <div class="pause-fields">
       <label class="field">${t('From', 'Von')}<input type="date" name="from" required value="${today}" min="${today}"></label>
       <label class="field">${t('To', 'Bis')}<input type="date" name="to" required value="${addDays(today, 6)}" min="${today}"></label>
+      <button type="submit" class="button secondary">${t('Pause', 'Pausieren')}</button>
     </div>
-    <button type="submit" class="button secondary">${t('Pause', 'Pausieren')}</button>
   </form>`;
 }
 
@@ -123,15 +132,19 @@ function render() {
       <div><h3>${raw(icon('flag'))}${t('Important', 'Wichtig')}</h3><p class="hint">${t('Important entries are listed first.', 'Wichtige Einträge stehen oben.')}</p></div>
       <label class="switch"><input type="checkbox" data-important${raw(entry.important ? ' checked' : '')}><span class="sr-only">${t('Important', 'Wichtig')}</span></label>
     </div>`;
+  // The notes come first: they are often the reason to open the entry.
+  const notes = displayEntry(entry).notes?.trim();
+  const noteSection = notes ? html`<div class="action-section action-notes"><h3>${raw(icon('note'))}${t('Notes', 'Notizen')}</h3><p>${notes}</p></div>` : '';
   const history = kind === 'routine' ? routineHistorySection(entry, store.data.today) : kind === 'goal' ? goalHistorySection(entry) : '';
-  const sections = importance + history + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry));
-  body.innerHTML = (sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`) +
-    html`<div class="action-footer">
-      <button type="button" class="button ghost danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
+  const sections = noteSection + importance + history + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry));
+  body.innerHTML = sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`;
+  // The buttons stay at the bottom of the dialog while the sections above scroll.
+  footer.innerHTML = html`<div class="action-more">
+      <button type="button" class="button secondary danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
       <button type="button" class="button secondary" data-quick="duplicate">${raw(icon('copy'))}${t('Duplicate', 'Duplizieren')}</button>
-      <button type="button" class="button secondary" data-quick="template" title="${t('Save its settings as a template for new entries', 'Seine Einstellungen als Vorlage für neue Einträge speichern')}">${raw(icon('bookmark'))}${t('Save as template', 'Als Vorlage speichern')}</button>
-      <button type="button" class="button primary" data-quick="edit">${raw(icon('edit'))}${t('Edit all details', 'Alle Details bearbeiten')}</button>
-    </div>`;
+      ${raw(kind === 'event' ? '' : html`<button type="button" class="button secondary" data-quick="template" title="${t('Save its settings as a template for new entries', 'Seine Einstellungen als Vorlage für neue Einträge speichern')}">${raw(icon('bookmark'))}${t('Template', 'Vorlage')}</button>`)}
+    </div>
+      <button type="button" class="button primary" data-quick="edit">${raw(icon('edit'))}${t('Edit all details', 'Alle Details bearbeiten')}</button>`;
 }
 
 export function openActions(kind, entry) {
@@ -182,9 +195,10 @@ async function duplicate(entry) {
   }
 }
 
+/** Days from the current date to the chosen one (a chip, or any date from the calendar, also an earlier one). */
 function chosenDays(form) {
   const choice = form.querySelector('input[name="days"]:checked')?.value;
-  return choice === 'custom' ? form.elements.daysCustom.valueAsNumber : Number(choice);
+  return choice === 'custom' ? daysBetween(form.dataset.from, form.elements.daysDate.value) : Number(choice);
 }
 
 body.addEventListener('change', (event) => {
@@ -194,10 +208,13 @@ body.addEventListener('change', (event) => {
     return;
   }
   if (event.target.name !== 'days') return;
-  const custom = event.target.form.elements.daysCustom;
+  const custom = event.target.form.elements.daysDate;
   custom.hidden = event.target.value !== 'custom';
   custom.required = !custom.hidden;
-  if (!custom.hidden) custom.focus();
+  if (!custom.hidden) {
+    custom.value ||= event.target.form.dataset.from;
+    custom.focus();
+  }
 });
 
 body.addEventListener('submit', async (event) => {
@@ -209,8 +226,8 @@ body.addEventListener('submit', async (event) => {
     if (form.dataset.form === 'postpone') {
       const days = chosenDays(form);
       const scope = form.elements.scope ? form.querySelector('input[name="scope"]:checked').value : undefined;
-      await send({ action: 'postpone', occurrence: form.dataset.occurrence, days, scope },
-        t('Postponed by ', 'Verschoben um ') + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage')));
+      if (!days) return;
+      await send({ action: 'postpone', occurrence: form.dataset.occurrence, days, scope }, t('Moved to ', 'Verschoben auf ') + formatDate(addDays(form.dataset.from, days)));
     }
     if (form.dataset.form === 'pause') {
       await send({ action: 'pause', from: form.elements.from.value, to: form.elements.to.value }, t('Paused', 'Pausiert'));
@@ -220,7 +237,7 @@ body.addEventListener('submit', async (event) => {
   }
 });
 
-body.addEventListener('click', (event) => {
+dialog.addEventListener('click', (event) => {
   const range = event.target.closest('[data-history-range]');
   if (range) {
     setAmountRange(Number(range.dataset.historyRange));

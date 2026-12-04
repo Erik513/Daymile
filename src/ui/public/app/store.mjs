@@ -63,7 +63,7 @@ export async function refresh() {
 
 /** Changes of progress; the entry behind them keeps its place in the lists for a while (see hold.mjs). */
 const PROGRESS_ACTIONS = new Set(['complete', 'adjustTask', 'adjustRoutine', 'adjustGoal', 'setGoalProgress', 'toggleTime', 'toggleChecklistItem']);
-const LISTS = { task: 'tasks', routine: 'routines', goal: 'goals' };
+const LISTS = { task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' };
 
 /**
  * Applies a change command. Returns `false` if another change is in flight

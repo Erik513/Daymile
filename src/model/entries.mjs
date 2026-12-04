@@ -5,8 +5,9 @@ import * as field from './fields.mjs';
 import { goalValues } from './goals.mjs';
 import { measurementConfig } from './measurement.mjs';
 import { routineFields } from './routines.mjs';
+import { eventFields } from './events.mjs';
 
-export const ENTRY_KINDS = Object.freeze({ task: 'tasks', routine: 'routines', goal: 'goals' });
+export const ENTRY_KINDS = Object.freeze({ task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' });
 /** Generous for daily use and still far below the browser storage limit (about 5 MB). */
 export const MAX_ENTRIES_PER_KIND = 1000;
 
@@ -45,7 +46,7 @@ export function duplicateEntry(kind, entry, title) {
     for (const key of ['anchor', 'previousDone', 'extension', 'moves', 'skips', 'log']) delete copy[key];
     delete copy.logSince;
     if (copy.measurement) Object.assign(copy.measurement, { amount: 0, occurrence: null });
-  } else {
+  } else if (kind === 'goal') {
     copy.progress = copy.direction === 'decrease' ? (copy.startValue ?? copy.progress) : 0;
     delete copy.log;
   }
@@ -109,7 +110,7 @@ function goalFields(common, input, entry, today, calendar) {
   };
 }
 
-const builders = { task: taskFields, routine: routineFields, goal: goalFields };
+const builders = { task: taskFields, routine: routineFields, goal: goalFields, event: eventFields };
 
 /** Validates `input` for an entry of `kind` and returns the entry to store (without category). */
 export function entryFields(kind, input, entry, today, calendar) {

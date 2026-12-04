@@ -10,6 +10,7 @@ import { routineSchedule } from './routines.mjs';
 import { fitnessOf } from './fitness.mjs';
 import { calendarOf, fitnessCalendar, settingsOf } from './settings.mjs';
 import { endCalendar, entryToday } from './day-window.mjs';
+import { eventOn, nextOccurrence } from './events.mjs';
 import { plannerCalendar } from './calendar.mjs';
 
 /**
@@ -44,7 +45,7 @@ const AGENDA_DAYS = 7;
 /**
  * What is due on each of the next days, as entry ids per day: tasks and goals by
  * their date, routines by the occurrences their rule puts on that day (paused and
- * skipped dates left out).
+ * skipped dates left out), events on every day they take place.
  */
 function agenda(content, today) {
   return Array.from({ length: AGENDA_DAYS }, (_, offset) => {
@@ -57,7 +58,8 @@ function agenda(content, today) {
       date,
       tasks: content.tasks.filter((task) => task.date === date).map(({ id }) => id),
       routines: content.routines.filter(dueThatDay).map(({ id }) => id),
-      goals: content.goals.filter((goal) => goal.date === date).map(({ id }) => id)
+      goals: content.goals.filter((goal) => goal.date === date).map(({ id }) => id),
+      events: (content.events ?? []).filter((event) => eventOn(event, date)).map(({ id }) => id)
     };
   });
 }
@@ -101,6 +103,8 @@ export function buildSnapshot(workspace, now) {
         status: datedStatus(goal, reached, instant, calendar, settings.dueSoonDays)
       };
     }),
+    /** Events with their current or next occurrence (`next`: { start, end }, null once over). */
+    events: (content.events ?? []).map((event) => ({ ...event, categoryIds: categoryIdsOf(event), next: nextOccurrence(event, today) })),
     agenda: agenda(content, today)
   };
 }
@@ -125,7 +129,8 @@ export function contentFromSnapshot(snapshot) {
     ...(fitness ? { fitness } : {}),
     tasks: snapshot.tasks.map(({ status, today, ...task }) => withCategories(task)),
     routines: snapshot.routines.map(({ status, schedule, today, ...routine }) => withCategories(routine)),
-    goals: snapshot.goals.map(({ status, ratio, activeMilestone, ...goal }) => withCategories(goal))
+    goals: snapshot.goals.map(({ status, ratio, activeMilestone, ...goal }) => withCategories(goal)),
+    events: (snapshot.events ?? []).map(({ next, ...event }) => withCategories(event))
   };
   buildSnapshot({ revision: 0, content }, new Date()); // Throws on content the planner cannot read.
   return content;

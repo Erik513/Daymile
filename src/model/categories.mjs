@@ -90,7 +90,7 @@ export function deleteCategory(state, { id }) {
   if (index < 0) throw missing();
   state.categories.splice(index, 1);
   for (const collection of Object.values(ENTRY_KINDS)) {
-    for (const entry of state[collection]) {
+    for (const entry of state[collection] ?? []) {
       const ids = categoryIdsOf(entry);
       if (ids.includes(id)) setCategories(entry, ids.filter((other) => other !== id));
     }
