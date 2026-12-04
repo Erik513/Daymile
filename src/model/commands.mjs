@@ -17,7 +17,7 @@ import { writeLog } from './history.mjs';
 import { openWeightGoal, setGoalProgress, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
-  completeAllTimes, recordRoutineLog, routineSchedule, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
+  completeAllTimes, recordRoutineLog, recountMilestones, routineSchedule, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
 import { fitnessCalendar, saveSettings } from './settings.mjs';
 import { DAY_WINDOWS, endCalendar, entryToday } from './day-window.mjs';
 import { templateCommands } from './templates.mjs';
@@ -127,6 +127,8 @@ function syncStepRoutine(state, date, today) {
       routine.logSince ??= date;
       feedLinkedGoals(state, routine, amount - before, today);
     }
+    // The milestone streak follows the steps of every day, also of days logged later.
+    recountMilestones(routine, (day) => state.fitness?.steps?.[day] ?? 0, today);
   }
 }
 

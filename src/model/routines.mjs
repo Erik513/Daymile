@@ -299,6 +299,25 @@ export function markRoutineOpen(routine, schedule) {
   routine.completedOn = null;
 }
 
+/**
+ * Counts the milestones of a routine again from a value per day (the steps), so days logged later or on another
+ * day count too. Only for routines whose occurrences are single days; others count as each occurrence is recorded.
+ */
+export function recountMilestones(routine, valueOn, today) {
+  const singleDays = isDayBased(routine) || (!isRelative(routine) && routine.unit === 'days' && (routine.every ?? 1) === 1);
+  if (!routine.milestones?.length || !singleDays) return;
+  for (const milestone of routine.milestones) Object.assign(milestone, { streak: 0, lastQualifiedOn: null, reachedOn: null });
+  const end = routineSchedule(routine, today).current ?? today;
+  let previous = null;
+  for (let day = routine.start; day <= end; day = addDays(day, 1)) {
+    if ((isDayBased(routine) && !weekdayOccurrence(routine, day)) || isPaused(routine, day) || skipped(routine, day)) continue;
+    const active = activeMilestone(routine.milestones, day, previous);
+    if (!active) return;
+    recordMilestone(routine.milestones[active.index], day, previous, active.streak, valueOn(day) * field.QUANTITY_SCALE >= occurrenceTarget(routine, active));
+    previous = day;
+  }
+}
+
 /** Re-derives completion of the current occurrence from its recorded amount. */
 export function updateRoutineCompletion(routine, schedule, today) {
   if (!schedule.current || routine.measurement.occurrence !== schedule.current) return;

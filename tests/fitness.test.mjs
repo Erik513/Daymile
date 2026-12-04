@@ -355,3 +355,16 @@ test('a step goal can reach into the millions', async () => {
   assert.equal(data.goals[0].progress, 570006, 'the sum of all logged days follows');
   await assert.rejects(goal(100_000_001), /between/);
 });
+
+test('the milestone streak of the steps routine counts every day with enough steps, also days logged later', async () => {
+  const { change, setDay } = await fixture();
+  setDay('2026-12-04');
+  await change({ action: 'save', kind: 'routine', fields: { title: '10k Schritte', start: '2026-11-28', every: 1, unit: 'days',
+    measurement: { target: 10000, step: 500, unit: 'Schritte' }, fitnessSource: { type: 'steps' }, milestones: [{ target: 6000, days: 21 }, { target: 8000, days: 21 }] } });
+  for (const [date, steps] of [['2026-12-01', 6400], ['2026-12-02', 7300], ['2026-12-03', 6700]]) await change({ action: 'logSteps', date, steps });
+  let data = await change({ action: 'logSteps', steps: 600 });
+  const streak = (snapshot) => snapshot.routines[0].schedule.activeMilestone?.streak ?? snapshot.routines[0].activeMilestone?.streak;
+  assert.equal(streak(data), 3, 'Tue, Wed and Thu count; today is not reached yet');
+  data = await change({ action: 'logSteps', date: '2026-12-02', steps: 5000 });
+  assert.equal(streak(data), 1, 'a day below the milestone breaks the streak');
+});
