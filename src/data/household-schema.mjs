@@ -23,8 +23,13 @@ const listOf = (check) => (value) => Array.isArray(value) && value.every(check);
 
 const isMember = (member) => hasId(member) && isText(member.name) && ROLES.includes(member.role);
 
-/** A category (shop section) or a storage location; the list order is the order shown. */
-const isGroup = (group) => hasId(group) && isText(group.name) && (group.key === undefined || isText(group.key));
+/**
+ * A category (shop section) or a storage location; the list order is the order shown.
+ * A private location (`private`, with the member who owns it) is only for that member once the
+ * household is shared; everything else is seen by all members.
+ */
+const isGroup = (group) => hasId(group) && isText(group.name) && (group.key === undefined || isText(group.key)) &&
+  (group.private === undefined || group.private === true) && optionalId(group.ownerId);
 
 const isArticle = (article) => hasId(article) && isText(article.name) && article.name.length > 0 &&
   optionalId(article.categoryId) && optionalId(article.locationId) &&
@@ -32,7 +37,7 @@ const isArticle = (article) => hasId(article) && isText(article.name) && article
   optional(isAmount)(article.stock) && optional(isAmount)(article.minStock) &&
   (article.level === undefined || LEVELS.includes(article.level)) &&
   (article.notes === undefined || isText(article.notes)) && isInstant(article.changedAt) &&
-  (article.sample === undefined || article.sample === true);
+  (article.sample === undefined || article.sample === true) && (article.key === undefined || isText(article.key));
 
 const isShoppingEntry = (entry) => hasId(entry) && isText(entry.articleId) && entry.articleId.length > 0 &&
   optional(isAmount)(entry.quantity) && (entry.unit === undefined || entry.unit === null || UNITS.includes(entry.unit)) &&

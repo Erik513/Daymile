@@ -1,5 +1,6 @@
 /** Shared labels of the household pages: units, amounts and the names of categories and storage locations. */
 import { formatDecimal, html, raw } from './format.mjs';
+import { BASIC_NAMES_EN } from '../../../model/household/basics.mjs';
 import { EXAMPLE_NAMES_EN } from '../../../model/household/examples.mjs';
 import { t } from './i18n.mjs';
 
@@ -15,10 +16,13 @@ export const UNIT_NAMES = () => ({
 const GROUP_NAMES_EN = {
   produce: 'Fruit & vegetables', bakery: 'Bread & bakery', chilled: 'Chilled', meat: 'Meat & fish', frozen: 'Frozen',
   pantry: 'Pantry & cans', drinks: 'Drinks', drugstore: 'Toiletries', household: 'Household', other: 'Other',
-  fridge: 'Fridge', freezer: 'Freezer', cupboard: 'Cupboard', cellar: 'Cellar', bathroom: 'Bathroom'
+  fridge: 'Fridge', freezer: 'Freezer', cupboard: 'Cupboard', sink: 'Under the sink', cellar: 'Cellar', bathroom: 'Bathroom'
 };
-/** The name of an article as shown: an untouched example in English when the app is in English. */
-export const articleName = (article) => article.sample && EXAMPLE_NAMES_EN[article.name] ? t(EXAMPLE_NAMES_EN[article.name], article.name) : article.name;
+/** The name of an article as shown: an untouched example or basic article in English when the app is in English. */
+export function articleName(article) {
+  const english = article.key ? BASIC_NAMES_EN[article.key] : article.sample ? EXAMPLE_NAMES_EN[article.name] : undefined;
+  return english ? t(english, article.name) : article.name;
+}
 export const groupName = (group) => group.key && GROUP_NAMES_EN[group.key] ? t(GROUP_NAMES_EN[group.key], group.name) : group.name;
 
 /** "2 Stk.", "500 g", "1,5 l"; '' without an amount. */

@@ -7,7 +7,7 @@ import { browserRepository, STORAGE_KEY } from '../../../data/browser-repository
 import { plannerService } from '../../../model/planner.mjs';
 import { householdContentFromSnapshot } from '../../../model/household/snapshot.mjs';
 import { contentFromSnapshot } from '../../../model/snapshot.mjs';
-import { replaceHousehold } from './household-store.mjs';
+import { replaceHouseholds } from './household-store.mjs';
 import { holdEntry } from './hold.mjs';
 import { t } from './i18n.mjs';
 
@@ -89,22 +89,23 @@ export async function change(command, queue = false) {
 }
 
 /**
- * Replaces all data in this browser with a downloaded backup. The household comes along when the
- * backup has one; older backups without it leave the household as it is.
+ * Replaces all data in this browser with a downloaded backup. The households come along when the
+ * backup has them; older backups without them leave the households as they are.
  */
 export async function restoreBackup(file) {
   let content;
-  let householdContent;
+  let households = [];
   try {
     if (file.size > 4_000_000) throw new Error();
     const snapshot = JSON.parse(await file.text());
     content = contentFromSnapshot(snapshot);
-    if (snapshot.household) householdContent = householdContentFromSnapshot(snapshot.household);
+    const stored = Array.isArray(snapshot.households) ? snapshot.households : snapshot.household ? [snapshot.household] : [];
+    households = stored.map(householdContentFromSnapshot);
   } catch {
     throw new Error(t('This file is not a valid Daymile backup.', 'Diese Datei ist keine gültige Daymile-Sicherung.'));
   }
   await repository.replace(content);
-  if (householdContent) await replaceHousehold(householdContent);
+  if (households.length) await replaceHouseholds(households);
   store.data = undefined;
   await refresh();
 }

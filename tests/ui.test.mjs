@@ -124,8 +124,9 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
 
   test('typing in settings survives an update from another tab', async () => {
     await click('#settings-button');
-    await click('[data-section="categories"]');
-    await page.eval(`const input = document.querySelector('#category-form [name="name"]'); input.focus(); input.value = 'Einkau';`);
+    await click('[data-section="planner"]');
+    await page.eval(`document.querySelector('[data-group="planner/categories"]').open = true;
+      const input = document.querySelector('#category-form [name="name"]'); input.focus(); input.value = 'Einkau';`);
     // Another tab saves: bump the revision and fire the storage event.
     await page.eval(`const workspace = JSON.parse(localStorage.getItem('daymile-workspace')); workspace.revision++;
       localStorage.setItem('daymile-workspace', JSON.stringify(workspace)); dispatchEvent(new StorageEvent('storage', { key: 'daymile-workspace' }));`);
@@ -617,18 +618,23 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     const original = await page.eval(`return [localStorage.getItem('daymile-household'), localStorage.getItem('daymile-view')];`);
     try {
       await emptyHousehold(page, '#stock');
-      await page.waitFor(`document.querySelector('[data-action="stock-new"]')`);
-      // A new article kept by amount: 2 l milk, at least 2 l.
-      await page.eval(`document.querySelector('[data-action="stock-new"]').click();
-        const form = document.querySelector('#household-article form');
-        form.elements.name.value = 'Milch'; form.elements.unit.value = 'l'; form.elements.stock.value = '2'; form.elements.minStock.value = '2';
-        form.requestSubmit();`);
+      await page.waitFor(`document.querySelector('#stock-input')`);
+      // The quick input: 2 l milk. Then "take stock": it should be at least 2 l.
+      await page.eval(`const input = document.querySelector('#stock-input'); input.value = '2 l Milch'; input.form.requestSubmit();`);
       await page.waitFor(`document.querySelector('.stock-row .stock-value')?.textContent.includes('2')`);
-      // Salt is kept by level.
-      await page.eval(`document.querySelector('[data-action="stock-new"]').click();
+      await page.eval(`document.querySelector('[data-action="stock-count"]').click();`);
+      await page.waitFor(`document.querySelector('[data-stock-field="target"]')`);
+      await page.eval(`const field = document.querySelector('[data-stock-field="target"]'); field.value = '2'; field.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.articles[0].minStock === 2000`);
+      await page.eval(`document.querySelector('[data-action="stock-count"]').click();`);
+      // Salt is kept by level: added with the quick input, switched in its editor.
+      await page.eval(`const input = document.querySelector('#stock-input'); input.value = 'Salz'; input.form.requestSubmit();`);
+      await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 2`);
+      await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Salz')).querySelector('[data-action="stock-edit"]').click();
         const form = document.querySelector('#household-article form');
-        form.elements.name.value = 'Salz'; [...form.elements.stockMode].find((radio) => radio.value === 'level').click();
+        [...form.elements.stockMode].find((radio) => radio.value === 'level').click();
         form.requestSubmit();`);
+      await page.waitFor(`document.querySelector('.stock-levels')`);
       await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 2`);
       const shopping = () => page.eval(`return JSON.parse(localStorage.getItem('daymile-household')).content.shopping.length;`);
       assert.equal(await shopping(), 0, 'nothing is low yet');
@@ -658,7 +664,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       assert.deepEqual(articles.sort(), ['Milch:2500', 'Salz:ok']);
       // "Haushalt" opens the household page used last.
       await page.eval(`location.hash = '#stock';`);
-      await page.waitFor(`document.querySelector('[data-action="stock-new"]')`);
+      await page.waitFor(`document.querySelector('#stock-input')`);
       await page.eval(`location.hash = '#today';`);
       await page.waitFor(`document.title.includes('Heute') || document.title.includes('Today')`);
       assert.ok(await page.eval(`return !!document.querySelector('nav a[href="#stock"]') && !document.querySelector('nav a[href="#shopping"]');`), 'the household link leads to the stock');
@@ -672,40 +678,60 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
   });
 
   test('the household on Today, in the search and in the settings', async () => {
-    // "Remove examples" also touches the planner, so both are put back afterwards.
     const original = await page.eval(`return [localStorage.getItem('daymile-household'), localStorage.getItem('daymile-workspace')];`);
     try {
-      // A new household comes with examples: something to buy and two things running low.
-      await page.eval(`localStorage.removeItem('daymile-household'); location.hash = '#today';`);
+      // A new household comes with the basic stock: all at 0, without a target, nothing on the list.
+      await page.eval(`localStorage.removeItem('daymile-household'); location.hash = '#stock';`);
       await page.reload();
+      await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length > 40`);
+      assert.equal(await page.eval(`return JSON.parse(localStorage.getItem('daymile-household')).content.shopping.length;`), 0);
+      // Coffee should be there twice: it is low and goes on the list; Today shows it.
+      await page.eval(`document.querySelector('[data-action="stock-count"]').click();`);
+      await page.waitFor(`document.querySelector('[data-stock-field]')`);
+      await page.eval(`const row = [...document.querySelectorAll('.stock-row')].find((item) => item.querySelector('.entry-title').textContent === 'Coffee');
+        const field = row.querySelector('[data-stock-field="target"]'); field.value = '2'; field.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.shopping.length === 1`);
+      // Unused basics go at once (with undo); coffee stays.
+      await page.eval(`document.querySelector('[data-action="stock-remove-unused"]').click();`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.articles.length === 1`);
+      await page.eval(`location.hash = '#today';`);
       await page.waitFor(`document.querySelector('.household-reminder')`);
-      assert.match(await page.eval(`return document.querySelector('.household-reminder').textContent;`), /3 things to buy · Coffee and Washing-up liquid low/);
+      assert.match(await page.eval(`return document.querySelector('.household-reminder').textContent;`), /1 thing to buy · Coffee low/);
       // The search finds an article by its storage location and opens its editor.
-      await page.eval(`document.querySelector('#search-button').click(); const input = document.querySelector('#global-search'); input.value = 'fridge'; input.dispatchEvent(new Event('input'));`);
+      await page.eval(`document.querySelector('#search-button').click(); const input = document.querySelector('#global-search'); input.value = 'cupboard'; input.dispatchEvent(new Event('input'));`);
       await page.waitFor(`document.querySelector('#search-results .search-hit')`);
-      assert.match(await page.eval(`return document.querySelector('#search-results').textContent;`), /Milk/);
+      assert.match(await page.eval(`return document.querySelector('#search-results').textContent;`), /Coffee/);
       await page.eval(`document.querySelector('#search-results .search-hit').click();`);
       await page.waitFor(`document.querySelector('#household-article').open && location.hash === '#stock'`);
       await page.eval(`document.querySelector('#household-article').close();`);
-      // Settings → Household: move a category up.
+      // A second household from the household button: it opens, has its own stock, and can be deleted again.
+      await page.eval(`document.querySelector('[data-action="household-menu"]').click();
+        const form = document.querySelector('[data-household-menu-form]'); form.elements.name.value = 'My room'; form.requestSubmit();`);
+      await page.waitFor(`document.querySelector('.household-picker')?.textContent.includes('My room') && document.querySelectorAll('.stock-list .stock-row').length > 40`);
+      // Settings → Household: the households, a category moved up, a private storage location.
       await page.eval(`document.querySelector('#settings-button').click(); document.querySelector('.settings-nav [data-section="household"]').click();`);
-      await page.waitFor(`document.querySelector('[data-household-group-form="categories"]')`);
-      await page.eval(`document.querySelectorAll('.group-list')[0].querySelectorAll('[data-group-move="-1"]')[1].click();`);
-      await page.waitFor(`document.querySelector('.group-list .category-name')?.textContent === 'Bread & bakery'`);
-      // "Remove examples" also clears the household; the card goes away.
-      await page.eval(`document.querySelector('.settings-nav [data-section="about"]').click();`);
-      await page.waitFor(`document.querySelector('[data-clear-examples]')`);
-      await page.eval(`document.querySelector('[data-clear-examples]').click();`);
+      await page.waitFor(`document.querySelector('[data-household-delete]')`);
+      await page.eval(`const group = document.querySelector('[data-group="household/categories"]'); group.open = true;
+        group.querySelectorAll('[data-group-move="-1"]')[1].click();`);
+      await page.waitFor(`document.querySelector('[data-group="household/categories"] .category-name')?.textContent === 'Bread & bakery'`);
+      await page.eval(`document.querySelector('[data-group="household/locations"] [data-group-private="true"]').click();`);
+      await page.waitFor(`document.querySelector('[data-group="household/locations"] [data-group-private="false"]')`);
+      assert.equal(await page.eval(`return document.querySelector('[data-group="household/categories"]').open;`), true, 'open groups stay open');
+      const key = await page.eval(`return [...document.querySelectorAll('[data-household-delete]')].at(-1).dataset.householdDelete;`);
+      await page.eval(`[...document.querySelectorAll('[data-household-delete]')].at(-1).click();`);
       await page.waitFor(`document.querySelector('#confirmation').open`);
       await page.eval(`document.querySelector('#confirm-action').click();`);
-      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.articles.length === 0`);
-      await page.eval(`document.querySelector('#settings').close(); location.hash = '#today';`);
-      await page.waitFor(`document.querySelector('.today-switch') && !document.querySelector('.household-reminder')`);
+      await page.waitFor(`document.querySelectorAll('[data-household-delete]').length === 1`);
+      assert.equal(await page.eval(`return localStorage.getItem(${JSON.stringify(key)});`), null);
+      await page.eval(`document.querySelector('#settings').close(); location.hash = '#stock';`);
+      await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 1`);
     } finally {
       await page.eval(`document.querySelector('#settings').open && document.querySelector('#settings').close();
         const [household, workspace] = ${JSON.stringify(original)};
         if (household === null) localStorage.removeItem('daymile-household'); else localStorage.setItem('daymile-household', household);
         if (workspace !== null) localStorage.setItem('daymile-workspace', workspace);
+        localStorage.removeItem('daymile-households');
+        for (const key of Object.keys(localStorage)) if (key.startsWith('daymile-household-')) localStorage.removeItem(key);
         location.hash = '#today';`);
       await page.reload();
     }

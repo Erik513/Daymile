@@ -26,19 +26,27 @@ const CATEGORY_COLORS = ['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'r
 let activeSection = 'general';
 let categoryEditing;
 
+/** Six sections, each made of groups that fold; the first group of a section is open. */
 const sections = () => [
   { key: 'general', icon: 'globe', title: t('General', 'Allgemein') },
-  { key: 'appearance', icon: 'palette', title: t('Appearance', 'Darstellung') },
+  { key: 'areas', icon: 'today', title: t('Today & areas', 'Heute & Bereiche') },
   { key: 'planner', icon: 'clock', title: t('Planner', 'Planer') },
-  { key: 'categories', icon: 'tag', title: t('Categories', 'Kategorien') },
-  { key: 'templates', icon: 'bookmark', title: t('Templates', 'Vorlagen') },
   ...(preferences().pageHousehold ? [{ key: 'household', icon: 'home', title: t('Household', 'Haushalt') }] : []),
   { key: 'data', icon: 'download', title: t('Data', 'Daten') },
   { key: 'about', icon: 'info', title: t('About', 'Über') }
 ];
 
-const deviceNote = () => html`<p class="scope-note">${raw(icon('info'))}${t('Saved in this browser only.', 'Wird nur in diesem Browser gespeichert.')}</p>`;
-const plannerNote = () => html`<p class="scope-note">${raw(icon('info'))}${t('Saved with your planner data.', 'Wird mit deinen Planer-Daten gespeichert.')}</p>`;
+/** Which groups are open (`section/group` → true or false); untouched groups: only the first one of a section. */
+const groupState = new Map();
+
+/** A group of settings that folds: title, an optional count, the settings inside. */
+function settingsGroup(key, title, body, { count, first = false } = {}) {
+  const id = activeSection + '/' + key;
+  const open = groupState.get(id) ?? first;
+  return html`<details class="settings-group" data-group="${id}"${raw(open ? ' open' : '')}>
+    <summary><span class="settings-group-title">${title}</span>${raw(count === undefined ? '' : html`<span class="count">${count}</span>`)}${raw(icon('chevron'))}</summary>
+    <div class="settings-group-body">${raw(body)}</div></details>`;
+}
 
 function settingRow(label, hint, control, id) {
   // Switches carry their own id, so the visible label names them for screen readers.
@@ -64,44 +72,44 @@ function preferenceSwitch(key) {
 
 function generalPanel() {
   const pages = Object.fromEntries(visiblePages().map((key) => [key, pageInfo(key).title]));
+  const accents = PREFERENCE_OPTIONS.accent.map((accent) => html`<button type="button" class="swatch" role="radio" data-preference="accent" data-value="${accent}" data-accent="${accent}" aria-checked="${preferences().accent === accent}" aria-label="${accent}" title="${accent}"></button>`).join('');
+  return settingsGroup('basics', t('Language and start', 'Sprache und Start'),
+    settingRow(t('Language', 'Sprache'), '', preferenceSelect('language', { en: 'English', de: 'Deutsch' }), 'pref-language') +
+    settingRow(t('Start page', 'Startseite'), t('The page Daymile opens with.', 'Die Seite, mit der Daymile startet.'),
+      preferenceSelect('startPage', pages), 'pref-startPage') +
+    settingRow(t('First day of the week', 'Erster Wochentag'), '',
+      preferenceSegments('weekStart', { 1: t('Monday', 'Montag'), 7: t('Sunday', 'Sonntag') })), { first: true }) +
+    settingsGroup('appearance', t('Appearance', 'Darstellung'),
+      settingRow(t('Theme', 'Farbschema'), '', preferenceSegments('theme', { system: t('System', 'System'), light: t('Light', 'Hell'), dark: t('Dark', 'Dunkel') })) +
+      settingRow(t('Accent color', 'Akzentfarbe'), '', html`<div class="swatches" role="radiogroup">${raw(accents)}</div>`) +
+      settingRow(t('Density', 'Dichte'), t('Compact shows more entries at once.', 'Kompakt zeigt mehr Einträge auf einmal.'),
+        preferenceSegments('density', { comfortable: t('Comfortable', 'Bequem'), compact: t('Compact', 'Kompakt') })));
+}
+
+function areasPanel() {
   // One switch per area: the household's pages share one.
   const areas = Object.entries(PAGE_PREFERENCE).filter(([, preference], index, all) => all.findIndex(([, other]) => other === preference) === index)
     .map(([key, preference]) => [preference === 'pageHousehold' ? 'household' : key, preference])
     .map(([key, preference]) => settingRow(pageInfo(key).title, pageInfo(key).description, preferenceSwitch(preference))).join('');
-  return deviceNote() +
-    settingRow(t('Language', 'Sprache'), '', preferenceSelect('language', { en: 'English', de: 'Deutsch' }), 'pref-language') +
-    settingRow(t('Start page', 'Startseite'), t('The page Daymile opens with.', 'Die Seite, mit der Daymile startet.'),
-      preferenceSelect('startPage', pages), 'pref-startPage') +
-    settingRow(t('First day of the week', 'Erster Wochentag'), t('Order of weekdays in the routine editor.', 'Reihenfolge der Wochentage im Routinen-Editor.'),
-      preferenceSegments('weekStart', { 1: t('Monday', 'Montag'), 7: t('Sunday', 'Sonntag') })) +
-    html`<h3 class="settings-subhead">${t('Areas', 'Bereiche')}</h3>` + areas +
-    html`<h3 class="settings-subhead">${t('Today page', 'Seite „Heute“')}</h3>` +
-    settingRow(t('Goals on Today', 'Ziele auf „Heute“'), t('How many goals to show below your tasks.', 'Wie viele Ziele unter den Aufgaben erscheinen.'),
-      preferenceSelect('todayGoals', { 0: t('None', 'Keine'), 1: '1', 2: '2', 3: '3', 4: '4', 6: '6' }), 'pref-todayGoals') +
-    settingRow(t('Show “Up next”', '„Als Nächstes“ anzeigen'), t('Preview the next upcoming routine.', 'Zeigt die nächste anstehende Routine.'),
-      preferenceSwitch('showUpcoming')) +
-    settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Finished entries stay at the bottom of “Do today”.', 'Erledigtes bleibt unten in „Heute erledigen“.'),
-      preferenceSwitch('showCompletedToday')) +
-    settingRow(t('Link to Fitness', 'Verknüpfung zu Fitness'), t('A card on Today that leads straight to entering weight and steps in Fitness.', 'Eine Karte auf „Heute“, die direkt zur Eingabe von Gewicht und Schritten in Fitness führt.'),
-      preferenceSwitch('todayFitnessLink')) +
-    settingRow(t('Celebrate a finished day', 'Erledigten Tag feiern'), t('Confetti when everything for today is done.', 'Konfetti, wenn alles für heute erledigt ist.'),
-      preferenceSwitch('celebrate')) +
-    html`<h3 class="settings-subhead">${t('Reminders', 'Erinnerungen')}</h3>` +
-    settingRow(t('Daily summary', 'Tagesübersicht'), t('A short overview the first time you open Daymile each day.', 'Eine kurze Übersicht, wenn du Daymile am Tag zum ersten Mal öffnest.'),
-      preferenceSwitch('dailySummary')) +
-    settingRow(t('Counter on the app icon', 'Zähler auf dem App-Symbol'), appBadgeSupported() ?
-      t('Shows how many entries are left for today on the installed app.', 'Zeigt auf der installierten App, wie viel heute noch offen ist.') :
-      t('Not supported by this browser.', 'Wird von diesem Browser nicht unterstützt.'), preferenceSwitch('appBadge')) +
-    html`<p class="hint reminder-note">${t('Notifications at a set time need a server and will follow later.', 'Benachrichtigungen zu einer festen Uhrzeit brauchen einen Server und kommen später.')}</p>`;
-}
-
-function appearancePanel() {
-  const accents = PREFERENCE_OPTIONS.accent.map((accent) => html`<button type="button" class="swatch" role="radio" data-preference="accent" data-value="${accent}" data-accent="${accent}" aria-checked="${preferences().accent === accent}" aria-label="${accent}" title="${accent}"></button>`).join('');
-  return deviceNote() +
-    settingRow(t('Theme', 'Farbschema'), '', preferenceSegments('theme', { system: t('System', 'System'), light: t('Light', 'Hell'), dark: t('Dark', 'Dunkel') })) +
-    settingRow(t('Accent color', 'Akzentfarbe'), '', html`<div class="swatches" role="radiogroup">${raw(accents)}</div>`) +
-    settingRow(t('Density', 'Dichte'), t('Compact shows more entries at once.', 'Kompakt zeigt mehr Einträge auf einmal.'),
-      preferenceSegments('density', { comfortable: t('Comfortable', 'Bequem'), compact: t('Compact', 'Kompakt') }));
+  return settingsGroup('areas', t('Areas', 'Bereiche'), areas, { first: true }) +
+    settingsGroup('today', t('Today page', 'Seite „Heute“'),
+      settingRow(t('Goals on Today', 'Ziele auf „Heute“'), t('How many goals to show below your tasks.', 'Wie viele Ziele unter den Aufgaben erscheinen.'),
+        preferenceSelect('todayGoals', { 0: t('None', 'Keine'), 1: '1', 2: '2', 3: '3', 4: '4', 6: '6' }), 'pref-todayGoals') +
+      settingRow(t('Show “Up next”', '„Als Nächstes“ anzeigen'), t('Preview the next upcoming routine.', 'Zeigt die nächste anstehende Routine.'),
+        preferenceSwitch('showUpcoming')) +
+      settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Finished entries stay at the bottom of “Do today”.', 'Erledigtes bleibt unten in „Heute erledigen“.'),
+        preferenceSwitch('showCompletedToday')) +
+      settingRow(t('Link to Fitness', 'Verknüpfung zu Fitness'), t('A card on Today that leads straight to entering weight and steps in Fitness.', 'Eine Karte auf „Heute“, die direkt zur Eingabe von Gewicht und Schritten in Fitness führt.'),
+        preferenceSwitch('todayFitnessLink')) +
+      settingRow(t('Celebrate a finished day', 'Erledigten Tag feiern'), t('Confetti when everything for today is done.', 'Konfetti, wenn alles für heute erledigt ist.'),
+        preferenceSwitch('celebrate'))) +
+    settingsGroup('reminders', t('Reminders', 'Erinnerungen'),
+      settingRow(t('Daily summary', 'Tagesübersicht'), t('A short overview the first time you open Daymile each day.', 'Eine kurze Übersicht, wenn du Daymile am Tag zum ersten Mal öffnest.'),
+        preferenceSwitch('dailySummary')) +
+      settingRow(t('Counter on the app icon', 'Zähler auf dem App-Symbol'), appBadgeSupported() ?
+        t('Shows how many entries are left for today on the installed app.', 'Zeigt auf der installierten App, wie viel heute noch offen ist.') :
+        t('Not supported by this browser.', 'Wird von diesem Browser nicht unterstützt.'), preferenceSwitch('appBadge')) +
+      html`<p class="hint reminder-note">${t('Notifications at a set time need a server and will follow later.', 'Benachrichtigungen zu einer festen Uhrzeit brauchen einen Server und kommen später.')}</p>`);
 }
 
 function timeZones() {
@@ -115,7 +123,7 @@ function plannerPanel() {
   const { timeZone, dayStart, dueSoonDays, taskRetentionDays, fitnessDayEnd } = store.data;
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zones = timeZones().map((zone) => html`<option value="${zone}"${raw(zone === timeZone ? ' selected' : '')}>${timeZoneLabel(zone)}</option>`).join('');
-  return plannerNote() + html`<form id="planner-settings" class="stack">
+  const form = html`<form id="planner-settings" class="stack">
     ${raw(settingRow(t('Time zone', 'Zeitzone'), t('Decides when a planner day begins and ends.', 'Bestimmt, wann ein Planertag beginnt und endet.'),
       html`<select id="setting-timeZone" name="timeZone">${raw(zones)}</select>${raw(deviceZone && deviceZone !== timeZone ?
         html`<button type="button" class="link small" data-use-device-zone="${deviceZone}">${t('Use ', 'Verwende ') + timeZoneLabel(deviceZone)}</button>` : '')}`, 'setting-timeZone'))}
@@ -125,10 +133,14 @@ function plannerPanel() {
       html`<select id="setting-fitnessDayEnd" name="fitnessDayEnd"><option value="midnight"${raw(fitnessDayEnd !== 'planner' ? ' selected' : '')}>${t('At midnight', 'Um Mitternacht')}</option><option value="planner"${raw(fitnessDayEnd === 'planner' ? ' selected' : '')}>${t('With the planner day', 'Mit dem Planertag')} (${dayStart})</option></select>`, 'setting-fitnessDayEnd'))}
     ${raw(settingRow(t('“Due soon”', '„Bald fällig“'), t('How many days before its due date an entry turns yellow (0: only on the day itself).', 'So viele Tage vor dem Fälligkeitstag wird ein Eintrag gelb (0: erst am Tag selbst).'),
       html`<div class="input-unit"><input id="setting-dueSoon" name="dueSoonDays" type="number" min="0" max="30" step="1" required value="${dueSoonDays}"><span>${t('days before', 'Tage vorher')}</span></div>`, 'setting-dueSoon'))}
-    ${raw(settingRow(t('Delete completed tasks after', 'Erledigte Aufgaben löschen nach'), t('0 keeps them forever. Saving deletes tasks that are already older.', '0 behält sie für immer. Beim Speichern werden ältere sofort gelöscht.'),
+    ${raw(settingRow(t('Delete completed tasks after', 'Erledigte Aufgaben löschen nach'), t('0 keeps them forever. Older ones are deleted right away.', '0 behält sie für immer. Ältere werden sofort gelöscht.'),
       html`<div class="input-unit"><input id="setting-taskRetentionDays" name="taskRetentionDays" type="number" min="0" max="3650" step="1" required value="${taskRetentionDays}"><span>${t('days', 'Tagen')}</span></div>`, 'setting-taskRetentionDays'))}
-    <div class="form-footer"><p class="form-status" role="status" hidden></p><button type="submit" class="button primary">${t('Save changes', 'Änderungen speichern')}</button></div>
+    <p class="form-status" role="status" hidden></p>
   </form>`;
+  // Changes save right away, like the device settings.
+  return settingsGroup('time', t('Day and time', 'Tag und Zeit'), form, { first: true }) +
+    settingsGroup('categories', t('Categories', 'Kategorien'), categoriesPanel(), { count: store.data.categories.length }) +
+    settingsGroup('templates', t('Templates', 'Vorlagen'), templatesPanel(), { count: (store.data.templates ?? []).length });
 }
 
 function categoriesPanel() {
@@ -141,7 +153,7 @@ function categoriesPanel() {
       <button type="button" class="icon-button" data-category-edit="${category.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + category.name}">${raw(icon('edit'))}</button>
       <button type="button" class="icon-button danger" data-category-delete="${category.id}" aria-label="${t('Delete ', 'Löschen: ') + category.name}">${raw(icon('remove'))}</button>
     </li>`).join('');
-  return plannerNote() + html`<form id="category-form" class="panel stack">
+  return html`<form id="category-form" class="panel stack">
       <label class="field">${editing ? t('Rename category', 'Kategorie umbenennen') : t('New category', 'Neue Kategorie')}
         <input name="name" required maxlength="48" value="${editing?.name ?? ''}" placeholder="${t('e.g. Health', 'z. B. Gesundheit')}"></label>
       <div class="field"><span class="label">${t('Color', 'Farbe')}</span><div class="swatches" role="radiogroup">${raw(colorOptions(editing?.color ?? 'blue'))}</div></div>
@@ -163,7 +175,7 @@ function templatesPanel() {
       <span class="count">${names[template.kind]}</span>
       <button type="button" class="icon-button danger" data-template-delete="${template.id}" aria-label="${t('Delete template ', 'Vorlage löschen: ') + template.name}">${raw(icon('remove'))}</button>
     </li>`).join('');
-  return plannerNote() + html`<p class="hint">${t('Templates start new tasks, routines and goals with the same settings. Save one from the ⋯ menu of an entry; pick it when you create a new entry.',
+  return html`<p class="hint">${t('Templates start new tasks, routines and goals with the same settings. Save one from the ⋯ menu of an entry; pick it when you create a new entry.',
     'Vorlagen starten neue Aufgaben, Routinen und Ziele mit denselben Einstellungen. Speichere sie im ⋯-Menü eines Eintrags und wähle sie beim Anlegen eines neuen Eintrags.')}</p>` +
     (list ? '<ul class="category-list template-list">' + list + '</ul>' : html`<p class="hint">${t('No templates yet.', 'Noch keine Vorlagen.')}</p>`);
 }
@@ -196,17 +208,16 @@ function dataPanel() {
       <input type="file" id="restore-file" accept=".json,application/json" hidden>`);
   const status = '<p class="form-status" id="data-status" role="status" hidden></p>';
   if (!store.data) return note + restore + status;
-  return note + settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.') + ' ' + lastBackupLabel(),
+  return note + settingsGroup('backup', t('Backup', 'Sicherung'), settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.') + ' ' + lastBackupLabel(),
     html`<button type="button" class="button secondary" data-export>${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>`) +
     (canShareBackup() ? settingRow(t('Share backup', 'Sicherung teilen'), t('Send the backup to Files, a cloud drive or another app.', 'Schicke die Sicherung an Dateien, einen Cloud-Speicher oder eine andere App.'),
       html`<button type="button" class="button secondary" data-share-backup>${raw(icon('upload'))}${t('Share', 'Teilen')}</button>`) : '') +
     restore +
     settingRow(t('Backup reminder', 'Sicherungs-Erinnerung'), t('A note on Today when your last backup is this old.', 'Ein Hinweis auf „Heute“, wenn die letzte Sicherung so alt ist.'),
-      preferenceSelect('backupReminder', { 30: t('Every 30 days', 'Alle 30 Tage'), 14: t('Every 14 days', 'Alle 14 Tage'), 7: t('Every 7 days', 'Alle 7 Tage'), 0: t('Off', 'Aus') }), 'pref-backupReminder') +
-    html`<h3 class="settings-subhead">${t('Automatic copies', 'Automatische Kopien')}</h3>
-      <p class="hint">${t('Daymile keeps a copy of the last ' + KEEP_DAYS + ' days in this browser, e.g. to undo a mistake. They disappear when the browser data is cleared, so they do not replace a downloaded backup.',
+      preferenceSelect('backupReminder', { 30: t('Every 30 days', 'Alle 30 Tage'), 14: t('Every 14 days', 'Alle 14 Tage'), 7: t('Every 7 days', 'Alle 7 Tage'), 0: t('Off', 'Aus') }), 'pref-backupReminder'), { first: true }) +
+    settingsGroup('copies', t('Automatic copies', 'Automatische Kopien'), html`<p class="hint">${t('Daymile keeps a copy of the last ' + KEEP_DAYS + ' days in this browser, e.g. to undo a mistake. They disappear when the browser data is cleared, so they do not replace a downloaded backup.',
         'Daymile behält in diesem Browser eine Kopie der letzten ' + KEEP_DAYS + ' Tage, z. B. um einen Fehler rückgängig zu machen. Sie verschwinden, wenn die Browserdaten gelöscht werden, und ersetzen deshalb keine heruntergeladene Sicherung.')}</p>
-      <div id="auto-backups"></div>` +
+      <div id="auto-backups"></div>`) +
     status;
 }
 
@@ -236,13 +247,15 @@ function aboutPanel() {
       html`<button type="button" class="button ghost" data-reset-preferences>${t('Reset', 'Zurücksetzen')}</button>`))}`;
 }
 
-const panelRenderers = { general: generalPanel, appearance: appearancePanel, planner: plannerPanel, categories: categoriesPanel, templates: templatesPanel, household: householdPanel, data: dataPanel, about: aboutPanel };
+const panelRenderers = { general: generalPanel, areas: areasPanel, planner: plannerPanel, household: () => householdPanel(settingsGroup), data: dataPanel, about: aboutPanel };
 
 function renderNav() {
   nav.innerHTML = sections().map(({ key, icon: name, title }) => html`<button type="button" role="tab" data-section="${key}" aria-selected="${key === activeSection}"${raw(key === activeSection ? '' : ' tabindex="-1"')}>${raw(icon(name))}<span>${title}</span></button>`).join('');
 }
 
 function renderPanel() {
+  // Keep open what is open now (also when the 'toggle' event has not arrived yet).
+  for (const group of panels.querySelectorAll('[data-group]')) groupState.set(group.dataset.group, group.open);
   if (!sections().some(({ key }) => key === activeSection)) activeSection = 'general';
   const section = sections().find(({ key }) => key === activeSection);
   panels.innerHTML = html`<h3 class="panel-title">${section.title}</h3>` + panelRenderers[activeSection]();
@@ -298,9 +311,17 @@ nav.addEventListener('keydown', (event) => {
   event.preventDefault();
 });
 
+// Remember which groups are open, so a re-render keeps them as they are ('toggle' does not bubble).
+panels.addEventListener('toggle', (event) => {
+  const { group } = event.target.dataset ?? {};
+  if (group) groupState.set(group, event.target.open);
+}, true);
+
 /* ----- Device preferences ----- */
 
 panels.addEventListener('change', (event) => {
+  const plannerForm = event.target.closest('#planner-settings');
+  if (plannerForm && event.target.name) return void savePlannerSettings(plannerForm);
   const { preference } = event.target.dataset;
   if (!preference) return;
   const input = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
@@ -356,6 +377,7 @@ panels.addEventListener('click', (event) => {
     const select = panels.querySelector('#setting-timeZone');
     select.value = useDeviceZone;
     target.remove();
+    savePlannerSettings(select.form);
     return;
   }
   if (categoryColor) {
@@ -416,13 +438,13 @@ panels.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.target;
   const submit = form.querySelector('[type="submit"]');
-  submit.disabled = true;
+  if (submit) submit.disabled = true;
   try {
     if (form.id === 'planner-settings') await savePlannerSettings(form);
     if (form.id === 'category-form') await saveCategoryForm(form);
     await submitHouseholdSettings(form, renderPanel);
   } finally {
-    submit.disabled = false;
+    if (submit) submit.disabled = false;
   }
 });
 
@@ -430,6 +452,7 @@ async function savePlannerSettings(form) {
   const status = form.querySelector('.form-status');
   const { timeZone, dayStart, dueSoonDays, taskRetentionDays, fitnessDayEnd } = form.elements;
   status.hidden = true;
+  if (!form.reportValidity()) return;
   try {
     const saved = await change({ action: 'saveSettings', settings: {
       timeZone: timeZone.value, dayStart: dayStart.value,
@@ -438,7 +461,7 @@ async function savePlannerSettings(form) {
     if (!saved) return;
     for (const element of form.elements) if ('defaultValue' in element) element.defaultValue = element.value;
     for (const select of [timeZone, fitnessDayEnd]) for (const option of select.options) option.defaultSelected = option.selected;
-    notify(t('Settings saved', 'Einstellungen gespeichert'));
+    notify(t('Saved', 'Gespeichert'));
   } catch (error) {
     status.textContent = error.message;
     status.dataset.error = 'true';

@@ -6,11 +6,11 @@
 import { notify } from './dialogs.mjs';
 import { formatDecimal, html, parseDecimal, raw } from './format.mjs';
 import { holdEntry, placed } from './hold.mjs';
-import { changeHousehold, household } from './household-store.mjs';
+import { changeHousehold, createHousehold, household, householdName, switchHousehold } from './household-store.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { amountLabel, articleName, groupName, groupOptions, UNIT_NAMES } from './household-format.mjs';
-import { openArticleEditor, stockActions, stockPage } from './household-stock.mjs';
+import { nextStockField, openArticleEditor, saveStockField, stockActions, stockPage, submitStockAdd } from './household-stock.mjs';
 export { stockProgress } from './household-stock.mjs';
 
 /** The pages of the household area, in the order of its switch. */
@@ -98,12 +98,60 @@ function shoppingPage(data) {
   return add + list + cartSection;
 }
 
-/** Switches between the pages of the household area, like the switch of the Plan area. */
-function householdSwitch(active) {
+/**
+ * Switches between the pages of the household area, like the switch of the Plan area, and
+ * shows which household is open (a tap opens the list of households).
+ */
+function householdSwitch(active, data) {
   const titles = { shopping: t('Shopping list', 'Einkaufsliste'), stock: t('Stock', 'Vorrat') };
-  return html`<div class="segmented plan-switch" role="group" aria-label="${t('Household', 'Haushalt')}">${raw(HOUSEHOLD_PAGES.map((key) =>
-    html`<button type="button" data-action="plan-page" data-page="${key}" aria-pressed="${key === active}">${titles[key]}</button>`).join(''))}</div>`;
+  return html`<div class="household-bar"><div class="segmented plan-switch" role="group" aria-label="${t('Household', 'Haushalt')}">${raw(HOUSEHOLD_PAGES.map((key) =>
+    html`<button type="button" data-action="plan-page" data-page="${key}" aria-pressed="${key === active}">${titles[key]}</button>`).join(''))}</div>
+    <button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Households', 'Haushalte')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button></div>`;
 }
+
+/* ----- The list of households: switch, add, manage ----- */
+
+const menu = document.querySelector('#household-menu');
+
+function renderHouseholdMenu() {
+  const links = household.list.map(({ key, name, active }) => html`<button type="button" class="household-choice" data-household-key="${key}" aria-pressed="${active}">
+      ${raw(icon('home'))}<span>${householdName(name)}</span>${raw(active ? icon('check') : '')}</button>`).join('');
+  menu.querySelector('.dialog-body').innerHTML = html`<div class="household-choices">${raw(links)}</div>
+    <form class="household-new" data-household-menu-form>
+      <label class="field">${t('New household', 'Neuer Haushalt')}<input name="name" required maxlength="40" autocomplete="off" placeholder="${t('e.g. My room, Holiday flat', 'z. B. Mein Zimmer, Ferienwohnung')}"></label>
+      <p class="form-error" role="alert" hidden></p>
+      <button type="submit" class="button secondary">${raw(icon('plus'))}<span>${t('Add household', 'Haushalt anlegen')}</span></button>
+    </form>
+    <p class="hint">${t('A new household starts with the usual basic stock, all at 0. Remove what you do not need while taking stock.',
+      'Ein neuer Haushalt startet mit der üblichen Grundausstattung, alles auf 0. Was du nicht brauchst, entfernst du beim Erfassen.')}</p>
+    <button type="button" class="button ghost household-manage" data-household-manage data-action="open-settings" data-section="household">${raw(icon('settings'))}<span>${t('Rename, categories, storage locations …', 'Umbenennen, Kategorien, Lagerorte …')}</span></button>`;
+}
+
+menu.addEventListener('click', async (event) => {
+  const choice = event.target.closest('[data-household-key]');
+  if (choice) {
+    menu.close();
+    await switchHousehold(choice.dataset.householdKey);
+    return;
+  }
+  // Opening the settings is an action of the app (see app.mjs); the menu only closes.
+  if (event.target.closest('[data-household-manage]')) menu.close();
+});
+
+menu.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const error = form.querySelector('.form-error');
+  error.hidden = true;
+  try {
+    await createHousehold(form.elements.name.value);
+    menu.close();
+    notify(t('Household added', 'Haushalt angelegt'));
+  } catch (failure) {
+    error.textContent = failure.message;
+    error.hidden = false;
+  }
+});
 
 /** The household page `key`, or a loading state until the household is read. */
 export function householdPage(key) {
@@ -112,7 +160,7 @@ export function householdPage(key) {
     return household.loadError ? html`<div class="card welcome"><h2>${t('The household could not be loaded', 'Der Haushalt konnte nicht geladen werden')}</h2><p class="hint">${household.loadError}</p></div>` :
       html`<div class="skeleton" role="status" aria-label="${t('Loading …', 'Wird geladen …')}"><div></div><div></div></div>`;
   }
-  return householdSwitch(key) + { shopping: shoppingPage, stock: stockPage }[key](data);
+  return householdSwitch(key, data) + { shopping: shoppingPage, stock: stockPage }[key](data);
 }
 
 /* ----- The dialog of an entry: amount, category, delete ----- */
@@ -228,6 +276,10 @@ dialog.addEventListener('click', async (event) => {
 /** Click actions of the household pages (wired up in app.mjs together with the planner's). */
 export const householdActions = {
   ...stockActions,
+  'household-menu': () => {
+    renderHouseholdMenu();
+    menu.showModal();
+  },
   'shopping-check': ({ id }) => {
     const entry = household.data?.shopping.find((item) => item.id === id);
     if (!entry) return;
@@ -247,6 +299,11 @@ export const householdActions = {
 
 /** The quick input: "2 Milch" goes on the list, the field stays ready for the next one. */
 export async function submitHouseholdForm(form, event) {
+  if (form.dataset.householdForm === 'stock-add') {
+    event.preventDefault();
+    await submitStockAdd(form);
+    return true;
+  }
   if (form.dataset.householdForm !== 'add') return false;
   event.preventDefault();
   const input = form.elements.text;
@@ -269,5 +326,19 @@ export async function submitHouseholdForm(form, event) {
   return true;
 }
 
-/** Keeps the dialog of an entry in step with the data (another tab, an undo). */
-export const renderHouseholdDialog = () => { if (dialog.open) renderItemDialog(); };
+/** Keeps the dialogs in step with the data (another tab, an undo). */
+export const renderHouseholdDialog = () => {
+  if (dialog.open) renderItemDialog();
+  if (menu.open && !menu.contains(document.activeElement?.closest('form'))) renderHouseholdMenu();
+};
+
+/* ----- "Take stock": the fields save when they are left; Enter goes to the next one ----- */
+
+document.addEventListener('change', (event) => {
+  if (event.target.matches?.('[data-stock-field]')) saveStockField(event.target);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || !event.target.matches?.('[data-stock-field]')) return;
+  event.preventDefault();
+  nextStockField(event.target);
+});

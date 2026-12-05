@@ -12,15 +12,15 @@ export const DEFAULT_CATEGORIES = Object.freeze([
 ]);
 
 export const DEFAULT_LOCATIONS = Object.freeze([
-  ['fridge', 'Kühlschrank'], ['freezer', 'Tiefkühler'], ['cupboard', 'Vorratsschrank'], ['cellar', 'Keller'], ['bathroom', 'Bad']
+  ['fridge', 'Kühlschrank'], ['freezer', 'Tiefkühler'], ['cupboard', 'Vorratsschrank'], ['sink', 'Unter der Spüle'], ['cellar', 'Keller'], ['bathroom', 'Bad']
 ]);
 
 const groups = (list) => list.map(([key, name]) => ({ id: newId(), key, name }));
 
-export function newHousehold() {
+export function newHousehold(name = 'Zuhause') {
   return {
     id: newId(),
-    name: 'Haushalt',
+    name,
     members: [{ id: newId(), name: 'Ich', role: 'owner' }],
     categories: groups(DEFAULT_CATEGORIES),
     locations: groups(DEFAULT_LOCATIONS),

@@ -471,6 +471,16 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .settings-panels { padding: 1.25rem 1.5rem 2rem; overflow-y: auto; display: grid; align-content: start; gap: .25rem; }
 .panel-title { font: 700 1.2rem/1.3 var(--font-display); margin-bottom: .2rem; }
 .settings-subhead { margin-top: 1.25rem; font-size: .78rem; font-weight: 700; color: var(--text-subtle); letter-spacing: .05em; text-transform: uppercase; }
+/* A group of settings that folds: a title row with a count and a chevron, the settings below. */
+.settings-group { border-bottom: 1px solid var(--border); }
+.settings-group > summary { display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding: .25rem 0; cursor: pointer; list-style: none; font-weight: 650; }
+.settings-group > summary::-webkit-details-marker { display: none; }
+.settings-group > summary .icon { margin-left: auto; width: 1.1rem; height: 1.1rem; color: var(--text-muted); transition: transform .15s ease; }
+.settings-group[open] > summary .icon { transform: rotate(180deg); }
+.settings-group > summary:hover .settings-group-title { color: var(--accent-text); }
+.settings-group-body { display: grid; gap: .25rem; padding-bottom: 1rem; }
+.settings-group-body > .hint:first-child { margin-top: 0; }
+.settings-group-body > .setting-row:last-child, .settings-group-body > form > .setting-row:last-of-type { border-bottom: 0; }
 .scope-note { display: flex; align-items: center; gap: .4rem; margin-bottom: .5rem; color: var(--text-subtle); font-size: .8rem; }
 .scope-note .icon { width: .95rem; height: .95rem; }
 .setting-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); align-items: center; gap: .5rem 1.5rem; padding: .85rem 0; border-bottom: 1px solid var(--border); }
@@ -1669,7 +1679,8 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
 .stock-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
 .stock-list .shopping-group:first-of-type { margin-top: .4rem; }
 /* Name | control (always the same width) | menu: every row has the same columns and height. */
-.row.stock-row { --stock-control: 10.5rem; grid-template-columns: minmax(0, 1fr) var(--stock-control) auto; min-height: 3rem; }
+.stock-list { --stock-control: 10.5rem; }
+.row.stock-row { grid-template-columns: minmax(0, 1fr) var(--stock-control) auto; min-height: 3rem; }
 .stock-control { justify-self: end; width: var(--stock-control); }
 /* Same frame as the level choice (a segmented control), so both kinds of rows look alike. */
 div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(var(--control-height) - 6px) minmax(0, 1fr) calc(var(--control-height) - 6px); align-items: center;
@@ -1684,16 +1695,52 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .row.stock-row.list-only { grid-template-columns: minmax(0, 1fr) auto; }
 .list-only-hint { margin: 0 0 .4rem; }
 @media (max-width: 30rem) {
-  .row.stock-row { --stock-control: 8.75rem; }
+  .stock-list { --stock-control: 8.75rem; }
   .stock-levels button { font-size: .75rem; padding-inline: .15rem; }
-  .stock-toolbar .button span { display: none; }
-  .stock-toolbar .button { width: var(--control-height); padding: 0; justify-content: center; }
 }
 @media (max-width: 22.5rem) {
   /* Very narrow: the control moves below the name, full width, on every row alike. */
   .row.stock-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: .45rem; }
   .row.stock-row > .stock-control { grid-column: 1 / -1; grid-row: 2; width: 100%; }
 }
+
+/* "Take stock": have and should have as two fields in the place of the control, the unit after them. */
+.count-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.1rem; gap: .3rem; align-items: center; justify-self: end; width: var(--stock-control); }
+.count-field input { width: 100%; min-height: calc(var(--control-height) - 4px); padding: .25rem .3rem; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
+.count-unit { color: var(--text-muted); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The column titles sit in the location heading, above the fields (the menu button is 2.5rem plus the gap). */
+.count-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.1rem; gap: .3rem; width: var(--stock-control); margin-left: auto; margin-right: calc(var(--control-height) + .75rem); text-align: center; }
+.count-head span:last-child { grid-column: 2; }
+.stock-count-hint { margin: 0; }
+.stock-tidy { display: flex; flex-wrap: wrap; gap: .5rem; }
+.group-lock { display: inline-flex; color: var(--text-muted); }
+.group-lock svg { width: .85rem; height: .85rem; }
+.stock-pair { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.stock-pair input { font-weight: 650; font-variant-numeric: tabular-nums; }
+@media (max-width: 30rem) {
+  /* Have and should have stay side by side; the unit gets its own line. */
+  .stock-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stock-pair #article-unit { grid-column: 1 / -1; }
+}
+@media (max-width: 22.5rem) {
+  .row.stock-row > .count-fields { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .count-head { display: none; }
+}
+
+/* The household bar: which page (shopping list or stock) and which household is open. */
+.household-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: 1rem; }
+.household-bar .plan-switch { margin-bottom: 0; }
+.household-picker { max-width: 14rem; }
+.household-picker span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.household-picker svg:last-child { width: 1rem; height: 1rem; color: var(--text-muted); }
+.household-choices { display: grid; gap: 2px; margin-bottom: 1rem; }
+.household-choice { display: flex; align-items: center; gap: .7rem; min-height: 2.8rem; padding: .5rem .75rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-weight: 550; text-align: left; cursor: pointer; }
+.household-choice span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.household-choice:hover, .household-choice[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.household-new { display: grid; gap: .6rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.household-new .button { justify-self: start; }
+.household-manage { margin-top: .6rem; }
+.lock-toggle[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
 
 /* Household settings: categories and locations with four buttons each; on a phone they sit closer, so names keep whole words. */
 .group-list .category-name { overflow-wrap: break-word; }

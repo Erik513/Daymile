@@ -29,7 +29,7 @@ test('a new household has its owner and the usual categories and locations, stor
   assert.equal(data.members.length, 1);
   assert.equal(data.members[0].role, 'owner');
   assert.deepEqual(data.categories.map(({ name }) => name).slice(0, 3), ['Obst & Gemüse', 'Brot & Backwaren', 'Kühlregal']);
-  assert.deepEqual(data.locations.map(({ key }) => key), ['fridge', 'freezer', 'cupboard', 'cellar', 'bathroom']);
+  assert.deepEqual(data.locations.map(({ key }) => key), ['fridge', 'freezer', 'cupboard', 'sink', 'cellar', 'bathroom']);
   assert.deepEqual(data.counts, { open: 0, inCart: 0, low: 0 });
   assert.ok(storage.getItem(HOUSEHOLD_KEY) && storage.getItem(STORAGE_KEY), 'two documents side by side');
   assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).content.articles, undefined);
@@ -172,4 +172,59 @@ test('a new household can start with examples; "remove examples" keeps edited on
   data = await household.change('me', { action: 'clearExamples' });
   assert.deepEqual(data.articles.map(({ name }) => name), ['Hafermilch']);
   assert.equal(data.shopping.length, 0, 'their entries went with them');
+});
+
+test('the basic stock: everything at 0 without a target, quick input, have and should have, unused ones go', async () => {
+  const storage = memoryStorage();
+  const repository = browserRepository(storage, { key: HOUSEHOLD_KEY, isContent: isHouseholdContent });
+  const household = householdService(repository, () => new Date('2026-12-05T10:00:00Z'), { basics: true, name: 'WG' });
+  const change = (command) => household.change('me', command);
+  let data = await household.read('me');
+  assert.equal(data.name, 'WG');
+  assert.ok(data.articles.length > 40);
+  assert.ok(data.articles.every((entry) => entry.stockMode === 'amount' && entry.stock === 0 && entry.minStock === undefined && entry.key));
+  assert.deepEqual(data.counts, { open: 0, inCart: 0, low: 0 }, 'nothing is low or on the list yet');
+  const pasta = article(data, 'Nudeln');
+  assert.equal(pasta.locationId, data.locations.find(({ key }) => key === 'cupboard').id);
+  // Adding them again adds nothing twice.
+  data = await change({ action: 'addBasics' });
+  assert.equal(data.articles.filter(({ key }) => key === 'pasta').length, 1);
+
+  // Have 3, should have 2: more than enough is fine. Should have 5: 2 go on the list.
+  data = await change({ action: 'addStockItem', text: '3 Nudeln' });
+  assert.equal(article(data, 'Nudeln').stock, 3000);
+  data = await change({ action: 'setTarget', id: pasta.id, target: 2 });
+  assert.equal(article(data, 'Nudeln').low, false);
+  data = await change({ action: 'setTarget', id: pasta.id, target: 5 });
+  assert.equal(entryFor(data, 'Nudeln').quantity, 2000);
+  data = await change({ action: 'setTarget', id: pasta.id, target: '' });
+  assert.equal(article(data, 'Nudeln').minStock, undefined);
+  assert.equal(entryFor(data, 'Nudeln'), undefined, 'the automatic entry goes again');
+
+  // A new name from the quick input: kept by amount, in the location of the page.
+  const cellar = data.locations.find(({ key }) => key === 'cellar').id;
+  data = await change({ action: 'addStockItem', text: '6 Bier', locationId: cellar });
+  assert.deepEqual([article(data, 'Bier').stock, article(data, 'Bier').locationId, article(data, 'Bier').stockMode], [6000, cellar, 'amount']);
+
+  // Renaming a basic article makes it the user's own.
+  data = await change({ action: 'saveArticle', id: pasta.id, fields: { notes: 'Vollkorn' } });
+  assert.equal(article(data, 'Nudeln').key, 'pasta');
+  data = await change({ action: 'saveArticle', id: pasta.id, fields: { name: 'Spaghetti' } });
+  assert.equal(article(data, 'Spaghetti').key, undefined);
+
+  // Unused basic articles can be removed at once; used and own ones stay.
+  const before = data.articles.length;
+  data = await change({ action: 'removeUnusedBasics' });
+  assert.deepEqual(data.articles.map(({ name }) => name).sort(), ['Bier', 'Spaghetti']);
+  assert.ok(before > data.articles.length);
+
+  // A private storage location, and the name of the household.
+  data = await change({ action: 'setGroupPrivate', list: 'locations', id: cellar, private: true });
+  assert.deepEqual([data.locations.find(({ id }) => id === cellar).private, data.locations.find(({ id }) => id === cellar).ownerId], [true, data.members[0].id]);
+  data = await change({ action: 'setGroupPrivate', list: 'locations', id: cellar, private: false });
+  assert.equal(data.locations.find(({ id }) => id === cellar).private, undefined);
+  await assert.rejects(change({ action: 'setGroupPrivate', list: 'categories', id: data.categories[0].id, private: true }), /Invalid/);
+  data = await change({ action: 'renameHousehold', name: 'Mein Zimmer' });
+  assert.equal(data.name, 'Mein Zimmer');
+  assert.ok(isHouseholdContent(householdContentFromSnapshot(JSON.parse(JSON.stringify(data)))));
 });

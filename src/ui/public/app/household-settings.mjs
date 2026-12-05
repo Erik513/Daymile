@@ -5,7 +5,7 @@
 import { confirmAction, notify } from './dialogs.mjs';
 import { html, raw } from './format.mjs';
 import { groupName } from './household-format.mjs';
-import { changeHousehold, household } from './household-store.mjs';
+import { changeHousehold, deleteHousehold, household, householdName, switchHousehold } from './household-store.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 
@@ -24,7 +24,8 @@ const LISTS = () => ({
   },
   locations: {
     title: t('Storage locations', 'Lagerorte'),
-    hint: t('Where things are kept at home: the stock is grouped by them.', 'Wo zu Hause etwas liegt: danach ist der Vorrat gruppiert.'),
+    hint: t('Where things are kept: the stock is grouped by them. A private location (lock) is only for you once you share the household, e.g. your room.',
+      'Wo etwas liegt: danach ist der Vorrat gruppiert. Ein privater Lagerort (Schloss) ist nur für dich, sobald du den Haushalt teilst, z. B. dein Zimmer.'),
     add: t('New storage location', 'Neuer Lagerort'), rename: t('Rename storage location', 'Lagerort umbenennen'), create: t('Add location', 'Lagerort anlegen'),
     placeholder: t('e.g. Garage', 'z. B. Garage'), key: 'locationId',
     deleteTitle: t('Delete storage location?', 'Lagerort löschen?'),
@@ -43,11 +44,12 @@ function groupSection(data, list) {
       <span class="count">${data.articles.filter((article) => article[text.key] === group.id).length}</span>
       <button type="button" class="icon-button" data-group-move="-1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move up: ', 'Nach oben: ') + name}"${raw(index === 0 ? ' disabled' : '')}>${raw(icon('up'))}</button>
       <button type="button" class="icon-button" data-group-move="1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move down: ', 'Nach unten: ') + name}"${raw(index === groups.length - 1 ? ' disabled' : '')}>${raw(icon('down'))}</button>
+      ${raw(list === 'locations' ? html`<button type="button" class="icon-button lock-toggle" data-group-private="${group.private ? 'false' : 'true'}" data-list="${list}" data-id="${group.id}" aria-pressed="${Boolean(group.private)}" aria-label="${(group.private ? t('Private (only you): ', 'Privat (nur du): ') : t('Shared with the household: ', 'Für den ganzen Haushalt: ')) + name}" title="${group.private ? t('Private: only you will see it', 'Privat: nur du wirst ihn sehen') : t('Shared: everyone in the household will see it', 'Geteilt: alle im Haushalt werden ihn sehen')}">${raw(icon(group.private ? 'lock' : 'users'))}</button>` : '')}
       <button type="button" class="icon-button" data-group-edit data-list="${list}" data-id="${group.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + name}">${raw(icon('edit'))}</button>
       <button type="button" class="icon-button danger" data-group-delete data-list="${list}" data-id="${group.id}" aria-label="${t('Delete ', 'Löschen: ') + name}">${raw(icon('remove'))}</button>
     </li>`;
   }).join('');
-  return html`<h3 class="settings-subhead">${text.title}</h3><p class="hint">${text.hint}</p>
+  return html`<p class="hint">${text.hint}</p>
     <form class="panel stack" data-household-group-form="${list}">
       <label class="field">${current ? text.rename : text.add}
         <input name="name" required maxlength="48" autocomplete="off" value="${current ? groupName(current) : ''}" placeholder="${text.placeholder}"></label>
@@ -58,16 +60,59 @@ function groupSection(data, list) {
     ${raw(rows ? '<ul class="category-list group-list">' + rows + '</ul>' : '')}`;
 }
 
-export function householdPanel() {
+/** The households of this browser: the open one can be renamed; others can be opened or deleted. */
+function householdsSection(data) {
+  const rows = household.list.map(({ key, name, active }) => html`<li>
+      <span class="kind-icon box">${raw(icon('home'))}</span><span class="category-name">${householdName(name)}</span>
+      ${raw(active ? html`<span class="badge">${t('Open', 'Geöffnet')}</span>` : html`<button type="button" class="button ghost small" data-household-open="${key}">${t('Open', 'Öffnen')}</button>`)}
+      <button type="button" class="icon-button danger" data-household-delete="${key}" aria-label="${t('Delete ', 'Löschen: ') + householdName(name)}"${raw(household.list.length < 2 ? ' disabled' : '')}>${raw(icon('remove'))}</button>
+    </li>`).join('');
+  return html`<p class="hint">${t('Categories and locations below belong to the open household. Add a household from the household button on the shopping list or stock.',
+      'Kategorien und Lagerorte unten gehören zum geöffneten Haushalt. Einen Haushalt legst du über die Haushalt-Schaltfläche auf der Einkaufsliste oder im Vorrat an.')}</p>
+    <form class="panel stack" data-household-name-form>
+      <label class="field">${t('Name of the open household', 'Name des geöffneten Haushalts')}<input name="name" required maxlength="40" autocomplete="off" value="${householdName(data.name)}"></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-footer"><button type="submit" class="button primary">${t('Rename', 'Umbenennen')}</button></div>
+    </form>
+    <ul class="category-list group-list">${raw(rows)}</ul>`;
+}
+
+/** The panel, made of groups that fold (`group` from the settings: key, title, body, options). */
+export function householdPanel(group) {
   const data = household.data;
   if (!data) return html`<p class="hint">${household.loadError ?? t('The household is loading …', 'Der Haushalt wird geladen …')}</p>`;
-  return html`<p class="scope-note">${raw(icon('info'))}${t('Saved with your household data.', 'Wird mit deinen Haushaltsdaten gespeichert.')}</p>` +
-    groupSection(data, 'categories') + groupSection(data, 'locations');
+  const text = LISTS();
+  return group('households', t('Households', 'Haushalte'), householdsSection(data), { count: household.list.length, first: true }) +
+    group('categories', text.categories.title, groupSection(data, 'categories'), { count: data.categories.length }) +
+    group('locations', text.locations.title, groupSection(data, 'locations'), { count: data.locations.length });
 }
 
 /** Clicks in the panel; returns true when it handled one. `rerender` draws the panel again. */
 export function householdSettingsClick(target, rerender) {
-  const { list, id, groupMove } = target.dataset;
+  const { list, id, groupMove, groupPrivate, householdOpen, householdDelete } = target.dataset;
+  if (groupPrivate) {
+    changeHousehold({ action: 'setGroupPrivate', list, id, private: groupPrivate === 'true' }, true)
+      .then(() => notify(groupPrivate === 'true' ? t('Private: only for you', 'Privat: nur für dich') : t('Shared with the household', 'Für den ganzen Haushalt')))
+      .catch((error) => notify(error.message, 'error'));
+    return true;
+  }
+  if (householdOpen) {
+    editing = undefined;
+    switchHousehold(householdOpen).then(() => notify(t('Household opened', 'Haushalt geöffnet')));
+    return true;
+  }
+  if (householdDelete) {
+    const entry = household.list.find(({ key }) => key === householdDelete);
+    if (!entry) return true;
+    confirmAction({
+      apply: () => deleteHousehold(householdDelete),
+      title: t('Delete household?', 'Haushalt löschen?'),
+      text: t('“' + householdName(entry.name) + '” with its shopping list and stock will be deleted for good.', '„' + householdName(entry.name) + '“ wird mit Einkaufsliste und Vorrat endgültig gelöscht.'),
+      confirmLabel: t('Delete', 'Löschen'),
+      done: t('Household deleted', 'Haushalt gelöscht')
+    });
+    return true;
+  }
   if (groupMove) {
     changeHousehold({ action: 'moveGroup', list, id, direction: Number(groupMove) }, true).catch((error) => notify(error.message, 'error'));
     return true;
@@ -100,6 +145,20 @@ export function householdSettingsClick(target, rerender) {
 
 /** Saves the form of a category or location; returns false for other forms. */
 export async function submitHouseholdSettings(form, rerender) {
+  if ('householdNameForm' in form.dataset) {
+    const errorText = form.querySelector('.form-error');
+    errorText.hidden = true;
+    const input = form.elements.name;
+    // An untouched default name shown in English stays the stored one.
+    if (input.value === input.defaultValue) return true;
+    try {
+      if (await changeHousehold({ action: 'renameHousehold', name: input.value }, true)) notify(t('Household renamed', 'Haushalt umbenannt'));
+    } catch (error) {
+      errorText.textContent = error.message;
+      errorText.hidden = false;
+    }
+    return true;
+  }
   const list = form.dataset.householdGroupForm;
   if (!list) return false;
   const errorText = form.querySelector('.form-error');

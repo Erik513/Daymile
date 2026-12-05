@@ -104,10 +104,22 @@ function preserveInteraction(renderContent) {
   const draft = input && { id: input.form.dataset.id, value: input.value, dirty: input.value !== input.defaultValue, focused: active === input };
   const search = active?.id === 'search' ? { start: active.selectionStart, end: active.selectionEnd } : null;
   // The quick input of the shopping list keeps what is being typed while the list re-renders.
-  const quick = main.querySelector('#shopping-input');
+  const quick = main.querySelector('#shopping-input, #stock-input');
   const typing = quick && { value: quick.value, focused: active === quick, start: quick.selectionStart, end: quick.selectionEnd };
+  // The fields of "take stock" keep what is typed and where the cursor is.
+  const counts = [...main.querySelectorAll('[data-stock-field]')].filter((field) => field === active || field.value !== field.defaultValue)
+    .map((field) => ({ field: field.dataset.stockField, id: field.dataset.id, value: field.value, dirty: field.value !== field.defaultValue, focused: field === active, start: field.selectionStart, end: field.selectionEnd }));
   const scrollTop = viewScroll.scrollTop;
   renderContent();
+  for (const count of counts) {
+    const field = main.querySelector(`[data-stock-field="${count.field}"][data-id="${count.id}"]`);
+    if (!field) continue;
+    if (count.dirty) field.value = count.value;
+    if (count.focused) {
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(count.start, count.end);
+    }
+  }
   viewScroll.scrollTop = scrollTop;
   if (draft) {
     const replacement = main.querySelector('[data-progress-form] [name="amount"]');
@@ -116,7 +128,7 @@ function preserveInteraction(renderContent) {
       if (draft.focused) replacement.focus({ preventScroll: true });
     }
   }
-  const quickField = typing && main.querySelector('#shopping-input');
+  const quickField = typing && main.querySelector('#' + quick.id);
   if (quickField) {
     quickField.value = typing.value;
     if (typing.focused) {
@@ -241,6 +253,7 @@ const actions = {
   'fitness-weight-details': () => openWeightDetails(),
   'fitness-steps-details': () => openStepsDetails(),
   restore: () => openSettings('data'),
+  'open-settings': ({ section }) => openSettings(section),
   new: ({ kind }) => store.data && openEditor(kind),
   'new-choose': () => store.data && openNewMenu(),
   'new-kind': ({ kind }) => {

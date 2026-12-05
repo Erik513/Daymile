@@ -9,6 +9,7 @@
 import { conflict } from '../errors.mjs';
 import { applyHouseholdChange } from './commands.mjs';
 import { newHousehold } from './defaults.mjs';
+import { addBasics } from './basics.mjs';
 import { withExamples } from './examples.mjs';
 import { buildHouseholdSnapshot } from './snapshot.mjs';
 
@@ -17,13 +18,21 @@ const MAX_ATTEMPTS = 5;
 /**
  * @param {import('../../data/repository.mjs').WorkspaceRepository} repository  Stores the household document.
  * @param {() => Date} now
- * @param {{ examples?: boolean }} options  `examples`: a new household starts with example articles.
+ * @param {{ examples?: boolean, basics?: boolean, name?: string }} options  A new household starts with
+ *   example articles (`examples`) or with the basic stock (`basics`), and is called `name`.
  */
-export function householdService(repository, now = () => new Date(), { examples = false } = {}) {
+export function householdService(repository, now = () => new Date(), { examples = false, basics = false, name } = {}) {
+  function create() {
+    const stamp = now().toISOString();
+    const household = examples ? withExamples(newHousehold(name), stamp) : newHousehold(name);
+    if (basics) addBasics(household, stamp);
+    return household;
+  }
+
   async function load(userId) {
     const household = await repository.find(userId);
     if (household) return household;
-    await repository.create(userId, examples ? withExamples(newHousehold(), now().toISOString()) : newHousehold());
+    await repository.create(userId, create());
     return repository.find(userId);
   }
 

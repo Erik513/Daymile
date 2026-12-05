@@ -346,6 +346,25 @@ function dueFields(kind, entry) {
     </div>`;
 }
 
+/**
+ * When a goal runs: start and target date side by side, right below the title. The times are
+ * rarely needed and fold away below.
+ */
+function goalPeriodFields(entry) {
+  const start = entry ? entry.start ?? '' : store.data.today;
+  return html`<div class="grid-2">
+      <label class="field">${t('Start', 'Start')}<input name="start" type="date" value="${start}"></label>
+      <label class="field">${t('End (target date)', 'Ende (Zieldatum)')}${raw(optional())}<input name="date" type="date" min="${start}" value="${entry?.date ?? ''}"></label>
+    </div>`;
+}
+
+function goalTimesOption(entry) {
+  return optionRow('goaltimes', 'clock', t('Times', 'Uhrzeiten'), html`<div class="grid-2">
+      <label class="field">${t('Start time', 'Startzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${disabled(!(entry ? entry.start : store.data.today))}></label>
+      <label class="field">${t('Target time', 'Zielzeit')}${raw(optional())}<input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${disabled(!entry?.date)}></label>
+    </div>`);
+}
+
 function startOption(entry) {
   const start = entry ? entry.start ?? '' : store.data.today;
   return optionRow('start', 'calendar', t('Start date & time', 'Startdatum & -zeit'), html`
@@ -415,8 +434,8 @@ function fieldsFor(kind, entry) {
     return head + dueFields(kind, entry) + category +
       optionList([startOption(entry), checklistOption(entry), measurementOption(entry?.measurement), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
   }
-  return head + goalValueFields(entry) + dueFields(kind, entry) + category +
-    optionList([fitnessOption(entry), linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Milestones', 'Zwischenziele'), milestoneBody(entry, false)), startOption(entry), notesOption(entry)]);
+  return head + goalPeriodFields(entry) + goalValueFields(entry) + category +
+    optionList([fitnessOption(entry), linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Milestones', 'Zwischenziele'), milestoneBody(entry, false)), goalTimesOption(entry), notesOption(entry)]);
 }
 
 /** Short current value of each option, shown while it is folded. */
@@ -428,6 +447,8 @@ const SUMMARIES = {
   pauses: () => count(form.querySelectorAll('[name="pauseFrom"]').length, t('pause', 'Pause'), t('pauses', 'Pausen')),
   checklist: () => count(form.querySelectorAll('[name="checklistTitle"]').length, t('item', 'Punkt'), t('items', 'Punkte')),
   milestones: () => count(form.querySelectorAll('[name="milestoneTarget"]').length, t('milestone', 'Zwischenziel'), t('milestones', 'Zwischenziele')),
+  goaltimes: () => [form.elements.startTime?.value, form.elements.dueTime?.value].some(Boolean) ?
+    (form.elements.startTime.value || '–') + ' → ' + (form.elements.dueTime.value || '–') : t('None', 'Keine'),
   start: () => form.elements.start?.value ? formatDate(form.elements.start.value) + (form.elements.startTime.value ? ' ' + form.elements.startTime.value : '') : t('None', 'Keins'),
   fitness: () => form.elements.fitnessSource?.value ? fitnessSourceLabel(store.data, JSON.parse(form.elements.fitnessSource.value)) : t('Myself', 'Selbst eintragen'),
   link: () => form.elements.linkedRoutineId?.value ? form.elements.linkedRoutineId.selectedOptions[0].textContent : t('Myself', 'Selbst eintragen'),
@@ -503,6 +524,7 @@ const changeHandlers = {
     const end = form.elements.end;
     if (end) end.min = target.value;
     if (form.elements.startTime) form.elements.startTime.disabled = !target.value;
+    if (editing.kind === 'goal' && form.elements.date) form.elements.date.min = target.value;
   },
   date(target) {
     if (form.elements.dueTime) form.elements.dueTime.disabled = !target.value;

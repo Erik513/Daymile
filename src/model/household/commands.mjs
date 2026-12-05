@@ -15,10 +15,12 @@ import { isHouseholdRecord, LEVELS, STOCK_MODES, UNITS } from '../../data/househ
 import { conflict, notFound, PlannerError } from '../errors.mjs';
 import * as field from '../fields.mjs';
 import { newId } from '../ids.mjs';
+import { addBasics, BASICS, isUnusedBasic } from './basics.mjs';
 import { convert, parseItemInput, sameName } from './units.mjs';
 
 const ARTICLE_NAME_MAX = 80;
 const GROUP_NAME_MAX = 40;
+const HOUSEHOLD_NAME_MAX = 40;
 const NOTES_MAX = 1000;
 const GROUP_LISTS = ['categories', 'locations'];
 
@@ -115,6 +117,8 @@ function articleFields(content, input, article, stamp) {
     notes: field.text(value('notes') ?? '', NOTES_MAX, ['The note', 'Die Notiz']),
     changedAt: stamp
   };
+  // A basic article keeps its key (and so its English name) until it is renamed.
+  if (article?.key && article.name === name) next.key = article.key;
   if (stockMode === 'amount') {
     // A changed stock or minimum is entered as a decimal; an unchanged one is already stored in thousandths.
     next.stock = Object.hasOwn(input, 'stock') ? optionalAmount(input.stock, ['The stock', 'Der Bestand']) ?? 0 :
@@ -329,6 +333,77 @@ const commands = {
     const examples = new Set(content.articles.filter((article) => article.sample).map(({ id }) => id));
     content.articles = content.articles.filter(({ id }) => !examples.has(id));
     content.shopping = content.shopping.filter((entry) => !examples.has(entry.articleId));
+  },
+
+  /** Makes a storage location private (only for the member who owns it, once the household is shared) or visible to all. */
+  setGroupPrivate(content, command) {
+    if (command.list !== 'locations' || typeof command.private !== 'boolean') throw invalid();
+    const group = content.locations.find(({ id }) => id === command.id);
+    if (!group) throw gone();
+    if (command.private) {
+      group.private = true;
+      group.ownerId = group.ownerId || content.members[0].id;
+    } else {
+      delete group.private;
+      delete group.ownerId;
+    }
+  },
+
+  renameHousehold(content, command) {
+    content.name = field.text(command.name ?? '', HOUSEHOLD_NAME_MAX, ['The name', 'Der Name'], true);
+  },
+
+  /** Adds the basic articles the household does not have yet (stock 0, no target). */
+  addBasics(content, _command, { stamp }) {
+    addBasics(content, stamp);
+  },
+
+  /** Removes basic articles that were never used (no stock, no target, not on the list). */
+  removeUnusedBasics(content) {
+    content.articles = content.articles.filter((article) => !isUnusedBasic(content, article));
+  },
+
+  /**
+   * Quick input of the stock: "3 Nudeln" sets the stock of Nudeln to 3 (creating the article, kept by
+   * amount, with the category, location and unit of a basic article of that name, or in `locationId`).
+   */
+  addStockItem(content, command, { stamp }) {
+    const parsed = parseItemInput(command.text);
+    const name = field.text(parsed.name, ARTICLE_NAME_MAX, ['The name', 'Der Name'], true);
+    let article = content.articles.find((entry) => sameName(entry.name, name));
+    if (!article) {
+      const basic = BASICS.find(([, german, english]) => sameName(german, name) || sameName(english, name));
+      const group = (list, key) => content[list].find((entry) => entry.key === key)?.id ?? '';
+      article = {
+        id: newId(), name, categoryId: basic ? group('categories', basic[3]) : '',
+        locationId: groupId(content, 'locations', command.locationId) || (basic?.[4] ? group('locations', basic[4]) : ''),
+        unit: parsed.unit ?? basic?.[5] ?? 'piece', stockMode: 'amount', stock: 0, notes: '', changedAt: stamp
+      };
+      content.articles.push(article);
+    } else if (article.stockMode !== 'amount') {
+      article.stockMode = 'amount';
+      article.stock = 0;
+      delete article.level;
+      if (parsed.unit) article.unit = parsed.unit;
+    }
+    if (parsed.quantity) {
+      const amount = parsed.unit ? convert(parsed.quantity, parsed.unit, article.unit) : parsed.quantity;
+      if (amount === null) checkUnit(article, parsed.unit);
+      article.stock = Math.min(amount, field.MAX_QUANTITY);
+    }
+    article.changedAt = stamp;
+    syncLow(content, article, stamp);
+  },
+
+  /** Sets the target ("should have") of an article kept by amount; '' or null for none. */
+  setTarget(content, command, { stamp }) {
+    const article = articleOf(content, command.id);
+    if (article.stockMode !== 'amount') throw invalid();
+    const target = optionalAmount(command.target, ['The target', 'Das Soll']);
+    if (target === null) delete article.minStock;
+    else article.minStock = target;
+    article.changedAt = stamp;
+    syncLow(content, article, stamp);
   },
 
   /** Moves a category or storage location one place up (-1) or down (1). */
