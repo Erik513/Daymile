@@ -15,7 +15,7 @@ import { canShareBackup, downloadBackup, lastBackupLabel, shareBackup } from './
 import { KEEP_DAYS, listAutoBackups, readAutoBackup } from './autobackup.mjs';
 import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { PAGE_PREFERENCE, pageInfo, sortedCategories, visiblePages } from './views.mjs';
-import { changeHousehold, household } from './household-store.mjs';
+import { hasExamples, removeExamples } from './examples.mjs';
 
 const dialog = document.querySelector('#settings');
 const nav = dialog.querySelector('.settings-nav');
@@ -225,12 +225,8 @@ function installRow() {
     html`<button type="button" class="button primary" data-install>${raw(icon('download'))}${t('Show guide', 'Anleitung')}</button>`);
 }
 
-/** Built-in examples still there: in the planner and in the household. */
-const plannerExamples = () => Boolean(store.data) && ['tasks', 'routines', 'goals', 'events'].some((list) => (store.data[list] ?? []).some((entry) => entry.sample));
-const householdExamples = () => Boolean(household.data?.articles.some((article) => article.sample));
-
 function aboutPanel() {
-  const examples = plannerExamples() || householdExamples();
+  const examples = hasExamples();
   return html`<div class="about-brand"><img src="./mark.svg" width="48" height="48" alt=""><div><strong>Daymile</strong>
       <p class="hint">${t('Personal planner for tasks, routines, goals and events.', 'Persönlicher Planer für Aufgaben, Routinen, Ziele und Termine.')}</p></div></div>
     ${raw(installRow())}
@@ -401,17 +397,7 @@ panels.addEventListener('click', (event) => {
     return;
   }
   if ('clearExamples' in target.dataset) {
-    confirmAction({
-      apply: async () => {
-        if (plannerExamples() && !await change({ action: 'clearExamples' })) return false;
-        if (householdExamples()) await changeHousehold({ action: 'clearExamples' }, true);
-        return true;
-      },
-      title: t('Remove examples?', 'Beispiele entfernen?'),
-      text: t('Daymile removes the built-in examples. Your own entries and edited examples are kept.',
-        'Daymile löscht die mitgelieferten Beispiele. Eigene und bearbeitete Einträge bleiben erhalten.'),
-      done: t('Examples removed', 'Beispiele entfernt')
-    });
+    removeExamples();
     return;
   }
   if ('reloadApp' in target.dataset) {

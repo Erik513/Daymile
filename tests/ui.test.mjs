@@ -386,6 +386,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
     await page.reload();
     await page.eval(`location.hash = '#today';`);
+    await page.waitFor(`document.querySelector('[data-action="today-mode"][data-mode="week"]')`);
     await click('[data-action="today-mode"][data-mode="week"]');
     await page.waitFor(`document.querySelector('.week-review')?.textContent.includes('UI-Test erledigt')`);
     await click('[data-action="review-week"][data-offset="-1"]');
@@ -402,10 +403,8 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     // Save it as a template and start a new routine from it.
     await click('#actions [data-quick="template"]');
     await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.templates?.length === 1`);
-    // The one New button asks what to add.
-    await click('[data-action="new-choose"]');
-    await page.waitFor(`document.querySelector('#new-menu').open && document.querySelectorAll('#new-menu [data-action="new-kind"]').length === 4`);
-    await click('#new-menu [data-action="new-kind"][data-kind="routine"]');
+    // On the routines page "+ New" adds a routine straight away.
+    await click('.toolbar [data-action="new"][data-kind="routine"]');
     await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#template-picker')`);
     await page.eval(`const picker = document.querySelector('#template-picker'); picker.value = picker.options[1].value; picker.dispatchEvent(new Event('change', { bubbles: true }));`);
     await page.waitFor(`document.querySelector('#editor form').elements.title.value === 'Schritte' && document.querySelector('#editor form').elements.trackQuantity.checked`);

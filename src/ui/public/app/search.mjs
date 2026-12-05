@@ -8,7 +8,7 @@ import { articleById, household } from './household-store.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { store } from './store.mjs';
-import { statusBadge } from './views.mjs';
+import { searchBadge } from './views.mjs';
 
 const dialog = document.querySelector('#search-dialog');
 const input = dialog.querySelector('#global-search');
@@ -85,7 +85,7 @@ function render() {
       <button type="button" class="search-hit" data-search-kind="${match.kind}" data-search-id="${match.entry.id}">
         <span class="kind-icon ${kindSymbol(match.kind)}" title="${kindName(match.kind)}">${raw(icon(kindSymbol(match.kind)))}</span>
         <span class="search-copy"><span class="entry-title">${match.title}</span>
-          <span class="row-meta">${raw(match.kind === 'fitness' || match.kind === 'article' ? '' : statusBadge(match.entry.status))}<span class="row-text">${meta(data, match)}</span></span></span>
+          <span class="row-meta">${raw(match.kind === 'fitness' || match.kind === 'article' ? '' : searchBadge(data, match.entry, match.kind))}<span class="row-text">${meta(data, match)}</span></span></span>
       </button></li>`).join('') + '</ul>' :
     html`<div class="empty">${raw(icon('empty'))}<p>${t('Nothing found for “' + query + '”.', 'Nichts gefunden für „' + query + '“.')}</p></div>`;
 }

@@ -36,13 +36,14 @@ function summaryText({ now, overdue, soon }) {
   return t('Today: ' + things + ' to do' + late + '.', 'Heute: ' + things + ' zu tun' + late + '.');
 }
 
-/** Shows a one-line overview the first time Daymile opens on a new planner day. */
-export function showDailySummary(data) {
+/** Shows a one-line overview the first time Daymile opens on a new planner day (`show` false: only counts the day as done). */
+export function showDailySummary(data, show = true) {
   if (!data || !preferences().dailySummary) return;
   let last;
   try { last = localStorage.getItem(SUMMARY_KEY); } catch { /* Storage is optional. */ }
   if (last === data.today) return;
   try { localStorage.setItem(SUMMARY_KEY, data.today); } catch { /* Show it anyway. */ }
+  if (!show) return;
   const entries = todayEntries(data);
   notify(summaryText(entries), entries.overdue ? 'warning' : 'info', 7000);
 }

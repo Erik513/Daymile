@@ -29,11 +29,11 @@ const LEVEL_LABELS = () => ({ ok: t('Full', 'Da'), low: t('Low', 'Knapp'), empty
 
 const tracked = (article) => article.stockMode !== 'none';
 
-/** For the header ring: articles in stock of all kept in stock. */
+/** For the header ring: of the articles with a target (or kept by level), how many are in stock; `articles` counts all. */
 export function stockProgress(data = household.data) {
-  if (!data) return { done: 0, total: 0 };
-  const kept = data.articles.filter(tracked);
-  return { done: kept.filter(({ low }) => !low).length, total: kept.length };
+  if (!data) return { done: 0, total: 0, articles: 0 };
+  const kept = data.articles.filter((article) => stockState(article) !== 'none');
+  return { done: kept.filter(({ low }) => !low).length, total: kept.length, articles: data.articles.length };
 }
 
 /**

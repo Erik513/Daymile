@@ -9,6 +9,7 @@ import { showDailySummary, updateAppBadge } from './app/reminders.mjs';
 import { openInstallGuide } from './app/install-guide.mjs';
 import { installState, onInstallChange } from './app/install.mjs';
 import { openEditor } from './app/editor.mjs';
+import { removeExamples } from './app/examples.mjs';
 import { openPlanEditor } from './app/plan-editor.mjs';
 import { openPlansView, renderPlansView } from './app/plans-view.mjs';
 import { openSearch } from './app/search.mjs';
@@ -76,15 +77,18 @@ function renderNavigation() {
 }
 
 function renderHeader(key) {
-  const { title, description } = pageInfo(key);
+  // The heading names the area, like the navigation does ("Plan", "Household"); its switch shows the page.
+  const { title } = pageInfo(areaOf(key));
+  const { description } = pageInfo(key);
   const date = store.data ? formatDate(store.data.today, 'full') : '';
   let progress = '';
+  let status = '';
   // Today shows its own summary card instead of the header ring.
   if (store.data && key !== 'today' && key !== 'events') {
-    const { done, total } = pageProgress(key, store.data);
+    const { done, total, articles } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
     const message = key === 'shopping' ? (!total ? t('List is empty', 'Liste ist leer') : t(done + ' of ' + total + ' in the cart', done + ' von ' + total + ' im Wagen')) :
-      key === 'stock' ? (!total ? t('Nothing in stock yet', 'Noch nichts im Vorrat') : done === total ? t('Everything in stock', 'Alles vorrätig') : t((total - done) + ' running low', (total - done) + ' knapp')) :
+      key === 'stock' ? (!total ? (articles ? t('No targets set yet', 'Noch kein Soll festgelegt') : t('Nothing in stock yet', 'Noch nichts im Vorrat')) : done === total ? t('Everything in stock', 'Alles vorrätig') : t((total - done) + ' running low', (total - done) + ' knapp')) :
       !total ? (key === 'trips' ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
       done === total ? t('All done', 'Alles erledigt') :
       key === 'fitness' ? t(done + ' of ' + total + ' trainings this week', done + ' von ' + total + ' Trainings diese Woche') :
@@ -92,8 +96,10 @@ function renderHeader(key) {
     progress = html`<div class="header-progress">
       <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/><circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/></svg><span>${formatPercent(ratio)}</span></div>
       <span class="header-progress-text">${message}</span></div>`;
+    // On a phone the same words stand under the heading, the ring alone on the right.
+    status = html`<p class="header-status" aria-hidden="true">${message}</p>`;
   }
-  header.innerHTML = html`<div class="header-copy"><p class="eyebrow">${date}</p><h1 id="page-title">${title}</h1><p class="header-description">${description}</p></div>${raw(progress)}`;
+  header.innerHTML = html`<div class="header-copy"><p class="eyebrow">${date}</p><h1 id="page-title">${title}</h1><p class="header-description">${description}</p>${raw(status)}</div>${raw(progress)}`;
 }
 
 /** Keeps focus, scroll position and unsaved amount input across a re-render. */
@@ -242,6 +248,8 @@ const actions = {
   'fitness-steps-details': () => openStepsDetails(),
   restore: () => openSettings('data'),
   'open-settings': ({ section }) => openSettings(section),
+  'remove-examples': () => removeExamples(),
+  'welcome-dismiss': () => setPreference('welcomeSeen', true),
   new: ({ kind }) => store.data && openEditor(kind),
   'new-choose': () => store.data && openNewMenu(),
   'new-kind': ({ kind }) => {
@@ -574,7 +582,8 @@ onChange(() => {
   renderPlansView();
   celebrateFinishedDay();
   updateAppBadge(store.data);
-  showDailySummary(store.data);
+  // Today says the same in its own summary card; the notice is for when Daymile opens on another page.
+  showDailySummary(store.data, currentPage() !== 'today');
   render();
   renderSettings();
   renderActions();

@@ -196,6 +196,7 @@ main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min
 .eyebrow { color: var(--text-subtle); font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .page-header h1 { margin-top: .15rem; font: 700 1.75rem/1.2 var(--font-display); letter-spacing: -.025em; }
 .header-description { margin-top: .2rem; color: var(--text-muted); }
+.header-status { display: none; margin-top: .15rem; color: var(--text-muted); font-size: .88rem; font-weight: 550; }
 .header-progress { display: flex; align-items: center; gap: .75rem; padding: .5rem .9rem .5rem .5rem;
   border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm); }
 .header-progress-text { color: var(--text-muted); font-size: .88rem; font-weight: 550; white-space: nowrap; }
@@ -307,10 +308,10 @@ input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent)
 .rows .row:first-child { border-top: 0; }
 .row-body { display: grid; gap: .15rem; min-width: 0; }
 .entry-title { justify-self: start; max-width: 100%; color: var(--text); font-weight: 550; overflow-wrap: anywhere; text-align: left; }
-.entry-title.expandable { display: inline-flex; align-items: center; gap: .3rem; padding: 0; border: 0; background: none; }
+.entry-title.expandable, .entry-title.opens { display: inline-flex; align-items: center; gap: .3rem; padding: 0; border: 0; background: none; font: inherit; font-weight: 550; cursor: pointer; }
 .entry-title.expandable .icon { width: .9rem; height: .9rem; color: var(--text-subtle); transition: transform .15s; }
 .entry-title[aria-expanded="true"] .icon { transform: rotate(180deg); }
-.entry-title.expandable:hover span { text-decoration: underline; text-underline-offset: .2em; }
+.entry-title.expandable:hover span, .entry-title.opens:hover span { text-decoration: underline; text-underline-offset: .2em; }
 .row.is-done .entry-title, .goal-card.is-done .entry-title { color: var(--text-subtle); }
 .row-meta { display: flex; align-items: center; gap: .3rem .5rem; color: var(--text-muted); font-size: .8rem; min-width: 0; flex-wrap: wrap; }
 .row-meta > .badge { flex: none; }
@@ -331,6 +332,7 @@ input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent)
 .badge { display: inline-flex; align-items: center; gap: .3rem; padding: .05rem .45rem; border-radius: 999px; font-size: .72rem; font-weight: 600; line-height: 1.35rem; white-space: nowrap; max-width: 100%; }
 .badge[data-status="overdue"] { background: var(--red-soft); color: var(--red); }
 .badge[data-status="dueSoon"] { background: var(--amber-soft); color: var(--amber); }
+.badge[data-status="sample"] { background: var(--violet-soft); color: var(--violet); }
 .badge[data-status="open"] { background: var(--surface-hover); color: var(--text-muted); }
 .badge[data-status="done"] { background: var(--green-soft); color: var(--green); }
 .badge.category { background: var(--tint); color: var(--tint-text); white-space: normal; overflow-wrap: anywhere; text-align: left; line-height: 1.3; }
@@ -527,7 +529,10 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   display: flex;
   align-items: center;
   gap: .9rem;
+  /* A notice never blocks what lies under it; only its own button ("Undo") takes taps. */
+  pointer-events: none;
 }
+.toast-action { pointer-events: auto; }
 .toast[data-tone="error"] { background: var(--red); color: #fff; }
 
 /* ----- Responsive ----- */
@@ -560,8 +565,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   .stats { gap: .6rem; }
 
-  .toast { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
-  .toolbar > .button.primary span { display: none; }
+  .toast { right: .75rem; left: .75rem; bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); max-width: none; }
   .settings { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; }
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   /* The sections wrap onto further lines instead of making the row scroll sideways. */
@@ -576,8 +580,9 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 @media (max-width: 30rem) {
   .grid-2, .milestone-row { grid-template-columns: minmax(0, 1fr); }
   .milestone-row .icon-button { justify-self: end; }
-  .header-progress-text { display: none; }
   .header-progress { padding: .35rem; }
+  .header-progress-text { display: none; }
+  .header-status { display: block; }
   .amount-form { margin-left: 0; }
 }
 
@@ -739,6 +744,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 /* ----- Due today ----- */
 .badge.due-today { gap: .25rem; background: var(--accent); color: var(--on-accent); padding-inline: .5rem; }
 .badge.due-today .icon { width: .8rem; height: .8rem; stroke-width: 2.2; }
+.today-section[data-tone="now"] .badge.due-today:not(.has-time), .today-section[data-tone="now"] .due-label { display: none; }
 .row.is-due-today .entry-title { font-weight: 650; }
 .row.is-due-today .check-box { border-color: var(--accent); border-width: 2px; }
 .hero-progress { display: flex; align-items: center; gap: .7rem; max-width: 30rem; }
@@ -944,7 +950,6 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .filter-chip .icon { width: .95rem; height: .95rem; }
 .filter-chip:hover { background: var(--surface-hover); color: var(--text); }
 .filter-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
-@media (max-width: 52rem) { .filter-chip span { display: none; } .filter-chip { width: 2.25rem; padding: 0; justify-content: center; } }
 
 .fitness-card { padding: .35rem 1rem 1rem; display: grid; gap: .8rem; align-content: start; }
 .fitness-columns { align-items: start; }
@@ -1039,6 +1044,12 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .search-hit:hover, .search-hit:focus-visible { background: var(--surface-hover); }
 .search-copy { display: grid; gap: .15rem; min-width: 0; }
 .search-row { display: block; padding: 0; }
+
+/* The welcome on Today while the examples are there */
+.welcome-card { display: grid; gap: .5rem; padding: 1.1rem 1.2rem; border-left: 4px solid var(--accent); }
+.welcome-card h2 { font: 700 1.1rem/1.3 var(--font-display); }
+.welcome-card .button-row { margin-top: .3rem; }
+.welcome-card .button-row .button { flex: 1 1 auto; justify-content: center; }
 
 .trip-reminder { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .8rem 1rem;
   border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
@@ -1200,10 +1211,8 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .last-days-table tr.is-today td { background: var(--accent-soft); }
 .last-days .wd-table th, .last-days .wd-table td { padding-inline: .5rem; }
 
-.fitness-links { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
 .fitness-link { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); text-align: left; }
-.fitness-link:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); }
-.fitness-link:disabled { opacity: .55; }
+.fitness-link:hover { background: var(--surface-hover); border-color: var(--accent); }
 .fitness-link > .icon:first-child { flex: none; width: 1.3rem; height: 1.3rem; color: var(--accent); }
 .fitness-link > span { flex: 1; display: grid; gap: .1rem; min-width: 0; }
 .fitness-link > .icon:last-child { flex: none; width: 1rem; height: 1rem; color: var(--text-subtle); transform: rotate(-90deg); }
@@ -1380,17 +1389,14 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 }
 /* Long meta text may take two lines; many badges wrap instead of running out of the row */
 
+/* Phones and tablets: the filter on top; search and "+ New" side by side; category, order and "Important" in one row */
 @media (max-width: 52rem) {
-  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; align-items: center; }
-  .toolbar > .segmented, .toolbar > .search-field { grid-column: 1 / -1; max-width: none; }
-  .toolbar .select-field.compact, .toolbar .select-field.compact select { width: 100%; max-width: none; }
-  .toolbar .filter-chip { order: 3; }
-  .toolbar > .button.primary { order: 4; margin-left: 0; }
-}
-@media (max-width: 52rem) {
-  .toolbar { grid-template-columns: minmax(0, 1fr) auto; }
-  .toolbar .filter-chip, .toolbar > .button.primary { order: 0; }
-  .toolbar > .button.primary { width: 100%; min-width: 2.5rem; }
+  .toolbar > .segmented { order: 0; flex: 1 1 100%; }
+  .toolbar > .search-field { order: 1; flex: 1 1 55%; max-width: none; }
+  .toolbar > .button.primary { order: 2; margin-left: 0; }
+  .toolbar > .select-field.compact { order: 3; flex: 1 1 30%; min-width: 0; }
+  .toolbar .select-field.compact select { width: 100%; max-width: none; }
+  .toolbar > .filter-chip { order: 4; }
 }
 /* Long amounts (e.g. 35/10.000.000 Schritte pro Tag) wrap instead of running out of the card */
 
@@ -1467,15 +1473,6 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .last-days-table { table-layout: fixed; width: 100%; }
 .last-days-table td, .last-days-table th { overflow: hidden; text-overflow: ellipsis; }
 .last-days-table td.wd-marks { overflow: visible; }
-@media (max-width: 40rem) {
-  .last-days-table th:nth-child(2) { width: 5.4rem; }
-  .last-days-table th:nth-child(3) { width: 4.4rem; }
-  .last-days-table th:nth-child(4), .last-days-table td.wd-marks { width: 8.1rem; }
-}
-@media (max-width: 24rem) {
-  .last-days-table th:nth-child(2) { width: 5.6rem; }
-  .last-days-table th:nth-child(4), .last-days-table td.wd-marks { width: 7.3rem; }
-}
 .wd-month[open] > summary:hover { background: var(--surface-hover); }
 
 /* ----- Month tables on larger screens: fixed columns too (on phones the columns already give way) ----- */
@@ -1522,8 +1519,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .compare-legend .target::before { background: var(--text); }
 .compare-legend .previous::before { background: var(--amber); }
 
-/* ----- Plan area: one switch for tasks, routines and goals; one "New" button that asks what to add ----- */
-.plan-switch { margin-bottom: 1rem; }
+/* ----- Plan area: one switch for tasks, routines and goals (the page's gap spaces it); the menu of what to add ----- */
 .new-links { display: grid; gap: .5rem; }
 .new-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .8rem; width: 100%; padding: .8rem 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); text-align: left; }
 .new-choice:hover { background: var(--surface-hover); border-color: var(--accent); }
@@ -1540,15 +1536,17 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .last-days-table th:nth-child(4) { width: 6rem; }
 .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 12rem; }
 .last-days-table .short { display: none; }
+/* On a phone the day and the weight have fixed columns and the steps take what is left, so "Steps" is never cut off */
 @media (max-width: 40rem) {
   .last-days-table th:nth-child(3), .last-days-table td:nth-child(3) { display: none; }
-  .last-days-table th:nth-child(2) { width: 5.2rem; }
-  .last-days-table th:nth-child(4) { width: 4.6rem; }
+  .last-days-table th:nth-child(1) { width: 3.4rem; }
+  .last-days-table th:nth-child(2) { width: 4.6rem; }
+  .last-days-table th:nth-child(4) { width: auto; }
   .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 8.1rem; }
 }
 @media (max-width: 24rem) {
+  .last-days-table th:nth-child(1) { width: 3.2rem; }
   .last-days-table th:nth-child(2) { width: 4.2rem; }
-  .last-days-table th:nth-child(4) { width: 3.1rem; }
   .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 7.3rem; }
   .last-days-table .unit, .last-days-table .long { display: none; }
   .last-days-table .short { display: inline; }
@@ -1615,6 +1613,9 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .wd-month .wd-table:not(.steps-table) th:nth-child(5), .wd-month .wd-table:not(.steps-table) td.wd-marks { width: 6.6rem; }
   .wd-month .wd-table:not(.steps-table) th:nth-child(6) { width: 4rem; }
   .wd-month .wd-table:not(.steps-table) td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+  /* The hidden columns stay as columns of zero width: a day being corrected spans all six, and missing columns
+     would otherwise be added as empty ones that squeeze the headings together. */
+  .wd-month .wd-table:not(.steps-table) :is(th, td):is(:nth-child(3), .wd-optional) { display: table-cell; width: 0; padding: 0; overflow: hidden; visibility: hidden; }
 }
 
 /* Safety net: a few pixels too much (another font, a classic scrollbar that takes room) must never make a window scroll sideways; the content then simply ends in the padding */
@@ -1736,7 +1737,6 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .group-lock svg { width: .85rem; height: .85rem; }
 /* The household bar: which page (shopping list or stock) and which household is open. */
 .household-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: 1rem; }
-.household-bar .plan-switch { margin-bottom: 0; }
 .household-picker { max-width: 14rem; }
 .household-picker span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .household-picker svg:last-child { width: 1rem; height: 1rem; color: var(--text-muted); }

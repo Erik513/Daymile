@@ -12,6 +12,7 @@ import { eventOccurrences } from '../../../model/events.mjs';
 import { addDays } from '../../../model/calendar.mjs';
 import { fitnessLinkCard, fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
 import { tripReminder } from './trip-reminder.mjs';
+import { hasExamples } from './examples.mjs';
 import { HOUSEHOLD_PAGES, householdInfo, householdPage, householdReminder, shoppingProgress, stockProgress } from './household.mjs';
 
 const PAGES = ['today', 'tasks', 'routines', 'goals', 'events', 'fitness', 'shopping', 'stock', 'trips'];
@@ -125,7 +126,8 @@ export const addLabel = (kind) => ({
 })[kind];
 
 /** The one button that adds an entry: it asks for the kind (task, routine, goal or event) first. */
-export const newButton = (classes) => html`<button type="button" class="${classes}" data-action="new-choose">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button>`;
+/** "+ New": on a list page it adds that kind straight away, elsewhere it asks what to add. */
+export const newButton = (classes, kind) => html`<button type="button" class="${classes}" data-action="${kind ? 'new' : 'new-choose'}"${raw(kind ? html` data-kind="${kind}"` : '')}>${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button>`;
 
 const addRow = (kind) => html`<button type="button" class="add-row" data-action="new" data-kind="${kind}">${raw(icon('plus'))}${addLabel(kind)}</button>`;
 
@@ -161,14 +163,15 @@ function toolbar(data, kind, extra = '') {
     ${raw(categories)}
     <button type="button" class="filter-chip" data-action="toggle-important" aria-pressed="${view.importantOnly}" title="${t('Show only important entries', 'Nur wichtige Einträge zeigen')}">${raw(icon('flag'))}<span>${t('Important', 'Wichtig')}</span></button>
     ${raw(sortSelect(kind))}
-    ${raw(newButton('button primary'))}
+    ${raw(newButton('button primary', kind))}
   </div>`;
 }
 
 /* ----- Entry rows ----- */
 
+/** The title: a tap opens the entry (its editor); with an amount or steps it folds them out instead. */
 function entryTitle(entry, kind, expandable) {
-  if (!expandable) return html`<span class="entry-title">${entry.title}</span>`;
+  if (!expandable) return html`<button type="button" class="entry-title opens"${actionAttributes('edit', kind, entry.id)} aria-haspopup="dialog"><span>${entry.title}</span></button>`;
   return html`<button type="button" class="entry-title expandable"${actionAttributes('expand', kind, entry.id)}${expandedAttributes(kind, entry.id)}><span>${entry.title}</span>${raw(icon('chevron'))}</button>`;
 }
 
@@ -291,6 +294,8 @@ function entryDetails(entry, kind, today) {
   return html`<div class="entry-details" id="details-${entry.id}">${raw(body)}${raw(chart)}${raw(milestoneList(entry, kind === 'routine'))}${raw(notes)}</div>`;
 }
 
+/** "Example" on a built-in example that has not been edited. */
+const sampleBadge = (entry) => entry.sample ? html`<span class="badge" data-status="sample">${t('Example', 'Beispiel')}</span>` : '';
 const importantFlag = (entry) => entry.important ?
   html`<span class="important-flag" title="${t('Important', 'Wichtig')}">${raw(icon('flag'))}<span class="sr-only">${t('Important', 'Wichtig')}</span></span>` : '';
 /** Sorts important entries first. */
@@ -300,7 +305,23 @@ const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${{ task:
 
 /** A filled badge for open entries due today, so they stand out from the rest. */
 /** "Due today"; for an entry already on the new date (between midnight and the planner day change) "Due from midnight". */
-const dueTodayBadge = (time, newDay) => html`<span class="badge due-today">${raw(icon('today'))}${(newDay ? t('Due from midnight', 'Fällig ab 0 Uhr') : t('Due today', 'Heute fällig')) + (time ? ' · ' + time : '')}</span>`;
+/** Under "Do today" the section already says it: there only a time is shown, and nothing without one. */
+const dueTodayBadge = (time, newDay) => html`<span class="badge due-today${raw(time ? ' has-time' : '')}">${raw(icon('today'))}<span class="due-label">${(newDay ? t('Due from midnight', 'Fällig ab 0 Uhr') : t('Due today', 'Heute fällig')) + (time ? ' · ' : '')}</span>${time}</span>`;
+
+/** Whether an open task or routine is due on its planner day: the same rule for the lists and the search. */
+function isDueToday(data, entry, kind) {
+  const shown = displayEntry(entry);
+  const today = todayOf(data, shown);
+  if (kind === 'task') return shown.date === today;
+  if (kind === 'routine') return Boolean(shown.schedule.current) && shown.schedule.dueOn === today && !shown.schedule.done;
+  return false;
+}
+
+/** The badge of an entry: "Due today" (filled) for an open entry due today, otherwise its status. */
+function entryBadge(data, entry, kind, { done = false, dueToday = isDueToday(data, entry, kind), dueTime = entry.dueTime } = {}) {
+  return dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime, todayOf(data, entry) > data.today) : statusBadge(entry.status);
+}
+export const searchBadge = (data, entry, kind) => entryBadge(data, displayEntry(entry), kind, { done: Boolean(entry.completedOn) });
 
 function listRow(data, entry, kind, { meta, notes = '', done, checkable = true, extra = '', showKind = false, dueToday = false, dueTime = '' }) {
   // Steps fold out under the title; the task itself keeps its own tick.
@@ -313,7 +334,7 @@ function listRow(data, entry, kind, { meta, notes = '', done, checkable = true, 
     ${raw(check)}
     <div class="row-body">
       ${raw(entryTitle(entry, kind, expandable))}
-      <div class="row-meta">${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime, todayOf(data, entry) > data.today) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
+      <div class="row-meta">${raw(sampleBadge(entry))}${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(entryBadge(data, entry, kind, { done, dueToday, dueTime }))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
       ${raw(notes ? html`<p class="row-notes">${notes}</p>` : '')}
       ${raw(checklist ? checklistProgress(checklist, entry.title) :
         measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
@@ -332,7 +353,7 @@ function taskDate(data, task) {
 
 function taskRow(data, entry, showKind = false) {
   const task = displayEntry(entry);
-  const dueToday = task.date === todayOf(data, task);
+  const dueToday = isDueToday(data, task, 'task');
   const when = dueToday ? '' : taskDate(data, task);
   // The note goes on its own line below; with an amount or steps it is in the details that open.
   return listRow(data, task, 'task', { meta: when, notes: task.measurement || task.checklist?.length ? '' : task.notes, done: Boolean(task.completedOn), showKind,
@@ -398,7 +419,7 @@ function routineRow(data, entry, upcoming = false, showKind = false) {
   const moved = routine.moves?.find(({ to }) => to === (schedule.current ?? schedule.next));
   if (moved) date += t(' · moved from ', ' · verschoben vom ') + formatDate(moved.from);
   const end = routine.end && !schedule.ended ? ' · ' + t('Ends ', 'Endet am ') + formatDate(routine.end) : '';
-  const dueToday = !upcoming && Boolean(schedule.current) && schedule.dueOn === today && !schedule.done;
+  const dueToday = !upcoming && isDueToday(data, routine, 'routine');
   if (dueToday) date = '';
   // The steps of the current occurrence, ticked or not (they start afresh every time).
   const shown = routine.checklist?.length ?
@@ -451,7 +472,7 @@ function goalCard(data, entry) {
   return html`<article class="card goal-card${raw(goal.status === 'done' ? ' is-done' : '')}">
     <header class="goal-head">
       <span class="tile-icon goal">${raw(icon('goal'))}</span>
-      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(linked)}${raw(fitnessSource)}${raw(categoryBadge(data, goal))}</div></div>
+      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(sampleBadge(goal))}${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(linked)}${raw(fitnessSource)}${raw(categoryBadge(data, goal))}</div></div>
       ${raw(editButton(goal, 'goal'))}
     </header>
     <div class="goal-progress">
@@ -624,6 +645,18 @@ function todaySwitch() {
   return html`<div class="segmented today-switch" role="group" aria-label="${t('View', 'Ansicht')}">${raw(option('day', t('Day', 'Tag')))}${raw(option('tomorrow', t('Tomorrow', 'Morgen')))}${raw(option('week', t('Week', 'Woche')))}</div>`;
 }
 
+/** For someone new: what the entries on the page are, and how to start with an empty planner. */
+function welcomeCard() {
+  if (preferences().welcomeSeen || !hasExamples()) return '';
+  return html`<section class="card welcome-card" aria-labelledby="welcome-title">
+    <h2 id="welcome-title">${t('Welcome to Daymile', 'Willkommen bei Daymile')}</h2>
+    <p class="hint">${t('The entries marked “Example” show how tasks, routines and goals look. Remove them when you want to start with your own; tap a title to open an entry, “+ New” adds one.',
+      'Die Einträge mit „Beispiel“ zeigen, wie Aufgaben, Routinen und Ziele aussehen. Entferne sie, wenn du mit deinen eigenen loslegen willst. Ein Tipp auf einen Titel öffnet den Eintrag, „+ Neu“ legt einen an.')}</p>
+    <div class="button-row"><button type="button" class="button primary" data-action="remove-examples">${t('Remove examples', 'Beispiele entfernen')}</button>
+      <button type="button" class="button secondary" data-action="welcome-dismiss">${t('Look around first', 'Erst umschauen')}</button></div>
+  </section>`;
+}
+
 function todayPage(data) {
   if (view.todayMode === 'week') return todaySwitch() + weekReview(data, view.reviewOffset) + agendaDays(data, [...data.agenda.keys()]);
   if (view.todayMode === 'tomorrow') return todaySwitch() + agendaDays(data, [1]);
@@ -645,7 +678,7 @@ function todayPage(data) {
   const trip = (prefs.pageTrips ? tripReminder(data) : '') + (prefs.pageHousehold ? householdReminder() : '');
   const training = prefs.pageFitness ? (prefs.todayFitnessLink ? fitnessLinkCard(data) : '') + trainingTodayCard(data) : '';
   const events = data.agenda[0].events.map((id) => data.events.find((event) => event.id === id)).filter(Boolean).sort(byEventTime);
-  return todaySwitch() + trip + todayHero(entries) + training +
+  return todaySwitch() + welcomeCard() + trip + todayHero(entries) + training +
     todaySection('event', t('Events', 'Termine'), t('What takes place today', 'Was heute stattfindet'), events.map((event) => eventRow(data, event, data.today))) +
     // Entries finished today stay in "Do today", below the open ones, so they can still be adjusted.
     todaySection('now', t('Do today', 'Heute erledigen'),

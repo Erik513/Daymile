@@ -180,17 +180,12 @@ function stepsGoalsCard(data) {
   </section>`;
 }
 
-/** The two ways to the rest of the area: the training plans and the statistics. */
-function fitnessLinks(data) {
+/** The way to the training plans, right under the day's entries. (The statistics open from the last days.) */
+function plansLink(data) {
   const { plans } = data.fitness;
   const days = plans.reduce((sum, plan) => sum + plan.days.length, 0);
-  const hasData = Object.keys(data.fitness.weights).length > 0 || Object.keys(data.fitness.days).length > 0;
-  return html`<div class="fitness-links">
-    <button type="button" class="fitness-link" data-action="fitness-plans">${raw(icon('dumbbell'))}<span><strong>${t('Training plans', 'Trainingspläne')}</strong>
-      <span class="hint">${plans.length ? plans.length + ' ' + (plans.length === 1 ? t('plan', 'Plan') : t('plans', 'Pläne')) + ' · ' + days + ' ' + (days === 1 ? t('training day', 'Trainingstag') : t('training days', 'Trainingstage')) : t('Create a plan or start from a template', 'Plan erstellen oder mit einer Vorlage starten')}</span></span>${raw(icon('chevron'))}</button>
-    <button type="button" class="fitness-link" data-action="fitness-weight-details"${raw(hasData ? '' : ' disabled')}>${raw(icon('gauge'))}<span><strong>${t('All values & statistics', 'Alle Werte & Statistik')}</strong>
-      <span class="hint">${t('Charts, figures, every day by month, import and export', 'Diagramme, Kennzahlen, jeder Tag nach Monat, Import und Export')}</span></span>${raw(icon('chevron'))}</button>
-  </div>`;
+  return html`<button type="button" class="fitness-link" data-action="fitness-plans">${raw(icon('dumbbell'))}<span><strong>${t('Training plans', 'Trainingspläne')}</strong>
+      <span class="hint">${plans.length ? plans.length + ' ' + (plans.length === 1 ? t('plan', 'Plan') : t('plans', 'Pläne')) + ' · ' + days + ' ' + (days === 1 ? t('training day', 'Trainingstag') : t('training days', 'Trainingstage')) : t('Create a plan or start from a template', 'Plan erstellen oder mit einer Vorlage starten')}</span></span>${raw(icon('chevron'))}</button>`;
 }
 
 /* ----- Training plans ----- */
@@ -387,7 +382,7 @@ export function plansBody(snapshot) {
 
 export function fitnessPage(snapshot) {
   const data = fitnessData(snapshot);
-  return todayEntryCard(data) + lastDaysCard(data) + goalsCard(data) + stepsGoalsCard(data) + fitnessLinks(data);
+  return todayEntryCard(data) + plansLink(data) + lastDaysCard(data) + goalsCard(data) + stepsGoalsCard(data);
 }
 
 /** A compact card on Today with the training days planned for today. */

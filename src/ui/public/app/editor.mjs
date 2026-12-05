@@ -383,11 +383,11 @@ function goalTimesOption(entry) {
 
 function startOption(entry) {
   const start = entry ? entry.start ?? '' : store.data.today;
-  return optionRow('start', 'calendar', t('Start date & time', 'Startdatum & -zeit'), html`
-    <p class="hint">${t('From when the entry counts as “due soon”.', 'Bestimmt, ab wann der Eintrag als „bald fällig“ gilt.')}</p>
+  return optionRow('start', 'calendar', t('Due soon from', 'Bald fällig ab'), html`
+    <p class="hint">${t('From this day the entry is shown under “Due soon”, before the day it is due.', 'Ab diesem Tag steht der Eintrag unter „Bald fällig“, noch vor dem Tag, an dem er fällig ist.')}</p>
     <div class="grid-2">
-      <label class="field">${t('Start date', 'Startdatum')}<input name="start" type="date" value="${start}"></label>
-      <label class="field">${t('Start time', 'Startzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${flag('disabled', !start)}></label>
+      <label class="field">${t('Date', 'Datum')}<input name="start" type="date" value="${start}"></label>
+      <label class="field">${t('Time', 'Uhrzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${flag('disabled', !start)}></label>
     </div>`);
 }
 
