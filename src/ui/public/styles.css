@@ -1302,7 +1302,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .goal-panel-title .icon { flex: none; width: 1.05rem; height: 1.05rem; color: var(--violet); }
 .goal-panel-values { font: 700 1.05rem/1.3 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 1.2rem; }
 .goal-track-wrap { display: grid; gap: .3rem; grid-template-columns: minmax(0, 1fr); }
-.goal-track { position: relative; border-radius: 999px; background: var(--surface-hover); width: auto; height: .85rem; margin: .8rem 1.4rem 2.2rem; }
+.goal-track { --track-start: .85rem; position: relative; border-radius: 999px; background: var(--surface-hover); width: auto; height: .85rem; margin: .8rem 1.4rem 2.2rem; }
 .goal-track-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--accent); }
 .goal-station { position: absolute; top: 50%; transform: translate(-50%, -50%); }
 .goal-dot { display: grid; place-items: center; border: 2px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: #fff; width: 1.7rem; height: 1.7rem; border-width: 2.5px; }
@@ -1497,7 +1497,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 /* ----- Comparison bar: the amount from left to right, a mark for the target, a mark for the value before ----- */
 .compare-bar { margin: 1rem 0 .2rem; }
 .compare-track { position: relative; height: 1rem; border-radius: 999px; background: var(--surface-hover); }
-.compare-fill { position: absolute; inset: 0 auto 0 0; min-width: 4px; border-radius: 999px; background: var(--accent); transition: width .3s; }
+.compare-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--accent); transition: width .3s; }
 .compare-fill[data-reached="true"] { background: var(--green); }
 .compare-mark { position: absolute; top: -.25rem; bottom: -.25rem; width: 3px; margin-left: -1.5px; border-radius: 2px; box-shadow: 0 0 0 1px var(--surface); }
 .compare-mark.target { background: var(--text); }
@@ -1607,9 +1607,8 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .dialog-body, .settings-panels { overflow-x: hidden; }
 select { max-width: 100%; }
 
-/* Goal track: the start point sits exactly in the round left end of the track instead of half beside it */
-.goal-station.start { left: .425rem !important; }
-.goal-station.start::before { width: .85rem; height: .85rem; }
+/* Goal track: the start point sits exactly in the round left end of the track; the fill grows out of it (at 0 it is just the point), so even a small step forward shows */
+.goal-station.start::before { width: var(--track-start); height: var(--track-start); }
 
 /* Routine editor on phones: the repeat choice gets the full width, "every [n] weeks" its own line below, nothing cut off */
 @media (max-width: 30rem) {

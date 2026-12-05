@@ -118,9 +118,11 @@ function goalTrack(goal, format = kilograms) {
     lastAt[station.lane] = station.at;
   }
   const upper = placed.some(({ lane }) => lane === 1);
+  // One geometry for everything on the track: a point at `at` percent sits between the centre of the start point and the end.
+  const along = (at) => `calc(var(--track-start) / 2 + (100% - var(--track-start)) * ${(at / 100).toFixed(4)})`;
   const stations = placed.map(({ milestone, index, at, lane }) => {
     const state = milestone.reachedOn ? 'reached' : index === current ? 'current' : 'ahead';
-    return html`<span class="goal-station" data-state="${state}" data-lane="${lane}" style="left:${at.toFixed(1)}%" title="${bound + format(milestone.target)}">
+    return html`<span class="goal-station" data-state="${state}" data-lane="${lane}" style="left:${along(at)}" title="${bound + format(milestone.target)}">
         <span class="goal-dot">${raw(milestone.reachedOn ? icon('check') : '')}</span><span class="goal-station-label">${formatDecimal(milestone.target)}</span></span>`;
   }).join('');
   const active = current === undefined ? undefined : milestones[current];
@@ -129,10 +131,10 @@ function goalTrack(goal, format = kilograms) {
     html`<p class="goal-status">${raw(icon('check'))}${t('All milestones reached', 'Alle Zwischenziele erreicht')}</p>`;
   return html`<div class="goal-track-wrap">
     <div class="goal-track${upper ? ' has-upper' : ''}" role="img" aria-label="${t('Progress for ', 'Fortschritt für ') + goal.title + ': ' + Math.round(goal.ratio * 100) + ' %'}">
-      <span class="goal-track-fill" style="width:${Math.round(goal.ratio * 100)}%"></span>
-      <span class="goal-station start" style="left:0"><span class="goal-station-label">${formatDecimal(from)}</span></span>
+      <span class="goal-track-fill" style="width:calc(var(--track-start) + (100% - var(--track-start)) * ${Math.min(1, Math.max(0, goal.ratio)).toFixed(4)})"></span>
+      <span class="goal-station start" style="left:${along(0)}"><span class="goal-station-label">${formatDecimal(from)}</span></span>
       ${raw(stations)}
-      <span class="goal-station finish" data-state="${goal.ratio >= 1 ? 'reached' : 'ahead'}" style="left:100%"><span class="goal-dot">${raw(icon('flag'))}</span><span class="goal-station-label">${formatDecimal(goal.target)}</span></span>
+      <span class="goal-station finish" data-state="${goal.ratio >= 1 ? 'reached' : 'ahead'}" style="left:${along(100)}"><span class="goal-dot">${raw(icon('flag'))}</span><span class="goal-station-label">${formatDecimal(goal.target)}</span></span>
     </div>${raw(status)}</div>`;
 }
 
