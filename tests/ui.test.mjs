@@ -279,7 +279,8 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     }
     // The chart toggles and the table marks inside the weight dialog.
     await click('[data-action="fitness-weight-details"]');
-    await page.waitFor(`document.querySelector('#weight-details').open`);
+    // Wait until the dialog has finished opening: while it moves, the pointer can miss the control (slow CI machines).
+    await page.waitFor(`document.querySelector('#weight-details').open && document.getAnimations().every((animation) => animation.playState !== 'running')`);
     for (const selector of ['.overlay-toggle', '.overlay-toggle[aria-pressed="true"]', '.wd-add > summary', '.wd-month > summary', '.wd-stats > summary']) {
       if (await page.eval(`return Boolean(document.querySelector(${JSON.stringify(selector)}));`)) await check(selector);
     }
