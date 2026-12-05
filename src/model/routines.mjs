@@ -22,6 +22,7 @@ import { addDays, addMonths, daysBetween, isoWeekday, monthsBetween } from './ca
 import { conflict, PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { measurementConfig } from './measurement.mjs';
+import { validSteps } from './steps.mjs';
 import { writeLog } from './history.mjs';
 import { activeMilestone, configureMilestones, recordMilestone, undoLastMilestone } from './milestones.mjs';
 
@@ -184,6 +185,7 @@ function occurrence(routine, current, next, dueOn) {
   const schedule = { current, next, dueOn, done, completedOn: done ? (routine.completedOn ?? routine.lastDone) : null };
   if (skipped(routine, current)) schedule.skipped = true;
   if (routine.times?.length) schedule.timesDone = routine.timesDone?.occurrence === current ? [...routine.timesDone.done] : [];
+  if (routine.checklist?.length) schedule.checklistDone = routine.checklistDone?.occurrence === current ? [...routine.checklistDone.done] : [];
   if (routine.measurement) {
     schedule.amount = routine.measurement.occurrence === current ? routine.measurement.amount : 0;
     if (routine.milestones?.length) {
@@ -474,6 +476,16 @@ export function routineFields(common, input, entry, today) {
     syncTimesCompletion(routine, routineSchedule(routine, today), today);
   }
   configureMeasurement(routine, input, entry, sameSchedule, today);
+  // Steps start unticked for every occurrence; the ticks of the current one survive an edit.
+  const steps = validSteps(input, entry).map(({ id, title }) => ({ id, title }));
+  if (steps.length) {
+    if (routine.times || routine.measurement) {
+      throw new PlannerError('Use either steps or several times or an amount.', 'Nutze entweder Zwischenschritte oder mehrere Uhrzeiten oder eine Menge.');
+    }
+    routine.checklist = steps;
+    const ticked = sameSchedule && entry.checklistDone ? entry.checklistDone.done.filter((id) => steps.some((step) => step.id === id)) : [];
+    if (ticked.length) routine.checklistDone = { occurrence: entry.checklistDone.occurrence, done: ticked };
+  }
   // The history survives edits; a new routine starts recording today.
   routine.logSince = entry?.logSince ?? today;
   if (entry?.log) routine.log = entry.log;
@@ -499,6 +511,18 @@ export function toggleRoutineTime(routine, { occurrence, time, done }, today) {
   else ticked.delete(time);
   routine.timesDone = { occurrence: schedule.current, done: [...ticked].sort() };
   syncTimesCompletion(routine, { ...schedule, timesDone: routine.timesDone.done }, today);
+}
+
+/** Ticks or unticks one step of the current occurrence; the routine itself is ticked on its own. */
+export function toggleRoutineStep(routine, { occurrence, itemId, done }, today) {
+  const changed = ['This routine changed. Please try again.', 'Diese Routine wurde geändert. Bitte versuche es erneut.'];
+  const schedule = currentOccurrence(routine, today, occurrence, changed);
+  if (!routine.checklist?.some(({ id }) => id === itemId) || typeof done !== 'boolean') throw conflict(...changed);
+  const ticked = new Set(schedule.checklistDone);
+  if (done) ticked.add(itemId);
+  else ticked.delete(itemId);
+  // Kept in the order of the steps.
+  routine.checklistDone = { occurrence: schedule.current, done: routine.checklist.map(({ id }) => id).filter((id) => ticked.has(id)) };
 }
 
 /** Ticks or unticks all times of the current occurrence at once (the main check button). */

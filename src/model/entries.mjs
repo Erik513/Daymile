@@ -5,6 +5,7 @@ import * as field from './fields.mjs';
 import { goalValues } from './goals.mjs';
 import { measurementConfig } from './measurement.mjs';
 import { routineFields } from './routines.mjs';
+import { validSteps } from './steps.mjs';
 import { eventFields } from './events.mjs';
 
 export const ENTRY_KINDS = Object.freeze({ task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' });
@@ -24,8 +25,6 @@ function dateWindow(input, entry, calendar, dateLabel) {
   return { date, start, startTime, dueTime };
 }
 
-const MAX_CHECKLIST_ITEMS = 30;
-
 const freshMilestones = (milestones) => milestones?.map(({ target, days }) => ({ target, days, streak: 0, lastQualifiedOn: null, reachedOn: null }));
 
 /** A copy of `entry` with the same settings but no recorded progress. */
@@ -43,7 +42,7 @@ export function duplicateEntry(kind, entry, title) {
   } else if (kind === 'routine') {
     copy.lastDone = null;
     copy.completedOn = null;
-    for (const key of ['anchor', 'previousDone', 'extension', 'moves', 'skips', 'log']) delete copy[key];
+    for (const key of ['anchor', 'previousDone', 'extension', 'moves', 'skips', 'log', 'checklistDone']) delete copy[key];
     delete copy.logSince;
     if (copy.measurement) Object.assign(copy.measurement, { amount: 0, occurrence: null });
   } else if (kind === 'goal') {
@@ -53,26 +52,10 @@ export function duplicateEntry(kind, entry, title) {
   return copy;
 }
 
-/** Validates checklist input; keeps the ticked state of items that keep their id. */
+/** A task's steps keep their ticked state while they keep their id. */
 function checklistItems(input, entry) {
-  const requested = Object.hasOwn(input, 'checklist') ? input.checklist : entry?.checklist;
-  if (requested === undefined || requested === null) return [];
-  if (!Array.isArray(requested) || requested.length > MAX_CHECKLIST_ITEMS) {
-    throw new PlannerError('A checklist can have up to ' + MAX_CHECKLIST_ITEMS + ' items.',
-      'Eine Checkliste kann bis zu ' + MAX_CHECKLIST_ITEMS + ' Punkte haben.');
-  }
   const previous = new Map((entry?.checklist ?? []).map((item) => [item.id, item]));
-  return requested.map((item) => {
-    const title = field.text(item?.title, 110, ['A checklist item', 'Ein Punkt der Checkliste'], true);
-    const kept = typeof item?.id === 'string' ? previous.get(item.id) : undefined;
-    return { id: kept?.id ?? newId(), title, done: typeof item?.done === 'boolean' ? item.done : Boolean(kept?.done) };
-  });
-}
-
-/** A task with a checklist is done once every item is ticked. */
-export function updateChecklistCompletion(task, today) {
-  const done = task.checklist.every((item) => item.done);
-  task.completedOn = done ? (task.completedOn ?? today) : null;
+  return validSteps(input, entry).map(({ id, title, done }) => ({ id, title, done: done ?? Boolean(previous.get(id)?.done) }));
 }
 
 export function updateTaskCompletion(task, today) {
@@ -89,16 +72,13 @@ function taskFields(common, input, entry, today, calendar) {
   const config = measurementConfig(input, previous);
   const checklist = checklistItems(input, entry);
   if (config && checklist.length) {
-    throw new PlannerError('Use either an amount or a checklist.', 'Nutze entweder eine Menge oder eine Checkliste.');
+    throw new PlannerError('Use either an amount or steps.', 'Nutze entweder eine Menge oder Zwischenschritte.');
   }
   if (config) {
     task.measurement = { ...config, amount: previous?.amount ?? (task.completedOn ? config.target : 0) };
     updateTaskCompletion(task, today);
   }
-  if (checklist.length) {
-    task.checklist = checklist;
-    updateChecklistCompletion(task, today);
-  }
+  if (checklist.length) task.checklist = checklist;
   return task;
 }
 

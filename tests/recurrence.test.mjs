@@ -340,6 +340,29 @@ test('a routine with several times per day is done once every time is ticked', a
   await assert.rejects(run('toggleTime', { time: '12:00', done: true }), { status: 409 });
 });
 
+test('a routine with steps: they start afresh each time, the routine itself is ticked on its own', async () => {
+  const { planner, create, run, setDay, routine } = await setup('2026-12-01');
+  const laundry = await create({ title: 'Hang up the laundry', start: '2026-12-01', every: 1, unit: 'weeks',
+    checklist: [{ title: 'Start the washing machine' }, { title: 'Fold the dry laundry' }] });
+  assert.deepEqual(laundry.checklist.map(({ title }) => title), ['Start the washing machine', 'Fold the dry laundry']);
+  assert.deepEqual(laundry.schedule.checklistDone, []);
+  const [first, second] = laundry.checklist;
+  await run('toggleChecklistItem', { itemId: second.id, done: true });
+  const both = await run('toggleChecklistItem', { itemId: first.id, done: true });
+  assert.deepEqual(both.schedule.checklistDone, [first.id, second.id], 'in the order of the steps');
+  assert.equal(both.schedule.done, false, 'all steps done, the routine itself is still open');
+  assert.equal((await run('complete', { done: true })).schedule.done, true);
+  // Editing keeps the ticks of this time for the steps that stay.
+  const { routines: [edited] } = await planner.change('me', { action: 'save', kind: 'routine', id: laundry.id, fields: {
+    title: 'Hang up the laundry', start: '2026-12-01', every: 1, unit: 'weeks', checklist: [{ id: second.id, title: 'Fold the dry laundry' }, { title: 'Hang it up' }] } });
+  assert.deepEqual(edited.schedule.checklistDone, [second.id]);
+  setDay('2026-12-08');
+  assert.deepEqual((await routine()).schedule.checklistDone, [], 'the next time starts unticked');
+  await assert.rejects(run('toggleChecklistItem', { itemId: 'gone', done: true }), { status: 409 });
+  await assert.rejects(create({ title: 'x', start: '2026-12-01', every: 1, unit: 'days', times: ['08:00', '20:00'], checklist: [{ title: 'a' }] }), { status: 400 });
+  await assert.rejects(create({ title: 'x', start: '2026-12-01', every: 1, unit: 'days', measurement: { target: 2, step: 1, unit: '' }, checklist: [{ title: 'a' }] }), { status: 400 });
+});
+
 test('several times per day cannot be combined with an amount', async () => {
   const { planner } = await setup('2026-12-01');
   await assert.rejects(planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'x', start: '2026-12-01', every: 1, unit: 'days',

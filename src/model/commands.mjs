@@ -8,7 +8,7 @@
 import { isEntryOfKind } from '../data/workspace-schema.mjs';
 import { addDays } from './calendar.mjs';
 import { categoriesForEntry, categoryIdsOf, deleteCategory, saveCategory, setCategories } from './categories.mjs';
-import { duplicateEntry, ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateChecklistCompletion, updateTaskCompletion } from './entries.mjs';
+import { duplicateEntry, ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateTaskCompletion } from './entries.mjs';
 import { conflict, entryGone, notFound, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
@@ -17,7 +17,7 @@ import { writeLog } from './history.mjs';
 import { openWeightGoal, setGoalProgress, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
-  completeAllTimes, recordRoutineLog, recountMilestones, routineSchedule, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
+  completeAllTimes, recordRoutineLog, recountMilestones, routineSchedule, toggleRoutineStep, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
 import { fitnessCalendar, saveSettings } from './settings.mjs';
 import { DAY_WINDOWS, endCalendar, entryToday } from './day-window.mjs';
 import { templateCommands } from './templates.mjs';
@@ -243,14 +243,14 @@ const entryCommands = {
     routine: (entry, command, { today }) => toggleRoutineTime(entry, command, today)
   },
   toggleChecklistItem: {
-    task(entry, command, { today }) {
+    task(entry, command) {
       const item = entry.checklist?.find(({ id }) => id === command.itemId);
       if (!item || typeof command.done !== 'boolean') {
-        throw conflict('This checklist changed. Please try again.', 'Diese Checkliste wurde geändert. Bitte versuche es erneut.');
+        throw conflict('These steps changed. Please try again.', 'Diese Zwischenschritte wurden geändert. Bitte versuche es erneut.');
       }
       item.done = command.done;
-      updateChecklistCompletion(entry, today);
-    }
+    },
+    routine: (entry, command, { today }) => toggleRoutineStep(entry, command, today)
   },
   duplicate: {
     '*'(entry, command, _context, entries) {
@@ -325,7 +325,8 @@ export function applyChange(state, command, context) {
   if (!handler) throw invalid();
   if (command.action === 'complete') {
     if (typeof command.done !== 'boolean' || !['task', 'routine'].includes(command.kind)) throw invalid();
-    if (entry.measurement || entry.checklist?.length) {
+    // Steps do not count: the task itself is ticked on its own.
+    if (entry.measurement) {
       throw conflict('Use the progress controls for this entry.', 'Nutze für diesen Eintrag die Fortschrittsanzeige.');
     }
   }

@@ -197,6 +197,12 @@ test('the basic stock: everything at 0 without a target, quick input, have and s
   assert.equal(article(data, 'Nudeln').low, false);
   data = await change({ action: 'setTarget', id: pasta.id, target: 5 });
   assert.equal(entryFor(data, 'Nudeln').quantity, 2000);
+  // The target in steps: one more, then down to nothing (no target any more).
+  data = await change({ action: 'adjustTarget', id: pasta.id, delta: 1 });
+  assert.equal(article(data, 'Nudeln').minStock, 6000);
+  for (let step = 0; step < 6; step++) data = await change({ action: 'adjustTarget', id: pasta.id, delta: -1 });
+  assert.equal(article(data, 'Nudeln').minStock, undefined);
+  data = await change({ action: 'setTarget', id: pasta.id, target: 5 });
   data = await change({ action: 'setTarget', id: pasta.id, target: '' });
   assert.equal(article(data, 'Nudeln').minStock, undefined);
   assert.equal(entryFor(data, 'Nudeln'), undefined, 'the automatic entry goes again');

@@ -102,25 +102,12 @@ function preserveInteraction(renderContent) {
   const focus = main.contains(active) ? { ...active.dataset, elementId: active.id } : null;
   const input = main.querySelector('[data-progress-form] [name="amount"]');
   const draft = input && { id: input.form.dataset.id, value: input.value, dirty: input.value !== input.defaultValue, focused: active === input };
-  const search = active?.id === 'search' ? { start: active.selectionStart, end: active.selectionEnd } : null;
+  const search = active?.id === 'search' || active?.id === 'stock-search' ? { id: active.id, start: active.selectionStart, end: active.selectionEnd } : null;
   // The quick input of the shopping list keeps what is being typed while the list re-renders.
   const quick = main.querySelector('#shopping-input, #stock-input');
   const typing = quick && { value: quick.value, focused: active === quick, start: quick.selectionStart, end: quick.selectionEnd };
-  // The fields of "take stock" keep what is typed and where the cursor is.
-  const counts = [...main.querySelectorAll('[data-stock-field]')].filter((field) => field === active || field.value !== field.defaultValue)
-    .map((field) => ({ field: field.dataset.stockField, id: field.dataset.id, value: field.value, dirty: field.value !== field.defaultValue, focused: field === active, start: field.selectionStart, end: field.selectionEnd }));
   const scrollTop = viewScroll.scrollTop;
   renderContent();
-  for (const count of counts) {
-    const field = main.querySelector(`[data-stock-field="${count.field}"][data-id="${count.id}"]`);
-    if (!field) continue;
-    if (count.dirty) field.value = count.value;
-    if (count.focused) {
-      field.focus({ preventScroll: true });
-      field.setSelectionRange(count.start, count.end);
-    }
-  }
-  viewScroll.scrollTop = scrollTop;
   if (draft) {
     const replacement = main.querySelector('[data-progress-form] [name="amount"]');
     if (replacement?.form.dataset.id === draft.id) {
@@ -137,11 +124,13 @@ function preserveInteraction(renderContent) {
     }
   }
   if (search) {
-    const field = main.querySelector('#search');
+    const field = main.querySelector('#' + search.id);
     field?.focus({ preventScroll: true });
     field?.setSelectionRange(search.start, search.end);
   } else if (focus?.elementId === 'category-filter') {
     main.querySelector('#category-filter')?.focus({ preventScroll: true });
+  } else if (focus?.stockFilter) {
+    main.querySelector(`[data-stock-filter="${focus.stockFilter}"]`)?.focus({ preventScroll: true });
   } else if (focus?.action) {
     const match = [...main.querySelectorAll('[data-action]')].find((element) =>
       ['action', 'kind', 'id', 'filter', 'direction', 'control', 'item', 'time', 'mode', 'place', 'plan', 'day', 'exercise', 'date', 'offset', 'preset'].every((key) => element.dataset[key] === focus[key]));
@@ -297,7 +286,13 @@ const actions = {
   }, true),
   'check-item': ({ kind, id, item }, entry) => {
     const current = entry?.checklist?.find((candidate) => candidate.id === item);
-    return current && change({ action: 'toggleChecklistItem', kind, id, itemId: item, done: !current.done }, true);
+    if (!current) return;
+    // A routine's steps belong to its current occurrence.
+    if (kind === 'routine') {
+      return change({ action: 'toggleChecklistItem', kind, id, itemId: item, occurrence: entry.schedule.current,
+        done: !entry.schedule.checklistDone?.includes(item) }, true);
+    }
+    return change({ action: 'toggleChecklistItem', kind, id, itemId: item, done: !current.done }, true);
   },
   'undo-milestone': async ({ kind, id }, entry) => {
     if (entry && await change({ action: 'undoMilestone', kind, id })) notify(t('Milestone taken back', 'Zwischenziel zurückgenommen'));

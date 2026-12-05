@@ -10,21 +10,25 @@ async function setup(day = '2026-12-01') {
   return planner;
 }
 
-test('a task checklist completes the task once every item is ticked', async () => {
+test('steps come before the task: ticking them keeps the task open, the task is ticked on its own', async () => {
   const planner = await setup();
-  const fields = { title: 'Move house', date: '', checklist: [{ title: 'Pack boxes' }, { title: 'Register address' }] };
+  const fields = { title: 'Hang up the laundry', date: '2026-12-02', checklist: [{ title: 'Start the washing machine' }, { title: 'Fold the dry laundry' }] };
   const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task', fields });
   assert.equal(task.checklist.length, 2);
   assert.equal(task.completedOn, null);
   const tick = async (item, done) => (await planner.change('me', { action: 'toggleChecklistItem', kind: 'task', id: task.id, itemId: item.id, done })).tasks[0];
   assert.equal((await tick(task.checklist[0], true)).completedOn, null);
-  const done = await tick(task.checklist[1], true);
+  const prepared = await tick(task.checklist[1], true);
+  assert.equal(prepared.completedOn, null, 'all steps done, the task itself is still open');
+  const { tasks: [done] } = await planner.change('me', { action: 'complete', kind: 'task', id: task.id, done: true });
   assert.equal(done.completedOn, '2026-12-01');
-  assert.equal((await tick(task.checklist[0], false)).completedOn, null, 'unticking reopens the task');
-  await assert.rejects(planner.change('me', { action: 'complete', kind: 'task', id: task.id, done: true }), { status: 409 });
+  assert.equal((await tick(task.checklist[0], false)).completedOn, '2026-12-01', 'unticking a step leaves the task done');
+  const { tasks: [reopened] } = await planner.change('me', { action: 'complete', kind: 'task', id: task.id, done: false });
+  assert.equal(reopened.completedOn, null);
+  assert.deepEqual(reopened.checklist.map(({ done: stepDone }) => stepDone), [false, true]);
 });
 
-test('editing a checklist keeps ticked items and rejects mixing with an amount', async () => {
+test('editing steps keeps ticked ones and rejects mixing with an amount', async () => {
   const planner = await setup();
   const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task', fields: {
     title: 'Trip', date: '', checklist: [{ title: 'Passport' }, { title: 'Tickets' }] } });

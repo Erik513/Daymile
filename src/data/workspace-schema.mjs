@@ -69,6 +69,9 @@ const isRoutine = (entry) => isEntry(entry) && isDate(entry.start) &&
   isLog(entry.log) && optional(isDate)(entry.logSince) &&
   (entry.timesDone === undefined || (entry.timesDone && isDate(entry.timesDone.occurrence) &&
     Array.isArray(entry.timesDone.done) && entry.timesDone.done.every(isTime))) &&
+  isList((step) => hasId(step) && typeof step.title === 'string')(entry.checklist) &&
+  (entry.checklistDone === undefined || (entry.checklistDone && isDate(entry.checklistDone.occurrence) &&
+    Array.isArray(entry.checklistDone.done) && entry.checklistDone.done.every((id) => typeof id === 'string'))) &&
   (entry.monthDays === undefined || (Array.isArray(entry.monthDays) &&
     entry.monthDays.every((day) => Number.isInteger(day) && (day === -1 || (day >= 1 && day <= 31))))) &&
   (entry.monthWeekday === undefined || (entry.monthWeekday && [1, 2, 3, 4, -1].includes(entry.monthWeekday.nth) &&

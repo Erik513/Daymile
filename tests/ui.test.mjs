@@ -89,6 +89,47 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`[...document.querySelectorAll('.row.is-done')].some((row) => row.textContent.includes('UI-Test Aufgabe'))`);
   });
 
+  test('a task with steps: added right in the editor, ticked one by one, the task itself ticked last', async () => {
+    await addEntry('task');
+    await page.waitFor(`document.querySelector('#editor').open`);
+    // The steps are visible below the date, not folded away.
+    assert.equal(await page.eval(`return Boolean(document.querySelector('#editor .steps-field [data-add-checklist]')?.offsetParent);`), true);
+    await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = 'UI-Test Wäsche aufhängen';
+      for (const step of ['Trockene Wäsche zusammenlegen', 'Waschmaschine anmachen']) {
+        form.querySelector('[data-add-checklist]').click();
+        [...form.querySelectorAll('[name="checklistTitle"]')].at(-1).value = step;
+      }`);
+    // Steps can be put in order: the first cannot go up, the last not down.
+    const moves = () => page.eval(`return [...document.querySelectorAll('#editor .checklist-row')].map((row) => [...row.querySelectorAll('[data-move-checklist]')].map((button) => button.disabled));`);
+    assert.deepEqual(await moves(), [[true, false], [false, true]]);
+    await page.eval(`[...document.querySelectorAll('#editor .checklist-row')][1].querySelector('[data-move-checklist="-1"]').click();`);
+    assert.deepEqual(await page.eval(`return [...document.querySelectorAll('#editor [name="checklistTitle"]')].map((input) => input.value);`),
+      ['Waschmaschine anmachen', 'Trockene Wäsche zusammenlegen']);
+    assert.deepEqual(await moves(), [[true, false], [false, true]]);
+    await page.eval(`document.querySelector('#editor form').requestSubmit();`);
+    const row = `[...document.querySelectorAll('#view-content .row')].find((row) => row.textContent.includes('UI-Test Wäsche aufhängen'))`;
+    await page.waitFor(`${row}?.querySelector('.mini-value')?.textContent.includes('0/2')`);
+    // The row's tick is the task itself; the title folds the steps out.
+    assert.equal(await page.eval(`return ${row}.querySelector('[data-control="check"]').dataset.action;`), 'toggle');
+    await page.eval(`${row}.querySelector('.entry-title.expandable').click();`);
+    await page.waitFor(`${row}?.querySelectorAll('.checklist [data-action="check-item"]').length === 2`);
+    assert.deepEqual(await page.eval(`return [...${row}.querySelectorAll('.checklist-title')].map((title) => title.textContent);`),
+      ['Waschmaschine anmachen', 'Trockene Wäsche zusammenlegen'], 'saved in the new order');
+    await page.eval(`${row}.querySelector('.checklist [data-action="check-item"]').click();`);
+    await page.waitFor(`${row}?.querySelector('.mini-value')?.textContent.includes('1/2')`);
+    assert.equal(await page.eval(`return ${row}.classList.contains('is-done');`), false);
+    await page.eval(`${row}.querySelector('[data-control="check"]').click();`);
+    await page.waitFor(`${row}?.classList.contains('is-done')`);
+    await page.eval(`const id = ${row}.querySelector('[data-control="check"]').dataset.id; const w = JSON.parse(localStorage.getItem('daymile-workspace'));
+      w.content.tasks = w.content.tasks.filter((task) => task.id !== id); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+    // Routines have the same steps, right below their dates.
+    await addEntry('routine');
+    await page.waitFor(`document.querySelector('#editor').open`);
+    assert.equal(await page.eval(`return Boolean(document.querySelector('#editor .steps-field [data-add-checklist]')?.offsetParent);`), true);
+    await page.eval(`document.querySelector('#editor').close();`);
+  });
+
   test('a reached amount stays in "Do today" and can go beyond the target', async () => {
     await addEntry('routine');
     await page.waitFor(`document.querySelector('#editor').open`);
@@ -620,14 +661,17 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     try {
       await emptyHousehold(page, '#stock');
       await page.waitFor(`document.querySelector('#stock-input')`);
-      // The quick input: 2 l milk. Then "take stock": it should be at least 2 l.
+      // The quick input: 2 l milk. Then "set targets": four steps of 0.5 l, so it should be 2 l.
       await page.eval(`const input = document.querySelector('#stock-input'); input.value = '2 l Milch'; input.form.requestSubmit();`);
       await page.waitFor(`document.querySelector('.stock-row .stock-value')?.textContent.includes('2')`);
-      await page.eval(`document.querySelector('[data-action="stock-count"]').click();`);
-      await page.waitFor(`document.querySelector('[data-stock-field="target"]')`);
-      await page.eval(`const field = document.querySelector('[data-stock-field="target"]'); field.value = '2'; field.dispatchEvent(new Event('change', { bubbles: true }));`);
-      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.articles[0].minStock === 2000`);
-      await page.eval(`document.querySelector('[data-action="stock-count"]').click();`);
+      await page.eval(`document.querySelector('[data-action="stock-targets"]').click();`);
+      await page.waitFor(`document.querySelector('[data-action="target-adjust"]')`);
+      assert.equal(await page.eval(`return document.querySelectorAll('.stock-list input').length;`), 0, 'nothing to type: have and should have change in steps');
+      for (let step = 1; step <= 4; step++) {
+        await page.eval(`document.querySelector('[data-action="target-adjust"][data-direction="1"]').click();`);
+        await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.articles[0].minStock === ${step * 500}`);
+      }
+      await page.eval(`document.querySelector('[data-action="stock-targets"]').click();`);
       // Salt is kept by level: added with the quick input, switched in its editor.
       await page.eval(`const input = document.querySelector('#stock-input'); input.value = 'Salz'; input.form.requestSubmit();`);
       await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 2`);
@@ -641,9 +685,10 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       assert.equal(await shopping(), 0, 'nothing is low yet');
       // One step less: below the minimum, so it goes on the shopping list by itself.
       await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Milch')).querySelector('[data-direction="-1"]').click();`);
-      await page.waitFor(`document.querySelector('.stock-row .badge')`);
+      // 1.5 of 2 l: half full or more, shown as "1,5/2 l" in yellow.
+      await page.waitFor(`document.querySelector('.stock-value[data-state="mid"]')?.textContent.includes('/2')`);
       await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Salz')).querySelector('[data-level="empty"]').click();`);
-      await page.waitFor(`document.querySelectorAll('.stock-list .badge').length === 2`);
+      await page.waitFor(`document.querySelector('[data-level="empty"][aria-pressed="true"]')`);
       assert.equal(await shopping(), 2);
       // Both kinds of rows are the same height and their controls the same width.
       const layout = await page.eval(`const rows = [...document.querySelectorAll('.stock-list .stock-row')];
@@ -651,9 +696,16 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
         return { heights: spread(rows.map((row) => row.getBoundingClientRect().height - parseFloat(getComputedStyle(row).borderTopWidth))),
           widths: spread(rows.map((row) => row.querySelector('.stock-control').getBoundingClientRect().width)) };`);
       assert.deepEqual(layout, { heights: true, widths: true });
-      // The low filter.
-      await page.eval(`document.querySelector('[data-action="stock-filter"][data-filter="low"]').click();`);
-      await page.waitFor(`document.querySelector('[data-filter="low"][aria-pressed="true"]')`);
+      // The filters: by state, and back to everything (they are kept across visits).
+      const filter = (name, value) => page.eval(`const select = document.querySelector('[data-stock-filter="${name}"]'); select.value = '${value}'; select.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await filter('state', 'empty');
+      await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 1 && document.querySelector('.stock-list .stock-row').textContent.includes('Salz')`);
+      await filter('state', 'listed');
+      await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 2`);
+      await page.eval(`const input = document.querySelector('#stock-search'); input.value = 'mil'; input.dispatchEvent(new Event('input', { bubbles: true }));`);
+      await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 1 && document.activeElement?.id !== 'body'`);
+      await page.eval(`const input = document.querySelector('#stock-search'); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));`);
+      await filter('state', '');
       // Bought: the milk is back up, the salt is in stock again.
       await page.eval(`location.hash = '#shopping';`);
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 2`);
@@ -687,10 +739,10 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length > 40`);
       assert.equal(await page.eval(`return JSON.parse(localStorage.getItem('daymile-household')).content.shopping.length;`), 0);
       // Coffee should be there twice: it is low and goes on the list; Today shows it.
-      await page.eval(`document.querySelector('[data-action="stock-count"]').click();`);
-      await page.waitFor(`document.querySelector('[data-stock-field]')`);
+      await page.eval(`document.querySelector('[data-action="stock-targets"]').click();`);
+      await page.waitFor(`document.querySelector('[data-action="target-adjust"]')`);
       await page.eval(`const row = [...document.querySelectorAll('.stock-row')].find((item) => item.querySelector('.entry-title').textContent === 'Coffee');
-        const field = row.querySelector('[data-stock-field="target"]'); field.value = '2'; field.dispatchEvent(new Event('change', { bubbles: true }));`);
+        row.querySelector('[data-action="target-adjust"][data-direction="1"]').click();`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.shopping.length === 1`);
       // Unused basics go at once (with undo); coffee stays.
       await page.eval(`document.querySelector('[data-action="stock-remove-unused"]').click();`);

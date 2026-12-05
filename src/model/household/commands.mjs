@@ -395,6 +395,18 @@ const commands = {
     syncLow(content, article, stamp);
   },
 
+  /** Changes the target ("should have") by `delta` (a decimal); at 0 or below the article has no target any more. */
+  adjustTarget(content, command, { stamp }) {
+    const article = articleOf(content, command.id);
+    if (article.stockMode !== 'amount' || typeof command.delta !== 'number' || command.delta === 0) throw invalid();
+    const delta = field.quantity(Math.abs(command.delta), ['The change', 'Die Änderung']) * Math.sign(command.delta);
+    const target = Math.min((article.minStock ?? 0) + delta, field.MAX_QUANTITY);
+    if (target > 0) article.minStock = target;
+    else delete article.minStock;
+    article.changedAt = stamp;
+    syncLow(content, article, stamp);
+  },
+
   /** Sets the target ("should have") of an article kept by amount; '' or null for none. */
   setTarget(content, command, { stamp }) {
     const article = articleOf(content, command.id);

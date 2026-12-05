@@ -10,7 +10,7 @@ import { changeHousehold, createHousehold, household, householdName, switchHouse
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { amountLabel, articleName, groupName, groupOptions, UNIT_NAMES } from './household-format.mjs';
-import { nextStockField, openArticleEditor, saveStockField, stockActions, stockPage, submitStockAdd } from './household-stock.mjs';
+import { openArticleEditor, stockActions, stockPage, submitStockAdd } from './household-stock.mjs';
 export { stockProgress } from './household-stock.mjs';
 
 /** The pages of the household area, in the order of its switch. */
@@ -122,8 +122,8 @@ function renderHouseholdMenu() {
       <p class="form-error" role="alert" hidden></p>
       <button type="submit" class="button secondary">${raw(icon('plus'))}<span>${t('Add household', 'Haushalt anlegen')}</span></button>
     </form>
-    <p class="hint">${t('A new household starts with the usual basic stock, all at 0. Remove what you do not need while taking stock.',
-      'Ein neuer Haushalt startet mit der üblichen Grundausstattung, alles auf 0. Was du nicht brauchst, entfernst du beim Erfassen.')}</p>
+    <p class="hint">${t('A new household starts with the usual basic stock, all at 0. Remove what you do not need under “Set targets”.',
+      'Ein neuer Haushalt startet mit der üblichen Grundausstattung, alles auf 0. Was du nicht brauchst, entfernst du unter „Soll festlegen“.')}</p>
     <button type="button" class="button ghost household-manage" data-household-manage data-action="open-settings" data-section="household">${raw(icon('settings'))}<span>${t('Rename, categories, storage locations …', 'Umbenennen, Kategorien, Lagerorte …')}</span></button>`;
 }
 
@@ -331,14 +331,3 @@ export const renderHouseholdDialog = () => {
   if (dialog.open) renderItemDialog();
   if (menu.open && !menu.contains(document.activeElement?.closest('form'))) renderHouseholdMenu();
 };
-
-/* ----- "Take stock": the fields save when they are left; Enter goes to the next one ----- */
-
-document.addEventListener('change', (event) => {
-  if (event.target.matches?.('[data-stock-field]')) saveStockField(event.target);
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || !event.target.matches?.('[data-stock-field]')) return;
-  event.preventDefault();
-  nextStockField(event.target);
-});

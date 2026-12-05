@@ -18,7 +18,7 @@ function templateEntry(kind, entry) {
   if (kind === 'routine') {
     // A routine needs a start date; the editor fills in the day the template is used.
     copy.start = entry.start;
-    for (const key of ['end', 'pauses', 'moves', 'skips', 'extension', 'anchor', 'previousDone', 'timesDone']) delete copy[key];
+    for (const key of ['end', 'pauses', 'moves', 'skips', 'extension', 'anchor', 'previousDone', 'timesDone', 'checklistDone']) delete copy[key];
   } else {
     delete copy.dueTime;
   }
