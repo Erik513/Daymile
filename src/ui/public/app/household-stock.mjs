@@ -37,18 +37,18 @@ export function stockProgress(data = household.data) {
 }
 
 /**
- * How full an article is, for its colour and the filter: 'empty' (red), 'low' (orange, less than half
- * of what it should be), 'mid' (yellow, half or more), 'full' (green), or 'none' without a target.
+ * How full an article is, for its colour and the filter: 'empty' (red), 'low' (orange, half of what it
+ * should be or less: it goes on the list), 'mid' (yellow, more than half), 'full' (green), or 'none' without a target.
  */
 function stockState(article) {
   if (article.stockMode === 'level') return { ok: 'full', low: 'low', empty: 'empty' }[article.level] ?? 'full';
   if (article.stockMode !== 'amount' || !article.minStock) return 'none';
   if (article.stock === 0) return 'empty';
   if (article.stock >= article.minStock) return 'full';
-  return article.stock * 2 < article.minStock ? 'low' : 'mid';
+  return article.stock * 2 <= article.minStock ? 'low' : 'mid';
 }
 
-const STATE_LABELS = () => ({ empty: t('Empty', 'Leer'), low: t('Low', 'Knapp'), mid: t('Half full', 'Halb voll'), full: t('Full', 'Voll'), none: t('No target', 'Ohne Soll') });
+const STATE_LABELS = () => ({ empty: t('Empty', 'Leer'), low: t('Low', 'Knapp'), mid: t('More than half', 'Mehr als halb'), full: t('Full', 'Voll'), none: t('No target', 'Ohne Soll') });
 
 /** Below the name, coloured by how full it is: "1/2 pk" (have/should have); nothing without a target. */
 function stateLine(article) {
@@ -99,13 +99,6 @@ function stockRow(article) {
 
 const byName = (a, b) => articleName(a).localeCompare(articleName(b), preferences().language);
 
-/** The quick input of the stock: "3 pasta" sets what you have; a new name becomes an article. */
-const quickAdd = () => html`<form autocomplete="off" class="card shopping-add" data-household-form="stock-add">
-    <label class="sr-only" for="stock-input">${t('Add to the stock', 'Zum Vorrat hinzufügen')}</label>
-    <input id="stock-input" name="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 3 pasta, 2 l milk', 'z. B. 3 Nudeln, 2 l Milch')}">
-    <button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add', 'Hinzufügen')}</span></button>
-  </form>`;
-
 /** True if the article passes the filters of the page. */
 function matches(data, article) {
   if (filters.state === 'listed' ? !data.shopping.some((entry) => entry.articleId === article.id && !entry.checkedAt) :
@@ -130,16 +123,17 @@ function filterBar(data, kept) {
     option('listed', t('On the shopping list', 'Auf der Einkaufsliste') + ' (' + listed + ')', filters.state === 'listed');
   const groups = (list, all, none) => option('', all, false) + data[list].map((group) => option(group.id, groupName(group), filters[list === 'locations' ? 'location' : 'category'] === group.id)).join('') +
     option('none', none, filters[list === 'locations' ? 'location' : 'category'] === 'none');
-  const countButton = html`<button type="button" class="button ${targeting ? 'primary' : 'secondary'} stock-count-button" data-action="stock-targets" aria-pressed="${targeting}">${raw(icon(targeting ? 'check' : 'goal'))}<span>${targeting ? t('Done', 'Fertig') : t('Set targets', 'Soll festlegen')}</span></button>`;
   return html`<div class="toolbar stock-toolbar">
     <label class="search-field"><span class="sr-only">${t('Search the stock', 'Vorrat durchsuchen')}</span>
       <input id="stock-search" type="search" placeholder="${t('Search …', 'Suchen …')}" value="${search}" autocomplete="off"></label>
     ${raw(select('state', t('State', 'Zustand'), states))}
     ${raw(select('location', t('Storage location', 'Lagerort'), groups('locations', t('Location', 'Lagerort'), t('No location', 'Ohne Lagerort'))))}
     ${raw(select('category', t('Category', 'Kategorie'), groups('categories', t('Category', 'Kategorie'), t('No category', 'Ohne Kategorie'))))}
-    ${raw(countButton)}
   </div>`;
 }
+
+/** "Set targets" switches the rows to what you should have; then it reads "Done". */
+const targetButton = () => html`<button type="button" class="button ${targeting ? 'primary' : 'secondary'} small stock-count-button" data-action="stock-targets" aria-pressed="${targeting}" title="${targeting ? t('Done', 'Fertig') : t('Set targets', 'Soll festlegen')}">${raw(icon(targeting ? 'check' : 'goal'))}${raw(targeting ? html`<span>${t('Done', 'Fertig')}</span>` : html`<span class="wide-only">${t('Set targets', 'Soll festlegen')}</span><span class="narrow-only">${t('Targets', 'Soll')}</span>`)}</button>`;
 
 export function stockPage(data) {
   // A deleted location or category no longer filters.
@@ -148,16 +142,17 @@ export function stockPage(data) {
   const kept = data.articles.filter(tracked);
   const shown = kept.filter((article) => matches(data, article));
   const filtered = Boolean(search || filters.state || filters.location || filters.category);
-  const hint = targeting ? html`<p class="hint stock-count-hint">${t('Set how much you want at home. Below it, the rest goes on the shopping list; having more is fine. Without a target, an article never goes on the list by itself. Articles kept by level need none: “Low” and “Empty” put them on the list.',
-    'Lege fest, wie viel du zu Hause haben willst. Darunter kommt der Rest auf die Einkaufsliste, mehr zu haben ist in Ordnung. Ohne Soll kommt ein Artikel nie von selbst auf die Liste. Artikel nach Füllstand brauchen keins: „Knapp“ und „Leer“ setzen sie auf die Liste.')}</p>` : '';
+  const hint = targeting ? html`<p class="hint stock-count-hint">${t('Set how much you want at home. Once half of it or less is left, what is missing goes on the shopping list; having more is fine. Without a target, an article never goes on the list by itself. Articles kept by level need none: “Low” and “Empty” put them on the list.',
+    'Lege fest, wie viel du zu Hause haben willst. Ist nur noch die Hälfte oder weniger da, kommt, was bis dahin fehlt, auf die Einkaufsliste; mehr zu haben ist in Ordnung. Ohne Soll kommt ein Artikel nie von selbst auf die Liste. Artikel nach Füllstand brauchen keins: „Knapp“ und „Leer“ setzen sie auf die Liste.')}</p>` : '';
   const groups = [...data.locations, { id: '', name: t('No location', 'Ohne Lagerort') }].map((location) => ({
     location, rows: shown.filter((article) => (article.locationId || '') === location.id).sort(byName)
   })).filter(({ rows }) => rows.length);
   const empty = filtered && kept.length ? t('Nothing matches these filters.', 'Nichts entspricht diesen Filtern.') :
-    t('Nothing in stock yet. Type above what you have, e.g. “3 pasta”.', 'Noch nichts im Vorrat. Tippe oben ein, was du hast, z. B. „3 Nudeln“.');
+    t('Nothing in stock yet. Add an article with “+ New”.', 'Noch nichts im Vorrat. Lege mit „+ Neu“ einen Artikel an.');
   const heading = (location, rows) => html`<h3 class="shopping-group">${raw(location.private ? html`<span class="group-lock" title="${t('Private', 'Privat')}">${raw(icon('lock'))}</span>` : '')}${groupName(location)}<span class="count">${rows.length}</span></h3>`;
   const list = html`<section class="card list-card stock-list">
-    <header class="card-head"><div class="card-title"><span class="tile-icon household">${raw(icon('box'))}</span><h2>${t('In stock', 'Bestand')}</h2><span class="count">${shown.length}</span></div></header>
+    <header class="card-head"><div class="card-title"><span class="tile-icon household">${raw(icon('box'))}</span><h2>${t('In stock', 'Bestand')}</h2><span class="count">${shown.length}</span></div>
+      <div class="card-actions">${raw(targetButton())}<button type="button" class="button primary small" data-action="stock-new" aria-label="${t('New article', 'Neuer Artikel')}" title="${t('New article', 'Neuer Artikel')}">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button></div></header>
     ${raw(groups.length ? groups.map(({ location, rows }) => heading(location, rows) + html`<ul class="rows">${raw(rows.map(stockRow).join(''))}</ul>`).join('') : html`<div class="empty">${raw(icon('box'))}<p>${empty}</p></div>`)}
   </section>`;
   // While taking stock: basic articles nobody needs can go at once, missing ones come back.
@@ -174,25 +169,7 @@ export function stockPage(data) {
     <p class="hint list-only-hint">${t('Not kept in stock. Open one to keep it in stock.', 'Nicht im Vorrat geführt. Öffne einen Artikel, um ihn in den Vorrat aufzunehmen.')}</p>
     <ul class="rows">${raw(others.map((article) => html`<li class="row stock-row list-only"><div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span></div>${raw(editButton(article))}</li>`).join(''))}</ul>
   </details>` : '';
-  return quickAdd() + filterBar(data, kept) + hint + list + tidy + listOnly;
-}
-
-/** The quick input of the stock; the field stays ready for the next one. */
-export async function submitStockAdd(form) {
-  const input = form.elements.text;
-  const text = input.value.trim();
-  if (!text) return input.focus();
-  try {
-    if (await changeHousehold({ action: 'addStockItem', text }, true)) {
-      const field = document.querySelector('#stock-input');
-      if (field) {
-        field.value = '';
-        field.focus({ preventScroll: true });
-      }
-    }
-  } catch (error) {
-    notify(error.message, 'error');
-  }
+  return filterBar(data, kept) + hint + list + tidy + listOnly;
 }
 
 /* ----- Editor of an article ----- */

@@ -11,7 +11,7 @@ export function withExamples(household, stamp) {
     id: newId(), name, categoryId: group('categories', category), locationId: group('locations', location),
     unit: 'piece', notes: '', changedAt: stamp, sample: true, ...fields
   });
-  const coffee = article('Kaffee', 'pantry', 'cupboard', { unit: 'g', stockMode: 'amount', stock: 250_000, minStock: 500_000 });
+  const coffee = article('Kaffee', 'pantry', 'cupboard', { unit: 'g', stockMode: 'amount', stock: 200_000, minStock: 500_000 });
   const milk = article('Milch', 'chilled', 'fridge', { unit: 'l', stockMode: 'amount', stock: 2_000, minStock: 1_000 });
   const salt = article('Salz', 'pantry', 'cupboard', { stockMode: 'level', level: 'ok' });
   const soap = article('Spülmittel', 'household', '', { stockMode: 'level', level: 'low' });
@@ -21,7 +21,7 @@ export function withExamples(household, stamp) {
     ...household,
     articles: [coffee, milk, salt, soap, apples],
     shopping: [
-      entry(coffee, 'lowStock', { quantity: 250_000, unit: 'g' }),
+      entry(coffee, 'lowStock', { quantity: 300_000, unit: 'g' }),
       entry(soap, 'lowStock'),
       entry(apples, 'manual', { quantity: 6_000, unit: 'piece' })
     ]

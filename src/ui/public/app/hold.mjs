@@ -16,11 +16,17 @@ export function onHoldRelease(listener) {
   onRelease = listener;
 }
 
-/** Starts or extends the hold of an entry; `before` is the entry as it was before the first change. */
-export function holdEntry(kind, id, before) {
+/**
+ * Starts or extends the hold of an entry; `before` is the entry as it was before the first change.
+ * `together` holds every entry of the kind until `ms` after the last change, so they move at once
+ * (the shopping list: ticking one after the other, nothing moves under the finger, and a moment later all go to the cart).
+ */
+export function holdEntry(kind, id, before, { ms = HOLD_MS, together = false } = {}) {
   const key = keyOf(kind, id);
-  holds.set(key, { until: Date.now() + HOLD_MS, before: holds.get(key)?.before ?? before });
-  setTimeout(release, HOLD_MS + 50);
+  const until = Date.now() + ms;
+  holds.set(key, { until, before: holds.get(key)?.before ?? before });
+  if (together) for (const [other, hold] of holds) if (other.startsWith(kind + ':')) hold.until = until;
+  setTimeout(release, ms + 50);
 }
 
 function release() {

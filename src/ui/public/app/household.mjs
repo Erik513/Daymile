@@ -9,9 +9,9 @@ import { holdEntry, placed } from './hold.mjs';
 import { changeHousehold, household, householdName, shoppingEntryById } from './household-store.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
-import { amountLabel, articleName, groupName, groupOptions, UNIT_NAMES } from './household-format.mjs';
+import { amountLabel, articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { openHouseholdMenu, renderHouseholdMenu } from './household-manage.mjs';
-import { openArticleEditor, stockActions, stockPage, submitStockAdd } from './household-stock.mjs';
+import { openArticleEditor, stockActions, stockPage } from './household-stock.mjs';
 export { stockProgress } from './household-stock.mjs';
 
 /** The pages of the household area, in the order of its switch. */
@@ -32,27 +32,6 @@ export function shoppingProgress(data = household.data) {
 }
 
 /**
- * The card on Today: only when something is on the list or running low, e.g. "5 things to buy · coffee low".
- * Leads to the shopping list, or to the stock when only something is low.
- */
-export function householdReminder(data = household.data) {
-  if (!data) return '';
-  const toBuy = data.counts.open + data.counts.inCart;
-  const low = data.articles.filter((article) => article.low).map(articleName).sort((a, b) => a.localeCompare(b));
-  if (!toBuy && !low.length) return '';
-  const names = low.length > 2 ? low.slice(0, 2).join(', ') + ' +' + (low.length - 2) : low.join(t(' and ', ' und '));
-  const parts = [
-    toBuy ? (toBuy === 1 ? t('1 thing to buy', '1 Ding einkaufen') : t(toBuy + ' things to buy', toBuy + ' Dinge einkaufen')) : '',
-    low.length ? names + t(' low', ' knapp') : ''
-  ].filter(Boolean);
-  return html`<section class="trip-reminder household-reminder" role="note">
-    <span class="tile-icon household">${raw(icon('cart'))}</span>
-    <div><strong>${t('Household', 'Haushalt')}</strong><p class="hint">${parts.join(' · ')}</p></div>
-    <a class="button secondary small" href="#${toBuy ? 'shopping' : 'stock'}">${t('Open', 'Öffnen')}</a>
-  </section>`;
-}
-
-/**
  * Why an article is on the list, for the colour of its row: "empty" (none left), "low" (running low),
  * "extra" (not kept in stock, only bought) or "" (in stock, added by hand).
  */
@@ -63,18 +42,27 @@ export function shoppingState(article) {
   return article.low ? 'low' : '';
 }
 
-const STATE_BADGES = {
-  empty: ['overdue', () => t('Empty', 'Leer')],
-  low: ['dueSoon', () => t('Low', 'Knapp')]
-};
+const STATE_STATUS = { empty: 'overdue', low: 'dueSoon', '': 'open' };
+
+/**
+ * The badge beside the name: a counted article shows what is there of what should be ("3/8 Fl."),
+ * so you see how low it is; one kept by level shows "Low" or "Empty".
+ */
+function stateBadge(article, state) {
+  if (article.stockMode === 'amount' && article.minStock) {
+    const label = formatDecimal(article.stock / 1000) + '/' + stockLabel(article.minStock, article.unit);
+    return html`<span class="badge" data-status="${STATE_STATUS[state] ?? 'open'}" title="${t('In stock / should have', 'Da / Soll')}">${label}</span>`;
+  }
+  const text = { empty: t('Empty', 'Leer'), low: t('Low', 'Knapp') }[state];
+  return text ? html`<span class="badge" data-status="${STATE_STATUS[state]}">${text}</span>` : '';
+}
 
 function itemRow(data, entry) {
   const article = articleOf(data, entry);
   const checked = Boolean(entry.checkedAt);
   const amount = amountLabel(entry.quantity, entry.unit);
   const state = shoppingState(article);
-  const badge = STATE_BADGES[state];
-  const low = badge ? html`<span class="badge" data-status="${badge[0]}">${badge[1]()}</span>` : '';
+  const low = stateBadge(article, state);
   return html`<li class="row shopping-row${raw(checked ? ' is-done' : '')}" data-stock="${state}">
     <button type="button" class="check${raw(checked ? ' is-done' : '')}" data-action="shopping-check" data-id="${entry.id}" aria-pressed="${checked}" aria-label="${articleName(article)}"><span class="check-box">${raw(checked ? icon('check') : '')}</span></button>
     <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(low)}</span></div>
@@ -246,13 +234,17 @@ dialog.addEventListener('click', async (event) => {
 /* ----- Actions on the page ----- */
 
 /** Click actions of the household pages (wired up in app.mjs together with the planner's). */
+/** How long ticked entries keep their place on the list before they move to the cart. */
+export const SHOPPING_HOLD_MS = 2500;
+
 export const householdActions = {
   ...stockActions,
   'household-menu': openHouseholdMenu,
   'shopping-check': ({ id }) => {
     const entry = shoppingEntryById(id);
     if (!entry) return;
-    holdEntry('shopping', id, structuredClone(entry));
+    // Short: ticked entries go to the cart a moment after the last tick, all at once.
+    holdEntry('shopping', id, structuredClone(entry), { ms: SHOPPING_HOLD_MS, together: true });
     return changeHousehold({ action: 'checkItem', id, checked: !entry.checkedAt }, true);
   },
   'shopping-menu': ({ id }) => household.data?.shopping.some((item) => item.id === id) && openItemDialog(id),
@@ -266,11 +258,6 @@ export const householdActions = {
 
 /** The quick input: "2 Milch" goes on the list, the field stays ready for the next one. */
 export async function submitHouseholdForm(form, event) {
-  if (form.dataset.householdForm === 'stock-add') {
-    event.preventDefault();
-    await submitStockAdd(form);
-    return true;
-  }
   if (form.dataset.householdForm !== 'add') return false;
   event.preventDefault();
   const input = form.elements.text;

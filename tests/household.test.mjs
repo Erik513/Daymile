@@ -109,11 +109,15 @@ test('adding to the list reuses a known article and adds up amounts instead of a
 
 test('an article below its minimum goes on the list once; a removed entry stays off until the stock changes', async () => {
   const { change } = setup();
-  let data = await change({ action: 'saveArticle', fields: { name: 'Kaffee', unit: 'pack', stockMode: 'amount', stock: 3, minStock: 2 } });
+  let data = await change({ action: 'saveArticle', fields: { name: 'Kaffee', unit: 'pack', stockMode: 'amount', stock: 3, minStock: 3 } });
   assert.equal(data.shopping.length, 0);
-  data = await change({ action: 'adjustStock', id: article(data, 'Kaffee').id, delta: -2 });
+  // 2 of 3 is still more than half: not low yet.
+  data = await change({ action: 'adjustStock', id: article(data, 'Kaffee').id, delta: -1 });
+  assert.equal(article(data, 'Kaffee').low, false);
+  // 1 of 3 is less than half: it goes on the list, filled up to the target.
+  data = await change({ action: 'adjustStock', id: article(data, 'Kaffee').id, delta: -1 });
   assert.equal(article(data, 'Kaffee').low, true);
-  assert.deepEqual([entryFor(data, 'Kaffee').source, entryFor(data, 'Kaffee').quantity], ['lowStock', 1000]);
+  assert.deepEqual([entryFor(data, 'Kaffee').source, entryFor(data, 'Kaffee').quantity], ['lowStock', 2000]);
   data = await change({ action: 'adjustStock', id: article(data, 'Kaffee').id, delta: -1 });
   assert.equal(data.shopping.length, 1, 'no second entry');
   // Removed by hand: it does not come back by itself …
@@ -122,7 +126,7 @@ test('an article below its minimum goes on the list once; a removed entry stays 
   assert.equal(entryFor(data, 'Kaffee'), undefined);
   // … only when the stock changes again.
   data = await change({ action: 'setStock', id: article(data, 'Kaffee').id, stock: 1 });
-  assert.equal(entryFor(data, 'Kaffee').quantity, 1000);
+  assert.equal(entryFor(data, 'Kaffee').quantity, 2000);
   // Enough again: the automatic entry goes away.
   data = await change({ action: 'adjustStock', id: article(data, 'Kaffee').id, delta: 2 });
   assert.equal(entryFor(data, 'Kaffee'), undefined);
@@ -224,19 +228,21 @@ test('the basic stock: kept by level and in stock, quick input, have and should 
   data = await change({ action: 'addBasics' });
   assert.equal(data.articles.filter(({ key }) => key === 'pasta').length, 1);
 
-  // Have 3, should have 2: more than enough is fine. Should have 5: 2 go on the list.
+  // Have 3, should have 2: more than enough is fine. Should have 5: still more than half. Should have 7: 4 go on the list.
   data = await change({ action: 'addStockItem', text: '3 Nudeln' });
   assert.equal(article(data, 'Nudeln').stock, 3000);
   data = await change({ action: 'setTarget', id: pasta.id, target: 2 });
   assert.equal(article(data, 'Nudeln').low, false);
   data = await change({ action: 'setTarget', id: pasta.id, target: 5 });
-  assert.equal(entryFor(data, 'Nudeln').quantity, 2000);
+  assert.equal(entryFor(data, 'Nudeln'), undefined);
+  data = await change({ action: 'setTarget', id: pasta.id, target: 7 });
+  assert.equal(entryFor(data, 'Nudeln').quantity, 4000);
   // The target in steps: one more, then down to nothing (no target any more).
   data = await change({ action: 'adjustTarget', id: pasta.id, delta: 1 });
-  assert.equal(article(data, 'Nudeln').minStock, 6000);
-  for (let step = 0; step < 6; step++) data = await change({ action: 'adjustTarget', id: pasta.id, delta: -1 });
+  assert.equal(article(data, 'Nudeln').minStock, 8000);
+  for (let step = 0; step < 8; step++) data = await change({ action: 'adjustTarget', id: pasta.id, delta: -1 });
   assert.equal(article(data, 'Nudeln').minStock, undefined);
-  data = await change({ action: 'setTarget', id: pasta.id, target: 5 });
+  data = await change({ action: 'setTarget', id: pasta.id, target: 7 });
   data = await change({ action: 'setTarget', id: pasta.id, target: '' });
   assert.equal(article(data, 'Nudeln').minStock, undefined);
   assert.equal(entryFor(data, 'Nudeln'), undefined, 'the automatic entry goes again');

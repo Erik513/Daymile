@@ -5,7 +5,7 @@
  * commands to the database.
  *
  * Rules:
- * - An article whose stock falls below its minimum (or whose level is "low" or "empty")
+ * - An article whose stock falls to half of its target or less (or whose level is "low" or "empty")
  *   gets an entry on the shopping list, once: removing that entry by hand keeps it off
  *   until the stock changes again.
  * - Ticking an entry only puts it in the cart; "finish shopping" adds what was bought
@@ -73,9 +73,12 @@ function checkUnit(article, unit) {
     article.name + ' wird im Vorrat in ' + german + ' geführt. Gib die Menge in ' + german + (other ? ' oder ' + other : '') + ' an.');
 }
 
-/** True if the article should be bought: below its minimum stock, or marked "low" or "empty". */
+/**
+ * True if the article should be bought: half of what it should be or less (7 of 8 bottles is still plenty,
+ * 4 of 8 is low; then the list fills it up to the target again), or marked "low" or "empty".
+ */
 export function isLow(article) {
-  if (article.stockMode === 'amount') return article.minStock != null && article.stock < article.minStock;
+  if (article.stockMode === 'amount') return article.minStock != null && article.stock * 2 <= article.minStock;
   return article.stockMode === 'level' && (article.level === 'low' || article.level === 'empty');
 }
 

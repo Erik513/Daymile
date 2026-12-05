@@ -13,7 +13,7 @@ import { addDays } from '../../../model/calendar.mjs';
 import { fitnessLinkCard, fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
 import { tripReminder } from './trip-reminder.mjs';
 import { hasExamples } from './examples.mjs';
-import { HOUSEHOLD_PAGES, householdInfo, householdPage, householdReminder, shoppingProgress, stockProgress } from './household.mjs';
+import { HOUSEHOLD_PAGES, householdInfo, householdPage, shoppingProgress, stockProgress } from './household.mjs';
 
 const PAGES = ['today', 'tasks', 'routines', 'goals', 'events', 'fitness', 'shopping', 'stock', 'trips'];
 /** Preference that switches an area on or off (Today is always shown). */
@@ -675,7 +675,8 @@ function todayPage(data) {
         .slice(0, prefs.todayGoals).map((goal) => goalCard(data, goal)).join('') + '</div>' :
         '<div class="card">' + emptyState(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
     </section>` : '';
-  const trip = (prefs.pageTrips ? tripReminder(data) : '') + (prefs.pageHousehold ? householdReminder() : '');
+  // The household shows what is to buy by the number on its navigation link instead of a card here.
+  const trip = prefs.pageTrips ? tripReminder(data) : '';
   const training = prefs.pageFitness ? (prefs.todayFitnessLink ? fitnessLinkCard(data) : '') + trainingTodayCard(data) : '';
   const events = data.agenda[0].events.map((id) => data.events.find((event) => event.id === id)).filter(Boolean).sort(byEventTime);
   return todaySwitch() + welcomeCard() + trip + todayHero(entries) + training +

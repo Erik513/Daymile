@@ -16,6 +16,7 @@ import { KEEP_DAYS, listAutoBackups, readAutoBackup } from './autobackup.mjs';
 import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { PAGE_PREFERENCE, pageInfo, sortedCategories, visiblePages } from './views.mjs';
 import { hasExamples, removeExamples } from './examples.mjs';
+import { openHouseholdMenu } from './household-manage.mjs';
 
 const dialog = document.querySelector('#settings');
 const nav = dialog.querySelector('.settings-nav');
@@ -25,11 +26,14 @@ const CATEGORY_COLORS = ['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'r
 let activeSection = 'general';
 let categoryEditing;
 
-/** Five sections, each made of groups that fold; the first group of a section is open. */
+/** One section for what applies everywhere, one per area (each with its own settings), then data and about. */
 const sections = () => [
   { key: 'general', icon: 'globe', title: t('General', 'Allgemein') },
-  { key: 'areas', icon: 'today', title: t('Today & areas', 'Heute & Bereiche') },
-  { key: 'planner', icon: 'clock', title: t('Planner', 'Planer') },
+  { key: 'today', icon: 'today', title: t('Today', 'Heute') },
+  { key: 'planner', icon: 'clock', title: t('Plan', 'Planen') },
+  { key: 'fitness', icon: pageInfo('fitness').icon, title: pageInfo('fitness').title },
+  { key: 'household', icon: pageInfo('household').icon, title: pageInfo('household').title },
+  { key: 'trips', icon: pageInfo('trips').icon, title: pageInfo('trips').title },
   { key: 'data', icon: 'download', title: t('Data', 'Daten') },
   { key: 'about', icon: 'info', title: t('About', 'Über') }
 ];
@@ -81,23 +85,19 @@ function generalPanel() {
         preferenceSegments('density', { comfortable: t('Comfortable', 'Bequem'), compact: t('Compact', 'Kompakt') })));
 }
 
-function areasPanel() {
-  // One switch per area: the household's pages share one.
-  const areas = Object.entries(PAGE_PREFERENCE).filter(([, preference], index, all) => all.findIndex(([, other]) => other === preference) === index)
-    .map(([key, preference]) => [preference === 'pageHousehold' ? 'household' : key, preference])
-    .map(([key, preference]) => settingRow(pageInfo(key).title, pageInfo(key).description, preferenceSwitch(preference))).join('');
-  return settingsGroup('areas', t('Areas', 'Bereiche'), areas, { first: true }) +
-    settingsGroup('today', t('Today page', 'Seite „Heute“'),
+/** The switch that shows or hides an area (its pages and its link in the navigation). */
+const areaSwitch = (key, preference) => settingRow(t('Show this area', 'Bereich anzeigen'), pageInfo(key).description, preferenceSwitch(preference));
+
+function todayPanel() {
+  return settingsGroup('page', t('Today page', 'Seite „Heute“'),
       settingRow(t('Goals on Today', 'Ziele auf „Heute“'), t('How many goals to show below your tasks.', 'Wie viele Ziele unter den Aufgaben erscheinen.'),
         preferenceSelect('todayGoals', { 0: t('None', 'Keine'), 1: '1', 2: '2', 3: '3', 4: '4', 6: '6' }), 'pref-todayGoals') +
       settingRow(t('Show “Up next”', '„Als Nächstes“ anzeigen'), t('Preview the next upcoming routine.', 'Zeigt die nächste anstehende Routine.'),
         preferenceSwitch('showUpcoming')) +
       settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Finished entries stay at the bottom of “Do today”.', 'Erledigtes bleibt unten in „Heute erledigen“.'),
         preferenceSwitch('showCompletedToday')) +
-      settingRow(t('Link to Fitness', 'Verknüpfung zu Fitness'), t('A card on Today that leads straight to entering weight and steps in Fitness.', 'Eine Karte auf „Heute“, die direkt zur Eingabe von Gewicht und Schritten in Fitness führt.'),
-        preferenceSwitch('todayFitnessLink')) +
       settingRow(t('Celebrate a finished day', 'Erledigten Tag feiern'), t('Confetti when everything for today is done.', 'Konfetti, wenn alles für heute erledigt ist.'),
-        preferenceSwitch('celebrate'))) +
+        preferenceSwitch('celebrate')), { first: true }) +
     settingsGroup('reminders', t('Reminders', 'Erinnerungen'),
       settingRow(t('Daily summary', 'Tagesübersicht'), t('A short overview the first time you open Daymile each day.', 'Eine kurze Übersicht, wenn du Daymile am Tag zum ersten Mal öffnest.'),
         preferenceSwitch('dailySummary')) +
@@ -107,6 +107,30 @@ function areasPanel() {
       html`<p class="hint reminder-note">${t('Notifications at a set time need a server and will follow later.', 'Benachrichtigungen zu einer festen Uhrzeit brauchen einen Server und kommen später.')}</p>`);
 }
 
+function fitnessPanel() {
+  const dayEnd = store.data ? html`<form autocomplete="off" id="fitness-settings" class="stack">
+    ${raw(settingRow(t('Fitness day ends', 'Fitness-Tag endet'), t('When weight, steps and marks count for the next day. Step counters start again at midnight.', 'Ab wann Gewicht, Schritte und Markierungen zum nächsten Tag zählen. Schrittzähler beginnen um Mitternacht neu.'),
+      html`<select id="setting-fitnessDayEnd" name="fitnessDayEnd"><option value="midnight"${flag('selected', store.data.fitnessDayEnd !== 'planner')}>${t('At midnight', 'Um Mitternacht')}</option><option value="planner"${flag('selected', store.data.fitnessDayEnd === 'planner')}>${t('With the planner day', 'Mit dem Planertag')} (${store.data.dayStart})</option></select>`, 'setting-fitnessDayEnd'))}
+    <p class="form-status" role="status" hidden></p></form>` : '';
+  return areaSwitch('fitness', 'pageFitness') +
+    settingsGroup('daily', t('Every day', 'Jeden Tag'),
+      html`<p class="hint">${t('What you want to enter every day. A missing one shows as a number on Fitness in the navigation.', 'Was du jeden Tag eintragen willst. Fehlt etwas, zeigt Fitness in der Navigation eine Zahl.')}</p>` +
+      settingRow(t('Steps required', 'Schritte sind Pflicht'), '', preferenceSwitch('fitnessNeedSteps')) +
+      settingRow(t('Weight required', 'Gewicht ist Pflicht'), '', preferenceSwitch('fitnessNeedWeight')) +
+      dayEnd, { first: true }) +
+    settingsGroup('today', t('On Today', 'Auf „Heute“'),
+      settingRow(t('Link to Fitness', 'Verknüpfung zu Fitness'), t('A card on Today that leads straight to entering weight and steps in Fitness.', 'Eine Karte auf „Heute“, die direkt zur Eingabe von Gewicht und Schritten in Fitness führt.'),
+        preferenceSwitch('todayFitnessLink')));
+}
+
+function householdPanel() {
+  return areaSwitch('household', 'pageHousehold') +
+    settingRow(t('Manage household', 'Haushalt verwalten'), t('Households, categories and storage locations.', 'Haushalte, Kategorien und Lagerorte.'),
+      html`<button type="button" class="button secondary" data-open-household>${raw(icon('home'))}${t('Open', 'Öffnen')}</button>`);
+}
+
+const tripsPanel = () => areaSwitch('trips', 'pageTrips');
+
 function timeZones() {
   const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
   const current = store.data?.timeZone;
@@ -114,8 +138,11 @@ function timeZones() {
 }
 
 function plannerPanel() {
-  if (!store.data) return html`<p class="hint">${t('Connect your workspace to change these settings.', 'Verbinde deinen Arbeitsbereich, um diese Einstellungen zu ändern.')}</p>`;
-  const { timeZone, dayStart, dueSoonDays, taskRetentionDays, fitnessDayEnd } = store.data;
+  // Which lists of the Plan area are shown: one switch each.
+  const pages = settingsGroup('pages', t('Lists', 'Listen'), ['tasks', 'routines', 'goals', 'events']
+    .map((key) => settingRow(pageInfo(key).title, pageInfo(key).description, preferenceSwitch(PAGE_PREFERENCE[key]))).join(''));
+  if (!store.data) return pages + html`<p class="hint">${t('Connect your workspace to change these settings.', 'Verbinde deinen Arbeitsbereich, um diese Einstellungen zu ändern.')}</p>`;
+  const { timeZone, dayStart, dueSoonDays, taskRetentionDays } = store.data;
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zones = timeZones().map((zone) => html`<option value="${zone}"${flag('selected', zone === timeZone)}>${timeZoneLabel(zone)}</option>`).join('');
   const form = html`<form autocomplete="off" id="planner-settings" class="stack">
@@ -124,8 +151,6 @@ function plannerPanel() {
         html`<button type="button" class="link small" data-use-device-zone="${deviceZone}">${t('Use ', 'Verwende ') + timeZoneLabel(deviceZone)}</button>` : '')}`, 'setting-timeZone'))}
     ${raw(settingRow(t('Day starts at', 'Tageswechsel um'), t('Until this time, completions count toward the previous day.', 'Bis zu dieser Uhrzeit zählt Erledigtes noch zum Vortag.'),
       html`<input id="setting-dayStart" name="dayStart" type="time" required value="${dayStart}">`, 'setting-dayStart'))}
-    ${raw(settingRow(t('Fitness day ends', 'Fitness-Tag endet'), t('When weight, steps and marks count for the next day. Step counters start again at midnight.', 'Ab wann Gewicht, Schritte und Markierungen zum nächsten Tag zählen. Schrittzähler beginnen um Mitternacht neu.'),
-      html`<select id="setting-fitnessDayEnd" name="fitnessDayEnd"><option value="midnight"${flag('selected', fitnessDayEnd !== 'planner')}>${t('At midnight', 'Um Mitternacht')}</option><option value="planner"${flag('selected', fitnessDayEnd === 'planner')}>${t('With the planner day', 'Mit dem Planertag')} (${dayStart})</option></select>`, 'setting-fitnessDayEnd'))}
     ${raw(settingRow(t('“Due soon”', '„Bald fällig“'), t('How many days before its due date an entry turns yellow (0: only on the day itself).', 'So viele Tage vor dem Fälligkeitstag wird ein Eintrag gelb (0: erst am Tag selbst).'),
       html`<div class="input-unit"><input id="setting-dueSoon" name="dueSoonDays" type="number" min="0" max="30" step="1" required value="${dueSoonDays}"><span>${t('days before', 'Tage vorher')}</span></div>`, 'setting-dueSoon'))}
     ${raw(settingRow(t('Delete completed tasks after', 'Erledigte Aufgaben löschen nach'), t('0 keeps them forever. Older ones are deleted right away.', '0 behält sie für immer. Ältere werden sofort gelöscht.'),
@@ -133,7 +158,7 @@ function plannerPanel() {
     <p class="form-status" role="status" hidden></p>
   </form>`;
   // Changes save right away, like the device settings.
-  return settingsGroup('time', t('Day and time', 'Tag und Zeit'), form, { first: true }) +
+  return settingsGroup('time', t('Day and time', 'Tag und Zeit'), form, { first: true }) + pages +
     settingsGroup('categories', t('Categories', 'Kategorien'), categoriesPanel(), { count: store.data.categories.length }) +
     settingsGroup('templates', t('Templates', 'Vorlagen'), templatesPanel(), { count: (store.data.templates ?? []).length });
 }
@@ -238,7 +263,7 @@ function aboutPanel() {
       html`<button type="button" class="button ghost" data-reset-preferences>${t('Reset', 'Zurücksetzen')}</button>`))}`;
 }
 
-const panelRenderers = { general: generalPanel, areas: areasPanel, planner: plannerPanel, data: dataPanel, about: aboutPanel };
+const panelRenderers = { general: generalPanel, today: todayPanel, planner: plannerPanel, fitness: fitnessPanel, household: householdPanel, trips: tripsPanel, data: dataPanel, about: aboutPanel };
 
 function renderNav() {
   nav.innerHTML = sections().map(({ key, icon: name, title }) => html`<button type="button" role="tab" data-section="${key}" aria-selected="${key === activeSection}"${raw(key === activeSection ? '' : ' tabindex="-1"')}>${raw(icon(name))}<span>${title}</span></button>`).join('');
@@ -260,8 +285,8 @@ export function renderSettings() {
 
 const renderWhenIdle = deferWhileEditing(panels, () => {
   if (!dialog.open) return;
-  const plannerForm = panels.querySelector('#planner-settings');
-  const dirty = plannerForm && [...plannerForm.elements].some((element) => element.name && element.value !== element.defaultValue);
+  const dirty = [...panels.querySelectorAll('#planner-settings, #fitness-settings')].some((form) =>
+    [...form.elements].some((element) => element.name && element.value !== element.defaultValue));
   if (dirty) return;
   const focused = document.activeElement;
   const focusKey = panels.contains(focused) ? focused.dataset.preference : null;
@@ -309,7 +334,7 @@ panels.addEventListener('toggle', (event) => {
 /* ----- Device preferences ----- */
 
 panels.addEventListener('change', (event) => {
-  const plannerForm = event.target.closest('#planner-settings');
+  const plannerForm = event.target.closest('#planner-settings, #fitness-settings');
   if (plannerForm && event.target.name) return void savePlannerSettings(plannerForm);
   const { preference } = event.target.dataset;
   if (!preference) return;
@@ -326,6 +351,13 @@ panels.addEventListener('click', (event) => {
   const { preference, value, categoryColor, categoryEdit, categoryDelete, useDeviceZone, templateDelete, autoRestore, autoDownload } = target.dataset;
   if (preference && value !== undefined) {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
+    return;
+  }
+  if ('openHousehold' in target.dataset) {
+    // The household is managed in its own area: go there and open its menu.
+    dialog.close();
+    if (!location.hash.match(/^#(shopping|stock)$/)) location.hash = '#stock';
+    openHouseholdMenu();
     return;
   }
   if ('export' in target.dataset) {
@@ -418,26 +450,30 @@ panels.addEventListener('submit', async (event) => {
   const submit = form.querySelector('[type="submit"]');
   if (submit) submit.disabled = true;
   try {
-    if (form.id === 'planner-settings') await savePlannerSettings(form);
+    if (form.id === 'planner-settings' || form.id === 'fitness-settings') await savePlannerSettings(form);
     if (form.id === 'category-form') await saveCategoryForm(form);
   } finally {
     if (submit) submit.disabled = false;
   }
 });
 
+/** Saves the workspace settings of a form (Plan: day and time; Fitness: when its day ends); the rest stays as it is. */
 async function savePlannerSettings(form) {
   const status = form.querySelector('.form-status');
-  const { timeZone, dayStart, dueSoonDays, taskRetentionDays, fitnessDayEnd } = form.elements;
   status.hidden = true;
   if (!form.reportValidity()) return;
+  const { timeZone, dayStart, dueSoonDays, taskRetentionDays, fitnessDayEnd } = store.data;
+  const settings = { timeZone, dayStart, dueSoonDays, taskRetentionDays, fitnessDayEnd };
+  for (const element of form.elements) {
+    if (element.name in settings) settings[element.name] = element.type === 'number' ? element.valueAsNumber : element.value;
+  }
   try {
-    const saved = await change({ action: 'saveSettings', settings: {
-      timeZone: timeZone.value, dayStart: dayStart.value,
-      dueSoonDays: dueSoonDays.valueAsNumber, taskRetentionDays: taskRetentionDays.valueAsNumber, fitnessDayEnd: fitnessDayEnd.value
-    } });
+    const saved = await change({ action: 'saveSettings', settings });
     if (!saved) return;
-    for (const element of form.elements) if ('defaultValue' in element) element.defaultValue = element.value;
-    for (const select of [timeZone, fitnessDayEnd]) for (const option of select.options) option.defaultSelected = option.selected;
+    for (const element of form.elements) {
+      if ('defaultValue' in element) element.defaultValue = element.value;
+      if (element.options) for (const option of element.options) option.defaultSelected = option.selected;
+    }
     notify(t('Saved', 'Gespeichert'));
   } catch (error) {
     status.textContent = error.message;

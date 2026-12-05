@@ -485,6 +485,16 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.waitFor(`document.querySelector('.steps-form [name="steps"]').getAttribute('aria-invalid') === 'true' && document.querySelector('.steps-form .save-note').dataset.saved === 'error'`);
       await page.eval(`const input = document.querySelector('.steps-form [name="steps"]'); input.value = '6400'; input.dispatchEvent(new Event('change', { bubbles: true }));`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.steps?.[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })] === 6400`);
+      // The number on Fitness counts what is still missing today: now only the weight (unless it is in already).
+      const fitnessCount = `document.querySelector('#navigation a[href="#fitness"] .nav-count')?.textContent ?? ''`;
+      const weightIn = await page.eval(`return JSON.parse(localStorage.getItem('daymile-workspace')).content.fitness.weights?.[new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })] !== undefined;`);
+      await page.waitFor(`(${fitnessCount}) === '${weightIn ? '' : '1'}'`);
+      // Settings › Fitness: the weight is not required, so nothing is missing.
+      await click('#settings-button');
+      await click('[data-section="fitness"]');
+      await page.eval(`const box = document.querySelector('#pref-fitnessNeedWeight'); box.checked = false; box.dispatchEvent(new Event('change', { bubbles: true }));
+        document.querySelector('#settings').close();`);
+      await page.waitFor(`(${fitnessCount}) === ''`);
       // The daily target is a routine that follows the steps.
       await click('[data-action="fitness-steps-routine"]');
       await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#editor [name="followSteps"]')?.checked`);
@@ -507,7 +517,9 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.waitFor(`document.querySelector('.plan-switch')`);
       assert.equal(await page.eval(`return [...document.querySelectorAll('#view-content .row')].some((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent));`), false);
     } finally {
-      await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(original)}); location.hash = '#today';`);
+      await page.eval(`const preferences = JSON.parse(localStorage.getItem('daymile-preferences') ?? '{}'); delete preferences.fitnessNeedWeight;
+        localStorage.setItem('daymile-preferences', JSON.stringify(preferences));
+        localStorage.setItem('daymile-workspace', ${JSON.stringify(original)}); location.hash = '#today';`);
       await page.reload();
     }
   });
@@ -594,6 +606,8 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.eval(`document.querySelector('.shopping-list [data-action="shopping-check"]').click();`);
       await page.waitFor(`document.querySelector('.shopping-cart [data-action="shopping-finish"]')`);
       assert.deepEqual(await order(), before, 'the ticked entry did not jump');
+      // A moment later it is in the cart, without a reload.
+      await page.waitFor(`document.querySelector('.shopping-cart .shopping-row')`, 6000);
       await page.eval(`document.querySelector('[data-action="shopping-finish"]').click();`);
       await page.waitFor(`!document.querySelector('.shopping-cart') && document.querySelectorAll('.shopping-row').length === 2`);
       await page.eval(`document.querySelector('#toast .toast-action').click();`);
@@ -610,9 +624,25 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     const original = await page.eval(`return [localStorage.getItem('daymile-household'), localStorage.getItem('daymile-view')];`);
     try {
       await emptyHousehold(page, '#stock');
-      await page.waitFor(`document.querySelector('#stock-input')`);
-      // The quick input: 2 l milk. Then "set targets": four steps of 0.5 l, so it should be 2 l.
-      await page.eval(`const input = document.querySelector('#stock-input'); input.value = '2 l Milch'; input.form.requestSubmit();`);
+      await page.waitFor(`document.querySelector('[data-action="stock-new"]')`);
+      assert.equal(await page.eval(`return document.querySelector('.stock-list .card-head [data-action="stock-new"]') !== null;`), true, '"+ New" sits in the head of the stock card');
+      // "+ New" opens the article editor; it starts by level. Milk is counted in litres: four steps of 0.5 l make 2 l.
+      const newArticle = (name, mode, unit) => page.eval(`document.querySelector('[data-action="stock-new"]').click();
+        const form = document.querySelector('#household-article form');
+        form.elements.name.value = '${name}';
+        [...form.elements.stockMode].find((radio) => radio.value === '${mode}').click();
+        ${unit ? `form.elements.unit.value = '${unit}';` : ''}
+        form.requestSubmit();`);
+      assert.equal(await page.eval(`document.querySelector('[data-action="stock-new"]').click();
+        const value = document.querySelector('#household-article form').elements.stockMode.value;
+        document.querySelector('#household-article').close(); return value;`), 'level');
+      await newArticle('Milch', 'amount', 'l');
+      await page.waitFor(`document.querySelector('.stock-row [data-action="stock-adjust"][data-direction="1"]')`);
+      for (let step = 1; step <= 4; step++) {
+        await page.eval(`document.querySelector('.stock-row [data-action="stock-adjust"][data-direction="1"]').click();`);
+        await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.articles[0].stock === ${step * 500}`);
+      }
+      // Then "set targets": four steps of 0.5 l, so it should be 2 l.
       await page.waitFor(`document.querySelector('.stock-row .stock-value')?.textContent.includes('2')`);
       await page.eval(`document.querySelector('[data-action="stock-targets"]').click();`);
       await page.waitFor(`document.querySelector('[data-action="target-adjust"]')`);
@@ -622,22 +652,22 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
         await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.articles[0].minStock === ${step * 500}`);
       }
       await page.eval(`document.querySelector('[data-action="stock-targets"]').click();`);
-      // Salt is kept by level: added with the quick input, switched in its editor.
-      await page.eval(`const input = document.querySelector('#stock-input'); input.value = 'Salz'; input.form.requestSubmit();`);
-      await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 2`);
-      await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Salz')).querySelector('[data-action="stock-edit"]').click();
-        const form = document.querySelector('#household-article form');
-        [...form.elements.stockMode].find((radio) => radio.value === 'level').click();
-        form.requestSubmit();`);
+      // Salt is kept by level, the default of a new article.
+      await newArticle('Salz', 'level');
       await page.waitFor(`document.querySelector('.stock-levels')`);
       await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 2`);
       const shopping = () => page.eval(`return JSON.parse(localStorage.getItem('daymile-household')).content.shopping.length;`);
       assert.equal(await shopping(), 0, 'nothing is low yet');
-      // One step less: below the minimum, so it goes on the shopping list by itself.
-      await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Milch')).querySelector('[data-direction="-1"]').click();`);
-      // 1.5 of 2 l: half full or more, shown below the name as "1,5/2 l" in yellow; the − / + shows only what you have.
+      const milkLess = () => page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Milch')).querySelector('[data-direction="-1"]').click();`);
+      // One step less: 1.5 of 2 l, more than half, shown below the name as "1,5/2 l" in yellow; not low yet.
+      await milkLess();
       await page.waitFor(`document.querySelector('.stock-row .stock-state[data-state="mid"]')?.textContent.includes('/2')`);
-      assert.equal(await page.eval(`return [...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Milch')).querySelector('.stock-value').textContent.includes('/');`), false);
+      assert.equal(await page.eval(`return [...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Milch')).querySelector('.stock-value').textContent.includes('/');`), false, 'the − / + shows only what you have');
+      assert.equal(await shopping(), 0, 'more than half is still enough');
+      // One more: 1 of 2 l, half, so it goes on the shopping list by itself.
+      await milkLess();
+      await page.waitFor(`document.querySelector('.stock-row .stock-state[data-state="low"]')`);
+      assert.equal(await shopping(), 1);
       await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Salz')).querySelector('[data-level="empty"]').click();`);
       await page.waitFor(`document.querySelector('[data-level="empty"][aria-pressed="true"]')`);
       assert.equal(await shopping(), 2);
@@ -660,15 +690,18 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       // Bought: the milk is back up, the salt is in stock again.
       await page.eval(`location.hash = '#shopping';`);
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 2`);
+      // On the list: the milk shows how low it is, the salt that it is empty; both coloured.
+      assert.deepEqual(await page.eval(`return [...document.querySelectorAll('.shopping-row')].map((row) => row.dataset.stock + ':' + row.querySelector('.badge').textContent).sort();`),
+        ['empty:Empty', 'low:1/2 l']);
       await page.eval(`for (const button of document.querySelectorAll('[data-action="shopping-check"]')) button.click();`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.shopping.every((entry) => entry.checkedAt)`);
       await page.eval(`document.querySelector('[data-action="shopping-finish"]').click();`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.shopping.length === 0`);
       const articles = await page.eval(`return JSON.parse(localStorage.getItem('daymile-household')).content.articles.map(({ name, stock, level }) => name + ':' + (stock ?? level));`);
-      assert.deepEqual(articles.sort(), ['Milch:2500', 'Salz:ok']);
+      assert.deepEqual(articles.sort(), ['Milch:2000', 'Salz:ok']);
       // "Haushalt" opens the household page used last.
       await page.eval(`location.hash = '#stock';`);
-      await page.waitFor(`document.querySelector('#stock-input')`);
+      await page.waitFor(`document.querySelector('[data-action="stock-new"]')`);
       await page.eval(`location.hash = '#today';`);
       await page.waitFor(`document.title.includes('Heute') || document.title.includes('Today')`);
       assert.ok(await page.eval(`return !!document.querySelector('nav a[href="#stock"]') && !document.querySelector('nav a[href="#shopping"]');`), 'the household link leads to the stock');
@@ -681,7 +714,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     }
   });
 
-  test('the household on Today, in the search and in the settings', async () => {
+  test('the household in the navigation, in the search and in its menu', async () => {
     const original = await page.eval(`return [localStorage.getItem('daymile-household'), localStorage.getItem('daymile-workspace')];`);
     try {
       // A new household comes with the basic stock: kept by level, all in stock, nothing on the list.
@@ -698,9 +731,10 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.waitFor(`document.querySelector('[data-action="stock-remove-unused"]')`);
       await page.eval(`document.querySelector('[data-action="stock-remove-unused"]').click();`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.articles.length === 1`);
+      // No card on Today: the household link in the navigation counts what is to buy.
       await page.eval(`location.hash = '#today';`);
-      await page.waitFor(`document.querySelector('.household-reminder')`);
-      assert.match(await page.eval(`return document.querySelector('.household-reminder').textContent;`), /1 thing to buy · Coffee low/);
+      await page.waitFor(`[...document.querySelectorAll('#navigation a')].find((link) => link.textContent.includes('Household'))?.querySelector('.nav-count')?.textContent === '1'`);
+      assert.equal(await page.eval(`return document.querySelector('.household-reminder');`), null);
       // The search finds an article by its storage location and opens its editor.
       await page.eval(`document.querySelector('#search-button').click(); const input = document.querySelector('#global-search'); input.value = 'cupboard'; input.dispatchEvent(new Event('input'));`);
       await page.waitFor(`document.querySelector('#search-results .search-hit')`);

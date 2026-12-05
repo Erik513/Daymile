@@ -43,6 +43,18 @@ export function fitnessWeek(snapshot) {
   return { done: planned ? Math.min(done, planned) : done, total: planned, sessions: done };
 }
 
+/**
+ * How many of today's required entries are still missing (steps and weight, as set in the settings):
+ * the number on the Fitness link, 2 when both are missing.
+ */
+export function fitnessMissing(snapshot) {
+  if (!snapshot?.fitness) return 0;
+  const data = fitnessData(snapshot);
+  const prefs = preferences();
+  return Number(prefs.fitnessNeedSteps && data.fitness.steps[data.today] === undefined) +
+    Number(prefs.fitnessNeedWeight && data.fitness.weights[data.today] === undefined);
+}
+
 /** Training days planned for today, with whether each is done. */
 function trainingToday(data) {
   const weekday = isoWeekday(data.today);

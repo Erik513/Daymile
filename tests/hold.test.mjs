@@ -27,3 +27,15 @@ test('a changed entry keeps its old place while changes keep coming and goes on 
   assert.equal(placed('task', now), now, 'released after a quiet minute');
   assert.ok(released >= 1, 'the page is told to put the entry where it belongs');
 });
+
+test('entries held together (the shopping list) stay put while ticking goes on and then move at once, soon', (context) => {
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const entry = (id, checkedAt) => ({ id, ...(checkedAt ? { checkedAt } : {}) });
+  holdEntry('shopping', 'a', entry('a'), { ms: 2500, together: true });
+  context.mock.timers.tick(2000);
+  holdEntry('shopping', 'b', entry('b'), { ms: 2500, together: true });
+  context.mock.timers.tick(2000);
+  assert.ok(isHeld('shopping', entry('a', 'x')), 'the first one waits for the second');
+  context.mock.timers.tick(600);
+  assert.ok(!isHeld('shopping', entry('a', 'x')) && !isHeld('shopping', entry('b', 'x')), 'both go a moment after the last tick');
+});

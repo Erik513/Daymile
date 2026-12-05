@@ -21,7 +21,7 @@ const DEFAULT_LOCATIONS = Object.freeze([
  * sauces and electronics (and "under the sink", which older households had not got yet); 3 keeps the basic
  * articles by level.
  */
-export const HOUSEHOLD_VERSION = 3;
+export const HOUSEHOLD_VERSION = 4;
 const ADDED_IN_2 = ['kitchen', 'sink', 'spices', 'sauces', 'electronics'];
 
 /** Adds the groups of version 2 at their place in the order; groups the user removed later are not brought back. */

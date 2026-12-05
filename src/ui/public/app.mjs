@@ -4,7 +4,7 @@ import { openActions, renderActions } from './app/actions.mjs';
 import { backupNotice, downloadBackup, snoozeBackupReminder } from './app/backup.mjs';
 import { scheduleAutoBackup } from './app/autobackup.mjs';
 import { celebrate } from './app/celebrate.mjs';
-import { dayRoutinePrefill, exerciseGoalPrefill, exerciseRoutinePrefill, fitnessView, presetPlans, stepsGoalPrefill, stepsRoutinePrefill, weightGoalPrefill } from './app/fitness.mjs';
+import { dayRoutinePrefill, exerciseGoalPrefill, exerciseRoutinePrefill, fitnessMissing, fitnessView, presetPlans, stepsGoalPrefill, stepsRoutinePrefill, weightGoalPrefill } from './app/fitness.mjs';
 import { showDailySummary, updateAppBadge } from './app/reminders.mjs';
 import { openInstallGuide } from './app/install-guide.mjs';
 import { installState, onInstallChange } from './app/install.mjs';
@@ -62,7 +62,8 @@ function navLink(key, active, extraClass = '') {
   const progress = (page) => pageProgress(page, store.data);
   const count = !store.data || key === 'trips' ? null : key === 'household' ? progress('household') : key === 'plan' ?
     ['tasks', 'routines'].filter((page) => visiblePages().includes(page)).map(progress).reduce((sum, item) => ({ done: sum.done + item.done, total: sum.total + item.total }), { done: 0, total: 0 }) : progress(key);
-  const open = count ? Math.max(0, count.total - count.done) : 0;
+  // Fitness counts what is missing today (steps, weight) instead of the trainings of the week.
+  const open = key === 'fitness' ? fitnessMissing(store.data) : count ? Math.max(0, count.total - count.done) : 0;
   return html`<a href="#${areaTarget(key)}"${raw(extraClass ? ' class="' + extraClass + '"' : '')}${raw(key === active ? ' aria-current="page"' : '')}>${raw(icon(name))}<span>${title}</span>${raw(open ? '<span class="nav-count">' + open + '</span>' : '')}</a>`;
 }
 
@@ -110,7 +111,7 @@ function preserveInteraction(renderContent) {
   const draft = input && { id: input.form.dataset.id, value: input.value, dirty: input.value !== input.defaultValue, focused: active === input };
   const search = active?.id === 'search' || active?.id === 'stock-search' ? { id: active.id, start: active.selectionStart, end: active.selectionEnd } : null;
   // The quick input of the shopping list keeps what is being typed while the list re-renders.
-  const quick = main.querySelector('#shopping-input, #stock-input');
+  const quick = main.querySelector('#shopping-input');
   const typing = quick && { value: quick.value, focused: active === quick, start: quick.selectionStart, end: quick.selectionEnd };
   const scrollTop = viewScroll.scrollTop;
   renderContent();
