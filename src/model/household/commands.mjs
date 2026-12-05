@@ -1,0 +1,353 @@
+/**
+ * Changes to the household: the shopping list, the stock and the categories and
+ * storage locations. Every change is a command (`{ action, ... }`) applied to the
+ * stored content, the same way the planner works; a later sync sends the same
+ * commands to the database.
+ *
+ * Rules:
+ * - An article whose stock falls below its minimum (or whose level is "low" or "empty")
+ *   gets an entry on the shopping list, once: removing that entry by hand keeps it off
+ *   until the stock changes again.
+ * - Ticking an entry only puts it in the cart; "finish shopping" adds what was bought
+ *   to the stock and clears the ticked entries. It can be taken back right after.
+ */
+import { isHouseholdRecord, LEVELS, STOCK_MODES, UNITS } from '../../data/household-schema.mjs';
+import { conflict, notFound, PlannerError } from '../errors.mjs';
+import * as field from '../fields.mjs';
+import { newId } from '../ids.mjs';
+import { convert, parseItemInput, sameName } from './units.mjs';
+
+const ARTICLE_NAME_MAX = 80;
+const GROUP_NAME_MAX = 40;
+const NOTES_MAX = 1000;
+const GROUP_LISTS = ['categories', 'locations'];
+
+const UNIT_NAMES = {
+  piece: ['pieces', 'Stück'], pack: ['packs', 'Packungen'], g: ['g', 'g'], kg: ['kg', 'kg'], ml: ['ml', 'ml'], l: ['l', 'l']
+};
+
+const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
+const gone = () => notFound('This item has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
+
+function articleOf(content, id) {
+  const article = content.articles.find((entry) => entry.id === id);
+  if (!article) throw gone();
+  return article;
+}
+
+function entryOf(content, id) {
+  const entry = content.shopping.find((item) => item.id === id);
+  if (!entry) throw gone();
+  return entry;
+}
+
+const oneOf = (value, list) => {
+  if (!list.includes(value)) throw invalid();
+  return value;
+};
+
+/** '' or the id of an existing category or location. */
+function groupId(content, list, id) {
+  if (id === undefined || id === null || id === '') return '';
+  if (typeof id !== 'string' || !content[list].some((group) => group.id === id)) throw invalid();
+  return id;
+}
+
+/** An amount entered as a decimal number, stored in thousandths; '' or null for none. */
+const optionalAmount = (value, label, minimum = 0) => value === '' || value === null || value === undefined ? null : field.quantity(value, label, minimum);
+
+/** A shopping entry for an article tracked by amount must be in a unit that converts to the article's unit. */
+function checkUnit(article, unit) {
+  if (article.stockMode !== 'amount' || !unit || convert(1, unit, article.unit) !== null) return;
+  const [english, german] = UNIT_NAMES[article.unit];
+  const other = { g: 'kg', kg: 'g', ml: 'l', l: 'ml' }[article.unit];
+  throw new PlannerError(
+    article.name + ' is kept in stock in ' + english + '. Enter the amount in ' + english + (other ? ' or ' + other : '') + '.',
+    article.name + ' wird im Vorrat in ' + german + ' geführt. Gib die Menge in ' + german + (other ? ' oder ' + other : '') + ' an.');
+}
+
+/** True if the article should be bought: below its minimum stock, or marked "low" or "empty". */
+export function isLow(article) {
+  if (article.stockMode === 'amount') return article.minStock != null && article.stock < article.minStock;
+  return article.stockMode === 'level' && (article.level === 'low' || article.level === 'empty');
+}
+
+/** How much a low article needs to reach its minimum again, in whole units; null for articles kept by level. */
+function missingAmount(article) {
+  if (article.stockMode !== 'amount') return null;
+  return Math.ceil((article.minStock - article.stock) / field.QUANTITY_SCALE) * field.QUANTITY_SCALE;
+}
+
+/**
+ * After the stock of an article changed: puts a low article on the shopping list (if it is not there yet),
+ * and takes an untouched automatic entry off again once the article is no longer low.
+ */
+function syncLow(content, article, stamp) {
+  const listed = content.shopping.find((entry) => entry.articleId === article.id);
+  if (isLow(article)) {
+    if (listed) return;
+    const quantity = missingAmount(article);
+    content.shopping.push({
+      id: newId(), articleId: article.id, ...(quantity ? { quantity, unit: article.unit } : {}),
+      source: 'lowStock', addedBy: content.members[0].id, changedAt: stamp
+    });
+  } else if (listed && listed.source === 'lowStock' && !listed.checkedAt) {
+    content.shopping.splice(content.shopping.indexOf(listed), 1);
+  }
+}
+
+/** Validates the fields of an article (new or changed) and returns the stored form. */
+function articleFields(content, input, article, stamp) {
+  if (!input || typeof input !== 'object') throw invalid();
+  const value = (key) => Object.hasOwn(input, key) ? input[key] : article?.[key];
+  const name = field.text(value('name') ?? '', ARTICLE_NAME_MAX, ['The name', 'Der Name'], true);
+  if (content.articles.some((other) => other !== article && sameName(other.name, name))) {
+    throw conflict('There is already an article called ' + name + '.', 'Es gibt schon einen Artikel „' + name + '“.');
+  }
+  const stockMode = oneOf(value('stockMode') ?? 'none', STOCK_MODES);
+  const next = {
+    id: article?.id ?? newId(),
+    name,
+    categoryId: groupId(content, 'categories', value('categoryId')),
+    locationId: groupId(content, 'locations', value('locationId')),
+    unit: oneOf(value('unit') ?? 'piece', UNITS),
+    stockMode,
+    notes: field.text(value('notes') ?? '', NOTES_MAX, ['The note', 'Die Notiz']),
+    changedAt: stamp
+  };
+  if (stockMode === 'amount') {
+    // A changed stock or minimum is entered as a decimal; an unchanged one is already stored in thousandths.
+    next.stock = Object.hasOwn(input, 'stock') ? optionalAmount(input.stock, ['The stock', 'Der Bestand']) ?? 0 :
+      article?.stockMode === 'amount' ? convert(article.stock, article.unit, next.unit) ?? article.stock : 0;
+    const minimum = Object.hasOwn(input, 'minStock') ? optionalAmount(input.minStock, ['The minimum stock', 'Der Mindestbestand']) :
+      article?.stockMode === 'amount' && article.minStock != null ? convert(article.minStock, article.unit, next.unit) ?? article.minStock : null;
+    if (minimum !== null) next.minStock = minimum;
+  }
+  if (stockMode === 'level') next.level = oneOf(value('level') ?? 'ok', LEVELS);
+  return next;
+}
+
+/** Validates the name of a category or storage location. */
+function groupName(content, list, name, group) {
+  const value = field.text(name ?? '', GROUP_NAME_MAX, ['The name', 'Der Name'], true);
+  if (content[list].some((other) => other !== group && sameName(other.name, value))) {
+    throw conflict('This name already exists.', 'Diesen Namen gibt es schon.');
+  }
+  return value;
+}
+
+const listOf = (command) => {
+  if (!GROUP_LISTS.includes(command.list)) throw invalid();
+  return command.list;
+};
+
+const commands = {
+  /** Quick input of the shopping list: "2 Milch", "500 g Hack". A known article keeps its category and unit. */
+  addItem(content, command, { stamp }) {
+    const parsed = parseItemInput(command.text);
+    const name = field.text(parsed.name, ARTICLE_NAME_MAX, ['The name', 'Der Name'], true);
+    let article = content.articles.find((entry) => sameName(entry.name, name));
+    if (!article) {
+      article = { id: newId(), name, categoryId: groupId(content, 'categories', command.categoryId), locationId: '',
+        unit: parsed.unit ?? 'piece', stockMode: 'none', notes: '', changedAt: stamp };
+      content.articles.push(article);
+    }
+    const unit = parsed.quantity ? parsed.unit ?? article.unit : null;
+    checkUnit(article, unit);
+    // The same article already waiting on the list gets the amount added instead of a second line.
+    const waiting = content.shopping.find((entry) => entry.articleId === article.id && !entry.checkedAt);
+    if (waiting && (!parsed.quantity || !waiting.quantity || convert(parsed.quantity, unit, waiting.unit) !== null)) {
+      if (parsed.quantity) {
+        waiting.quantity = waiting.quantity ? waiting.quantity + convert(parsed.quantity, unit, waiting.unit) : parsed.quantity;
+        waiting.unit = waiting.unit ?? unit;
+      }
+      waiting.source = 'manual';
+      waiting.changedAt = stamp;
+      return;
+    }
+    content.shopping.push({
+      id: newId(), articleId: article.id, ...(parsed.quantity ? { quantity: parsed.quantity, unit } : {}),
+      source: 'manual', addedBy: content.members[0].id, changedAt: stamp
+    });
+  },
+
+  /** Changes the amount of a shopping entry ('' for none). */
+  updateItem(content, command, { stamp }) {
+    const entry = entryOf(content, command.id);
+    const quantity = optionalAmount(command.quantity, ['The amount', 'Die Menge'], 1);
+    const unit = quantity === null ? null : oneOf(command.unit ?? entry.unit ?? articleOf(content, entry.articleId).unit, UNITS);
+    checkUnit(articleOf(content, entry.articleId), unit);
+    if (quantity === null) {
+      delete entry.quantity;
+      delete entry.unit;
+    } else {
+      entry.quantity = quantity;
+      entry.unit = unit;
+    }
+    entry.source = 'manual';
+    entry.changedAt = stamp;
+  },
+
+  /** Puts an entry in the cart, or takes it out again. The stock only changes when the shopping is finished. */
+  checkItem(content, command, { stamp }) {
+    if (typeof command.checked !== 'boolean') throw invalid();
+    const entry = entryOf(content, command.id);
+    if (command.checked) entry.checkedAt = stamp;
+    else delete entry.checkedAt;
+    entry.changedAt = stamp;
+  },
+
+  removeItem(content, command) {
+    content.shopping.splice(content.shopping.indexOf(entryOf(content, command.id)), 1);
+  },
+
+  /** Adds everything in the cart to the stock and clears it from the list. */
+  finishShopping(content, _command, { stamp }) {
+    const bought = content.shopping.filter((entry) => entry.checkedAt);
+    if (!bought.length) throw conflict('Nothing is ticked yet.', 'Es ist noch nichts abgehakt.');
+    const before = { shopping: structuredClone(content.shopping), articles: [] };
+    const touched = [];
+    for (const entry of bought) {
+      const article = articleOf(content, entry.articleId);
+      if (article.stockMode === 'none') continue;
+      if (!before.articles.some(({ id }) => id === article.id)) before.articles.push(structuredClone(article));
+      if (article.stockMode === 'level') article.level = 'ok';
+      else {
+        const added = entry.quantity ? convert(entry.quantity, entry.unit, article.unit) : field.QUANTITY_SCALE;
+        if (added === null) checkUnit(article, entry.unit);
+        article.stock = Math.min(article.stock + added, field.MAX_QUANTITY);
+      }
+      article.changedAt = stamp;
+      touched.push(article);
+    }
+    content.shopping = content.shopping.filter((entry) => !entry.checkedAt);
+    for (const article of touched) syncLow(content, article, stamp);
+    content.lastFinish = before;
+  },
+
+  /** Takes back the last "finish shopping" (only right after it, before any other change). */
+  undoFinishShopping(content) {
+    const last = content.lastFinish;
+    if (!last) throw conflict('There is nothing to take back.', 'Es gibt nichts zurückzunehmen.');
+    content.shopping = last.shopping.filter((entry) => content.articles.some(({ id }) => id === entry.articleId));
+    for (const article of last.articles) {
+      const index = content.articles.findIndex(({ id }) => id === article.id);
+      if (index >= 0) content.articles[index] = article;
+    }
+    delete content.lastFinish;
+  },
+
+  /** Creates an article (no `id`) or changes one. */
+  saveArticle(content, command, { stamp }) {
+    const article = command.id ? articleOf(content, command.id) : undefined;
+    const next = articleFields(content, command.fields, article, stamp);
+    if (article) content.articles[content.articles.indexOf(article)] = next;
+    else content.articles.push(next);
+    syncLow(content, next, stamp);
+  },
+
+  /** Deletes an article together with its entries on the shopping list. */
+  deleteArticle(content, command) {
+    const article = articleOf(content, command.id);
+    content.articles.splice(content.articles.indexOf(article), 1);
+    content.shopping = content.shopping.filter((entry) => entry.articleId !== article.id);
+  },
+
+  /** Puts deleted articles and entries back (undo of a delete). */
+  restore(content, command) {
+    const articles = command.articles ?? [];
+    const shopping = command.shopping ?? [];
+    if (!Array.isArray(articles) || !Array.isArray(shopping) ||
+        !articles.every((article) => isHouseholdRecord('article', article)) || !shopping.every((entry) => isHouseholdRecord('entry', entry))) {
+      throw invalid();
+    }
+    for (const article of articles) {
+      if (!content.articles.some(({ id }) => id === article.id)) content.articles.push(structuredClone(article));
+    }
+    for (const entry of shopping) {
+      if (!content.shopping.some(({ id }) => id === entry.id) && content.articles.some(({ id }) => id === entry.articleId)) {
+        content.shopping.push(structuredClone(entry));
+      }
+    }
+  },
+
+  /** Adds `delta` (a decimal, negative to use something up) to the stock of an article kept by amount. */
+  adjustStock(content, command, { stamp }) {
+    const article = articleOf(content, command.id);
+    if (article.stockMode !== 'amount' || typeof command.delta !== 'number' || command.delta === 0) throw invalid();
+    const delta = field.quantity(Math.abs(command.delta), ['The change', 'Die Änderung']) * Math.sign(command.delta);
+    article.stock = Math.min(Math.max(0, article.stock + delta), field.MAX_QUANTITY);
+    article.changedAt = stamp;
+    syncLow(content, article, stamp);
+  },
+
+  setStock(content, command, { stamp }) {
+    const article = articleOf(content, command.id);
+    if (article.stockMode !== 'amount') throw invalid();
+    article.stock = field.quantity(command.stock, ['The stock', 'Der Bestand'], 0);
+    article.changedAt = stamp;
+    syncLow(content, article, stamp);
+  },
+
+  /** Sets "in stock", "low" or "empty" for an article kept by level. */
+  setLevel(content, command, { stamp }) {
+    const article = articleOf(content, command.id);
+    if (article.stockMode !== 'level') throw invalid();
+    article.level = oneOf(command.level, LEVELS);
+    article.changedAt = stamp;
+    syncLow(content, article, stamp);
+  },
+
+  /** Creates (no `id`) or renames a category or storage location (`list`: 'categories' or 'locations'). */
+  saveGroup(content, command) {
+    const list = listOf(command);
+    const group = command.id ? content[list].find(({ id }) => id === command.id) : undefined;
+    if (command.id && !group) throw gone();
+    const name = groupName(content, list, command.name, group);
+    if (!group) {
+      content[list].push({ id: newId(), name });
+      return;
+    }
+    if (group.name !== name) {
+      group.name = name;
+      delete group.key; // A renamed default is the user's own name from now on.
+    }
+  },
+
+  /** Deletes a category or storage location; its articles keep going without one. */
+  deleteGroup(content, command) {
+    const list = listOf(command);
+    const index = content[list].findIndex(({ id }) => id === command.id);
+    if (index < 0) throw gone();
+    content[list].splice(index, 1);
+    const key = list === 'categories' ? 'categoryId' : 'locationId';
+    for (const article of content.articles) if (article[key] === command.id) article[key] = '';
+  },
+
+  /** Removes the example articles (and their entries); edited ones are no longer examples and stay. */
+  clearExamples(content) {
+    const examples = new Set(content.articles.filter((article) => article.sample).map(({ id }) => id));
+    content.articles = content.articles.filter(({ id }) => !examples.has(id));
+    content.shopping = content.shopping.filter((entry) => !examples.has(entry.articleId));
+  },
+
+  /** Moves a category or storage location one place up (-1) or down (1). */
+  moveGroup(content, command) {
+    const list = listOf(command);
+    if (command.direction !== -1 && command.direction !== 1) throw invalid();
+    const groups = content[list];
+    const index = groups.findIndex(({ id }) => id === command.id);
+    if (index < 0) throw gone();
+    const target = index + command.direction;
+    if (target < 0 || target >= groups.length) return;
+    [groups[index], groups[target]] = [groups[target], groups[index]];
+  }
+};
+
+/** Applies `command` to the household content. `context.now` is the time of the change. */
+export function applyHouseholdChange(content, command, { now }) {
+  if (!command || typeof command !== 'object' || !Object.hasOwn(commands, command.action)) throw invalid();
+  // Undo of "finish shopping" is only offered right after it.
+  if (command.action !== 'finishShopping' && command.action !== 'undoFinishShopping') delete content.lastFinish;
+  commands[command.action](content, command, { stamp: now.toISOString() });
+}

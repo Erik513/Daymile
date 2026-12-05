@@ -25,6 +25,8 @@ import { icon } from './app/icons.mjs';
 import { applyAppearance, onPreferenceChange, preferences, setPreference } from './app/preferences.mjs';
 import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, onChange, refresh, store } from './app/store.mjs';
+import { householdActions, HOUSEHOLD_PAGES, renderHouseholdDialog, submitHouseholdForm } from './app/household.mjs';
+import { onHouseholdChange, refreshHousehold } from './app/household-store.mjs';
 import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, KIND_LIST, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, saveView, todayEntries, view, visiblePages } from './app/views.mjs';
 
 const main = document.querySelector('main');
@@ -57,7 +59,7 @@ function openNewMenu() {
 function navLink(key, active, extraClass = '') {
   const { icon: name, title } = pageInfo(key);
   const progress = (page) => pageProgress(page, store.data);
-  const count = !store.data || key === 'trips' ? null : key === 'plan' ?
+  const count = !store.data || key === 'trips' ? null : key === 'household' ? progress('household') : key === 'plan' ?
     ['tasks', 'routines'].filter((page) => visiblePages().includes(page)).map(progress).reduce((sum, item) => ({ done: sum.done + item.done, total: sum.total + item.total }), { done: 0, total: 0 }) : progress(key);
   const open = count ? Math.max(0, count.total - count.done) : 0;
   return html`<a href="#${areaTarget(key)}"${raw(extraClass ? ' class="' + extraClass + '"' : '')}${raw(key === active ? ' aria-current="page"' : '')}>${raw(icon(name))}<span>${title}</span>${raw(open ? '<span class="nav-count">' + open + '</span>' : '')}</a>`;
@@ -81,7 +83,9 @@ function renderHeader(key) {
   if (store.data && key !== 'today' && key !== 'events') {
     const { done, total } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
-    const message = !total ? (key === 'trips' ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
+    const message = key === 'shopping' ? (!total ? t('List is empty', 'Liste ist leer') : t(done + ' of ' + total + ' in the cart', done + ' von ' + total + ' im Wagen')) :
+      key === 'stock' ? (!total ? t('Nothing in stock yet', 'Noch nichts im Vorrat') : done === total ? t('Everything in stock', 'Alles vorrätig') : t((total - done) + ' running low', (total - done) + ' knapp')) :
+      !total ? (key === 'trips' ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
       done === total ? t('All done', 'Alles erledigt') :
       key === 'fitness' ? t(done + ' of ' + total + ' trainings this week', done + ' von ' + total + ' Trainings diese Woche') :
       t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
@@ -99,6 +103,9 @@ function preserveInteraction(renderContent) {
   const input = main.querySelector('[data-progress-form] [name="amount"]');
   const draft = input && { id: input.form.dataset.id, value: input.value, dirty: input.value !== input.defaultValue, focused: active === input };
   const search = active?.id === 'search' ? { start: active.selectionStart, end: active.selectionEnd } : null;
+  // The quick input of the shopping list keeps what is being typed while the list re-renders.
+  const quick = main.querySelector('#shopping-input');
+  const typing = quick && { value: quick.value, focused: active === quick, start: quick.selectionStart, end: quick.selectionEnd };
   const scrollTop = viewScroll.scrollTop;
   renderContent();
   viewScroll.scrollTop = scrollTop;
@@ -107,6 +114,14 @@ function preserveInteraction(renderContent) {
     if (replacement?.form.dataset.id === draft.id) {
       if (draft.dirty) replacement.value = draft.value;
       if (draft.focused) replacement.focus({ preventScroll: true });
+    }
+  }
+  const quickField = typing && main.querySelector('#shopping-input');
+  if (quickField) {
+    quickField.value = typing.value;
+    if (typing.focused) {
+      quickField.focus({ preventScroll: true });
+      quickField.setSelectionRange(typing.start, typing.end);
     }
   }
   if (search) {
@@ -125,6 +140,7 @@ function preserveInteraction(renderContent) {
 function render() {
   const key = currentPage();
   if (PLAN_PAGES.includes(key)) view.lastPlan = key;
+  if (HOUSEHOLD_PAGES.includes(key)) view.lastHousehold = key;
   saveView();
   renderNavigation();
   document.title = (globalThis.DAYMILE_DEV ? 'DEV · ' : '') + pageInfo(key).title + ' · Daymile';
@@ -171,6 +187,7 @@ function trainingOf({ plan, day, exercise }) {
 }
 
 const actions = {
+  ...householdActions,
   retry: () => refresh(),
   'toggle-important'() {
     view.importantOnly = !view.importantOnly;
@@ -424,6 +441,7 @@ async function submitFitnessForm(form, event) {
 
 document.addEventListener('submit', async (event) => {
   const form = event.target;
+  if (form.dataset.householdForm) return submitHouseholdForm(form, event);
   if (form.dataset.fitnessForm) return submitFitnessForm(form, event);
   const { id, progressForm: kind } = form.dataset;
   if (!kind) return;
@@ -466,7 +484,8 @@ document.addEventListener('keydown', (event) => {
   if (event.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
   const page = currentPage();
   if (event.key === 'n' && store.data) {
-    if (page === 'fitness') openPlanEditor();
+    if (HOUSEHOLD_PAGES.includes(page)) main.querySelector('#shopping-input')?.focus();
+    else if (page === 'fitness') openPlanEditor();
     else openEditor({ today: 'task', tasks: 'task', routines: 'routine', goals: 'goal' }[page]);
     event.preventDefault();
   } else if (event.key === '/' && store.data) {
@@ -502,7 +521,11 @@ window.addEventListener('hashchange', () => {
 });
 
 // Reload when the app returns to the foreground and once a minute, so statuses and the day stay current.
-const reloadVisible = () => { if (!document.hidden) refresh(); };
+const reloadVisible = () => {
+  if (document.hidden) return;
+  refresh();
+  refreshHousehold();
+};
 window.addEventListener('focus', reloadVisible);
 document.addEventListener('visibilitychange', reloadVisible);
 setInterval(reloadVisible, 60_000);
@@ -529,6 +552,13 @@ function celebrateFinishedDay() {
 
 // An entry that was held in its place (hold.mjs) goes where it belongs once the hold has run out.
 onHoldRelease(() => render());
+
+onHouseholdChange(() => {
+  if (store.data) scheduleAutoBackup(store.data);
+  render();
+  renderSettings();
+  renderHouseholdDialog();
+});
 
 onChange(() => {
   scheduleAutoBackup(store.data);
@@ -584,3 +614,4 @@ viewContent.addEventListener('toggle', (event) => {
 applyAppearance();
 applyLanguage();
 refresh();
+refreshHousehold();

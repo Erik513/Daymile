@@ -141,6 +141,34 @@
     </div>
   </dialog>
 
+  <dialog id="household-article" class="sheet" aria-labelledby="household-article-title">
+    <form>
+      <header class="dialog-head">
+        <h2 id="household-article-title"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body" id="household-article-fields"></div>
+      <footer class="dialog-foot">
+        <p class="form-error" id="household-article-error" role="alert" hidden></p>
+        <button type="button" id="delete-article" class="button danger" data-de="Löschen" hidden>Delete</button>
+        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
+        <button type="submit" class="button primary" data-de="Speichern">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="household-item" class="sheet" aria-labelledby="household-item-title">
+    <div class="sheet-frame">
+      <header class="dialog-head">
+        <h2 id="household-item-title"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body"></div>
+      <p class="form-error dialog-error" id="household-item-error" role="alert" hidden></p>
+      <footer class="dialog-foot action-footer" id="household-item-footer"></footer>
+    </div>
+  </dialog>
+
   <dialog id="new-menu" class="sheet new-menu" aria-labelledby="new-title">
     <div class="sheet-frame">
       <header class="dialog-head">

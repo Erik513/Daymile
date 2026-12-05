@@ -915,6 +915,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .tile-icon.trip { background: var(--accent-soft); color: var(--accent); }
 .kind-icon.goal { background: var(--violet-soft); color: var(--violet); }
 .kind-icon.event { background: var(--blue-soft); color: var(--blue); }
+.kind-icon.box { background: var(--green-soft); color: var(--green); }
 .today-section[data-tone="event"], .today-section[data-tone="past-events"] { --tone: var(--blue); }
 .today-section[data-tone="fitness"] { --tone: var(--amber); }
 
@@ -1640,3 +1641,64 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
 .row-notes { margin-top: .2rem; color: var(--text-muted); font-size: .82rem; line-height: 1.4; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .action-notes textarea { resize: vertical; }
+
+/* ----- Household: shopping list ----- */
+.tile-icon.household { background: var(--green-soft); color: var(--green); }
+.shopping-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; padding: .75rem; }
+.shopping-add input { min-height: var(--control-height, 2.5rem); }
+.shopping-list .card-title .count { margin-left: .1rem; }
+/* Category headings inside the list: the same small caps as the groups on Fitness */
+.shopping-group { display: flex; align-items: center; gap: .4rem; margin: .9rem 0 .1rem; color: var(--text-subtle); font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.shopping-list .shopping-group:first-of-type { margin-top: .4rem; }
+.shopping-group .count { letter-spacing: 0; }
+/* One line per entry, all the same height: name (with a "running low" badge) on the left, the amount in its own column on the right */
+.row.shopping-row { grid-template-columns: auto minmax(0, 1fr) 5.5rem auto; min-height: 3rem; }
+.shopping-title { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.shopping-title .entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shopping-title .badge { flex: none; }
+.shopping-amount { justify-self: end; color: var(--text-muted); font-size: .88rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shopping-finish { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; padding: .75rem 0 .35rem; border-top: 1px solid var(--border); }
+@media (max-width: 30rem) {
+  .shopping-add { padding: .6rem; }
+  .shopping-add .button span { display: none; }
+  .shopping-add .button { width: var(--control-height, 2.5rem); padding: 0; justify-content: center; }
+  .shopping-finish .button { width: 100%; justify-content: center; }
+}
+
+/* ----- Household: stock ----- */
+.stock-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.stock-list .shopping-group:first-of-type { margin-top: .4rem; }
+/* Name | control (always the same width) | menu: every row has the same columns and height. */
+.row.stock-row { --stock-control: 10.5rem; grid-template-columns: minmax(0, 1fr) var(--stock-control) auto; min-height: 3rem; }
+.stock-control { justify-self: end; width: var(--stock-control); }
+/* Same frame as the level choice (a segmented control), so both kinds of rows look alike. */
+div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(var(--control-height) - 6px) minmax(0, 1fr) calc(var(--control-height) - 6px); align-items: center;
+  gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--surface-hover); }
+.stock-step { width: auto; height: calc(var(--control-height) - 6px); border-radius: calc(var(--radius) - 3px); }
+.stock-step:hover:not(:disabled) { background: var(--surface); box-shadow: var(--shadow-sm); }
+.stock-value { text-align: center; font-size: .88rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stock-levels button { justify-content: center; min-width: 0; padding-inline: .3rem; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-levels [data-level="low"][aria-pressed="true"] { background: var(--amber-soft); color: var(--amber); }
+.stock-levels [data-level="empty"][aria-pressed="true"] { background: var(--red-soft); color: var(--red); }
+.row.stock-row.list-only { grid-template-columns: minmax(0, 1fr) auto; }
+.list-only-hint { margin: 0 0 .4rem; }
+@media (max-width: 30rem) {
+  .row.stock-row { --stock-control: 8.75rem; }
+  .stock-levels button { font-size: .75rem; padding-inline: .15rem; }
+  .stock-toolbar .button span { display: none; }
+  .stock-toolbar .button { width: var(--control-height); padding: 0; justify-content: center; }
+}
+@media (max-width: 22.5rem) {
+  /* Very narrow: the control moves below the name, full width, on every row alike. */
+  .row.stock-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: .45rem; }
+  .row.stock-row > .stock-control { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+}
+
+/* Household settings: categories and locations with four buttons each; on a phone they sit closer, so names keep whole words. */
+.group-list .category-name { overflow-wrap: break-word; }
+@media (max-width: 30rem) {
+  .group-list li { gap: .15rem; }
+  .group-list .count { margin-right: .25rem; }
+  .group-list .icon-button { width: 1.9rem; }
+}

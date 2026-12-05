@@ -12,24 +12,28 @@ import { eventOccurrences } from '../../../model/events.mjs';
 import { addDays } from '../../../model/calendar.mjs';
 import { fitnessLinkCard, fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
 import { tripReminder } from './trip-reminder.mjs';
+import { HOUSEHOLD_PAGES, householdInfo, householdPage, householdReminder, shoppingProgress, stockProgress } from './household.mjs';
 
-const PAGES = ['today', 'tasks', 'routines', 'goals', 'events', 'fitness', 'trips'];
+const PAGES = ['today', 'tasks', 'routines', 'goals', 'events', 'fitness', 'shopping', 'stock', 'trips'];
 /** Preference that switches an area on or off (Today is always shown). */
-export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', events: 'pageEvents', fitness: 'pageFitness', trips: 'pageTrips' };
+export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', events: 'pageEvents', fitness: 'pageFitness', shopping: 'pageHousehold', stock: 'pageHousehold', trips: 'pageTrips' };
 export const visiblePages = () => PAGES.filter((key) => !PAGE_PREFERENCE[key] || preferences()[PAGE_PREFERENCE[key]]);
 /** Phones show this many areas in the bottom bar; the rest goes into "More". */
-export const BOTTOM_BAR_SLOTS = 4;
+export const BOTTOM_BAR_SLOTS = 5;
 export const KIND_LIST = { task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' };
 /** The pages that make up the Plan area, in the order of its switch. */
 export const PLAN_PAGES = ['tasks', 'routines', 'goals', 'events'];
-/** The areas of the navigation: Today, Plan (the lists), Fitness, Trips. `plan` leads to the list used last. */
+/** The areas of the navigation: Today, Plan (the lists), Fitness, Household, Trips. `plan` leads to the list used last. */
 export const navigationAreas = () => {
-  const lists = visiblePages().filter((key) => PLAN_PAGES.includes(key));
-  return ['today', ...(lists.length ? ['plan'] : []), ...visiblePages().filter((key) => ['fitness', 'trips'].includes(key))];
+  const pages = visiblePages();
+  const lists = pages.filter((key) => PLAN_PAGES.includes(key));
+  return ['today', ...(lists.length ? ['plan'] : []), ...(pages.includes('fitness') ? ['fitness'] : []),
+    ...(pages.some((key) => HOUSEHOLD_PAGES.includes(key)) ? ['household'] : []), ...(pages.includes('trips') ? ['trips'] : [])];
 };
 /** The page a navigation area opens, and the area a page belongs to. */
-export const areaTarget = (area) => area === 'plan' ? (visiblePages().includes(view.lastPlan) ? view.lastPlan : visiblePages().find((key) => PLAN_PAGES.includes(key))) : area;
-export const areaOf = (page) => PLAN_PAGES.includes(page) ? 'plan' : page;
+export const areaTarget = (area) => area === 'plan' ? (visiblePages().includes(view.lastPlan) ? view.lastPlan : visiblePages().find((key) => PLAN_PAGES.includes(key))) :
+  area === 'household' ? (HOUSEHOLD_PAGES.includes(view.lastHousehold) ? view.lastHousehold : HOUSEHOLD_PAGES[0]) : area;
+export const areaOf = (page) => PLAN_PAGES.includes(page) ? 'plan' : HOUSEHOLD_PAGES.includes(page) ? 'household' : page;
 
 export function pageInfo(key) {
   return {
@@ -47,6 +51,11 @@ export function pageInfo(key) {
       description: t('Appointments, birthdays and everything with a fixed date.', 'Verabredungen, Geburtstage und alles mit festem Datum.') },
     fitness: { icon: 'dumbbell', title: t('Fitness', 'Fitness'),
       description: t('Training plans, body weight and goals from your workouts.', 'Trainingspläne, Körpergewicht und Ziele aus deinem Training.') },
+    household: householdInfo(),
+    shopping: { icon: 'cart', title: t('Shopping list', 'Einkaufsliste'),
+      description: t('What to buy next, sorted by the sections of the shop.', 'Was du als Nächstes kaufen willst, nach Ladenbereichen sortiert.') },
+    stock: { icon: 'box', title: t('Stock', 'Vorrat'),
+      description: t('What is at home, by storage location.', 'Was zu Hause ist, nach Lagerort.') },
     trips: { icon: 'trip', title: t('Trips', 'Reisen'),
       description: t('Plan a trip: route, to-dos, shopping and packing.', 'Plane eine Reise: Route, To-dos, Einkauf und Packliste.') }
   }[key];
@@ -57,6 +66,8 @@ export const view = {
   todayMode: remembered('todayMode', 'day'),
   /** The list of the Plan area opened last (the Plan entry of the navigation leads there). */
   lastPlan: remembered('lastPlan', 'tasks'),
+  /** The household page opened last (shopping list or stock). */
+  lastHousehold: remembered('lastHousehold', 'shopping'),
   taskFilter: remembered('taskFilter', 'open'),
   categoryFilter: remembered('categoryFilter', ''),
   importantOnly: remembered('importantOnly', false),
@@ -74,6 +85,7 @@ export const view = {
 export function saveView() {
   remember('todayMode', view.todayMode);
   remember('lastPlan', view.lastPlan);
+  remember('lastHousehold', view.lastHousehold);
   remember('taskFilter', view.taskFilter);
   remember('categoryFilter', view.categoryFilter);
   remember('importantOnly', view.importantOnly);
@@ -619,7 +631,7 @@ function todayPage(data) {
         .slice(0, prefs.todayGoals).map((goal) => goalCard(data, goal)).join('') + '</div>' :
         '<div class="card">' + emptyState(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
     </section>` : '';
-  const trip = prefs.pageTrips ? tripReminder(data) : '';
+  const trip = (prefs.pageTrips ? tripReminder(data) : '') + (prefs.pageHousehold ? householdReminder() : '');
   const training = prefs.pageFitness ? (prefs.todayFitnessLink ? fitnessLinkCard(data) : '') + trainingTodayCard(data) : '';
   const events = data.agenda[0].events.map((id) => data.events.find((event) => event.id === id)).filter(Boolean).sort(byEventTime);
   return todaySwitch() + trip + todayHero(entries) + training +
@@ -718,12 +730,14 @@ function planSwitch(active) {
   return html`<div class="segmented plan-switch" role="group" aria-label="${t('Plan', 'Planen')}">${raw(buttons)}</div>`;
 }
 
-const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, events: eventsPage, fitness: fitnessPage, trips: tripsPage };
+const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, events: eventsPage, fitness: fitnessPage, shopping: () => householdPage('shopping'), stock: () => householdPage('stock'), trips: tripsPage };
 export const renderPage = (key, data) => (PLAN_PAGES.includes(key) ? planSwitch(key) : '') + pages[key](data);
 
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {
   if (key === 'trips') return view.tripProgress;
+  if (key === 'stock') return stockProgress();
+  if (key === 'household' || HOUSEHOLD_PAGES.includes(key)) return shoppingProgress();
   // Events are not done; they have no progress.
   if (key === 'events') return { done: 0, total: 0 };
   if (key === 'fitness') return fitnessWeek(data);

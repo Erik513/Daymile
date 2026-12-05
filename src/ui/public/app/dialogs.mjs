@@ -51,7 +51,8 @@ export async function deleteWithUndo(kind, entry, title) {
 }
 
 /** Asks for confirmation, then sends `command`. */
-export function confirmAction({ command, title, text, confirmLabel, closeAfter, done }) {
+/** Asks before `command` runs in the planner (or `apply()`, e.g. for the household). */
+export function confirmAction({ command, apply = () => change(command), title, text, confirmLabel, closeAfter, done }) {
   confirmation.querySelector('#confirm-title').textContent = title;
   confirmation.querySelector('#confirm-text').textContent = text;
   const errorText = confirmation.querySelector('#confirm-error');
@@ -62,7 +63,7 @@ export function confirmAction({ command, title, text, confirmLabel, closeAfter, 
   button.onclick = async () => {
     button.disabled = true;
     try {
-      if (await change(command)) {
+      if (await apply()) {
         confirmation.close();
         closeAfter?.close();
         if (done) notify(done);

@@ -15,6 +15,8 @@ import { canShareBackup, downloadBackup, lastBackupLabel, shareBackup } from './
 import { KEEP_DAYS, listAutoBackups, readAutoBackup } from './autobackup.mjs';
 import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { PAGE_PREFERENCE, pageInfo, sortedCategories, visiblePages } from './views.mjs';
+import { changeHousehold, household } from './household-store.mjs';
+import { householdPanel, householdSettingsClick, stopHouseholdEditing, submitHouseholdSettings } from './household-settings.mjs';
 
 const dialog = document.querySelector('#settings');
 const nav = dialog.querySelector('.settings-nav');
@@ -30,6 +32,7 @@ const sections = () => [
   { key: 'planner', icon: 'clock', title: t('Planner', 'Planer') },
   { key: 'categories', icon: 'tag', title: t('Categories', 'Kategorien') },
   { key: 'templates', icon: 'bookmark', title: t('Templates', 'Vorlagen') },
+  ...(preferences().pageHousehold ? [{ key: 'household', icon: 'home', title: t('Household', 'Haushalt') }] : []),
   { key: 'data', icon: 'download', title: t('Data', 'Daten') },
   { key: 'about', icon: 'info', title: t('About', 'Über') }
 ];
@@ -61,8 +64,10 @@ function preferenceSwitch(key) {
 
 function generalPanel() {
   const pages = Object.fromEntries(visiblePages().map((key) => [key, pageInfo(key).title]));
-  const areas = Object.entries(PAGE_PREFERENCE).map(([key, preference]) =>
-    settingRow(pageInfo(key).title, pageInfo(key).description, preferenceSwitch(preference))).join('');
+  // One switch per area: the household's pages share one.
+  const areas = Object.entries(PAGE_PREFERENCE).filter(([, preference], index, all) => all.findIndex(([, other]) => other === preference) === index)
+    .map(([key, preference]) => [preference === 'pageHousehold' ? 'household' : key, preference])
+    .map(([key, preference]) => settingRow(pageInfo(key).title, pageInfo(key).description, preferenceSwitch(preference))).join('');
   return deviceNote() +
     settingRow(t('Language', 'Sprache'), '', preferenceSelect('language', { en: 'English', de: 'Deutsch' }), 'pref-language') +
     settingRow(t('Start page', 'Startseite'), t('The page Daymile opens with.', 'Die Seite, mit der Daymile startet.'),
@@ -214,8 +219,12 @@ function installRow() {
     html`<button type="button" class="button primary" data-install>${raw(icon('download'))}${t('Show guide', 'Anleitung')}</button>`);
 }
 
+/** Built-in examples still there: in the planner and in the household. */
+const plannerExamples = () => Boolean(store.data) && ['tasks', 'routines', 'goals', 'events'].some((list) => (store.data[list] ?? []).some((entry) => entry.sample));
+const householdExamples = () => Boolean(household.data?.articles.some((article) => article.sample));
+
 function aboutPanel() {
-  const examples = store.data && ['tasks', 'routines', 'goals'].some((list) => store.data[list].some((entry) => entry.sample));
+  const examples = plannerExamples() || householdExamples();
   return html`<div class="about-brand"><img src="./mark.svg" width="48" height="48" alt=""><div><strong>Daymile</strong>
       <p class="hint">${t('Personal planner for tasks, routines, goals and events.', 'Persönlicher Planer für Aufgaben, Routinen, Ziele und Termine.')}</p></div></div>
     ${raw(installRow())}
@@ -227,13 +236,14 @@ function aboutPanel() {
       html`<button type="button" class="button ghost" data-reset-preferences>${t('Reset', 'Zurücksetzen')}</button>`))}`;
 }
 
-const panelRenderers = { general: generalPanel, appearance: appearancePanel, planner: plannerPanel, categories: categoriesPanel, templates: templatesPanel, data: dataPanel, about: aboutPanel };
+const panelRenderers = { general: generalPanel, appearance: appearancePanel, planner: plannerPanel, categories: categoriesPanel, templates: templatesPanel, household: householdPanel, data: dataPanel, about: aboutPanel };
 
 function renderNav() {
   nav.innerHTML = sections().map(({ key, icon: name, title }) => html`<button type="button" role="tab" data-section="${key}" aria-selected="${key === activeSection}"${raw(key === activeSection ? '' : ' tabindex="-1"')}>${raw(icon(name))}<span>${title}</span></button>`).join('');
 }
 
 function renderPanel() {
+  if (!sections().some(({ key }) => key === activeSection)) activeSection = 'general';
   const section = sections().find(({ key }) => key === activeSection);
   panels.innerHTML = html`<h3 class="panel-title">${section.title}</h3>` + panelRenderers[activeSection]();
   if (activeSection === 'data') fillAutoBackups();
@@ -259,6 +269,7 @@ const renderWhenIdle = deferWhileEditing(panels, () => {
 export function openSettings(section = activeSection) {
   activeSection = section;
   categoryEditing = undefined;
+  stopHouseholdEditing();
   if (!dialog.open) dialog.showModal();
   renderNav();
   renderPanel();
@@ -268,6 +279,7 @@ export function openSettings(section = activeSection) {
 function selectSection(key) {
   activeSection = key;
   categoryEditing = undefined;
+  stopHouseholdEditing();
   renderNav();
   renderPanel();
 }
@@ -301,6 +313,7 @@ panels.addEventListener('change', (event) => {
 panels.addEventListener('click', (event) => {
   const target = event.target.closest('button');
   if (!target) return;
+  if (householdSettingsClick(target, renderPanel)) return;
   const { preference, value, categoryColor, categoryEdit, categoryDelete, useDeviceZone, templateDelete, autoRestore, autoDownload } = target.dataset;
   if (preference && value !== undefined) {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
@@ -375,7 +388,11 @@ panels.addEventListener('click', (event) => {
   }
   if ('clearExamples' in target.dataset) {
     confirmAction({
-      command: { action: 'clearExamples' },
+      apply: async () => {
+        if (plannerExamples() && !await change({ action: 'clearExamples' })) return false;
+        if (householdExamples()) await changeHousehold({ action: 'clearExamples' }, true);
+        return true;
+      },
       title: t('Remove examples?', 'Beispiele entfernen?'),
       text: t('Daymile removes the built-in examples. Your own entries and edited examples are kept.',
         'Daymile löscht die mitgelieferten Beispiele. Eigene und bearbeitete Einträge bleiben erhalten.'),
@@ -403,6 +420,7 @@ panels.addEventListener('submit', async (event) => {
   try {
     if (form.id === 'planner-settings') await savePlannerSettings(form);
     if (form.id === 'category-form') await saveCategoryForm(form);
+    await submitHouseholdSettings(form, renderPanel);
   } finally {
     submit.disabled = false;
   }

@@ -4,6 +4,9 @@
  * They protect against mistakes (a wrong restore or delete); they cannot
  * replace a downloaded backup, because clearing the browser data removes both.
  */
+import { backupJson } from './backup.mjs';
+import { household } from './household-store.mjs';
+
 const DATABASE = 'daymile-auto-backups';
 const STORE = 'days';
 /** How many days are kept. */
@@ -39,12 +42,13 @@ async function transaction(mode, work) {
 }
 
 const hasOwnData = (data) => ['tasks', 'routines', 'goals', 'events'].some((list) => data[list].some((entry) => !entry.sample)) ||
-  Object.keys(data.fitness?.weights ?? {}).length > 0 || (data.fitness?.plans.length ?? 0) > 0;
+  Object.keys(data.fitness?.weights ?? {}).length > 0 || (data.fitness?.plans.length ?? 0) > 0 ||
+  (household.data?.articles.some((article) => !article.sample) ?? false);
 
 /** Stores today's copy and drops the ones beyond the last seven days. */
 async function saveAutoBackup(data) {
   if (!available() || !data || !hasOwnData(data)) return false;
-  await transaction('readwrite', (store) => store.put({ date: data.today, savedAt: Date.now(), json: JSON.stringify(data) }));
+  await transaction('readwrite', (store) => store.put({ date: data.today, savedAt: Date.now(), json: backupJson(data) }));
   const dates = (await transaction('readonly', (store) => store.getAllKeys())).sort();
   const old = dates.slice(0, Math.max(0, dates.length - KEEP_DAYS));
   if (old.length) await transaction('readwrite', (store) => { for (const date of old) store.delete(date); });

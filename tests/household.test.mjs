@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { browserRepository, STORAGE_KEY } from '../src/data/browser-repository.mjs';
+import { isHouseholdContent } from '../src/data/household-schema.mjs';
+import { householdService } from '../src/model/household/service.mjs';
+import { householdContentFromSnapshot } from '../src/model/household/snapshot.mjs';
+import { parseItemInput } from '../src/model/household/units.mjs';
+import { plannerService } from '../src/model/planner.mjs';
+import { memoryStorage } from './memory-storage.mjs';
+
+const HOUSEHOLD_KEY = 'daymile-household';
+
+function setup(storage = memoryStorage()) {
+  const repository = browserRepository(storage, { key: HOUSEHOLD_KEY, isContent: isHouseholdContent });
+  const household = householdService(repository, () => new Date('2026-12-05T10:00:00Z'));
+  const change = (command) => household.change('me', command);
+  return { household, change, storage };
+}
+
+const article = (data, name) => data.articles.find((entry) => entry.name === name);
+const entryFor = (data, name) => data.shopping.find((entry) => entry.articleId === article(data, name)?.id);
+
+test('a new household has its owner and the usual categories and locations, stored apart from the planner', async () => {
+  const storage = memoryStorage();
+  const { household } = setup(storage);
+  const planner = plannerService(browserRepository(storage), () => new Date('2026-12-05T10:00:00Z'));
+  const data = await household.read('me');
+  await planner.read('me');
+  assert.equal(data.members.length, 1);
+  assert.equal(data.members[0].role, 'owner');
+  assert.deepEqual(data.categories.map(({ name }) => name).slice(0, 3), ['Obst & Gemüse', 'Brot & Backwaren', 'Kühlregal']);
+  assert.deepEqual(data.locations.map(({ key }) => key), ['fridge', 'freezer', 'cupboard', 'cellar', 'bathroom']);
+  assert.deepEqual(data.counts, { open: 0, inCart: 0, low: 0 });
+  assert.ok(storage.getItem(HOUSEHOLD_KEY) && storage.getItem(STORAGE_KEY), 'two documents side by side');
+  assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).content.articles, undefined);
+});
+
+test('the quick input understands an amount and a unit in front of the name', () => {
+  const cases = {
+    'Milch': ['Milch', null, null],
+    '2 Milch': ['Milch', 2000, null],
+    '2x Milch': ['Milch', 2000, 'piece'],
+    '500 g Hack': ['Hack', 500000, 'g'],
+    '500g Hack': ['Hack', 500000, 'g'],
+    '1,5 l Wasser': ['Wasser', 1500, 'l'],
+    '2 Packungen Kaffee': ['Kaffee', 2000, 'pack'],
+    '2 rote Paprika': ['rote Paprika', 2000, null],
+    '  3   Eier ': ['Eier', 3000, null],
+    '7up': ['7up', null, null]
+  };
+  for (const [input, [name, quantity, unit]] of Object.entries(cases)) {
+    assert.deepEqual(parseItemInput(input), { name, quantity, unit }, input);
+  }
+});
+
+test('adding to the list reuses a known article and adds up amounts instead of a second line', async () => {
+  const { household, change } = setup();
+  const dairy = (await household.read('me')).categories.find(({ key }) => key === 'chilled');
+  await change({ action: 'saveArticle', fields: { name: 'Milch', categoryId: dairy.id, unit: 'l', stockMode: 'amount', stock: 1 } });
+  let data = await change({ action: 'addItem', text: '2 milch' });
+  assert.equal(data.articles.length, 1, 'matched by name, whatever the case');
+  assert.deepEqual([entryFor(data, 'Milch').quantity, entryFor(data, 'Milch').unit], [2000, 'l'], 'a number without unit takes the article unit');
+  data = await change({ action: 'addItem', text: '500 ml Milch' });
+  assert.equal(data.shopping.length, 1);
+  assert.equal(entryFor(data, 'Milch').quantity, 2500);
+  // Something unknown becomes a new article that is only on the list, not in the stock.
+  data = await change({ action: 'addItem', text: 'Geschenkpapier' });
+  assert.equal(article(data, 'Geschenkpapier').stockMode, 'none');
+  assert.equal(entryFor(data, 'Geschenkpapier').quantity, undefined);
+  assert.equal(data.counts.open, 2);
+  // An amount in a unit the stock cannot take is refused with a hint.
+  await assert.rejects(change({ action: 'addItem', text: '2 Packungen Milch' }), /kept in stock in l/);
+  await assert.rejects(change({ action: 'addItem', text: '   ' }), /name/);
+});
+
+test('an article below its minimum goes on the list once; a removed entry stays off until the stock changes', async () => {
+  const { change } = setup();
+  let data = await change({ action: 'saveArticle', fields: { name: 'Kaffee', unit: 'pack', stockMode: 'amount', stock: 3, minStock: 2 } });
+  assert.equal(data.shopping.length, 0);
+  data = await change({ action: 'adjustStock', id: article(data, 'Kaffee').id, delta: -2 });
+  assert.equal(article(data, 'Kaffee').low, true);
+  assert.deepEqual([entryFor(data, 'Kaffee').source, entryFor(data, 'Kaffee').quantity], ['lowStock', 1000]);
+  data = await change({ action: 'adjustStock', id: article(data, 'Kaffee').id, delta: -1 });
+  assert.equal(data.shopping.length, 1, 'no second entry');
+  // Removed by hand: it does not come back by itself …
+  data = await change({ action: 'removeItem', id: entryFor(data, 'Kaffee').id });
+  data = await change({ action: 'addItem', text: 'Brot' });
+  assert.equal(entryFor(data, 'Kaffee'), undefined);
+  // … only when the stock changes again.
+  data = await change({ action: 'setStock', id: article(data, 'Kaffee').id, stock: 1 });
+  assert.equal(entryFor(data, 'Kaffee').quantity, 1000);
+  // Enough again: the automatic entry goes away.
+  data = await change({ action: 'adjustStock', id: article(data, 'Kaffee').id, delta: 2 });
+  assert.equal(entryFor(data, 'Kaffee'), undefined);
+  // An article kept by level goes on the list when it is "low" or "empty".
+  data = await change({ action: 'saveArticle', fields: { name: 'Salz', stockMode: 'level' } });
+  data = await change({ action: 'setLevel', id: article(data, 'Salz').id, level: 'empty' });
+  assert.equal(entryFor(data, 'Salz').quantity, undefined);
+  assert.equal(data.counts.low, 1);
+});
+
+test('finishing the shopping adds what was bought to the stock, and can be taken back right after', async () => {
+  const { change } = setup();
+  await change({ action: 'saveArticle', fields: { name: 'Mehl', unit: 'kg', stockMode: 'amount', stock: 0.5 } });
+  await change({ action: 'saveArticle', fields: { name: 'Salz', stockMode: 'level', level: 'empty' } });
+  await change({ action: 'addItem', text: '500 g Mehl' });
+  let data = await change({ action: 'addItem', text: 'Kerzen' });
+  await assert.rejects(change({ action: 'finishShopping' }), /Nothing is ticked/);
+  for (const name of ['Mehl', 'Salz', 'Kerzen']) data = await change({ action: 'checkItem', id: entryFor(data, name).id, checked: true });
+  assert.deepEqual([data.counts.open, data.counts.inCart], [0, 3]);
+  assert.equal(article(data, 'Mehl').stock, 500, 'ticking alone does not change the stock');
+  data = await change({ action: 'finishShopping' });
+  assert.equal(article(data, 'Mehl').stock, 1000, '500 g added to a stock kept in kg');
+  assert.equal(article(data, 'Salz').level, 'ok');
+  assert.equal(data.shopping.length, 0);
+  assert.equal(data.canUndoFinish, true);
+  data = await change({ action: 'undoFinishShopping' });
+  assert.equal(article(data, 'Mehl').stock, 500);
+  assert.equal(article(data, 'Salz').level, 'empty');
+  assert.equal(data.counts.inCart, 3);
+  // Only right after: any other change ends the chance to take it back.
+  await change({ action: 'finishShopping' });
+  data = await change({ action: 'addItem', text: 'Milch' });
+  assert.equal(data.canUndoFinish, false);
+  await assert.rejects(change({ action: 'undoFinishShopping' }), /nothing to take back/);
+});
+
+test('categories and locations can be renamed, moved and deleted; a deleted article can be restored', async () => {
+  const { change } = setup();
+  let data = await change({ action: 'saveArticle', fields: { name: 'Eis', stockMode: 'amount', stock: 2 } });
+  const freezer = data.locations.find(({ key }) => key === 'freezer');
+  data = await change({ action: 'saveArticle', id: article(data, 'Eis').id, fields: { locationId: freezer.id } });
+  data = await change({ action: 'saveGroup', list: 'locations', id: freezer.id, name: 'Gefriertruhe' });
+  assert.deepEqual([data.locations[1].name, data.locations[1].key], ['Gefriertruhe', undefined]);
+  data = await change({ action: 'moveGroup', list: 'locations', id: freezer.id, direction: -1 });
+  assert.equal(data.locations[0].id, freezer.id);
+  await assert.rejects(change({ action: 'saveGroup', list: 'locations', name: 'kühlschrank' }), /already exists/);
+  data = await change({ action: 'deleteGroup', list: 'locations', id: freezer.id });
+  assert.equal(article(data, 'Eis').locationId, '');
+  // Delete with undo: the article and its entries come back.
+  data = await change({ action: 'addItem', text: 'Eis' });
+  const backup = { articles: [article(data, 'Eis')].map(({ low, ...stored }) => stored), shopping: [entryFor(data, 'Eis')] };
+  data = await change({ action: 'deleteArticle', id: article(data, 'Eis').id });
+  assert.deepEqual([data.articles.length, data.shopping.length], [0, 0]);
+  data = await change({ action: 'restore', ...backup });
+  assert.deepEqual([article(data, 'Eis').stock, data.shopping.length], [2000, 1]);
+  await assert.rejects(change({ action: 'saveArticle', fields: { name: 'eis' } }), /already an article/);
+});
+
+test('damaged household data is refused instead of being shown half', async () => {
+  const storage = memoryStorage();
+  storage.setItem(HOUSEHOLD_KEY, JSON.stringify({ revision: 1, content: { id: 'h', name: 'Haushalt', members: [], categories: [], locations: [], articles: [], shopping: [] } }));
+  await assert.rejects(setup(storage).household.read('me'), /invalid_workspace/);
+});
+
+test('a new household can start with examples; "remove examples" keeps edited ones; a backup round-trips', async () => {
+  const storage = memoryStorage();
+  const repository = browserRepository(storage, { key: HOUSEHOLD_KEY, isContent: isHouseholdContent });
+  const household = householdService(repository, () => new Date('2026-12-05T10:00:00Z'), { examples: true });
+  let data = await household.read('me');
+  assert.equal(data.articles.length, 5);
+  assert.ok(data.articles.every((entry) => entry.sample));
+  assert.deepEqual(data.counts, { open: 3, inCart: 0, low: 2 }, 'coffee and washing-up liquid are low and on the list, apples too');
+  // A backup holds the snapshot; it converts back into content the household can read.
+  const content = householdContentFromSnapshot(JSON.parse(JSON.stringify(data)));
+  assert.ok(isHouseholdContent(content));
+  assert.equal(content.articles[0].low, undefined, 'derived fields are dropped');
+  assert.throws(() => householdContentFromSnapshot({ ...data, articles: 'none' }));
+  // Edit one example: it is the user's own from now on.
+  const milk = article(data, 'Milch');
+  data = await household.change('me', { action: 'saveArticle', id: milk.id, fields: { name: 'Hafermilch' } });
+  data = await household.change('me', { action: 'clearExamples' });
+  assert.deepEqual(data.articles.map(({ name }) => name), ['Hafermilch']);
+  assert.equal(data.shopping.length, 0, 'their entries went with them');
+});

@@ -7,6 +7,7 @@ import { formatDate, html, raw } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
+import { household } from './household-store.mjs';
 import { store } from './store.mjs';
 
 const LAST_BACKUP = 'daymile-last-backup';
@@ -18,11 +19,14 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
 
 const lastBackup = () => read(LAST_BACKUP);
 
+/** The backup file: the planner, and the household next to it (`household`) once there is one. */
+export const backupJson = (data = store.data) => JSON.stringify(household.data ? { ...data, household: household.data } : data, null, 2);
+
 /** Downloads the whole planner as JSON and remembers the day. */
 export function downloadBackup() {
   const link = document.createElement('a');
   link.download = 'daymile-' + store.data.today + '.json';
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(store.data, null, 2)], { type: 'application/json' }));
+  link.href = URL.createObjectURL(new Blob([backupJson()], { type: 'application/json' }));
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   write(LAST_BACKUP, store.data.today);
@@ -84,7 +88,7 @@ export function canShareBackup() {
 
 /** Opens the share sheet with the backup file; resolves true once it was handed over. */
 export async function shareBackup() {
-  const file = new File([JSON.stringify(store.data, null, 2)], 'daymile-' + store.data.today + '.json', { type: 'application/json' });
+  const file = new File([backupJson()], 'daymile-' + store.data.today + '.json', { type: 'application/json' });
   try {
     await navigator.share({ files: [file], title: 'Daymile' });
   } catch (error) {
