@@ -629,7 +629,8 @@ dialog.addEventListener('click', (event) => {
     const other = moveItem.dataset.moveChecklist === '-1' ? row.previousElementSibling : row.nextElementSibling;
     if (other) other.insertAdjacentElement(moveItem.dataset.moveChecklist === '-1' ? 'beforebegin' : 'afterend', row);
     updateStepMoves();
-    moveItem.disabled ? row.querySelector('[name="checklistTitle"]').focus() : moveItem.focus();
+    // Sorting stays with the arrows, never in the text: at the top or bottom the other arrow of the row takes the focus.
+    (moveItem.disabled ? row.querySelector('[data-move-checklist]:not(:disabled)') : moveItem)?.focus({ preventScroll: true });
     return;
   }
   if (event.target.closest('[data-add-checklist]')) {

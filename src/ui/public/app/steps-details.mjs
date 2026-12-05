@@ -147,7 +147,7 @@ function renderControls() {
       <div class="segmented" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(RANGES.map((days) => html`<button type="button" data-sd-range="${days}" aria-pressed="${range === days}">${rangeLabel(days)}</button>`).join(''))}</div>
     </div>
     <details class="wd-add"${raw(Object.keys(store.data.fitness.steps).length ? '' : ' open')}><summary class="button secondary small">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</summary>
-      <form class="wd-add-form" data-sd-form="add">
+      <form autocomplete="off" class="wd-add-form" data-sd-form="add">
         <label class="field">${t('Date', 'Datum')}<input name="date" type="date" max="${today}" value="${today}" required></label>
         <label class="field">${t('Steps', 'Schritte')}<input name="steps" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" required></label>
         <button type="submit" class="button primary">${t('Save', 'Speichern')}</button>
@@ -206,7 +206,7 @@ function renderTables() {
     const rows = all.filter(({ date }) => date.startsWith(month)).map(({ date, value }) => entryRow({ date, value, delta: deltas.get(date), average: average.get(date), target: targetOn(date) })).reverse();
     return monthSection(month, rows, own, changeToBefore, openMonths.has(month));
   });
-  tables.innerHTML = html`<h3>${t('Days by month', 'Tage nach Monat')}</h3><form id="sd-row-form" data-sd-form="row"></form>` + sections.reverse().join('');
+  tables.innerHTML = html`<h3>${t('Days by month', 'Tage nach Monat')}</h3><form autocomplete="off" id="sd-row-form" data-sd-form="row"></form>` + sections.reverse().join('');
 }
 
 function renderAll() {

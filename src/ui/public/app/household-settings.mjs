@@ -50,7 +50,7 @@ function groupSection(data, list) {
     </li>`;
   }).join('');
   return html`<p class="hint">${text.hint}</p>
-    <form class="panel stack" data-household-group-form="${list}">
+    <form autocomplete="off" class="panel stack" data-household-group-form="${list}">
       <label class="field">${current ? text.rename : text.add}
         <input name="name" required maxlength="48" autocomplete="off" value="${current ? groupName(current) : ''}" placeholder="${text.placeholder}"></label>
       <p class="form-error" role="alert" hidden></p>
@@ -69,7 +69,7 @@ function householdsSection(data) {
     </li>`).join('');
   return html`<p class="hint">${t('Categories and locations below belong to the open household. Add a household from the household button on the shopping list or stock.',
       'Kategorien und Lagerorte unten gehören zum geöffneten Haushalt. Einen Haushalt legst du über die Haushalt-Schaltfläche auf der Einkaufsliste oder im Vorrat an.')}</p>
-    <form class="panel stack" data-household-name-form>
+    <form autocomplete="off" class="panel stack" data-household-name-form>
       <label class="field">${t('Name of the open household', 'Name des geöffneten Haushalts')}<input name="name" required maxlength="40" autocomplete="off" value="${householdName(data.name)}"></label>
       <p class="form-error" role="alert" hidden></p>
       <div class="form-footer"><button type="submit" class="button primary">${t('Rename', 'Umbenennen')}</button></div>

@@ -89,7 +89,7 @@ function stockRow(article) {
 const byName = (a, b) => articleName(a).localeCompare(articleName(b), preferences().language);
 
 /** The quick input of the stock: "3 pasta" sets what you have; a new name becomes an article. */
-const quickAdd = () => html`<form class="card shopping-add" data-household-form="stock-add">
+const quickAdd = () => html`<form autocomplete="off" class="card shopping-add" data-household-form="stock-add">
     <label class="sr-only" for="stock-input">${t('Add to the stock', 'Zum Vorrat hinzufügen')}</label>
     <input id="stock-input" name="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 3 pasta, 2 l milk', 'z. B. 3 Nudeln, 2 l Milch')}">
     <button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add', 'Hinzufügen')}</span></button>

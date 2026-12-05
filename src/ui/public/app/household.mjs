@@ -79,7 +79,7 @@ function shoppingPage(data) {
   const inCart = (entry) => Boolean(placed('shopping', entry).checkedAt);
   const waiting = data.shopping.filter((entry) => !inCart(entry));
   const cart = data.shopping.filter(inCart).sort((a, b) => placed('shopping', a).checkedAt.localeCompare(placed('shopping', b).checkedAt));
-  const add = html`<form class="card shopping-add" data-household-form="add">
+  const add = html`<form autocomplete="off" class="card shopping-add" data-household-form="add">
     <label class="sr-only" for="shopping-input">${t('Add to the list', 'Zur Liste hinzufügen')}</label>
     <input id="shopping-input" name="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 2 milk, 500 g mince', 'z. B. 2 Milch, 500 g Hack')}">
     <button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add', 'Hinzufügen')}</span></button>
@@ -117,7 +117,7 @@ function renderHouseholdMenu() {
   const links = household.list.map(({ key, name, active }) => html`<button type="button" class="household-choice" data-household-key="${key}" aria-pressed="${active}">
       ${raw(icon('home'))}<span>${householdName(name)}</span>${raw(active ? icon('check') : '')}</button>`).join('');
   menu.querySelector('.dialog-body').innerHTML = html`<div class="household-choices">${raw(links)}</div>
-    <form class="household-new" data-household-menu-form>
+    <form autocomplete="off" class="household-new" data-household-menu-form>
       <label class="field">${t('New household', 'Neuer Haushalt')}<input name="name" required maxlength="40" autocomplete="off" placeholder="${t('e.g. My room, Holiday flat', 'z. B. Mein Zimmer, Ferienwohnung')}"></label>
       <p class="form-error" role="alert" hidden></p>
       <button type="submit" class="button secondary">${raw(icon('plus'))}<span>${t('Add household', 'Haushalt anlegen')}</span></button>
@@ -185,7 +185,7 @@ function renderItemDialog() {
   const unit = entry.unit ?? article.unit;
   const units = article.stockMode === 'amount' ? Object.keys(UNIT_NAMES()).filter((name) => ({ g: ['g', 'kg'], kg: ['g', 'kg'], ml: ['ml', 'l'], l: ['ml', 'l'] })[article.unit]?.includes(name) ?? name === article.unit) : Object.keys(UNIT_NAMES());
   dialog.querySelector('#household-item-title').textContent = articleName(article);
-  dialog.querySelector('.dialog-body').innerHTML = html`<form class="action-section" data-household-form="amount">
+  dialog.querySelector('.dialog-body').innerHTML = html`<form autocomplete="off" class="action-section" data-household-form="amount">
       <h3>${raw(icon('gauge'))}${t('Amount', 'Menge')}</h3>
       <div class="grid-2">
         <label class="field">${t('Amount', 'Menge')} <span class="optional">${t('optional', 'optional')}</span>
@@ -195,7 +195,7 @@ function renderItemDialog() {
       </div>
       <button type="submit" class="button secondary">${t('Save amount', 'Menge speichern')}</button>
     </form>
-    <form class="action-section" data-household-form="category">
+    <form autocomplete="off" class="action-section" data-household-form="category">
       <h3>${raw(icon('tag'))}${t('Category', 'Kategorie')}</h3>
       <p class="hint">${t('Applies to ', 'Gilt für ') + '„' + articleName(article) + '“' + t(' from now on.', ' ab jetzt immer.')}</p>
       <select name="categoryId" aria-label="${t('Category', 'Kategorie')}">${raw(groupOptions(data.categories, article.categoryId, t('No category', 'Ohne Kategorie')))}</select>

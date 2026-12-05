@@ -123,7 +123,7 @@ function plannerPanel() {
   const { timeZone, dayStart, dueSoonDays, taskRetentionDays, fitnessDayEnd } = store.data;
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zones = timeZones().map((zone) => html`<option value="${zone}"${raw(zone === timeZone ? ' selected' : '')}>${timeZoneLabel(zone)}</option>`).join('');
-  const form = html`<form id="planner-settings" class="stack">
+  const form = html`<form autocomplete="off" id="planner-settings" class="stack">
     ${raw(settingRow(t('Time zone', 'Zeitzone'), t('Decides when a planner day begins and ends.', 'Bestimmt, wann ein Planertag beginnt und endet.'),
       html`<select id="setting-timeZone" name="timeZone">${raw(zones)}</select>${raw(deviceZone && deviceZone !== timeZone ?
         html`<button type="button" class="link small" data-use-device-zone="${deviceZone}">${t('Use ', 'Verwende ') + timeZoneLabel(deviceZone)}</button>` : '')}`, 'setting-timeZone'))}
@@ -153,7 +153,7 @@ function categoriesPanel() {
       <button type="button" class="icon-button" data-category-edit="${category.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + category.name}">${raw(icon('edit'))}</button>
       <button type="button" class="icon-button danger" data-category-delete="${category.id}" aria-label="${t('Delete ', 'Löschen: ') + category.name}">${raw(icon('remove'))}</button>
     </li>`).join('');
-  return html`<form id="category-form" class="panel stack">
+  return html`<form autocomplete="off" id="category-form" class="panel stack">
       <label class="field">${editing ? t('Rename category', 'Kategorie umbenennen') : t('New category', 'Neue Kategorie')}
         <input name="name" required maxlength="48" value="${editing?.name ?? ''}" placeholder="${t('e.g. Health', 'z. B. Gesundheit')}"></label>
       <div class="field"><span class="label">${t('Color', 'Farbe')}</span><div class="swatches" role="radiogroup">${raw(colorOptions(editing?.color ?? 'blue'))}</div></div>

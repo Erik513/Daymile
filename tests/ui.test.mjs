@@ -106,6 +106,8 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     assert.deepEqual(await page.eval(`return [...document.querySelectorAll('#editor [name="checklistTitle"]')].map((input) => input.value);`),
       ['Waschmaschine anmachen', 'Trockene Wäsche zusammenlegen']);
     assert.deepEqual(await moves(), [[true, false], [false, true]]);
+    assert.equal(await page.eval(`return document.activeElement.dataset.moveChecklist ?? document.activeElement.name;`), '1',
+      'sorting does not put the cursor into a step');
     await page.eval(`document.querySelector('#editor form').requestSubmit();`);
     const row = `[...document.querySelectorAll('#view-content .row')].find((row) => row.textContent.includes('UI-Test Wäsche aufhängen'))`;
     await page.waitFor(`${row}?.querySelector('.mini-value')?.textContent.includes('0/2')`);

@@ -201,7 +201,7 @@ function exerciseRow(plan, day, exercise) {
   const ids = html` data-plan="${plan.id}" data-day="${day.id}" data-exercise="${exercise.id}"`;
   const unitLabel = exercise.unit === 'seconds' ? t('Seconds', 'Sekunden') : t('Repetitions', 'Wiederholungen');
   const history = lineChart(sortedLog(exercise.log).slice(-12), t('Progress of ', 'Verlauf: ') + exercise.name);
-  const form = open ? html`<form class="exercise-form" data-fitness-form="exercise"${raw(ids)}>
+  const form = open ? html`<form autocomplete="off" class="exercise-form" data-fitness-form="exercise"${raw(ids)}>
       <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${formatDecimal(exercise.weight)}" required></label>
       <label class="field">${unitLabel}<input name="reps" type="number" min="1" max="${exercise.unit === 'seconds' ? 3600 : 1000}" step="1" inputmode="numeric" value="${exercise.reps}" required></label>
       <button type="submit" class="button primary small">${t('Save', 'Speichern')}</button>
@@ -287,7 +287,7 @@ function todayEntryCard(data, title = t('Today', 'Heute')) {
   return html`<section class="card fitness-card today-entry" id="fitness-today">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('today'))}</span><h2>${title}</h2><span class="row-text">${formatDate(data.today)}</span></div></header>
     <div class="today-entry-grid">
-      <form class="weight-form" data-fitness-form="weight">
+      <form autocomplete="off" class="weight-form" data-fitness-form="weight">
         <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" data-saved-value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
         ${raw(saveControls())}
       </form>
@@ -304,7 +304,7 @@ const saveControls = () => html`<button type="submit" class="icon-button solid" 
 /** Today's steps; they save by themselves, like the weight. */
 function stepsForm(data) {
   const today = data.fitness.steps[data.today];
-  return html`<form class="weight-form steps-form" data-fitness-form="steps">
+  return html`<form autocomplete="off" class="weight-form steps-form" data-fitness-form="steps">
     <label class="field">${t('Steps', 'Schritte')}<input name="steps" data-saved-value="${today === undefined ? '' : today}" type="text" inputmode="numeric" pattern="[0-9]{1,6}" value="${today === undefined ? '' : today}" placeholder="${t('e.g. 8000', 'z. B. 8000')}" autocomplete="off" enterkeyhint="done"></label>
     ${raw(saveControls())}
   </form>`;

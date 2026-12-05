@@ -348,7 +348,7 @@ function renderControls() {
         <button type="button" class="button ghost small" data-wd-export="json" title="${t('Everything of the fitness area, including plans', 'Alles aus dem Fitness-Bereich, auch die Pläne')}">${raw(icon('download'))}JSON</button></div>
     </div>
     <details class="wd-add"><summary class="button secondary small">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</summary>
-      <form class="wd-add-form" data-wd-form="add">
+      <form autocomplete="off" class="wd-add-form" data-wd-form="add">
         <label class="field">${t('Date', 'Datum')}<input name="date" type="date" max="${today}" value="${today}" required></label>
         <label class="field">${t('Weight in kg', 'Gewicht in kg')} <span class="optional">${t('optional', 'optional')}</span><input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" autocomplete="off"></label>
         <div class="wd-add-marks">${raw(markEditors({ trained: 0, alcohol: false, sick: false }))}</div>
@@ -448,7 +448,7 @@ function renderTables() {
     const rows = own.map((date, index) => entryRow({ date, value: fitness.weights[date], set: sets[index], delta: deltas.get(date) ?? null, average: average.get(date) })).reverse();
     return monthSection(month, rows, stats, change, counts, openMonths.has(month));
   });
-  tables.innerHTML = html`<h3>${t('Days by month', 'Tage nach Monat')}</h3><form id="wd-row-form" data-wd-form="row"></form>` + sections.reverse().join('');
+  tables.innerHTML = html`<h3>${t('Days by month', 'Tage nach Monat')}</h3><form autocomplete="off" id="wd-row-form" data-wd-form="row"></form>` + sections.reverse().join('');
 }
 
 function renderStatic() {

@@ -46,7 +46,7 @@ function postponeSection(kind, entry) {
     const hint = kind !== 'event' ? t('Currently due ', 'Aktuell fällig am ') + formatDate(from) :
       entry.recurrence ? t('Next date: ', 'Nächster Termin: ') + sentence(formatDate(from)) + t('Moving it moves the whole series.', 'Verschieben verlegt die ganze Serie.') :
       t('Takes place on ', 'Findet statt am ') + formatDate(from);
-    return html`<form class="action-section" data-form="postpone" data-from="${from}">
+    return html`<form autocomplete="off" class="action-section" data-form="postpone" data-from="${from}">
       <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
       <p class="hint">${hint}</p>
       ${raw(dayChoices())}
@@ -76,7 +76,7 @@ function postponeSection(kind, entry) {
   } else {
     hint = t('Due ', 'Fällig am ') + sentence(formatDate(date)) + t('Postponing gives you more time for this round.', 'Verschieben gibt dir mehr Zeit für diese Runde.');
   }
-  return html`<form class="action-section" data-form="postpone" data-occurrence="${occurrence}" data-from="${date}">
+  return html`<form autocomplete="off" class="action-section" data-form="postpone" data-occurrence="${occurrence}" data-from="${date}">
     <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
     <p class="hint">${hint}</p>
     ${raw(dayChoices('days', mode === 'weekdays' || mode === 'monthly' ? [1, 2, 3] : [1, 2, 3, 7]))}
@@ -109,7 +109,7 @@ function pauseSection(entry) {
         <p class="hint">${formatDate(shown.from) + ' – ' + formatDate(shown.to)}</p></div>
       <button type="button" class="button secondary" data-quick="resume">${active ? t('End pause', 'Pause beenden') : t('Remove', 'Entfernen')}</button>
     </div>` : '';
-  return status + html`<form class="action-section" data-form="pause">
+  return status + html`<form autocomplete="off" class="action-section" data-form="pause">
     <h3>${raw(icon('clock'))}${t('Pause, e.g. for a vacation', 'Pausieren, z. B. im Urlaub')}</h3>
     <p class="hint">${t('Nothing is due during the pause and streaks continue afterwards.', 'In der Pause ist nichts fällig, Serien laufen danach weiter.')}</p>
     <div class="pause-fields">
@@ -134,7 +134,7 @@ function render() {
     </div>`;
   // The notes come first: they are often the reason to open the entry.
   const notes = displayEntry(entry).notes?.trim();
-  const noteSection = html`<form class="action-section action-notes" data-form="notes">
+  const noteSection = html`<form autocomplete="off" class="action-section action-notes" data-form="notes">
       <h3>${raw(icon('note'))}${t('Notes', 'Notizen')}</h3>
       <textarea name="notes" maxlength="1000" rows="${Math.min(6, Math.max(2, (notes ?? '').split(/\n/).length))}" aria-label="${t('Notes', 'Notizen')}" placeholder="${t('Add a note …', 'Notiz hinzufügen …')}" data-saved="${notes ?? ''}">${notes ?? ''}</textarea>
       <button type="submit" class="button secondary" disabled>${t('Save note', 'Notiz speichern')}</button>
