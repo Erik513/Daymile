@@ -6,15 +6,14 @@
  * order of milestone targets) are enforced by the model when saving changes.
  */
 
+import { hasId, isDate } from './checks.mjs';
+
 export const MAX_MILESTONES = 12;
 export const CATEGORY_COLORS = Object.freeze(['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'violet']);
 
-const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  Number.isFinite(Date.parse(value + 'T00:00:00Z'));
 const isTime = (value) => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 const optional = (check) => (value) => value == null || value === '' || check(value);
 const isAmount = (value) => Number.isFinite(value) && value >= 0;
-const hasId = (entry) => entry && typeof entry.id === 'string' && entry.id.length > 0;
 
 export function isTimeZone(value) {
   if (typeof value !== 'string' || !value) return false;

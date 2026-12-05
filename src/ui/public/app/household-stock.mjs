@@ -3,11 +3,11 @@
  * or by level (in stock / low / empty), and the editor of an article. An article that runs
  * low goes on the shopping list by itself (see model/household/commands.mjs).
  */
-import { notify } from './dialogs.mjs';
-import { formatDecimal, html, raw } from './format.mjs';
+import { notify, notifyUndo } from './dialogs.mjs';
+import { flag, formatDecimal, html, raw } from './format.mjs';
 import { BASICS, isUnusedBasic } from '../../../model/household/basics.mjs';
 import { articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
-import { changeHousehold, household, redrawHousehold } from './household-store.mjs';
+import { articleById, changeHousehold, household, redrawHousehold } from './household-store.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -40,7 +40,7 @@ export function stockProgress(data = household.data) {
  * How full an article is, for its colour and the filter: 'empty' (red), 'low' (orange, less than half
  * of what it should be), 'mid' (yellow, half or more), 'full' (green), or 'none' without a target.
  */
-export function stockState(article) {
+function stockState(article) {
   if (article.stockMode === 'level') return { ok: 'full', low: 'low', empty: 'empty' }[article.level] ?? 'full';
   if (article.stockMode !== 'amount' || !article.minStock) return 'none';
   if (article.stock === 0) return 'empty';
@@ -50,17 +50,30 @@ export function stockState(article) {
 
 const STATE_LABELS = () => ({ empty: t('Empty', 'Leer'), low: t('Low', 'Knapp'), mid: t('Half full', 'Halb voll'), full: t('Full', 'Voll'), none: t('No target', 'Ohne Soll') });
 
-/** "1/2 pk" with a target, "1 pk" without one. */
-const stockText = (article) => article.minStock ? formatDecimal(article.stock / 1000) + '/' + stockLabel(article.minStock, article.unit) : stockLabel(article.stock, article.unit);
+/** Below the name, coloured by how full it is: "1/2 pk" (have/should have); nothing without a target. */
+function stateLine(article) {
+  // An empty slot keeps every row the same height.
+  if (article.stockMode !== 'amount' || !article.minStock) return html`<span class="stock-state is-empty" aria-hidden="true">&nbsp;</span>`;
+  const state = stockState(article);
+  return html`<span class="stock-state" data-state="${state}" title="${STATE_LABELS()[state]}">${formatDecimal(article.stock / 1000) + '/' + stockLabel(article.minStock, article.unit)}<span class="sr-only"> · ${STATE_LABELS()[state]}</span></span>`;
+}
+
+/** The same − value + frame for what you have and what you should have. */
+function stepControl(article, { action, className = '', label, less, more, value, canLess }) {
+  const name = articleName(article);
+  const step = (direction, text, symbol, enabled) => html`<button type="button" class="icon-button stock-step" data-action="${action}" data-id="${article.id}" data-direction="${direction}" aria-label="${text + name}"${flag('disabled', !enabled)}>${raw(icon(symbol))}</button>`;
+  return html`<div class="stock-control${className}" role="group" aria-label="${label + name}">
+      ${raw(step(-1, less, 'minus', canLess))}
+      <span class="stock-value">${value}</span>
+      ${raw(step(1, more, 'plus', true))}
+    </div>`;
+}
 
 /** − amount + for articles kept by amount; three choices for articles kept by level. Both take the same place. */
 function stockControl(article) {
   if (article.stockMode === 'amount') {
-    return html`<div class="stock-control" role="group" aria-label="${t('Stock of ', 'Bestand von ') + articleName(article)}">
-      <button type="button" class="icon-button stock-step" data-action="stock-adjust" data-id="${article.id}" data-direction="-1" aria-label="${t('Less ', 'Weniger ') + articleName(article)}"${raw(article.stock === 0 ? ' disabled' : '')}>${raw(icon('minus'))}</button>
-      <span class="stock-value" data-state="${stockState(article)}" title="${STATE_LABELS()[stockState(article)]}">${stockText(article)}</span>
-      <button type="button" class="icon-button stock-step" data-action="stock-adjust" data-id="${article.id}" data-direction="1" aria-label="${t('More ', 'Mehr ') + articleName(article)}">${raw(icon('plus'))}</button>
-    </div>`;
+    return stepControl(article, { action: 'stock-adjust', label: t('Stock of ', 'Bestand von '), less: t('Less ', 'Weniger '), more: t('More ', 'Mehr '),
+      value: stockLabel(article.stock, article.unit), canLess: article.stock > 0 });
   }
   return html`<div class="segmented stock-control stock-levels" role="group" aria-label="${t('Level of ', 'Füllstand von ') + articleName(article)}">${raw(Object.entries(LEVEL_LABELS()).map(([level, label]) =>
     html`<button type="button" data-action="stock-level" data-id="${article.id}" data-level="${level}" aria-pressed="${article.level === level}">${label}</button>`).join(''))}</div>`;
@@ -71,16 +84,14 @@ const editButton = (article) => html`<button type="button" class="icon-button" d
 /** − target + in the place of the stock control; articles kept by level have no target. */
 function targetControl(article) {
   if (article.stockMode !== 'amount') return html`<span class="stock-control stock-no-target">${t('By level', 'Nach Füllstand')}</span>`;
-  return html`<div class="stock-control target-control" role="group" aria-label="${t('Should have of ', 'Soll von ') + articleName(article)}">
-      <button type="button" class="icon-button stock-step" data-action="target-adjust" data-id="${article.id}" data-direction="-1" aria-label="${t('Should have less ', 'Weniger Soll: ') + articleName(article)}"${raw(article.minStock ? '' : ' disabled')}>${raw(icon('minus'))}</button>
-      <span class="stock-value">${article.minStock ? stockLabel(article.minStock, article.unit) : t('none', 'keins')}</span>
-      <button type="button" class="icon-button stock-step" data-action="target-adjust" data-id="${article.id}" data-direction="1" aria-label="${t('Should have more ', 'Mehr Soll: ') + articleName(article)}">${raw(icon('plus'))}</button>
-    </div>`;
+  return stepControl(article, { action: 'target-adjust', className: ' target-control', label: t('Should have of ', 'Soll von '),
+    less: t('Should have less ', 'Weniger Soll: '), more: t('Should have more ', 'Mehr Soll: '),
+    value: article.minStock ? stockLabel(article.minStock, article.unit) : t('none', 'keins'), canLess: Boolean(article.minStock) });
 }
 
 function stockRow(article) {
   return html`<li class="row stock-row" data-low="${article.low}">
-    <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span></div>
+    <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span>${raw(stateLine(article))}</div>
     ${raw(targeting ? targetControl(article) : stockControl(article))}
     ${raw(editButton(article))}
   </li>`;
@@ -111,7 +122,7 @@ function filterBar(data, kept) {
   const counts = {};
   for (const article of kept) counts[stockState(article)] = (counts[stockState(article)] ?? 0) + 1;
   const listed = kept.filter((article) => data.shopping.some((entry) => entry.articleId === article.id && !entry.checkedAt)).length;
-  const option = (value, label, selected) => html`<option value="${value}"${raw(selected ? ' selected' : '')}>${label}</option>`;
+  const option = (value, label, selected) => html`<option value="${value}"${flag('selected', selected)}>${label}</option>`;
   const select = (name, label, options) => html`<label class="select-field compact${raw(filters[name] ? ' is-active' : '')}">${raw(icon('filter'))}<span class="sr-only">${label}</span>
     <select data-stock-filter="${name}">${raw(options)}</select></label>`;
   const states = option('', t('State', 'Zustand'), !filters.state) +
@@ -200,7 +211,7 @@ function articleFields(article) {
   const mode = article?.stockMode ?? 'amount';
   const unit = article?.unit ?? 'piece';
   const data = household.data;
-  const choice = (name, value, label, isChecked) => html`<label><input type="radio" name="${name}" value="${value}"${raw(isChecked ? ' checked' : '')}><span>${label}</span></label>`;
+  const choice = (name, value, label, isChecked) => html`<label><input type="radio" name="${name}" value="${value}"${flag('checked', isChecked)}><span>${label}</span></label>`;
   // Most important first: the name and how it is kept; where it is comes after. What you have and should have
   // is never typed here: it changes in steps on the stock page (− / +, and under "Set targets").
   return html`<label class="field">${t('Name', 'Name')}<input name="name" required maxlength="80" autocomplete="off" placeholder="${t('e.g. coffee', 'z. B. Kaffee')}" value="${article ? articleName(article) : ''}"></label>
@@ -210,7 +221,7 @@ function articleFields(article) {
         ${raw(choice('stockMode', 'level', t('By level', 'Füllstand'), mode === 'level'))}
         ${raw(choice('stockMode', 'none', t('Not at all', 'Gar nicht'), mode === 'none'))}
       </div></fieldset>
-    <label class="field" id="article-unit">${t('Unit', 'Einheit')}<select name="unit">${raw(Object.entries(UNIT_NAMES()).map(([value, label]) => html`<option value="${value}"${raw(value === unit ? ' selected' : '')}>${label}</option>`).join(''))}</select></label>
+    <label class="field" id="article-unit">${t('Unit', 'Einheit')}<select name="unit">${raw(Object.entries(UNIT_NAMES()).map(([value, label]) => html`<option value="${value}"${flag('selected', value === unit)}>${label}</option>`).join(''))}</select></label>
     <fieldset class="field" data-mode="level"><legend>${t('Level', 'Füllstand')}</legend>
       <div class="segmented choice-switch">${raw(Object.entries(LEVEL_LABELS()).map(([level, label]) => choice('level', level, label, (article?.level ?? 'ok') === level)).join(''))}</div></fieldset>
     <p class="hint" id="article-mode-hint"></p>
@@ -239,7 +250,7 @@ function updateMode() {
 
 /** Opens the editor of an article (`id`), or of a new one. */
 export function openArticleEditor(id) {
-  const article = id ? household.data?.articles.find((entry) => entry.id === id) : undefined;
+  const article = articleById(id);
   if (id && !article) return;
   editingId = article?.id;
   dialog.querySelector('#household-article-title').textContent = article ? t('Edit article', 'Artikel bearbeiten') : t('New article', 'Neuer Artikel');
@@ -262,7 +273,7 @@ form.addEventListener('submit', async (event) => {
   const mode = elements.stockMode.value;
   const fields = {
     // An untouched name shown in English stays the stored one.
-    name: editingId && elements.name.value === elements.name.defaultValue ? household.data.articles.find(({ id }) => id === editingId)?.name ?? elements.name.value : elements.name.value,
+    name: editingId && elements.name.value === elements.name.defaultValue ? articleById(editingId)?.name ?? elements.name.value : elements.name.value,
     categoryId: elements.categoryId.value, locationId: elements.locationId.value,
     stockMode: mode, unit: elements.unit.value, notes: elements.notes.value
   };
@@ -279,18 +290,15 @@ form.addEventListener('submit', async (event) => {
 
 /** Deletes the article (and its entries on the list) right away and offers to undo it. */
 dialog.querySelector('#delete-article').addEventListener('click', async () => {
-  const data = household.data;
-  const article = data?.articles.find(({ id }) => id === editingId);
+  const article = articleById(editingId);
   if (!article) return;
   const { low, ...stored } = article;
-  const backup = { articles: [structuredClone(stored)], shopping: structuredClone(data.shopping.filter((entry) => entry.articleId === article.id)) };
+  const backup = { articles: [structuredClone(stored)], shopping: structuredClone(household.data.shopping.filter((entry) => entry.articleId === article.id)) };
   try {
     if (!await changeHousehold({ action: 'deleteArticle', id: article.id }, true)) return;
     dialog.close();
-    notify(t('“' + articleName(article) + '” deleted', '„' + articleName(article) + '“ gelöscht'), 'info', 8000, {
-      label: t('Undo', 'Rückgängig'),
-      run: () => changeHousehold({ action: 'restore', ...backup }, true).catch((error) => notify(error.message, 'error'))
-    });
+    notifyUndo(t('“' + articleName(article) + '” deleted', '„' + articleName(article) + '“ gelöscht'),
+      () => changeHousehold({ action: 'restore', ...backup }, true));
   } catch (error) {
     showError(error.message);
   }
@@ -298,11 +306,14 @@ dialog.querySelector('#delete-article').addEventListener('click', async () => {
 
 /* ----- Actions on the page ----- */
 
+/** − / + of what you have (`adjustStock`) or should have (`adjustTarget`), one step of the article's unit. */
+const adjustBy = (action) => ({ id, direction }) => {
+  const article = articleById(id);
+  return article && changeHousehold({ action, id, delta: STEP[article.unit] * Number(direction) }, true);
+};
+
 export const stockActions = {
-  'stock-adjust': ({ id, direction }) => {
-    const article = household.data?.articles.find((entry) => entry.id === id);
-    return article && changeHousehold({ action: 'adjustStock', id, delta: STEP[article.unit] * Number(direction) }, true);
-  },
+  'stock-adjust': adjustBy('adjustStock'),
   'stock-level': ({ id, level }) => changeHousehold({ action: 'setLevel', id, level }, true),
   'stock-edit': ({ id }) => openArticleEditor(id),
   'stock-new': () => household.data && openArticleEditor(),
@@ -310,18 +321,12 @@ export const stockActions = {
     targeting = !targeting;
     redrawHousehold();
   },
-  'target-adjust': ({ id, direction }) => {
-    const article = household.data?.articles.find((entry) => entry.id === id);
-    return article && changeHousehold({ action: 'adjustTarget', id, delta: STEP[article.unit] * Number(direction) }, true);
-  },
+  'target-adjust': adjustBy('adjustTarget'),
   'stock-add-basics': () => changeHousehold({ action: 'addBasics' }, true).then(() => notify(t('Basic stock added', 'Grundausstattung ergänzt'))),
   'stock-remove-unused': () => {
-    const count = household.data ? household.data.articles.filter((article) => isUnusedBasic(household.data, article)).length : 0;
     const before = household.data?.articles.filter((article) => isUnusedBasic(household.data, article)).map(({ low, ...stored }) => stored) ?? [];
-    return changeHousehold({ action: 'removeUnusedBasics' }, true).then(() => notify(t(count + ' unused basics removed', count + ' ungenutzte Grundartikel entfernt'), 'info', 8000, {
-      label: t('Undo', 'Rückgängig'),
-      run: () => changeHousehold({ action: 'restore', articles: before }, true).catch((error) => notify(error.message, 'error'))
-    }));
+    return changeHousehold({ action: 'removeUnusedBasics' }, true).then(() =>
+      notifyUndo(t(before.length + ' unused basics removed', before.length + ' ungenutzte Grundartikel entfernt'), () => changeHousehold({ action: 'restore', articles: before }, true)));
   }
 };
 

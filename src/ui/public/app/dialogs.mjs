@@ -1,7 +1,7 @@
 /** Shared dialog behaviour, confirmation dialog and toast notifications. */
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
-import { change, store } from './store.mjs';
+import { change, KIND_LIST, store } from './store.mjs';
 
 const toast = document.querySelector('#toast');
 const confirmation = document.querySelector('#confirmation');
@@ -34,19 +34,23 @@ function storedEntry(entry) {
   return structuredClone(ids.length ? { ...stored, categoryIds: ids } : stored);
 }
 
+/** Tells that something happened and offers to take it back for a few seconds; `undo` returns a promise. */
+export function notifyUndo(message, undo, done) {
+  notify(message, 'info', 8000, {
+    label: t('Undo', 'Rückgängig'),
+    run: () => undo().then(() => done && notify(done)).catch((error) => notify(error.message, 'error'))
+  });
+}
+
 /** Deletes an entry right away and offers to undo it for a few seconds. */
 export async function deleteWithUndo(kind, entry, title) {
-  const list = { task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' }[kind];
+  const list = KIND_LIST[kind];
   const index = store.data[list].findIndex(({ id }) => id === entry.id);
   const linkedGoals = kind === 'routine' ? store.data.goals.filter((goal) => goal.linkedRoutineId === entry.id).map(({ id }) => id) : [];
   const backup = storedEntry(entry);
   if (!await change({ action: 'delete', kind, id: entry.id })) return false;
-  notify(t('“' + title + '” deleted', '„' + title + '“ gelöscht'), 'info', 8000, {
-    label: t('Undo', 'Rückgängig'),
-    run: () => change({ action: 'restoreEntry', kind, entry: backup, index, linkedGoals }, true)
-      .then(() => notify(t('Restored', 'Wiederhergestellt')))
-      .catch((error) => notify(error.message, 'error'))
-  });
+  notifyUndo(t('“' + title + '” deleted', '„' + title + '“ gelöscht'),
+    () => change({ action: 'restoreEntry', kind, entry: backup, index, linkedGoals }, true), t('Restored', 'Wiederhergestellt'));
   return true;
 }
 

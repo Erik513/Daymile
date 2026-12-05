@@ -4,10 +4,10 @@
  */
 import { addDays, daysBetween } from '../../../model/calendar.mjs';
 import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, summary, weeklySummary, weightSeries } from '../../../model/weight-stats.mjs';
-import { chartFrame, empty, MARGIN, monthName, rangeLabel, RANGES, shortDay, shortMonth, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
+import { chartFrame, empty, MARGIN, monthName, rangeLabel, RANGES, shortDay, shortMonth, verticalScale, xLabels, yAxis, dayActions, dayLabel, editActions } from './chart-parts.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
 import { fitnessData, stepsTargetOn } from './fitness.mjs';
-import { escapeHtml, formatDate, formatDecimal, html, raw, signedDecimal, trendOf, weekdayOf } from './format.mjs';
+import { escapeHtml, flag, formatDate, formatDecimal, html, raw, signedDecimal, trendOf } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -156,24 +156,22 @@ function renderControls() {
 }
 
 function entryRow({ date, value, delta, average, target }) {
-  const weekday = weekdayOf(date);
-  const dayLabel = html`<span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}`;
+  const day = dayLabel(date);
   // More steps are good: the colours of an increase and a decrease are the other way round than for the weight.
   const deltaTone = delta === null ? 'same' : trendOf(-delta);
   if (editing === date) {
     return html`<tr class="is-editing"><td colspan="5"><div class="wd-edit">
-      <div class="wd-edit-line"><strong class="wd-edit-day">${raw(dayLabel)}</strong>
+      <div class="wd-edit-line"><strong class="wd-edit-day">${raw(day)}</strong>
         <input class="wd-input" name="steps" form="sd-row-form" type="text" inputmode="numeric" pattern="[0-9]{1,6}" value="${value}" required aria-label="${t('Steps on ', 'Schritte am ') + formatDate(date)}">
-        <span class="wd-actions"><button type="submit" form="sd-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-sd-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button></span></div>
+        ${raw(editActions('sd'))}</div>
     </div></td></tr>`;
   }
-  const actions = html`<button type="button" class="icon-button" data-sd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-sd-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
-  return html`<tr><td>${raw(dayLabel)}</td><td class="num"><strong>${count(value)}</strong>${raw(target && value >= target ? ' <span class="steps-reached" title="' + t('Target reached', 'Ziel erreicht') + '">✓</span>' : '')}</td>
-    <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta, 0)}</td><td class="num wd-optional">${average === undefined ? '–' : count(average)}</td><td class="wd-actions">${raw(actions)}</td></tr>`;
+  return html`<tr><td>${raw(day)}</td><td class="num"><strong>${count(value)}</strong>${raw(target && value >= target ? ' <span class="steps-reached" title="' + t('Target reached', 'Ziel erreicht') + '">✓</span>' : '')}</td>
+    <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta, 0)}</td><td class="num wd-optional">${average === undefined ? '–' : count(average)}</td><td class="wd-actions">${raw(dayActions('sd', date))}</td></tr>`;
 }
 
 function monthSection(month, rows, stats, changeToBefore, open) {
-  return html`<details class="wd-month" data-month="${month}"${raw(open ? ' open' : '')}>
+  return html`<details class="wd-month" data-month="${month}"${flag('open', open)}>
     <summary><span class="wd-month-name">${monthName(month)}</span>
       <span class="wd-month-facts steps-month-facts">
         <span class="wd-avg">Ø <strong>${count(stats.average)}</strong></span>

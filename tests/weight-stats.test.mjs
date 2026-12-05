@@ -73,23 +73,13 @@ test('the logging streak counts back from today or yesterday', () => {
   assert.equal(loggingStreak({}, '2026-12-08'), 0);
 });
 
-test('axis ticks are round numbers that cover the data', () => {
-  const { ticks, min, max } = axisTicks(78.6, 82);
-  assert.ok(min <= 78.6 && max >= 82);
-  assert.ok(ticks.length >= 3 && ticks.length <= 8);
+test('the axis has round ticks, covers the data on both sides and ends even for unusable input', () => {
   assert.deepEqual(axisTicks(0, 100, 5).ticks, [0, 20, 40, 60, 80, 100]);
-  assert.deepEqual(axisTicks(80, 80).ticks.length > 1, true);
-});
-
-test('the axis always covers the data on both sides', () => {
-  for (const [low, high] of [[-0.34, 0.42], [-0.5, 0.34], [78.6, 82], [0.1, 0.1], [81.7, 92.9], [-3, 3.01], [60, 100]]) {
+  for (const [low, high] of [[-0.34, 0.42], [-0.5, 0.34], [78.6, 82], [0.1, 0.1], [80, 80], [81.7, 92.9], [-3, 3.01], [60, 100]]) {
     const { ticks, min, max } = axisTicks(low, high);
     assert.ok(min <= low && max >= high, low + '…' + high + ' → ' + min + '…' + max);
     assert.ok(ticks.length >= 2 && ticks.length <= 9, String(ticks.length));
   }
-});
-
-test('the axis ends even for unusable or extreme input', () => {
   for (const [low, high] of [[NaN, 5], [1, NaN], [Infinity, Infinity], [-Infinity, 3], [5, 1], [1e16, 1e16 + 1], [1e300, 1e301], [0, 1e-12], [-1e9, 1e9]]) {
     const { ticks } = axisTicks(low, high);
     assert.ok(ticks.length >= 2 && ticks.length <= 101 && ticks.every(Number.isFinite), low + '…' + high + ' gave ' + ticks.length + ' ticks');

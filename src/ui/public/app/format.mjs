@@ -18,6 +18,12 @@ export function html(strings, ...values) {
   }, '');
 }
 
+/** A boolean attribute such as `checked` or `disabled`, present only when `condition` holds. */
+export const flag = (name, condition) => raw(condition ? ' ' + name : '');
+
+/** A decimal number field (up to three decimals, comma or point). */
+export const DECIMAL_PATTERN = '[0-9]+([.,][0-9]{1,3})?';
+
 /**
  * Dates show their weekday ("Wed, Dec 3" / "Mi., 3. Dez."), with the year only when it is not the current one.
  * Other styles (e.g. 'full') use the plain Intl date style.

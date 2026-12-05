@@ -8,13 +8,12 @@ import { DEFAULT_TIME_ZONE, plannerCalendar } from './calendar.mjs';
 import { applyChange } from './commands.mjs';
 import { conflict } from './errors.mjs';
 import { exampleContent } from './examples.mjs';
+import { saveWithRetry } from './retry.mjs';
 import { calendarOf, removeExpiredTasks } from './settings.mjs';
 import { buildSnapshot } from './snapshot.mjs';
 
 export { PlannerError } from './errors.mjs';
 export { MAX_MILESTONES } from './milestones.mjs';
-
-const MAX_ATTEMPTS = 5;
 
 /**
  * @param {import('../data/repository.mjs').WorkspaceRepository} repository
@@ -38,24 +37,17 @@ export function plannerService(repository, now = () => new Date()) {
     /** Permanently deletes completed tasks past the retention period. */
     async pruneCompletedTasks(userId) {
       const instant = now();
-      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        const workspace = await repository.find(userId);
-        if (!workspace || !removeExpiredTasks(workspace.content, calendarOf(workspace.content).today(instant))) return;
-        if (await repository.update(userId, workspace.revision, workspace.content)) return;
-      }
+      await saveWithRetry(repository, userId, () => repository.find(userId),
+        (content) => removeExpiredTasks(content, calendarOf(content).today(instant)));
     },
 
     async change(userId, command) {
       const instant = now();
-      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        const workspace = await load(userId, instant);
-        const calendar = calendarOf(workspace.content);
-        applyChange(workspace.content, command, { today: calendar.today(instant), calendar, now: instant });
-        if (await repository.update(userId, workspace.revision, workspace.content)) {
-          workspace.revision++;
-          return buildSnapshot(workspace, instant);
-        }
-      }
+      const saved = await saveWithRetry(repository, userId, () => load(userId, instant), (content) => {
+        const calendar = calendarOf(content);
+        applyChange(content, command, { today: calendar.today(instant), calendar, now: instant });
+      });
+      if (saved) return buildSnapshot(saved, instant);
       throw conflict('Your workspace was updated at the same time. Please try again.',
         'Der Arbeitsbereich wurde gleichzeitig geändert. Bitte versuche es erneut.');
     }

@@ -3,13 +3,12 @@
  * Opened from the ⋯ button of every task, routine and goal.
  */
 import { addDays, daysBetween } from '../../../model/calendar.mjs';
-import { formatDate, html, raw, weekdayOf } from './format.mjs';
+import { flag, formatDate, html, raw, weekdayOf } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
-import { change, store } from './store.mjs';
+import { change, entryOf, KIND_LIST, store } from './store.mjs';
 import { deferWhileEditing, deleteWithUndo, notify } from './dialogs.mjs';
 import { openEditor } from './editor.mjs';
-import { KIND_LIST } from './views.mjs';
 import { goalHistorySection, routineHistorySection, setAmountRange } from './history.mjs';
 
 const dialog = document.querySelector('#actions');
@@ -19,7 +18,7 @@ const errorText = dialog.querySelector('#actions-error');
 const footer = dialog.querySelector('#actions-footer');
 let current;
 
-const entryNow = () => store.data?.[KIND_LIST[current.kind]]?.find(({ id }) => id === current.id);
+const entryNow = () => entryOf(current.kind, current.id);
 
 function routineMode(routine) {
   if (routine.weekdays?.length) return 'weekdays';
@@ -29,7 +28,7 @@ function routineMode(routine) {
 
 function dayChoices(name = 'days', options = [1, 2, 3, 7]) {
   return html`<div class="chips" role="radiogroup" aria-label="${t('Days', 'Tage')}">${raw(options.map((days, index) =>
-    html`<label class="chip"><input type="radio" name="${name}" value="${days}"${raw(index === 0 ? ' checked' : '')}><span>${days === 7 ? t('1 week', '1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
+    html`<label class="chip"><input type="radio" name="${name}" value="${days}"${flag('checked', index === 0)}><span>${days === 7 ? t('1 week', '1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
     <label class="chip custom"><input type="radio" name="${name}" value="custom"><span>${t('Date', 'Datum')}</span></label>
     <input class="custom-date" type="date" name="${name}Date" aria-label="${t('New date', 'Neues Datum')}" hidden>
   </div>`;
@@ -130,7 +129,7 @@ function render() {
   title.textContent = displayEntry(entry).title;
   const importance = html`<div class="action-section inline">
       <div><h3>${raw(icon('flag'))}${t('Important', 'Wichtig')}</h3><p class="hint">${t('Important entries are listed first.', 'Wichtige Einträge stehen oben.')}</p></div>
-      <label class="switch"><input type="checkbox" data-important${raw(entry.important ? ' checked' : '')}><span class="sr-only">${t('Important', 'Wichtig')}</span></label>
+      <label class="switch"><input type="checkbox" data-important${flag('checked', entry.important)}><span class="sr-only">${t('Important', 'Wichtig')}</span></label>
     </div>`;
   // The notes come first: they are often the reason to open the entry.
   const notes = displayEntry(entry).notes?.trim();

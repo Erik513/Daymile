@@ -9,7 +9,7 @@ import { isEntryOfKind } from '../data/workspace-schema.mjs';
 import { addDays } from './calendar.mjs';
 import { categoriesForEntry, categoryIdsOf, deleteCategory, saveCategory, setCategories } from './categories.mjs';
 import { duplicateEntry, ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateTaskCompletion } from './entries.mjs';
-import { conflict, entryGone, notFound, PlannerError } from './errors.mjs';
+import { conflict, entryGone, invalid, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
 import { feedStepGoals, fitnessCommands, validatedSource, writeSteps } from './fitness.mjs';
@@ -22,7 +22,6 @@ import { fitnessCalendar, saveSettings } from './settings.mjs';
 import { DAY_WINDOWS, endCalendar, entryToday } from './day-window.mjs';
 import { templateCommands } from './templates.mjs';
 
-const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
 
 /** Puts a deleted entry back (undo). `entry` is the stored entry, `index` its old position. */
 function restoreEntry(state, { kind, entry, index, linkedGoals = [] }) {

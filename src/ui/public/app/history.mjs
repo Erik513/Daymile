@@ -2,7 +2,7 @@
 import { followsFitness, loggedDates, marksOf, trainingCount, weekStartOf } from '../../../model/fitness.mjs';
 import { routineHistory } from '../../../model/routines.mjs';
 import { addDays } from '../../../model/calendar.mjs';
-import { formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, statChip } from './format.mjs';
+import { flag, formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, statChip } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -69,7 +69,7 @@ export const setAmountRange = (range) => {
  * One bar from left to right: the amount so far, a mark for the target and a mark for the value before, for comparison.
  * Amounts are in thousandths (as stored); `target` and `previous` may be missing.
  */
-export function comparisonBar({ value, target, previous, previousLabel, unit = '' }) {
+function comparisonBar({ value, target, previous, previousLabel, unit = '' }) {
   const top = Math.max(value, target ?? 0, previous ?? 0, 1) * 1.04;
   const at = (amount) => (amount / top * 100).toFixed(1) + '%';
   const reached = Boolean(target) && value >= target;
@@ -92,7 +92,7 @@ export function amountBar(routine, today) {
 const amountLegend = () => html`<div class="amount-legend"><span data-state="done">${t('Target reached', 'Ziel erreicht')}</span><span data-state="partial">${t('Below target', 'Unter dem Ziel')}</span><span data-state="missed">${t('Nothing logged', 'Nichts erfasst')}</span><span class="line">${t('Dashed: target', 'Gestrichelt: Ziel')}</span></div>`;
 
 /** Bars of the amount logged on each date, with the target as a dashed line. `compact` is the small version for folded details. */
-export function amountChart(routine, today, range = amountRange) {
+function amountChart(routine, today, range = amountRange) {
   if (!routine.measurement) return '';
   const bars = routineHistory(routine, today, range).filter(({ state }) => state !== 'unknown').reverse();
   if (!bars.length) return '';
@@ -195,7 +195,7 @@ export function weekReview(data, offset = 0) {
   const weightChange = loggedInWeek.length && weightBefore !== undefined ? weights[loggedInWeek.at(-1)] - weightBefore : null;
 
   const label = offset === 0 ? t('This week', 'Diese Woche') : offset === -1 ? t('Last week', 'Letzte Woche') : formatDate(from) + ' – ' + formatDate(to);
-  const nav = (step, symbol, name, disabled) => html`<button type="button" class="icon-button" data-action="review-week" data-offset="${offset + step}" aria-label="${name}"${raw(disabled ? ' disabled' : '')}>${raw(icon(symbol))}</button>`;
+  const nav = (step, symbol, name, disabled) => html`<button type="button" class="icon-button" data-action="review-week" data-offset="${offset + step}" aria-label="${name}"${flag('disabled', disabled)}>${raw(icon(symbol))}</button>`;
   const chip = (strong, text) => html`<span class="stat-chip"><strong>${strong}</strong> ${text}</span>`;
   const strip = (dates) => dates.map(({ date, state }) => html`<span class="history-day" data-state="${state}" title="${formatDate(date)}"></span>`).join('');
   const rows = [...routines].sort((a, b) => a.ratio - b.ratio).slice(0, 12).map(({ routine, dates, done }) => {

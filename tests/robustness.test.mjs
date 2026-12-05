@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browserRepository } from '../src/data/browser-repository.mjs';
+import { browserRepository, STORAGE_KEY } from '../src/data/browser-repository.mjs';
 import { plannerService } from '../src/model/planner.mjs';
 import { memoryStorage } from './memory-storage.mjs';
 
@@ -14,11 +14,17 @@ const GARBAGE = [undefined, null, '', ' ', 'abc', '<img src=x onerror=alert(1)>'
 const DAY = '2026-12-01';
 const base = () => ({ now: new Date(DAY + 'T12:00:00Z') });
 
+/** A planner on its own storage; with `saved` it starts from that stored planner. */
+function plannerOn(saved) {
+  const storage = memoryStorage();
+  if (saved) storage.setItem(STORAGE_KEY, saved);
+  const planner = plannerService(browserRepository(storage), () => base().now);
+  return { planner, storage, change: (command) => planner.change('me', command) };
+}
+
 async function setup() {
-  const repository = browserRepository(memoryStorage());
-  const planner = plannerService(repository, () => base().now);
+  const { planner, storage, change } = plannerOn();
   await planner.change('me', { action: 'clearExamples' });
-  const change = (command) => planner.change('me', command);
   let data = await change({ action: 'saveCategory', name: 'Sport', color: 'blue' });
   const category = data.categories[0];
   data = await change({ action: 'save', kind: 'task', fields: { title: 'Aufgabe', date: DAY, categoryIds: [category.id], checklist: [{ title: 'Eins' }] } });
@@ -27,7 +33,7 @@ async function setup() {
   data = await change({ action: 'savePlan', plan: { name: 'Plan', days: [{ name: 'A', weekdays: [1], exercises: [{ name: 'Kniebeuge', sets: 3, reps: 8, unit: 'reps', weight: 50 }] }] } });
   data = await change({ action: 'logWeight', weight: 80.5 });
   data = await change({ action: 'saveTemplate', kind: 'task', id: data.tasks[0].id, name: 'Vorlage' });
-  return { planner, repository, change, data };
+  return { planner, change, data, saved: storage.getItem(STORAGE_KEY) };
 }
 
 /** Valid commands to mutate, built from the ids in the current data. */
@@ -112,15 +118,14 @@ const harmless = (error) => error?.name === 'PlannerError' || Number.isInteger(e
 
 test('no command crashes or damages the planner when a field holds an invalid value', async () => {
   const failures = [];
-  const { data } = await setup();
-  const names = Object.keys(bases(data));
+  const { data, saved } = await setup();
+  const commands = bases(data);
   let attempts = 0;
-  for (const name of names) {
-    const probe = bases(data)[name];
+  for (const [name, probe] of Object.entries(commands)) {
     for (const mutation of mutations(probe)) {
-      // A fresh planner per attempt keeps attempts independent (and the data the commands refer to valid).
-      const fresh = await setup();
-      const command = apply(bases(fresh.data)[name], mutation);
+      // A fresh copy of the same planner per attempt keeps attempts independent (and the ids the commands use valid).
+      const fresh = plannerOn(saved);
+      const command = apply(probe, mutation);
       attempts++;
       try {
         await fresh.change(command);

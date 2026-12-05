@@ -14,3 +14,6 @@ export const conflict = (english, german) => new PlannerError(english, german, 4
 
 /** The error for an entry another device (or tab) already removed. */
 export const entryGone = () => notFound('This entry has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
+
+/** The error for a command that does not fit the data at all. */
+export const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');

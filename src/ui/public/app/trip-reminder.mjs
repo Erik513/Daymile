@@ -2,6 +2,8 @@
  * A reminder on Today for an upcoming or running trip. The trip planner keeps
  * its data in this browser (`trip-planner-v1`); Daymile only reads it.
  */
+import { isDate } from '../../../data/checks.mjs';
+import { daysBetween } from '../../../model/calendar.mjs';
 import { formatDate, html, raw } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
@@ -10,8 +12,6 @@ const KEY = 'trip-planner-v1';
 /** How many days ahead a trip is announced. */
 const ANNOUNCE_DAYS = 14;
 
-const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
-const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
 function readTrip() {
   try {

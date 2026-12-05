@@ -7,7 +7,7 @@
  */
 import { openWeightGoal } from '../../../model/goals.mjs';
 import { exerciseValue, latestWeight, stepsProgress } from '../../../model/fitness.mjs';
-import { decimalInputValue, formatDate, html, orderedWeekdays, parseDecimal, raw, unitLabel, weekdayName } from './format.mjs';
+import { DECIMAL_PATTERN, decimalInputValue, flag, formatDate, html, orderedWeekdays, parseDecimal, raw, unitLabel, weekdayName } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -22,12 +22,9 @@ const errorText = dialog.querySelector('#editor-error');
 let editing;
 
 const optional = () => html` <span class="optional">${t('optional', 'optional')}</span>`;
-const selected = (condition) => raw(condition ? ' selected' : '');
-const checked = (condition) => raw(condition ? ' checked' : '');
-const disabled = (condition) => raw(condition ? ' disabled' : '');
 
 const decimalInput = (name, value, extra = '') =>
-  html`<input name="${name}" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${decimalInputValue(value)}"${raw(extra)}>`;
+  html`<input name="${name}" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${decimalInputValue(value)}"${raw(extra)}>`;
 
 /** One folded option; its summary (right side) is filled in by `updateSummaries`. */
 function optionRow(key, iconName, title, body, id = '') {
@@ -43,31 +40,31 @@ function titleField(kind, entry) {
     routine: t('e.g. Water the plants', 'z. B. Pflanzen gießen'), goal: t('e.g. Read 12 books', 'z. B. 12 Bücher lesen'), event: t('e.g. Dentist', 'z. B. Zahnarzt') }[kind];
   return html`<div class="title-row">
     <label class="field">${t('Title', 'Titel')}<input name="title" required maxlength="110" placeholder="${placeholder}" value="${entry?.title ?? ''}"></label>
-    <label class="flag-toggle" title="${t('Important', 'Wichtig')}"><input type="checkbox" name="important"${checked(entry?.important)}><span>${raw(icon('flag'))}${t('Important', 'Wichtig')}</span></label>
+    <label class="flag-toggle" title="${t('Important', 'Wichtig')}"><input type="checkbox" name="important"${flag('checked', entry?.important)}><span>${raw(icon('flag'))}${t('Important', 'Wichtig')}</span></label>
   </div>`;
 }
 
 function categoryField(entry) {
   const chosen = entry?.categoryIds ?? [];
   const categories = sortedCategories(store.data);
-  const chips = categories.map((category) => html`<label class="chip category-chip" data-color="${category.color ?? 'slate'}"><input type="checkbox" name="categoryIds" value="${category.id}"${checked(chosen.includes(category.id))}><span><i class="dot"></i>${category.name}</span></label>`).join('');
+  const chips = categories.map((category) => html`<label class="chip category-chip" data-color="${category.color ?? 'slate'}"><input type="checkbox" name="categoryIds" value="${category.id}"${flag('checked', chosen.includes(category.id))}><span><i class="dot"></i>${category.name}</span></label>`).join('');
   return html`<fieldset class="field"><legend>${t('Categories', 'Kategorien')}${raw(optional())}</legend>
     <div class="chips">${raw(chips)}${raw(categories.length ? html`<button type="button" class="chip-button" data-new-category>${raw(icon('plus'))}${t('New', 'Neu')}</button>` : '')}</div>
-    <input name="newCategoryName" maxlength="48" placeholder="${t('New category, e.g. Health', 'Neue Kategorie, z. B. Gesundheit')}" aria-label="${t('New category name', 'Name der neuen Kategorie')}"${raw(categories.length ? ' hidden' : '')}>
+    <input name="newCategoryName" maxlength="48" placeholder="${t('New category, e.g. Health', 'Neue Kategorie, z. B. Gesundheit')}" aria-label="${t('New category name', 'Name der neuen Kategorie')}"${flag('hidden', categories.length)}>
   </fieldset>`;
 }
 
 function measurementOption(measurement, milestones = '', followSteps = '') {
   const off = !measurement;
-  const number = (name, label, value) => html`<label class="field">${label}<input name="${name}" type="number" min="0.001" max="100000000" step="0.001" inputmode="decimal" value="${value}" required${disabled(off)}></label>`;
+  const number = (name, label, value) => html`<label class="field">${label}<input name="${name}" type="number" min="0.001" max="100000000" step="0.001" inputmode="decimal" value="${value}" required${flag('disabled', off)}></label>`;
   return optionRow('measurement', 'gauge', t('Track an amount', 'Menge erfassen'), html`
-    <label class="switch"><input type="checkbox" name="trackQuantity"${checked(measurement)}><span>${t('On', 'Aktiv')}</span></label>
+    <label class="switch"><input type="checkbox" name="trackQuantity"${flag('checked', measurement)}><span>${t('On', 'Aktiv')}</span></label>
     <p class="hint">${t('Log progress in portions, e.g. 2 L of water or 6000 steps. Use either this, several times or steps.', 'Fortschritt in Portionen erfassen, z. B. 2 l Wasser oder 6000 Schritte. Entweder Menge, mehrere Uhrzeiten oder Zwischenschritte.')}</p>
-    <div id="measurement-fields" class="stack"${raw(off ? ' hidden' : '')}>
+    <div id="measurement-fields" class="stack"${flag('hidden', off)}>
       <div class="grid-auto tight">
         ${raw(number('targetAmount', t('Target', 'Ziel'), (measurement?.target ?? 1000) / 1000))}
         ${raw(number('stepAmount', t('Step', 'Schritt'), (measurement?.step ?? 1000) / 1000))}
-        <label class="field">${t('Unit', 'Einheit')}${raw(optional())}<input name="measurementUnit" maxlength="25" placeholder="${t('L, km, pages', 'l, km, Seiten')}" value="${measurement?.unit ?? ''}"${disabled(off)}></label>
+        <label class="field">${t('Unit', 'Einheit')}${raw(optional())}<input name="measurementUnit" maxlength="25" placeholder="${t('L, km, pages', 'l, km, Seiten')}" value="${measurement?.unit ?? ''}"${flag('disabled', off)}></label>
       </div>
       ${raw(followSteps)}
       ${raw(milestones)}
@@ -78,7 +75,7 @@ function measurementOption(measurement, milestones = '', followSteps = '') {
 function followStepsField(entry) {
   const taken = store.data.routines.some((other) => other.id !== entry?.id && other.fitnessSource?.type === 'steps');
   if (taken) return html`<p class="hint">${t('Another routine already follows the steps from Fitness.', 'Eine andere Routine folgt schon den Schritten aus Fitness.')}</p>`;
-  return html`<label class="switch"><input type="checkbox" name="followSteps"${checked(entry?.fitnessSource?.type === 'steps')}><span>${t('Take the steps from Fitness', 'Schritte aus Fitness übernehmen')}</span></label>
+  return html`<label class="switch"><input type="checkbox" name="followSteps"${flag('checked', entry?.fitnessSource?.type === 'steps')}><span>${t('Take the steps from Fitness', 'Schritte aus Fitness übernehmen')}</span></label>
     <p class="hint">${t('The steps you log in Fitness set this amount, and the amount you enter here is logged as steps.', 'Die Schritte aus Fitness setzen diese Menge, und die hier eingetragene Menge zählt als Schritte.')}</p>`;
 }
 
@@ -129,17 +126,17 @@ function cadenceFields(entry) {
   const every = entry?.every ?? 1;
   const afterCompletion = entry?.repeat === 'afterCompletion';
   const part = (name, shown) => raw(' data-cadence-part="' + name + '"' + (shown ? '' : ' hidden'));
-  const option = (value, label) => html`<option value="${value}"${selected(cadence === value)}>${label}</option>`;
-  const weekdayChips = orderedWeekdays(preferences().weekStart).map((day) => html`<label class="chip"><input type="checkbox" name="weekdays" value="${day}" aria-label="${weekdayName(day, 'long')}"${checked(entry?.weekdays?.includes(day))}${disabled(cadence !== 'weekdays')}><span aria-hidden="true">${weekdayName(day, 'short')}</span></label>`).join('');
+  const option = (value, label) => html`<option value="${value}"${flag('selected', cadence === value)}>${label}</option>`;
+  const weekdayChips = orderedWeekdays(preferences().weekStart).map((day) => html`<label class="chip"><input type="checkbox" name="weekdays" value="${day}" aria-label="${weekdayName(day, 'long')}"${flag('checked', entry?.weekdays?.includes(day))}${flag('disabled', cadence !== 'weekdays')}><span aria-hidden="true">${weekdayName(day, 'short')}</span></label>`).join('');
   const monthDays = entry?.monthDays ?? [];
-  const dayChips = [...Array.from({ length: 31 }, (_, index) => index + 1), -1].map((day) => html`<label class="chip day"><input type="checkbox" name="monthDays" value="${day}"${checked(monthDays.includes(day))}${disabled(cadence !== 'monthdays')}><span>${day === -1 ? t('Last', 'Letzter') : day + '.'}</span></label>`).join('');
+  const dayChips = [...Array.from({ length: 31 }, (_, index) => index + 1), -1].map((day) => html`<label class="chip day"><input type="checkbox" name="monthDays" value="${day}"${flag('checked', monthDays.includes(day))}${flag('disabled', cadence !== 'monthdays')}><span>${day === -1 ? t('Last', 'Letzter') : day + '.'}</span></label>`).join('');
   const nth = entry?.monthWeekday?.nth ?? 1;
   const nthOptions = [[1, t('First', 'Ersten')], [2, t('Second', 'Zweiten')], [3, t('Third', 'Dritten')], [4, t('Fourth', 'Vierten')], [-1, t('Last', 'Letzten')]]
-    .map(([value, label]) => html`<option value="${value}"${selected(nth === value)}>${label}</option>`).join('');
+    .map(([value, label]) => html`<option value="${value}"${flag('selected', nth === value)}>${label}</option>`).join('');
   const weekdayOptions = orderedWeekdays(preferences().weekStart)
-    .map((day) => html`<option value="${day}"${selected((entry?.monthWeekday?.weekday ?? 1) === day)}>${weekdayName(day, 'long')}</option>`).join('');
+    .map((day) => html`<option value="${day}"${flag('selected', (entry?.monthWeekday?.weekday ?? 1) === day)}>${weekdayName(day, 'long')}</option>`).join('');
   const due = entry?.due ?? 'end';
-  const repeatChoice = (value, label, isChecked) => html`<label><input type="radio" name="repeat" value="${value}"${checked(isChecked)}${disabled(!interval)}><span>${label}</span></label>`;
+  const repeatChoice = (value, label, isChecked) => html`<label><input type="radio" name="repeat" value="${value}"${flag('checked', isChecked)}${flag('disabled', !interval)}><span>${label}</span></label>`;
   return html`<div class="grid-every" id="routine-cadence">
       <div class="field"><label for="routine-unit">${t('Repeats', 'Wiederholung')}</label>
         <select id="routine-unit" name="cadence">
@@ -164,8 +161,8 @@ function cadenceFields(entry) {
       <div class="chips month-days">${raw(dayChips)}</div>
       <span class="hint">${t('Days that a month does not have fall on its last day.', 'Tage, die ein Monat nicht hat, fallen auf seinen letzten Tag.')}</span></fieldset>
     <div class="grid-2"${part('monthweekday', cadence === 'monthweekday')}>
-      <label class="field">${t('On the', 'Am')}<select name="monthNth"${disabled(cadence !== 'monthweekday')}>${raw(nthOptions)}</select></label>
-      <label class="field">${t('Weekday', 'Wochentag')}<select name="monthWeekdayDay"${disabled(cadence !== 'monthweekday')}>${raw(weekdayOptions)}</select></label>
+      <label class="field">${t('On the', 'Am')}<select name="monthNth"${flag('disabled', cadence !== 'monthweekday')}>${raw(nthOptions)}</select></label>
+      <label class="field">${t('Weekday', 'Wochentag')}<select name="monthWeekdayDay"${flag('disabled', cadence !== 'monthweekday')}>${raw(weekdayOptions)}</select></label>
     </div>
     <p class="hint cadence-summary" id="cadence-summary" aria-live="polite"></p>
     <div class="grid-2"${part('interval', interval)}>
@@ -175,9 +172,9 @@ function cadenceFields(entry) {
           ${raw(repeatChoice('afterCompletion', t('After completion', 'Nach Erledigung'), afterCompletion))}
         </div></fieldset>
       <div class="field"${part('due', interval && !afterCompletion)}><label for="routine-due">${t('Due', 'Fällig')}</label>
-        <select id="routine-due" name="due"${disabled(!interval || afterCompletion)}>
-          <option value="end"${selected(due === 'end')}>${t('By the end of the period', 'Bis Ende des Zeitraums')}</option>
-          <option value="start"${selected(due === 'start')}>${t('On the date itself', 'Am Stichtag selbst')}</option>
+        <select id="routine-due" name="due"${flag('disabled', !interval || afterCompletion)}>
+          <option value="end"${flag('selected', due === 'end')}>${t('By the end of the period', 'Bis Ende des Zeitraums')}</option>
+          <option value="start"${flag('selected', due === 'start')}>${t('On the date itself', 'Am Stichtag selbst')}</option>
         </select></div>
     </div>
     <p class="hint repeat-hint"${part('interval', interval)}>${t('“After completion” restarts the rhythm when you finish it, e.g. a filter every 14 days.', '„Nach Erledigung“ startet den Rhythmus neu, sobald du sie erledigst, z. B. Filter alle 14 Tage.')}</p>`;
@@ -287,9 +284,9 @@ const routineMilestones = (entry) => html`<fieldset class="field sub-section"><l
 
 function linkedRoutineOption(entry) {
   const routines = store.data.routines.filter((routine) => routine.measurement);
-  const options = routines.map((routine) => html`<option value="${routine.id}"${selected(routine.id === entry?.linkedRoutineId)}>${displayEntry(routine).title + (routine.measurement.unit ? ' (' + routine.measurement.unit + ')' : '')}</option>`).join('');
+  const options = routines.map((routine) => html`<option value="${routine.id}"${flag('selected', routine.id === entry?.linkedRoutineId)}>${displayEntry(routine).title + (routine.measurement.unit ? ' (' + routine.measurement.unit + ')' : '')}</option>`).join('');
   const option = optionRow('link', 'routine', t('Progress from a routine', 'Fortschritt aus Routine'), html`
-    <select name="linkedRoutineId" aria-label="${t('Routine', 'Routine')}"${disabled(!routines.length || entry?.direction === 'decrease')}>
+    <select name="linkedRoutineId" aria-label="${t('Routine', 'Routine')}"${flag('disabled', !routines.length || entry?.direction === 'decrease')}>
       <option value="">${routines.length ? t('Enter progress myself', 'Fortschritt selbst eintragen') : t('No routine tracks an amount yet', 'Noch keine Routine erfasst eine Menge')}</option>${raw(options)}
     </select>
     <p class="hint">${t('Every amount you log on the routine is added to this goal, e.g. km run toward 100 km.', 'Jede bei der Routine eingetragene Menge zählt auf dieses Ziel, z. B. gelaufene km auf 100 km.')}</p>`, 'goal-link');
@@ -314,7 +311,7 @@ function fitnessSources(current, goalId) {
 /** Lets a goal follow the body weight or an exercise from Fitness. */
 function fitnessOption(entry) {
   const { sources, same } = fitnessSources(entry?.fitnessSource, entry?.id);
-  const options = sources.map((item) => html`<option value="${JSON.stringify(item.source)}"${selected(same(item))}>${item.label}</option>`).join('');
+  const options = sources.map((item) => html`<option value="${JSON.stringify(item.source)}"${flag('selected', same(item))}>${item.label}</option>`).join('');
   return optionRow('fitness', 'dumbbell', t('Progress from Fitness', 'Fortschritt aus Fitness'), html`
     <select name="fitnessSource" aria-label="${t('Fitness value', 'Fitness-Wert')}"><option value="">${t('Enter progress myself', 'Fortschritt selbst eintragen')}</option>${raw(options)}</select>
     <p class="hint">${t('The goal follows every new value of your body weight or an exercise. Choosing one replaces the current value.', 'Das Ziel folgt jedem neuen Wert deines Körpergewichts oder einer Übung. Die Auswahl ersetzt den aktuellen Stand.')}</p>`, 'goal-fitness');
@@ -324,7 +321,7 @@ function fitnessOption(entry) {
 function templatePicker(kind) {
   const templates = (store.data.templates ?? []).filter((template) => template.kind === kind);
   if (editing.entry || !templates.length) return '';
-  const options = templates.map((template) => html`<option value="${template.id}"${selected(template.id === editing.templateId)}>${template.name}</option>`).join('');
+  const options = templates.map((template) => html`<option value="${template.id}"${flag('selected', template.id === editing.templateId)}>${template.name}</option>`).join('');
   return html`<label class="field template-picker">${raw(icon('bookmark'))}<span>${t('Start from a template', 'Mit einer Vorlage starten')}</span>
     <select id="template-picker"><option value="">${t('Empty', 'Leer')}</option>${raw(options)}</select></label>`;
 }
@@ -348,7 +345,7 @@ function goalValueFields(entry) {
     <div class="grid-auto tight">
       <div class="field"><label for="goal-direction">${t('Direction', 'Richtung')}</label>
         <select id="goal-direction" name="direction"><option value="increase">${t('Increase', 'Steigern')}</option>
-          <option value="decrease"${selected(decreasing)}>${t('Decrease', 'Senken')}</option></select></div>
+          <option value="decrease"${flag('selected', decreasing)}>${t('Decrease', 'Senken')}</option></select></div>
       <label class="field">${t('Step for + / −', 'Schritt für + / −')}${raw(decimalInput('step', entry?.step ?? 1, ' required'))}</label>
       <label class="field" id="goal-baseline"${raw(decreasing ? '' : ' hidden')}>${t('Starting value', 'Startwert')}${raw(optional())}
         ${raw(decimalInput('startValue', entry?.startValue, decreasing ? '' : ' disabled'))}</label>
@@ -361,7 +358,7 @@ function dueFields(kind, entry) {
       <label class="field">${kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')}${raw(optional())}
         <input name="date" type="date" value="${date}"></label>
       <label class="field">${t('Time', 'Uhrzeit')}${raw(optional())}
-        <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${disabled(!date)}></label>
+        <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${flag('disabled', !date)}></label>
     </div>`;
 }
 
@@ -379,8 +376,8 @@ function goalPeriodFields(entry) {
 
 function goalTimesOption(entry) {
   return optionRow('goaltimes', 'clock', t('Times', 'Uhrzeiten'), html`<div class="grid-2">
-      <label class="field">${t('Start time', 'Startzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${disabled(!(entry ? entry.start : store.data.today))}></label>
-      <label class="field">${t('Target time', 'Zielzeit')}${raw(optional())}<input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${disabled(!entry?.date)}></label>
+      <label class="field">${t('Start time', 'Startzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${flag('disabled', !(entry ? entry.start : store.data.today))}></label>
+      <label class="field">${t('Target time', 'Zielzeit')}${raw(optional())}<input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${flag('disabled', !entry?.date)}></label>
     </div>`);
 }
 
@@ -390,7 +387,7 @@ function startOption(entry) {
     <p class="hint">${t('From when the entry counts as “due soon”.', 'Bestimmt, ab wann der Eintrag als „bald fällig“ gilt.')}</p>
     <div class="grid-2">
       <label class="field">${t('Start date', 'Startdatum')}<input name="start" type="date" value="${start}"></label>
-      <label class="field">${t('Start time', 'Startzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${disabled(!start)}></label>
+      <label class="field">${t('Start time', 'Startzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${flag('disabled', !start)}></label>
     </div>`);
 }
 
@@ -416,7 +413,7 @@ function dayWindowOption(entry) {
     ['evening', t(planner + ' to 24:00', hour + ' bis 24 Uhr')],
     ['night', t('00:00 to ' + planner + ' the next night', '0 bis ' + hour + ' Uhr der nächsten Nacht')]
   ];
-  return optionRow('daywindow', 'moon', t('Time of day', 'Tageszeitraum'), html`<select name="dayWindow" aria-label="${t('Time of day', 'Tageszeitraum')}">${raw(choices.map(([value, label]) => html`<option value="${value}"${selected(current === value)}>${label}</option>`).join(''))}</select>
+  return optionRow('daywindow', 'moon', t('Time of day', 'Tageszeitraum'), html`<select name="dayWindow" aria-label="${t('Time of day', 'Tageszeitraum')}">${raw(choices.map(([value, label]) => html`<option value="${value}"${flag('selected', current === value)}>${label}</option>`).join(''))}</select>
     <p class="hint">${t('From when the entry counts for a day and until when it can be done.', 'Ab wann der Eintrag für einen Tag gilt und bis wann er erledigt werden kann.')}</p>`);
 }
 
@@ -424,16 +421,16 @@ function dayWindowOption(entry) {
 function eventDateFields(entry) {
   const allDay = !entry?.startTime;
   const date = entry?.date ?? store.data.today;
-  const repeat = (value, label) => html`<option value="${value}"${selected((entry?.recurrence ?? '') === value)}>${label}</option>`;
+  const repeat = (value, label) => html`<option value="${value}"${flag('selected', (entry?.recurrence ?? '') === value)}>${label}</option>`;
   return html`<div class="grid-auto">
       <label class="field">${t('Date', 'Datum')}<input name="date" type="date" required value="${date}"></label>
       <label class="field">${t('Ends', 'Endet am')}${raw(optional())}<input name="endDate" type="date" min="${date}" value="${entry?.endDate ?? ''}"></label>
       <label class="field">${t('Repeat', 'Wiederholung')}<select name="recurrence">${raw(repeat('', t('Never', 'Nie')) + repeat('weekly', t('Every week', 'Jede Woche')) + repeat('monthly', t('Every month', 'Jeden Monat')) + repeat('yearly', t('Every year', 'Jedes Jahr')))}</select></label>
     </div>
-    <label class="switch"><input type="checkbox" name="allDay"${checked(allDay)}><span>${t('All day', 'Ganztägig')}</span></label>
-    <div class="grid-auto" id="event-times"${raw(allDay ? ' hidden' : '')}>
-      <label class="field">${t('From', 'Von')}<input name="startTime" type="time" required value="${entry?.startTime ?? ''}"${disabled(allDay)}></label>
-      <label class="field">${t('To', 'Bis')}${raw(optional())}<input name="endTime" type="time" value="${entry?.endTime ?? ''}"${disabled(allDay)}></label>
+    <label class="switch"><input type="checkbox" name="allDay"${flag('checked', allDay)}><span>${t('All day', 'Ganztägig')}</span></label>
+    <div class="grid-auto" id="event-times"${flag('hidden', allDay)}>
+      <label class="field">${t('From', 'Von')}<input name="startTime" type="time" required value="${entry?.startTime ?? ''}"${flag('disabled', allDay)}></label>
+      <label class="field">${t('To', 'Bis')}${raw(optional())}<input name="endTime" type="time" value="${entry?.endTime ?? ''}"${flag('disabled', allDay)}></label>
     </div>
     <label class="field">${t('Place', 'Ort')}${raw(optional())}<input name="location" maxlength="110" placeholder="${t('e.g. Main Street 5', 'z. B. Hauptstraße 5')}" value="${entry?.location ?? ''}"></label>`;
 }

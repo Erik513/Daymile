@@ -10,7 +10,7 @@ import { addDays, addMonths, daysBetween, monthsBetween } from './calendar.mjs';
 import { PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 
-export const RECURRENCES = ['weekly', 'monthly', 'yearly'];
+const RECURRENCES = ['weekly', 'monthly', 'yearly'];
 /** How many months one step of a recurrence is (weekly counts in days). */
 const MONTHS = { monthly: 1, yearly: 12 };
 

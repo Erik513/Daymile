@@ -4,6 +4,7 @@
  * Views subscribe with `onChange` and re-render from `store.data`.
  */
 import { browserRepository, STORAGE_KEY } from '../../../data/browser-repository.mjs';
+import { ENTRY_KINDS } from '../../../model/entries.mjs';
 import { plannerService } from '../../../model/planner.mjs';
 import { householdContentFromSnapshot } from '../../../model/household/snapshot.mjs';
 import { contentFromSnapshot } from '../../../model/snapshot.mjs';
@@ -14,6 +15,11 @@ import { t } from './i18n.mjs';
 const OWNER = 'owner';
 const repository = browserRepository();
 const planner = plannerService(repository);
+
+/** The list of each kind of entry: `task` → `tasks`. */
+export const KIND_LIST = ENTRY_KINDS;
+/** The entry of `kind` with `id` as currently shown. */
+export const entryOf = (kind, id) => (kind && store.data?.[KIND_LIST[kind]]?.find((entry) => entry.id === id)) || undefined;
 
 export const store = {
   data: undefined,
@@ -65,7 +71,6 @@ export async function refresh() {
 
 /** Changes of progress; the entry behind them keeps its place in the lists for a while (see hold.mjs). */
 const PROGRESS_ACTIONS = new Set(['complete', 'adjustTask', 'adjustRoutine', 'adjustGoal', 'setGoalProgress', 'toggleTime', 'toggleChecklistItem']);
-const LISTS = { task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' };
 
 /**
  * Applies a change command. Returns `false` if another change is in flight
@@ -74,7 +79,7 @@ const LISTS = { task: 'tasks', routine: 'routines', goal: 'goals', event: 'event
 export async function change(command, queue = false) {
   if (store.pending && !queue) return false;
   while (store.pending) await store.pending.catch(() => {});
-  const before = PROGRESS_ACTIONS.has(command.action) && store.data?.[LISTS[command.kind]]?.find(({ id }) => id === command.id);
+  const before = PROGRESS_ACTIONS.has(command.action) && entryOf(command.kind, command.id);
   if (before) holdEntry(command.kind, command.id, structuredClone(before));
   store.pending = planner.change(OWNER, command);
   try {

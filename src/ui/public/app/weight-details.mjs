@@ -11,12 +11,12 @@ import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, proj
 import { downloadTextFile } from './backup.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
 import { fitnessData, MARK_ICONS, MARK_LABELS, MARK_ORDER, markSlots } from './fitness.mjs';
-import { escapeHtml, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf, weekdayName, weekdayOf } from './format.mjs';
+import { DECIMAL_PATTERN, escapeHtml, flag, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf, weekdayName } from './format.mjs';
 import { language, locale, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { change, store } from './store.mjs';
-import { chartFrame, clamp, dateFormat, empty, MARGIN, monthName, paddedTicks, rangeLabel, RANGES, shortDay, shortMonth, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
+import { chartFrame, clamp, empty, MARGIN, monthName, paddedTicks, rangeLabel, RANGES, shortDay, shortMonth, verticalScale, xLabels, yAxis, dayActions, dayLabel, editActions } from './chart-parts.mjs';
 import { remember, remembered } from './remember.mjs';
 
 const dialog = document.querySelector('#weight-details');
@@ -44,6 +44,9 @@ const twoDecimals = (value) => new Intl.NumberFormat(locale(), { minimumFraction
 
 /* ----- Data for the chosen range ----- */
 
+/** How often each mark was set in these days; training counts every session. */
+const markCounts = (sets) => Object.fromEntries(MARKS.map((mark) => [mark, mark === 'trained' ? sets.reduce((sum, set) => sum + set.trained, 0) : sets.filter((set) => set[mark]).length]));
+
 function dataset() {
   const { data } = store;
   const { fitness, today } = fitnessData(data);
@@ -57,7 +60,7 @@ function dataset() {
   const marks = new Map(dates.filter((date) => date >= first && date <= today).map((date) => [date, marksOf(fitness, date)])
     .filter(([, set]) => MARKS.some((mark) => set[mark])));
   // Trainings are counted per session (xx = 2); alcohol and sick days per day.
-  const counts = Object.fromEntries(MARKS.map((mark) => [mark, mark === 'trained' ? [...marks.values()].reduce((sum, set) => sum + set.trained, 0) : [...marks.values()].filter((set) => set[mark]).length]));
+  const counts = markCounts([...marks.values()]);
   const trainedDays = [...marks.values()].filter((set) => set.trained).length;
   return { data, fitness, all, points, average, targets, marks, counts, trainedDays, first, span: daysBetween(first, today) + 1 };
 }
@@ -103,7 +106,7 @@ function figureGroup({ data, all, points, targets, counts, trainedDays, span }) 
     cell(labels.sick, String(counts.sick), share(counts.sick), 'mark-sick'),
     cell(labels.trained, String(counts.trained), trainedDays + ' ' + t('days', 'Tage') + ' · ' + perWeek, 'mark-trained')
   );
-  return html`<details class="wd-stats" data-wd-stats${raw(statsOpen ? ' open' : '')}>
+  return html`<details class="wd-stats" data-wd-stats${flag('open', statsOpen)}>
     <summary><span class="wd-stats-title">${raw(icon('gauge'))}${t('Figures', 'Kennzahlen')} · ${rangeLabel(range)}</span><span class="wd-stats-headline">${headline}</span></summary>
     <div class="stat-grid">${raw(cells.join(''))}</div></details>`;
 }
@@ -289,7 +292,7 @@ function activityChart(width, { marks, first, data }) {
   const weeks = [];
   for (let from = weekStartOf(first, weekStart); from <= fitnessData(data).today; from = addDays(from, 7)) {
     const entries = [...marks].filter(([date]) => date >= from && date < addDays(from, 7));
-    weeks.push({ from, ...Object.fromEntries(MARKS.map((mark) => [mark, mark === 'trained' ? entries.reduce((sum, [, set]) => sum + set.trained, 0) : entries.filter(([, set]) => set[mark]).length])) });
+    weeks.push({ from, ...markCounts(entries.map(([, set]) => set)) });
   }
   const visible = weeks.slice(-52);
   const frame = chartFrame(width, 220);
@@ -350,7 +353,7 @@ function renderControls() {
     <details class="wd-add"><summary class="button secondary small">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</summary>
       <form autocomplete="off" class="wd-add-form" data-wd-form="add">
         <label class="field">${t('Date', 'Datum')}<input name="date" type="date" max="${today}" value="${today}" required></label>
-        <label class="field">${t('Weight in kg', 'Gewicht in kg')} <span class="optional">${t('optional', 'optional')}</span><input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" autocomplete="off"></label>
+        <label class="field">${t('Weight in kg', 'Gewicht in kg')} <span class="optional">${t('optional', 'optional')}</span><input name="weight" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" autocomplete="off"></label>
         <div class="wd-add-marks">${raw(markEditors({ trained: 0, alcohol: false, sick: false }))}</div>
         <button type="submit" class="button primary">${t('Save', 'Speichern')}</button>
         <p class="hint">${t('A weight on a day that already has one replaces it. Marks you tick are added; to remove marks, correct the day in the table.', 'Ein Gewicht an einem Tag, der schon eins hat, ersetzt es. Angekreuzte Markierungen werden ergänzt; zum Entfernen korrigiere den Tag in der Tabelle.')}</p>
@@ -371,27 +374,25 @@ function markEditors(set, formId = '') {
 
 function entryRow({ date, value, set, delta, average }) {
   const isEditing = editing === date;
-  const weekday = weekdayOf(date);
   const hasWeight = value !== undefined;
-  const dayLabel = html`<span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}`;
+  const day = dayLabel(date);
   const deltaTone = delta === null ? 'same' : trendOf(delta);
 
   // A day being corrected takes two lines, so the table never gets wider than the screen:
   // the weight on the first, the marks and the buttons on the second.
   if (isEditing) {
     return html`<tr class="is-editing"><td colspan="6"><div class="wd-edit">
-      <div class="wd-edit-line"><strong class="wd-edit-day">${raw(dayLabel)}</strong>
-        <input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${hasWeight ? formatDecimal(value) : ''}"${raw(hasWeight ? ' required' : '')} placeholder="–" aria-label="${t('Weight in kg', 'Gewicht in kg')}"><span class="hint">kg</span>
+      <div class="wd-edit-line"><strong class="wd-edit-day">${raw(day)}</strong>
+        <input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${hasWeight ? formatDecimal(value) : ''}"${raw(hasWeight ? ' required' : '')} placeholder="–" aria-label="${t('Weight in kg', 'Gewicht in kg')}"><span class="hint">kg</span>
         <span class="wd-edit-facts">${t('Change', 'Änderung')} <span data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta)}</span> · Ø 7 ${t('days', 'Tage')} ${average === undefined ? '–' : twoDecimals(average)}</span></div>
       <div class="wd-edit-line"><span class="wd-edit-marks">${raw(markEditors(set, 'wd-row-form'))}</span>
-        <span class="wd-actions"><button type="submit" form="wd-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-wd-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button></span></div>
+        ${raw(editActions('wd'))}</div>
     </div></td></tr>`;
   }
 
-  const actions = html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
-  return html`<tr><td>${raw(dayLabel)}</td><td class="num">${raw(hasWeight ? html`<strong>${kg(value, false)}<span class="unit"> kg</span></strong>` : '–')}</td>
+  return html`<tr><td>${raw(day)}</td><td class="num">${raw(hasWeight ? html`<strong>${kg(value, false)}<span class="unit"> kg</span></strong>` : '–')}</td>
     <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta)}</td><td class="num wd-optional">${average === undefined ? '–' : kg(average, false)}</td>
-    <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(actions)}</td></tr>`;
+    <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(dayActions('wd', date))}</td></tr>`;
 }
 
 /**
@@ -400,7 +401,7 @@ function entryRow({ date, value, set, delta, average }) {
  * (alcohol, sick, trained) and the change to the month before at the far right.
  */
 function monthSection(month, rows, stats, change, counts, open) {
-  return html`<details class="wd-month" data-month="${month}"${raw(open ? ' open' : '')}>
+  return html`<details class="wd-month" data-month="${month}"${flag('open', open)}>
     <summary><span class="wd-month-name">${monthName(month)}</span>
       <span class="wd-month-facts">
         <span class="wd-avg">${raw(stats ? 'Ø <strong>' + escapeHtml(kg(stats.average)) + '</strong>' : '')}</span>
@@ -444,7 +445,7 @@ function renderTables() {
     if (stats) previousStats = stats;
     const own = dates.filter((date) => date.startsWith(month));
     const sets = own.map((date) => marksOf(fitness, date));
-    const counts = Object.fromEntries(MARKS.map((mark) => [mark, mark === 'trained' ? sets.reduce((sum, set) => sum + set.trained, 0) : sets.filter((set) => set[mark]).length]));
+    const counts = markCounts(sets);
     const rows = own.map((date, index) => entryRow({ date, value: fitness.weights[date], set: sets[index], delta: deltas.get(date) ?? null, average: average.get(date) })).reverse();
     return monthSection(month, rows, stats, change, counts, openMonths.has(month));
   });

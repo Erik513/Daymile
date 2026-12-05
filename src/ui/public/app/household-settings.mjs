@@ -3,7 +3,7 @@
  * shopping list) and storage locations. Built like the planner categories: a form on top, the list below.
  */
 import { confirmAction, notify } from './dialogs.mjs';
-import { html, raw } from './format.mjs';
+import { flag, html, raw } from './format.mjs';
 import { groupName } from './household-format.mjs';
 import { changeHousehold, deleteHousehold, household, householdName, switchHousehold } from './household-store.mjs';
 import { t } from './i18n.mjs';
@@ -42,8 +42,8 @@ function groupSection(data, list) {
     return html`<li>
       <span class="category-name">${name}</span>
       <span class="count">${data.articles.filter((article) => article[text.key] === group.id).length}</span>
-      <button type="button" class="icon-button" data-group-move="-1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move up: ', 'Nach oben: ') + name}"${raw(index === 0 ? ' disabled' : '')}>${raw(icon('up'))}</button>
-      <button type="button" class="icon-button" data-group-move="1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move down: ', 'Nach unten: ') + name}"${raw(index === groups.length - 1 ? ' disabled' : '')}>${raw(icon('down'))}</button>
+      <button type="button" class="icon-button" data-group-move="-1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move up: ', 'Nach oben: ') + name}"${flag('disabled', index === 0)}>${raw(icon('up'))}</button>
+      <button type="button" class="icon-button" data-group-move="1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move down: ', 'Nach unten: ') + name}"${flag('disabled', index === groups.length - 1)}>${raw(icon('down'))}</button>
       ${raw(list === 'locations' ? html`<button type="button" class="icon-button lock-toggle" data-group-private="${group.private ? 'false' : 'true'}" data-list="${list}" data-id="${group.id}" aria-pressed="${Boolean(group.private)}" aria-label="${(group.private ? t('Private (only you): ', 'Privat (nur du): ') : t('Shared with the household: ', 'Für den ganzen Haushalt: ')) + name}" title="${group.private ? t('Private: only you will see it', 'Privat: nur du wirst ihn sehen') : t('Shared: everyone in the household will see it', 'Geteilt: alle im Haushalt werden ihn sehen')}">${raw(icon(group.private ? 'lock' : 'users'))}</button>` : '')}
       <button type="button" class="icon-button" data-group-edit data-list="${list}" data-id="${group.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + name}">${raw(icon('edit'))}</button>
       <button type="button" class="icon-button danger" data-group-delete data-list="${list}" data-id="${group.id}" aria-label="${t('Delete ', 'Löschen: ') + name}">${raw(icon('remove'))}</button>
@@ -65,7 +65,7 @@ function householdsSection(data) {
   const rows = household.list.map(({ key, name, active }) => html`<li>
       <span class="kind-icon box">${raw(icon('home'))}</span><span class="category-name">${householdName(name)}</span>
       ${raw(active ? html`<span class="badge">${t('Open', 'Geöffnet')}</span>` : html`<button type="button" class="button ghost small" data-household-open="${key}">${t('Open', 'Öffnen')}</button>`)}
-      <button type="button" class="icon-button danger" data-household-delete="${key}" aria-label="${t('Delete ', 'Löschen: ') + householdName(name)}"${raw(household.list.length < 2 ? ' disabled' : '')}>${raw(icon('remove'))}</button>
+      <button type="button" class="icon-button danger" data-household-delete="${key}" aria-label="${t('Delete ', 'Löschen: ') + householdName(name)}"${flag('disabled', household.list.length < 2)}>${raw(icon('remove'))}</button>
     </li>`).join('');
   return html`<p class="hint">${t('Categories and locations below belong to the open household. Add a household from the household button on the shopping list or stock.',
       'Kategorien und Lagerorte unten gehören zum geöffneten Haushalt. Einen Haushalt legst du über die Haushalt-Schaltfläche auf der Einkaufsliste oder im Vorrat an.')}</p>

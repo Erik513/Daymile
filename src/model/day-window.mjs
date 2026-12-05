@@ -15,7 +15,7 @@ import { routineSchedule } from './routines.mjs';
 export const DAY_WINDOWS = ['planner', 'calendar', 'evening', 'night'];
 
 /** The window of an entry; older entries marked `dayEnd: 'midnight'` count as the calendar day. */
-export const dayWindowOf = (entry) => DAY_WINDOWS.includes(entry?.dayWindow) ? entry.dayWindow : entry?.dayEnd === 'midnight' ? 'calendar' : 'planner';
+const dayWindowOf = (entry) => DAY_WINDOWS.includes(entry?.dayWindow) ? entry.dayWindow : entry?.dayEnd === 'midnight' ? 'calendar' : 'planner';
 
 const midnight = (calendar) => calendar.dayStart === '00:00' ? calendar : plannerCalendar({ timeZone: calendar.timeZone, dayStart: '00:00' });
 

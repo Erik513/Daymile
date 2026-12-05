@@ -1,6 +1,6 @@
 /**
- * Layout over everything: no page and no window may get a horizontal scrollbar or grow wider than the screen,
- * at any width. Every window and page is opened with extreme data (very long names, many entries) and checked.
+ * Layout over everything: no page and no window may get a horizontal scrollbar, grow wider than the screen
+ * or put anything outside of it, at any width (320 px also covers the rules for very narrow phones). Every window and page is opened with extreme data (very long names, many entries) and checked.
  * One browser per width runs side by side, so this heavy test stays quick.
  */
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { browserPath, launch, serve } from './helpers/browser.mjs';
 import { EXTREME_DATA } from './helpers/extreme-data.mjs';
 
 const dist = mkdtempSync(join(tmpdir(), 'daymile-layout-dist-'));
-const WIDTHS = [320, 360, 390, 768, 1280];
+const WIDTHS = [320, 390, 768, 1280];
 
 describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no Chrome or Edge installed' }, () => {
   let server;
@@ -41,11 +41,15 @@ describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no C
         const root = document.querySelector(selector); const vw = document.documentElement.clientWidth; const out = [];
         const describe = (el) => el.tagName + '#' + el.id + '.' + String(el.className?.baseVal ?? el.className).slice(0, 40);
         if (document.documentElement.scrollWidth > vw + 1) out.push('page ' + document.documentElement.scrollWidth + '>' + vw);
+        // Nothing may stick out of the screen unless it sits in something that scrolls on purpose.
+        const inScroller = (el) => { for (let p = el.parentElement; p && p !== root.parentElement; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true; return false; };
         for (const el of [root, ...root.querySelectorAll('*')]) {
           if (el.closest('svg') && el.tagName !== 'svg') continue;
           const cs = getComputedStyle(el);
           if (cs.display === 'none') continue;
           if (/(auto|scroll)/.test(cs.overflowX) && el.clientWidth && el.scrollWidth > el.clientWidth + 1) out.push('scrolls ' + describe(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
+          const box = el.getBoundingClientRect();
+          if (box.width && cs.position !== 'fixed' && cs.visibility !== 'hidden' && !el.closest('.sr-only') && (box.right > vw + 1 || box.left < -1) && !inScroller(el)) out.push('outside ' + describe(el) + ' ' + Math.round(box.left) + '..' + Math.round(box.right));
         }
         const frame = root.querySelector('iframe.trips-frame');
         if (frame?.contentDocument?.documentElement) {
@@ -72,6 +76,8 @@ describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no C
         pageState('routines', '#routines', `document.querySelectorAll('#view-content [data-action="expand"]').forEach((button) => button.click());`),
         pageState('goals', '#goals', `document.querySelectorAll('#view-content [data-action="expand"]').forEach((button) => button.click());`),
         pageState('fitness', '#fitness'),
+        pageState('shopping list', '#shopping'),
+        pageState('stock', '#stock'),
         [...pageState('trips', '#trips').slice(0, 5), 1500],
         dialogState('new menu', '#tasks', `document.querySelector('[data-action="new-choose"]').click();`, '#new-menu'),
         dialogState('new task', '#tasks', `document.querySelector('[data-action="new-choose"]').click(); document.querySelector('#new-menu [data-kind="task"]').click(); document.querySelectorAll('#editor details.option').forEach((d) => { d.open = true; });`, '#editor'),
@@ -102,20 +108,19 @@ describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no C
       const problems = [];
       await page.metrics(width, 800);
       await page.eval(audit);
-          for (const [name, hash, open, selector, close, wait] of states) {
-            try {
-              // A page needs time to render only when the hash changes.
-              if (hash && await page.eval(`if (location.hash === '${hash}') return false; location.hash = '${hash}'; return true;`)) await sleep(350);
-              if (open) await page.eval(open);
-              await sleep(wait);
-              const found = await page.eval(`return window.__hscroll(${JSON.stringify(selector)});`);
-              if (found.length) problems.push(width + ' px, ' + name + ': ' + found.join('; '));
-            } catch (error) {
-              problems.push(width + ' px, ' + name + ': ' + error.message.slice(0, 120));
-            }
-            await page.eval(close);
-          }
-      
+      for (const [name, hash, open, selector, close, wait] of states) {
+        try {
+          // A page needs time to render only when the hash changes.
+          if (hash && await page.eval(`if (location.hash === '${hash}') return false; location.hash = '${hash}'; return true;`)) await sleep(350);
+          if (open) await page.eval(open);
+          await sleep(wait);
+          const found = await page.eval(`return window.__hscroll(${JSON.stringify(selector)});`);
+          if (found.length) problems.push(width + ' px, ' + name + ': ' + found.join('; '));
+        } catch (error) {
+          problems.push(width + ' px, ' + name + ': ' + error.message.slice(0, 120));
+        }
+        await page.eval(close);
+      }
       return problems;
     } finally {
       await page.close();

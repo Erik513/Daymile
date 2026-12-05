@@ -24,8 +24,6 @@ export const BASICS = Object.freeze([
   ['rice', 'Reis', 'Rice', 'pantry', 'cupboard', 'pack'],
   ['flour', 'Mehl', 'Flour', 'pantry', 'cupboard', 'pack'],
   ['sugar', 'Zucker', 'Sugar', 'pantry', 'cupboard', 'pack'],
-  ['salt', 'Salz', 'Salt', 'pantry', 'cupboard', 'pack'],
-  ['pepper', 'Pfeffer', 'Pepper', 'pantry', 'cupboard', 'pack'],
   ['oil', 'Speiseöl', 'Cooking oil', 'pantry', 'cupboard', 'piece'],
   ['vinegar', 'Essig', 'Vinegar', 'pantry', 'cupboard', 'piece'],
   ['tomatoes', 'Dosentomaten', 'Canned tomatoes', 'pantry', 'cupboard', 'piece'],
@@ -35,8 +33,16 @@ export const BASICS = Object.freeze([
   ['muesli', 'Müsli', 'Muesli', 'pantry', 'cupboard', 'pack'],
   ['jam', 'Marmelade', 'Jam', 'pantry', 'cupboard', 'piece'],
   ['honey', 'Honig', 'Honey', 'pantry', 'cupboard', 'piece'],
-  ['mustard', 'Senf', 'Mustard', 'pantry', 'cupboard', 'piece'],
-  ['ketchup', 'Ketchup', 'Ketchup', 'pantry', 'cupboard', 'piece'],
+  // Spices
+  ['salt', 'Salz', 'Salt', 'spices', 'kitchen', 'pack'],
+  ['pepper', 'Pfeffer', 'Pepper', 'spices', 'kitchen', 'pack'],
+  ['paprika', 'Paprikapulver', 'Paprika', 'spices', 'kitchen', 'piece'],
+  ['oregano', 'Oregano', 'Oregano', 'spices', 'kitchen', 'piece'],
+  // Sauces
+  ['ketchup', 'Ketchup', 'Ketchup', 'sauces', 'cupboard', 'piece'],
+  ['mustard', 'Senf', 'Mustard', 'sauces', 'cupboard', 'piece'],
+  ['mayo', 'Mayonnaise', 'Mayonnaise', 'sauces', 'fridge', 'piece'],
+  ['soysauce', 'Sojasauce', 'Soy sauce', 'sauces', 'cupboard', 'piece'],
   // Fruit and vegetables (kept where they are, so without a location)
   ['potatoes', 'Kartoffeln', 'Potatoes', 'produce', '', 'pack'],
   ['onions', 'Zwiebeln', 'Onions', 'produce', '', 'piece'],
@@ -58,9 +64,13 @@ export const BASICS = Object.freeze([
   ['cleaner', 'Allzweckreiniger', 'All-purpose cleaner', 'household', 'sink', 'piece'],
   ['sponges', 'Schwämme', 'Sponges', 'household', 'sink', 'pack'],
   ['binbags', 'Müllbeutel', 'Bin bags', 'household', 'sink', 'pack'],
-  ['kitchenroll', 'Küchenrolle', 'Kitchen roll', 'household', 'cupboard', 'pack'],
-  ['foil', 'Alufolie', 'Aluminium foil', 'household', 'cupboard', 'piece'],
-  ['bakingpaper', 'Backpapier', 'Baking paper', 'household', 'cupboard', 'piece']
+  ['kitchenroll', 'Küchenrolle', 'Kitchen roll', 'household', 'kitchen', 'pack'],
+  ['foil', 'Alufolie', 'Aluminium foil', 'household', 'kitchen', 'piece'],
+  ['bakingpaper', 'Backpapier', 'Baking paper', 'household', 'kitchen', 'piece'],
+  // Electronics
+  ['batteriesaa', 'Batterien AA', 'AA batteries', 'electronics', 'kitchen', 'pack'],
+  ['batteriesaaa', 'Batterien AAA', 'AAA batteries', 'electronics', 'kitchen', 'pack'],
+  ['bulbs', 'Glühbirnen', 'Light bulbs', 'electronics', 'cellar', 'piece']
 ]);
 
 /** English names of untouched basic articles, by key. */
@@ -87,3 +97,26 @@ export function addBasics(household, stamp) {
 /** An untouched basic article nobody has used yet: no stock, no target, not on the list. */
 export const isUnusedBasic = (household, article) => Boolean(article.key) && article.stockMode === 'amount' &&
   article.stock === 0 && article.minStock == null && !household.shopping.some((entry) => entry.articleId === article.id);
+
+/**
+ * After the new defaults came (kitchen, under the sink, spices, sauces, electronics): untouched basic
+ * articles that still sit in their old default group move to the new one, e.g. salt from "Pantry" to
+ * "Spices", washing-up liquid from no location to "Under the sink".
+ */
+export function moveBasicsToNewGroups(household) {
+  const keyOf = (list, id) => household[list].find((group) => group.id === id)?.key;
+  const idOf = (list, key) => household[list].find((group) => group.key === key)?.id;
+  const OLD = { salt: ['pantry', 'cupboard'], pepper: ['pantry', 'cupboard'], mustard: ['pantry', 'cupboard'], ketchup: ['pantry', 'cupboard'],
+    kitchenroll: [null, 'cupboard'], foil: [null, 'cupboard'], bakingpaper: [null, 'cupboard'],
+    // Added while "under the sink" was missing, so they have no location yet.
+    ...Object.fromEntries(['dishsoap', 'dishwasher', 'detergent', 'cleaner', 'sponges', 'binbags'].map((key) => [key, [null, '']])) };
+  for (const article of household.articles) {
+    const old = OLD[article.key];
+    const basic = old && BASICS.find(([key]) => key === article.key);
+    if (!basic) continue;
+    const [, , , category, location] = basic;
+    if (old[0] && keyOf('categories', article.categoryId) === old[0] && idOf('categories', category)) article.categoryId = idOf('categories', category);
+    const fromLocation = article.locationId ? keyOf('locations', article.locationId) : '';
+    if (old[1] !== null && fromLocation === old[1] && idOf('locations', location)) article.locationId = idOf('locations', location);
+  }
+}

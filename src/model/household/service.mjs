@@ -8,12 +8,11 @@
  */
 import { conflict } from '../errors.mjs';
 import { applyHouseholdChange } from './commands.mjs';
-import { newHousehold } from './defaults.mjs';
-import { addBasics } from './basics.mjs';
+import { newHousehold, updateDefaults } from './defaults.mjs';
+import { addBasics, moveBasicsToNewGroups } from './basics.mjs';
 import { withExamples } from './examples.mjs';
+import { saveWithRetry } from '../retry.mjs';
 import { buildHouseholdSnapshot } from './snapshot.mjs';
-
-const MAX_ATTEMPTS = 5;
 
 /**
  * @param {import('../../data/repository.mjs').WorkspaceRepository} repository  Stores the household document.
@@ -31,7 +30,13 @@ export function householdService(repository, now = () => new Date(), { examples 
 
   async function load(userId) {
     const household = await repository.find(userId);
-    if (household) return household;
+    if (household) {
+      // Defaults that came later (e.g. the kitchen) are added once; if another tab saved first, read again.
+      if (!updateDefaults(household.content)) return household;
+      moveBasicsToNewGroups(household.content);
+      if (await repository.update(userId, household.revision, household.content)) return { ...household, revision: household.revision + 1 };
+      return repository.find(userId);
+    }
     await repository.create(userId, create());
     return repository.find(userId);
   }
@@ -42,14 +47,8 @@ export function householdService(repository, now = () => new Date(), { examples 
     },
 
     async change(userId, command) {
-      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        const household = await load(userId);
-        applyHouseholdChange(household.content, command, { now: now() });
-        if (await repository.update(userId, household.revision, household.content)) {
-          household.revision++;
-          return buildHouseholdSnapshot(household);
-        }
-      }
+      const saved = await saveWithRetry(repository, userId, () => load(userId), (content) => { applyHouseholdChange(content, command, { now: now() }); });
+      if (saved) return buildHouseholdSnapshot(saved);
       throw conflict('The household was changed at the same time. Please try again.',
         'Der Haushalt wurde gleichzeitig geändert. Bitte versuche es erneut.');
     }

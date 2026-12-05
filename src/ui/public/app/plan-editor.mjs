@@ -1,6 +1,6 @@
 /** Dialog to create and edit a training plan: its days (with weekdays) and exercises. */
 import { confirmAction, notify } from './dialogs.mjs';
-import { decimalInputValue, html, orderedWeekdays, parseDecimal, raw, weekdayName } from './format.mjs';
+import { DECIMAL_PATTERN, decimalInputValue, flag, html, orderedWeekdays, parseDecimal, raw, weekdayName } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -21,14 +21,14 @@ function exerciseRow(exercise) {
     <div class="ex-numbers">
       <label class="field">${t('Sets', 'Sätze')}<input class="ex-sets" type="number" min="1" max="20" step="1" inputmode="numeric" required value="${exercise?.sets ?? 3}"></label>
       <label class="field"><span class="ex-reps-label">${unit === 'seconds' ? t('Seconds', 'Sekunden') : t('Reps', 'Wdh.')}</span><input class="ex-reps" type="number" min="1" max="${unit === 'seconds' ? 3600 : 1000}" step="1" inputmode="numeric" required value="${exercise?.reps ?? 10}"></label>
-      <label class="field">${t('Unit', 'Einheit')}<select class="ex-unit"><option value="reps"${raw(unit === 'reps' ? ' selected' : '')}>${t('Reps', 'Wdh.')}</option><option value="seconds"${raw(unit === 'seconds' ? ' selected' : '')}>${t('Seconds', 'Sek.')}</option></select></label>
-      <label class="field">${t('Weight (kg)', 'Gewicht (kg)')}<input class="ex-weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${decimalInputValue(exercise?.weight ?? 0)}" required></label>
+      <label class="field">${t('Unit', 'Einheit')}<select class="ex-unit"><option value="reps"${flag('selected', unit === 'reps')}>${t('Reps', 'Wdh.')}</option><option value="seconds"${flag('selected', unit === 'seconds')}>${t('Seconds', 'Sek.')}</option></select></label>
+      <label class="field">${t('Weight (kg)', 'Gewicht (kg)')}<input class="ex-weight" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${decimalInputValue(exercise?.weight ?? 0)}" required></label>
     </div>
   </div>`;
 }
 
 function dayBlock(day) {
-  const chips = orderedWeekdays(preferences().weekStart).map((weekday) => html`<label class="chip"><input type="checkbox" class="day-weekday" value="${weekday}" aria-label="${weekdayName(weekday, 'long')}"${raw(day?.weekdays?.includes(weekday) ? ' checked' : '')}><span aria-hidden="true">${weekdayName(weekday, 'short')}</span></label>`).join('');
+  const chips = orderedWeekdays(preferences().weekStart).map((weekday) => html`<label class="chip"><input type="checkbox" class="day-weekday" value="${weekday}" aria-label="${weekdayName(weekday, 'long')}"${flag('checked', day?.weekdays?.includes(weekday))}><span aria-hidden="true">${weekdayName(weekday, 'short')}</span></label>`).join('');
   return html`<fieldset class="plan-day" data-day-id="${day?.id ?? ''}">
     <div class="plan-day-head">
       <label class="field">${t('Training day', 'Trainingstag')}<input class="day-name" maxlength="40" required placeholder="${t('e.g. Push', 'z. B. Push')}" value="${day?.name ?? ''}"></label>

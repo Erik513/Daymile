@@ -24,10 +24,10 @@ import { t, translateStatic } from './app/i18n.mjs';
 import { icon } from './app/icons.mjs';
 import { applyAppearance, onPreferenceChange, preferences, setPreference } from './app/preferences.mjs';
 import { openSettings, renderSettings } from './app/settings.mjs';
-import { change, onChange, refresh, store } from './app/store.mjs';
+import { change, entryOf, KIND_LIST, onChange, refresh, store } from './app/store.mjs';
 import { householdActions, HOUSEHOLD_PAGES, renderHouseholdDialog, submitHouseholdForm } from './app/household.mjs';
 import { onHouseholdChange, refreshHousehold } from './app/household-store.mjs';
-import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, KIND_LIST, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, saveView, todayEntries, view, visiblePages } from './app/views.mjs';
+import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, saveView, todayEntries, view, visiblePages } from './app/views.mjs';
 
 const main = document.querySelector('main');
 const moreMenu = document.querySelector('#more-menu');
@@ -173,7 +173,6 @@ function render() {
 
 /* ----- Input ----- */
 
-const entryOf = (kind, id) => kind && store.data?.[KIND_LIST[kind]]?.find((entry) => entry.id === id);
 
 function adjustMeasurement(entry, kind, amount, direction) {
   const action = kind === 'task' ? 'adjustTask' : 'adjustRoutine';

@@ -12,7 +12,7 @@
  *   to the stock and clears the ticked entries. It can be taken back right after.
  */
 import { isHouseholdRecord, LEVELS, STOCK_MODES, UNITS } from '../../data/household-schema.mjs';
-import { conflict, notFound, PlannerError } from '../errors.mjs';
+import { conflict, invalid, notFound, PlannerError } from '../errors.mjs';
 import * as field from '../fields.mjs';
 import { newId } from '../ids.mjs';
 import { addBasics, BASICS, isUnusedBasic } from './basics.mjs';
@@ -28,7 +28,6 @@ const UNIT_NAMES = {
   piece: ['pieces', 'Stück'], pack: ['packs', 'Packungen'], g: ['g', 'g'], kg: ['kg', 'kg'], ml: ['ml', 'ml'], l: ['l', 'l']
 };
 
-const invalid = () => new PlannerError('Invalid change.', 'Ungültige Änderung.');
 const gone = () => notFound('This item has already been removed.', 'Dieser Eintrag wurde bereits entfernt.');
 
 function articleOf(content, id) {
@@ -132,7 +131,7 @@ function articleFields(content, input, article, stamp) {
 }
 
 /** Validates the name of a category or storage location. */
-function groupName(content, list, name, group) {
+function validGroupName(content, list, name, group) {
   const value = field.text(name ?? '', GROUP_NAME_MAX, ['The name', 'Der Name'], true);
   if (content[list].some((other) => other !== group && sameName(other.name, value))) {
     throw conflict('This name already exists.', 'Diesen Namen gibt es schon.');
@@ -307,7 +306,7 @@ const commands = {
     const list = listOf(command);
     const group = command.id ? content[list].find(({ id }) => id === command.id) : undefined;
     if (command.id && !group) throw gone();
-    const name = groupName(content, list, command.name, group);
+    const name = validGroupName(content, list, command.name, group);
     if (!group) {
       content[list].push({ id: newId(), name });
       return;

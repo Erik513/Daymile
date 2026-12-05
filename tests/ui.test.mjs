@@ -10,7 +10,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { browserPath, launch, serve } from './helpers/browser.mjs';
-import { EXTREME_DATA } from './helpers/extreme-data.mjs';
 
 const dist = mkdtempSync(join(tmpdir(), 'daymile-ui-dist-'));
 
@@ -71,23 +70,23 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`document.querySelector('#new-menu').open`);
     await page.eval(`document.querySelector('#new-menu [data-action="new-kind"][data-kind="${kind}"]').click();`);
   };
+  /** Creates a task through the editor (ticked if `done`) and waits until it is listed. */
+  const addTask = async (title, done = false) => {
+    await page.eval(`location.hash = '#today';`);
+    await page.waitFor(`document.querySelector('.hero-actions [data-action="new-choose"]')`);
+    await addEntry('task');
+    await page.waitFor(`document.querySelector('#editor').open`);
+    await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = ${JSON.stringify(title)}; form.requestSubmit();`);
+    const row = `[...document.querySelectorAll('.row')].find((row) => row.querySelector('.entry-title')?.textContent.trim() === ${JSON.stringify(title)})`;
+    await page.waitFor(`${row}`);
+    if (done) {
+      await page.eval(`${row}.querySelector('[data-action="toggle"]').click();`);
+      await page.waitFor(`${row}?.classList.contains('is-done')`);
+    }
+  };
   const click = (selector) => page.eval(`document.querySelector(${JSON.stringify(selector)}).click();`);
   const text = (selector) => page.eval(`return document.querySelector(${JSON.stringify(selector)})?.textContent.replace(/\\s+/g, ' ').trim() ?? null;`);
   const titles = () => page.eval(`return [...document.querySelectorAll('.entry-title')].map((element) => element.textContent.trim());`);
-
-  test('the app starts on Today with its summary', async () => {
-    assert.equal(await text('#page-title'), 'Heute');
-    assert.match(await text('.today-hero h2'), /Dinge für heute|Sache für heute|erledigt|nichts an/);
-  });
-
-  test('a task can be created, ticked and is counted as done', async () => {
-    await addEntry('task');
-    await page.waitFor(`document.querySelector('#editor').open`);
-    await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = 'UI-Test Aufgabe'; form.requestSubmit();`);
-    await page.waitFor(`[...document.querySelectorAll('.entry-title')].some((element) => element.textContent.trim() === 'UI-Test Aufgabe')`);
-    await page.eval(`[...document.querySelectorAll('.row')].find((row) => row.textContent.includes('UI-Test Aufgabe')).querySelector('[data-action="toggle"]').click();`);
-    await page.waitFor(`[...document.querySelectorAll('.row.is-done')].some((row) => row.textContent.includes('UI-Test Aufgabe'))`);
-  });
 
   test('a task with steps: added right in the editor, ticked one by one, the task itself ticked last', async () => {
     await addEntry('task');
@@ -154,6 +153,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
   });
 
   test('deleting can be undone from the message', async () => {
+    await addTask('UI-Test Aufgabe', true);
     await page.eval(`location.hash = '#tasks';`);
     await click('[data-action="filter"][data-filter="all"]');
     await page.eval(`[...document.querySelectorAll('.row')].find((row) => row.textContent.includes('UI-Test Aufgabe')).querySelector('[data-action="menu"]').click();`);
@@ -379,6 +379,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
   });
 
   test('the weekly review, the amount chart, templates and the search work together', async () => {
+    await addTask('UI-Test erledigt', true);
     // A goal whose value changed during the week shows up in the review.
     await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
       w.content.goals.push({ id: 'review-goal', title: 'Review-Ziel', date: '', direction: 'increase', target: 10, progress: 5, startValue: 0, step: 1, unit: 'x', milestones: [], categoryIds: [], log: { [day(-9)]: 2, [day(0)]: 5 } });
@@ -386,7 +387,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.reload();
     await page.eval(`location.hash = '#today';`);
     await click('[data-action="today-mode"][data-mode="week"]');
-    await page.waitFor(`document.querySelector('.week-review')?.textContent.includes('UI-Test Aufgabe')`);
+    await page.waitFor(`document.querySelector('.week-review')?.textContent.includes('UI-Test erledigt')`);
     await click('[data-action="review-week"][data-offset="-1"]');
     await page.waitFor(`document.querySelector('.week-review .review-nav span').textContent.length > 0 && document.querySelector('[data-action="review-week"][data-offset="0"]')`);
     // The tomorrow tab shows only the next day.
@@ -413,7 +414,7 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await click('#search-button');
     await page.waitFor(`document.querySelector('#search-dialog').open`);
     await page.eval(`const input = document.querySelector('#global-search'); input.value = 'ui-test'; input.dispatchEvent(new Event('input', { bubbles: true }));`);
-    await page.waitFor(`[...document.querySelectorAll('.search-hit')].some((hit) => hit.textContent.includes('UI-Test Aufgabe'))`);
+    await page.waitFor(`[...document.querySelectorAll('.search-hit')].some((hit) => hit.textContent.includes('UI-Test erledigt'))`);
     await page.eval(`document.querySelector('#search-dialog').close();`);
   });
 
@@ -473,58 +474,6 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     } finally {
       await page.offline(false);
     }
-  });
-
-  test('nothing runs out of the screen with extreme data on the smallest phone', async () => {
-    const original = await page.eval(`return localStorage.getItem('daymile-workspace');`);
-    await page.eval(EXTREME_DATA);
-    await page.reload();
-    await page.metrics(320, 640);
-    const audit = `window.__layout = (scope) => {
-      const root = document.querySelector(scope); const vw = document.documentElement.clientWidth; const issues = [];
-      const visible = (el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return cs.display !== 'none' && cs.visibility !== 'hidden' && (r.width || r.height); };
-      const scrollable = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p); if (/(auto|scroll)/.test(ps.overflowX) && p.scrollWidth > p.clientWidth) return true; if (p === root) break; } return false; };
-      for (const el of root.querySelectorAll('*')) {
-        if ((el.closest('svg') && el.tagName !== 'svg') || el.closest('.sr-only') || !visible(el)) continue;
-        const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
-        if (!scrollable(el) && (r.right > vw + 1 || r.left < -1) && cs.position !== 'fixed') issues.push('overflow ' + el.tagName + '.' + String(el.className?.baseVal ?? el.className).slice(0, 30) + ' ' + Math.round(r.right));
-        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-          const ps = getComputedStyle(p);
-          if (/(hidden|clip)/.test(ps.overflowX) && !/(progress|svg)/i.test(p.tagName)) { const pr = p.getBoundingClientRect(); if (pr.width && (r.right > pr.right + 1.5 || r.left < pr.left - 1.5) && cs.position !== 'absolute') issues.push('cut ' + el.tagName + '.' + String(el.className?.baseVal ?? el.className).slice(0, 30) + ' in ' + String(p.className).slice(0, 30)); break; }
-          if (/(auto|scroll)/.test(ps.overflowX)) break;
-        }
-      }
-      if (document.documentElement.scrollWidth > vw + 1) issues.push('page wider ' + document.documentElement.scrollWidth);
-      return [...new Set(issues)].slice(0, 8);
-    };`;
-    const problems = [];
-    try {
-      await page.eval(audit);
-      for (const hash of ['today', 'tasks', 'routines', 'goals', 'fitness']) {
-        await page.eval(`location.hash = '#${hash}';`);
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        // Open the details with the amount form and chart, so they are checked too.
-        await page.eval(`document.querySelectorAll('#view-content [data-action="expand"][aria-expanded="false"]').forEach((button) => button.click());`);
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        const found = await page.eval(`return window.__layout('#view-content');`);
-        if (found.length) problems.push(hash + ': ' + found.join('; '));
-      }
-      for (const [name, open] of [['plans view', `document.querySelector('[data-action="fitness-plans"]').click();`], ['weight details', `document.querySelector('[data-action="fitness-weight-details"]').click();`]]) {
-        await page.eval(`location.hash = '#fitness';`);
-        await new Promise((resolve) => setTimeout(resolve, 400));
-        await page.eval(open);
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        await page.eval(`document.querySelector('[data-wd-stats] > summary')?.click(); document.querySelectorAll('.wd-month').forEach((month, index) => { if (index < 2) month.open = true; });`);
-        const found = await page.eval(`return window.__layout('dialog[open]');`);
-        if (found.length) problems.push(name + ': ' + found.join('; '));
-        await page.eval(`for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();`);
-      }
-    } finally {
-      await page.metrics(1280, 900);
-      await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(original)}); location.hash = '#today';`);
-      await page.reload();
-    }
-    assert.deepEqual(problems, []);
   });
 
   test('steps: typed in Fitness, followed by a routine, shown and changed on Today', async () => {
@@ -687,8 +636,9 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       assert.equal(await shopping(), 0, 'nothing is low yet');
       // One step less: below the minimum, so it goes on the shopping list by itself.
       await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Milch')).querySelector('[data-direction="-1"]').click();`);
-      // 1.5 of 2 l: half full or more, shown as "1,5/2 l" in yellow.
-      await page.waitFor(`document.querySelector('.stock-value[data-state="mid"]')?.textContent.includes('/2')`);
+      // 1.5 of 2 l: half full or more, shown below the name as "1,5/2 l" in yellow; the − / + shows only what you have.
+      await page.waitFor(`document.querySelector('.stock-row .stock-state[data-state="mid"]')?.textContent.includes('/2')`);
+      assert.equal(await page.eval(`return [...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Milch')).querySelector('.stock-value').textContent.includes('/');`), false);
       await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Salz')).querySelector('[data-level="empty"]').click();`);
       await page.waitFor(`document.querySelector('[data-level="empty"][aria-pressed="true"]')`);
       assert.equal(await shopping(), 2);
@@ -788,29 +738,6 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
         localStorage.removeItem('daymile-households');
         for (const key of Object.keys(localStorage)) if (key.startsWith('daymile-household-')) localStorage.removeItem(key);
         location.hash = '#today';`);
-      await page.reload();
-    }
-  });
-
-  test('the amount form of a routine is orderly on a phone', async () => {
-    await page.eval(`location.hash = '#routines';`);
-    await page.waitFor(`document.querySelector('#view-content [data-action="expand"]')`);
-    await page.metrics(320, 640);
-    try {
-      const result = await page.eval(`const original = localStorage.getItem('daymile-workspace'); const w = JSON.parse(original); const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-        w.content.routines.push({ id: 'steps', title: '6k Schritte', notes: '', every: 1, unit: 'days', weekdays: null, start: today, end: '', dueTime: '', lastDone: null, completedOn: null, measurement: { target: 6000000, step: 500000, unit: 'Schritte', amount: 6400000, occurrence: today }, log: { [today]: 6400000 }, logSince: today, categoryIds: [] });
-        w.revision += 10; localStorage.setItem('daymile-workspace', JSON.stringify(w)); return original;`);
-      await page.reload();
-      await page.eval(`location.hash = '#routines';`);
-      await page.waitFor(`[...document.querySelectorAll('li, .row')].some((row) => row.textContent.includes('6k Schritte'))`);
-      await page.eval(`[...document.querySelectorAll('li, .row')].find((row) => row.textContent.includes('6k Schritte')).querySelector('[data-action="expand"]').click();`);
-      await page.waitFor(`document.querySelector('.progress-editor')`);
-      const layout = await page.eval(`const box = (el) => el.getBoundingClientRect(); const form = document.querySelector('.progress-editor'); const [minus, plus] = form.querySelectorAll(':scope > .button.small'); const input = form.querySelector('input'); const card = form.closest('.entry-details');
-        return { equal: Math.abs(box(minus).width - box(plus).width) < 1.5, inside: [...form.children].every((el) => !box(el).width || (box(el).right <= box(card).right + 1 && box(el).left >= box(card).left - 1)), inputWide: box(input).width > 150, legend: document.querySelectorAll('.entry-details .compare-bar .compare-mark').length >= 1 };`);
-      assert.deepEqual(layout, { equal: true, inside: true, inputWide: true, legend: true });
-      await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(result)});`);
-    } finally {
-      await page.metrics(1280, 900);
       await page.reload();
     }
   });

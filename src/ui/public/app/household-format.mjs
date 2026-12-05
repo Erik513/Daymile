@@ -1,10 +1,10 @@
 /** Shared labels of the household pages: units, amounts and the names of categories and storage locations. */
-import { formatDecimal, html, raw } from './format.mjs';
+import { flag, formatDecimal, html } from './format.mjs';
 import { BASIC_NAMES_EN } from '../../../model/household/basics.mjs';
 import { EXAMPLE_NAMES_EN } from '../../../model/household/examples.mjs';
 import { t } from './i18n.mjs';
 
-export const UNIT_LABELS = () => ({
+const UNIT_LABELS = () => ({
   piece: t('pcs', 'Stk.'), pack: t('pk', 'Pck.'), g: 'g', kg: 'kg', ml: 'ml', l: 'l'
 });
 export const UNIT_NAMES = () => ({
@@ -15,8 +15,9 @@ export const UNIT_NAMES = () => ({
 /** English names of the untouched default categories and locations (they are stored in German). */
 const GROUP_NAMES_EN = {
   produce: 'Fruit & vegetables', bakery: 'Bread & bakery', chilled: 'Chilled', meat: 'Meat & fish', frozen: 'Frozen',
-  pantry: 'Pantry & cans', drinks: 'Drinks', drugstore: 'Toiletries', household: 'Household', other: 'Other',
-  fridge: 'Fridge', freezer: 'Freezer', cupboard: 'Cupboard', sink: 'Under the sink', cellar: 'Cellar', bathroom: 'Bathroom'
+  pantry: 'Pantry & cans', spices: 'Spices', sauces: 'Sauces', drinks: 'Drinks', drugstore: 'Toiletries', household: 'Household',
+  electronics: 'Electronics', other: 'Other',
+  kitchen: 'Kitchen', fridge: 'Fridge', freezer: 'Freezer', cupboard: 'Cupboard', sink: 'Under the sink', cellar: 'Cellar', bathroom: 'Bathroom'
 };
 /** The name of an article as shown: an untouched example or basic article in English when the app is in English. */
 export function articleName(article) {
@@ -32,4 +33,4 @@ export const stockLabel = (stock, unit) => formatDecimal(stock / 1000) + ' ' + U
 
 /** `<option>`s of a category or location select, with "none" first. */
 export const groupOptions = (groups, selectedId, noneLabel) => html`<option value="">${noneLabel}</option>` +
-  groups.map((group) => html`<option value="${group.id}"${raw(group.id === selectedId ? ' selected' : '')}>${groupName(group)}</option>`).join('');
+  groups.map((group) => html`<option value="${group.id}"${flag('selected', group.id === selectedId)}>${groupName(group)}</option>`).join('');

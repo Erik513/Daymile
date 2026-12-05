@@ -29,10 +29,40 @@ test('a new household has its owner and the usual categories and locations, stor
   assert.equal(data.members.length, 1);
   assert.equal(data.members[0].role, 'owner');
   assert.deepEqual(data.categories.map(({ name }) => name).slice(0, 3), ['Obst & Gemüse', 'Brot & Backwaren', 'Kühlregal']);
-  assert.deepEqual(data.locations.map(({ key }) => key), ['fridge', 'freezer', 'cupboard', 'sink', 'cellar', 'bathroom']);
+  assert.deepEqual(data.locations.map(({ key }) => key), ['kitchen', 'fridge', 'freezer', 'cupboard', 'sink', 'cellar', 'bathroom']);
+  assert.ok(['spices', 'sauces', 'electronics'].every((key) => data.categories.some((category) => category.key === key)));
   assert.deepEqual(data.counts, { open: 0, inCart: 0, low: 0 });
   assert.ok(storage.getItem(HOUSEHOLD_KEY) && storage.getItem(STORAGE_KEY), 'two documents side by side');
   assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).content.articles, undefined);
+});
+
+test('an older household gets kitchen, under the sink, spices, sauces and electronics once, and untouched basics move there', async () => {
+  const storage = memoryStorage();
+  const id = (key) => 'id-' + key;
+  const group = (key, name) => ({ id: id(key), key, name });
+  const stamp = '2026-12-01T10:00:00Z';
+  storage.setItem(HOUSEHOLD_KEY, JSON.stringify({ revision: 3, content: {
+    id: 'h1', name: 'Zuhause', members: [{ id: 'm1', name: 'Ich', role: 'owner' }],
+    categories: [group('produce', 'Obst & Gemüse'), group('pantry', 'Vorrat & Konserven'), group('drinks', 'Getränke'), group('household', 'Haushalt'), group('other', 'Sonstiges')],
+    locations: [group('fridge', 'Kühlschrank'), group('cupboard', 'Vorratsschrank')],
+    articles: [
+      { id: 'a1', key: 'salt', name: 'Salz', categoryId: id('pantry'), locationId: id('cupboard'), unit: 'pack', stockMode: 'amount', stock: 1000, changedAt: stamp },
+      { id: 'a3', key: 'dishsoap', name: 'Spülmittel', categoryId: id('household'), locationId: '', unit: 'piece', stockMode: 'amount', stock: 0, changedAt: stamp },
+      { id: 'a2', key: 'pepper', name: 'Pfeffer', categoryId: id('other'), locationId: id('fridge'), unit: 'pack', stockMode: 'amount', stock: 0, changedAt: stamp }
+    ],
+    shopping: [] } }));
+  const { household, change } = setup(storage);
+  const data = await household.read('me');
+  assert.deepEqual(data.categories.map(({ key }) => key), ['produce', 'pantry', 'spices', 'sauces', 'drinks', 'household', 'electronics', 'other'], 'each at its place');
+  assert.deepEqual(data.locations.map(({ key }) => key), ['kitchen', 'fridge', 'cupboard', 'sink']);
+  const groupKey = (list, groupId) => data[list].find((entry) => entry.id === groupId)?.key;
+  assert.deepEqual([groupKey('categories', article(data, 'Salz').categoryId), groupKey('locations', article(data, 'Salz').locationId)], ['spices', 'kitchen']);
+  assert.equal(groupKey('locations', article(data, 'Spülmittel').locationId), 'sink');
+  assert.deepEqual([groupKey('categories', article(data, 'Pfeffer').categoryId), groupKey('locations', article(data, 'Pfeffer').locationId)], ['other', 'fridge'], 'what the user chose stays');
+  // Removed again by the user: it does not come back.
+  const kitchen = data.locations.find(({ key }) => key === 'kitchen');
+  await change({ action: 'deleteGroup', list: 'locations', id: kitchen.id });
+  assert.equal((await household.read('me')).locations.some(({ key }) => key === 'kitchen'), false);
 });
 
 test('the quick input understands an amount and a unit in front of the name', () => {
@@ -131,9 +161,9 @@ test('categories and locations can be renamed, moved and deleted; a deleted arti
   const freezer = data.locations.find(({ key }) => key === 'freezer');
   data = await change({ action: 'saveArticle', id: article(data, 'Eis').id, fields: { locationId: freezer.id } });
   data = await change({ action: 'saveGroup', list: 'locations', id: freezer.id, name: 'Gefriertruhe' });
-  assert.deepEqual([data.locations[1].name, data.locations[1].key], ['Gefriertruhe', undefined]);
+  assert.deepEqual([data.locations[2].name, data.locations[2].key], ['Gefriertruhe', undefined]);
   data = await change({ action: 'moveGroup', list: 'locations', id: freezer.id, direction: -1 });
-  assert.equal(data.locations[0].id, freezer.id);
+  assert.equal(data.locations[1].id, freezer.id);
   await assert.rejects(change({ action: 'saveGroup', list: 'locations', name: 'kühlschrank' }), /already exists/);
   data = await change({ action: 'deleteGroup', list: 'locations', id: freezer.id });
   assert.equal(article(data, 'Eis').locationId, '');

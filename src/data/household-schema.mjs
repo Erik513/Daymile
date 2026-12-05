@@ -8,15 +8,14 @@
  * thousandths, as in the planner. Business rules live in the model.
  */
 
+import { hasId, isInstant, isText } from './checks.mjs';
+
 export const UNITS = Object.freeze(['piece', 'pack', 'g', 'kg', 'ml', 'l']);
 export const STOCK_MODES = Object.freeze(['amount', 'level', 'none']);
 export const LEVELS = Object.freeze(['ok', 'low', 'empty']);
-export const ROLES = Object.freeze(['owner', 'member']);
+const ROLES = Object.freeze(['owner', 'member']);
 
-const isText = (value) => typeof value === 'string';
-const hasId = (record) => Boolean(record) && typeof record.id === 'string' && record.id.length > 0;
 const isAmount = (value) => Number.isSafeInteger(value) && value >= 0;
-const isInstant = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const optional = (check) => (value) => value === undefined || value === null || check(value);
 const optionalId = (value) => value === undefined || value === '' || isText(value);
 const listOf = (check) => (value) => Array.isArray(value) && value.every(check);
@@ -53,7 +52,8 @@ export function isHouseholdContent(content) {
     listOf(isGroup)(content.categories) && listOf(isGroup)(content.locations) &&
     listOf(isArticle)(content.articles) && listOf(isShoppingEntry)(content.shopping) &&
     content.shopping.every((entry) => content.articles.some(({ id }) => id === entry.articleId)) &&
-    isLastFinish(content.lastFinish);
+    isLastFinish(content.lastFinish) &&
+    (content.defaultsVersion === undefined || (Number.isInteger(content.defaultsVersion) && content.defaultsVersion > 0));
 }
 
 /** Validates a single stored record: 'article' or 'entry' (a shopping list entry). */

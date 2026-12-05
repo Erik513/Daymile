@@ -7,7 +7,7 @@ import { openWeightGoal } from '../../../model/goals.mjs';
 import { exerciseMetric, exerciseValue, latestWeight, marksOf, stepsProgress, trainedDates, weekStartOf } from '../../../model/fitness.mjs';
 import { addDays, isoWeekday } from '../../../model/calendar.mjs';
 import { routineTargetOn } from '../../../model/routines.mjs';
-import { escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf } from './format.mjs';
+import { DECIMAL_PATTERN, escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -202,7 +202,7 @@ function exerciseRow(plan, day, exercise) {
   const unitLabel = exercise.unit === 'seconds' ? t('Seconds', 'Sekunden') : t('Repetitions', 'Wiederholungen');
   const history = lineChart(sortedLog(exercise.log).slice(-12), t('Progress of ', 'Verlauf: ') + exercise.name);
   const form = open ? html`<form autocomplete="off" class="exercise-form" data-fitness-form="exercise"${raw(ids)}>
-      <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${formatDecimal(exercise.weight)}" required></label>
+      <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${formatDecimal(exercise.weight)}" required></label>
       <label class="field">${unitLabel}<input name="reps" type="number" min="1" max="${exercise.unit === 'seconds' ? 3600 : 1000}" step="1" inputmode="numeric" value="${exercise.reps}" required></label>
       <button type="submit" class="button primary small">${t('Save', 'Speichern')}</button>
       ${raw(history)}
@@ -288,7 +288,7 @@ function todayEntryCard(data, title = t('Today', 'Heute')) {
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('today'))}</span><h2>${title}</h2><span class="row-text">${formatDate(data.today)}</span></div></header>
     <div class="today-entry-grid">
       <form autocomplete="off" class="weight-form" data-fitness-form="weight">
-        <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" data-saved-value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
+        <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" data-saved-value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
         ${raw(saveControls())}
       </form>
       ${raw(stepsForm(data))}
@@ -311,7 +311,7 @@ function stepsForm(data) {
 }
 
 /** The routine that follows the steps, if there is one. */
-export const stepsRoutine = (data) => data.routines.find((routine) => routine.fitnessSource?.type === 'steps');
+const stepsRoutine = (data) => data.routines.find((routine) => routine.fitnessSource?.type === 'steps');
 
 /** The steps that count as the daily target on `date`: the milestone of the routine that was active then, else its final target (0 without a routine). */
 export const stepsTargetOn = (data, date) => {
@@ -422,7 +422,7 @@ export function fitnessLinkCard(snapshot) {
 
 /* ----- Starting values for the editors ----- */
 
-const roundTo = (value, step) => Math.round(value / step) * step;
+const roundToStep = (value, step) => Math.round(value / step) * step;
 const exerciseNotes = (day) => day.exercises.map((exercise) => exercise.name + ': ' + exerciseSummary(exercise)).join('\n').slice(0, 1000);
 
 /** A goal that follows the body weight: down by 5 kg from now (or up if no weight is known). */
@@ -438,7 +438,7 @@ export function exerciseGoalPrefill(exercise) {
   const metric = exerciseMetric(exercise);
   const value = exerciseValue(exercise);
   const seconds = exercise.unit === 'seconds';
-  const target = metric === 'weight' ? roundTo(value + Math.max(5, value * 0.15), 2.5) : value + (seconds ? 15 : 5);
+  const target = metric === 'weight' ? roundToStep(value + Math.max(5, value * 0.15), 2.5) : value + (seconds ? 15 : 5);
   const unit = metric === 'weight' ? 'kg' : seconds ? t('s', 's') : t('reps', 'Wdh.');
   return { title: exercise.name + ': ' + formatDecimal(target) + ' ' + unit, direction: 'increase', progress: value, target,
     unit, step: metric === 'weight' ? 2.5 : seconds ? 5 : 1, fitnessSource: { type: 'exercise', id: exercise.id, metric } };

@@ -1,6 +1,6 @@
 /** Page rendering. Every function returns an HTML string built from the current snapshot. */
 import { displayEntry, t } from './i18n.mjs';
-import { escapeHtml, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName, weekdayOf } from './format.mjs';
+import { DECIMAL_PATTERN, escapeHtml, flag, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayOf } from './format.mjs';
 import { placed } from './hold.mjs';
 import { remember, remembered } from './remember.mjs';
 import { icon } from './icons.mjs';
@@ -20,7 +20,6 @@ export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', g
 export const visiblePages = () => PAGES.filter((key) => !PAGE_PREFERENCE[key] || preferences()[PAGE_PREFERENCE[key]]);
 /** Phones show this many areas in the bottom bar; the rest goes into "More". */
 export const BOTTOM_BAR_SLOTS = 5;
-export const KIND_LIST = { task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' };
 /** The pages that make up the Plan area, in the order of its switch. */
 export const PLAN_PAGES = ['tasks', 'routines', 'goals', 'events'];
 /** The areas of the navigation: Today, Plan (the lists), Fitness, Household, Trips. `plan` leads to the list used last. */
@@ -94,7 +93,7 @@ export function saveView() {
 }
 
 /** "Today" for an entry: the snapshot gives every task and routine its own day (see day-window.mjs). */
-export const todayOf = (data, entry) => entry?.today ?? data.today;
+const todayOf = (data, entry) => entry?.today ?? data.today;
 
 const isExpanded = (kind, id) => view.expanded?.kind === kind && view.expanded.id === id;
 const actionAttributes = (action, kind, id) => raw(html` data-action="${action}" data-kind="${kind}" data-id="${id}"`);
@@ -152,8 +151,8 @@ function toolbar(data, kind, extra = '') {
     <label class="select-field compact">${raw(icon('filter'))}<span class="sr-only">${t('Category', 'Kategorie')}</span>
       <select id="category-filter">
         <option value="">${t('All categories', 'Alle Kategorien')}</option>
-        <option value="uncategorized"${raw(view.categoryFilter === 'uncategorized' ? ' selected' : '')}>${t('Uncategorized', 'Ohne Kategorie')}</option>
-        ${raw(sortedCategories(data).map((category) => html`<option value="${category.id}"${raw(category.id === view.categoryFilter ? ' selected' : '')}>${category.name}</option>`).join(''))}
+        <option value="uncategorized"${flag('selected', view.categoryFilter === 'uncategorized')}>${t('Uncategorized', 'Ohne Kategorie')}</option>
+        ${raw(sortedCategories(data).map((category) => html`<option value="${category.id}"${flag('selected', category.id === view.categoryFilter)}>${category.name}</option>`).join(''))}
       </select></label>` : '';
   return html`<div class="toolbar">
     ${raw(extra)}
@@ -196,7 +195,7 @@ function withReorder(kind, entries, render) {
 function sortSelect(kind) {
   const key = SORT_PREFERENCE[kind];
   if (!key) return '';
-  const option = (value, label) => html`<option value="${value}"${raw(preferences()[key] === value ? ' selected' : '')}>${label}</option>`;
+  const option = (value, label) => html`<option value="${value}"${flag('selected', preferences()[key] === value)}>${label}</option>`;
   return html`<label class="select-field compact">${raw(icon('sort'))}<span class="sr-only">${t('Order', 'Reihenfolge')}</span>
     <select class="sort-mode" data-preference-key="${key}">${raw(option('due', t('By due date', 'Nach Fälligkeit')))}${raw(option('manual', t('My own order', 'Eigene Reihenfolge')))}</select></label>`;
 }
@@ -220,7 +219,7 @@ function measuredProgress(entry, kind) {
   const { id, measurement: { step, unit } } = entry;
   const amount = recordedAmount(entry);
   const portion = formatAmount(step, unit);
-  const quick = (direction, label, text) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', kind, id)} data-direction="${direction}" aria-label="${label}"${raw(direction < 0 && amount === 0 ? ' disabled' : '')}>${text}</button>`;
+  const quick = (direction, label, text) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', kind, id)} data-direction="${direction}" aria-label="${label}"${flag('disabled', direction < 0 && amount === 0)}>${text}</button>`;
   return html`<form autocomplete="off" class="progress-editor" data-progress-form="${kind}" data-id="${id}">
     ${raw(quick(-1, t('Subtract ', 'Abziehen ') + portion, '−' + portion))}
     ${raw(quick(1, t('Add ', 'Hinzufügen ') + portion, '+' + portion))}
@@ -235,7 +234,7 @@ function measuredProgress(entry, kind) {
 function goalProgressForm(goal) {
   return html`<form autocomplete="off" class="amount-form" data-progress-form="goal" data-id="${goal.id}">
     <label class="sr-only" for="progress-${goal.id}">${t('Current value', 'Aktueller Stand')}</label>
-    <input id="progress-${goal.id}" name="amount" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,3})?" value="${String(goal.progress).replace('.', t('.', ','))}" placeholder="${t('Current value', 'Aktueller Stand')}" required>
+    <input id="progress-${goal.id}" name="amount" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${String(goal.progress).replace('.', t('.', ','))}" placeholder="${t('Current value', 'Aktueller Stand')}" required>
     <button type="submit" class="button primary small">${t('Save', 'Speichern')}</button>
   </form>`;
 }
@@ -274,7 +273,7 @@ function milestoneList(entry, routine) {
 }
 
 /** "1/2 steps" with a small bar: how far the preparation is. */
-function stepsProgress(steps, title) {
+function checklistProgress(steps, title) {
   const done = steps.filter((step) => step.done).length;
   return miniProgress(done, steps.length, done + '/' + steps.length + ' ' + (steps.length === 1 ? t('step', 'Schritt') : t('steps', 'Schritte')),
     t('Steps for ', 'Zwischenschritte für ') + title);
@@ -316,7 +315,7 @@ function listRow(data, entry, kind, { meta, notes = '', done, checkable = true, 
       ${raw(entryTitle(entry, kind, expandable))}
       <div class="row-meta">${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime, todayOf(data, entry) > data.today) : statusBadge(entry.status))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
       ${raw(notes ? html`<p class="row-notes">${notes}</p>` : '')}
-      ${raw(checklist ? stepsProgress(checklist, entry.title) :
+      ${raw(checklist ? checklistProgress(checklist, entry.title) :
         measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
       ${raw(extra)}
     </div>
@@ -444,7 +443,7 @@ function goalCard(data, entry) {
     goal.direction === 'decrease' ? formatDecimal(goal.progress) + ' → ' + formatDecimal(goal.target) + unit :
     formatDecimal(goal.progress) + '/' + formatDecimal(goal.target) + unit;
   const step = formatDecimal(goal.step ?? 1);
-  const stepButton = (direction, label, disabled) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', 'goal', goal.id)} data-direction="${direction}" aria-label="${label}"${raw(disabled ? ' disabled' : '')}>${(direction < 0 ? '−' : '+') + step}</button>`;
+  const stepButton = (direction, label, disabled) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', 'goal', goal.id)} data-direction="${direction}" aria-label="${label}"${flag('disabled', disabled)}>${(direction < 0 ? '−' : '+') + step}</button>`;
   const source = goal.linkedRoutineId && data.routines.find(({ id }) => id === goal.linkedRoutineId);
   const linked = source ? html`<span class="linked-source" title="${t('Progress comes from this routine', 'Der Fortschritt kommt aus dieser Routine')}">${raw(icon('routine'))}${displayEntry(source).title}</span>` : '';
   const fitnessSource = goal.fitnessSource ? html`<span class="linked-source" title="${t('Progress comes from Fitness', 'Der Fortschritt kommt aus Fitness')}">${raw(icon('dumbbell'))}${fitnessSourceLabel(data, goal.fitnessSource)}</span>` : '';
@@ -561,7 +560,7 @@ function todaySection(tone, title, hint, rows, count = rows.length) {
 
 function todayDisclosure(tone, title, rows) {
   if (!rows.length) return '';
-  return html`<details class="card today-section disclosure-card" data-tone="${tone}" data-section="${tone}"${raw(view.openSections.has(tone) ? ' open' : '')}>
+  return html`<details class="card today-section disclosure-card" data-tone="${tone}" data-section="${tone}"${flag('open', view.openSections.has(tone))}>
     <summary class="section-title"><span class="tone-dot"></span><h2>${title}</h2><span class="count">${rows.length}</span></summary>
     <ul class="rows">${raw(rows.join(''))}</ul>
   </details>`;

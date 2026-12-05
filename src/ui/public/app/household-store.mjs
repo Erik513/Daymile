@@ -12,7 +12,7 @@ import { t } from './i18n.mjs';
 /** The first household; further ones are stored under `daymile-household-<id>`. */
 export const HOUSEHOLD_KEY = 'daymile-household';
 /** Which households exist in this browser and which one is open: `{ active, keys }`. */
-export const HOUSEHOLDS_KEY = 'daymile-households';
+const HOUSEHOLDS_KEY = 'daymile-households';
 const OWNER = 'owner';
 
 const repositoryOf = (key) => browserRepository(globalThis.localStorage, { key, isContent: isHouseholdContent });
@@ -47,6 +47,10 @@ export const onHouseholdChange = (listener) => listeners.add(listener);
 const emit = () => { for (const listener of listeners) listener(household); };
 /** Draws the household pages again without a change (e.g. after a filter was switched). */
 export const redrawHousehold = emit;
+
+/** The article or shopping list entry with `id` in the open household. */
+export const articleById = (id) => household.data?.articles.find((article) => article.id === id);
+export const shoppingEntryById = (id) => household.data?.shopping.find((entry) => entry.id === id);
 
 /** The name as shown: the untouched default names in the language of the app. */
 export const householdName = (name) => ({ Zuhause: t('Home', 'Zuhause'), Haushalt: t('Household', 'Haushalt') })[name] ?? name;

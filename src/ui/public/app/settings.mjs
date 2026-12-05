@@ -2,7 +2,7 @@
  * Settings dialog with sections for device preferences (stored in this
  * browser) and planner settings (stored with your planner data).
  */
-import { escapeHtml, formatDate, html, raw, timeZoneLabel } from './format.mjs';
+import { escapeHtml, flag, formatDate, html, raw, timeZoneLabel } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { reloadApp } from './refresh.mjs';
@@ -43,7 +43,7 @@ const groupState = new Map();
 function settingsGroup(key, title, body, { count, first = false } = {}) {
   const id = activeSection + '/' + key;
   const open = groupState.get(id) ?? first;
-  return html`<details class="settings-group" data-group="${id}"${raw(open ? ' open' : '')}>
+  return html`<details class="settings-group" data-group="${id}"${flag('open', open)}>
     <summary><span class="settings-group-title">${title}</span>${raw(count === undefined ? '' : html`<span class="count">${count}</span>`)}${raw(icon('chevron'))}</summary>
     <div class="settings-group-body">${raw(body)}</div></details>`;
 }
@@ -57,7 +57,7 @@ function settingRow(label, hint, control, id) {
 function preferenceSelect(key, labels) {
   const value = preferences()[key];
   return html`<select id="pref-${key}" data-preference="${key}">${raw(PREFERENCE_OPTIONS[key].filter((option) => Object.hasOwn(labels, option)).map((option) =>
-    html`<option value="${option}"${raw(option === value ? ' selected' : '')}>${labels[option]}</option>`).join(''))}</select>`;
+    html`<option value="${option}"${flag('selected', option === value)}>${labels[option]}</option>`).join(''))}</select>`;
 }
 
 function preferenceSegments(key, labels) {
@@ -67,7 +67,7 @@ function preferenceSegments(key, labels) {
 }
 
 function preferenceSwitch(key) {
-  return html`<label class="switch"><input type="checkbox" id="pref-${key}" data-preference="${key}"${raw(preferences()[key] ? ' checked' : '')}></label>`;
+  return html`<label class="switch"><input type="checkbox" id="pref-${key}" data-preference="${key}"${flag('checked', preferences()[key])}></label>`;
 }
 
 function generalPanel() {
@@ -122,7 +122,7 @@ function plannerPanel() {
   if (!store.data) return html`<p class="hint">${t('Connect your workspace to change these settings.', 'Verbinde deinen Arbeitsbereich, um diese Einstellungen zu ändern.')}</p>`;
   const { timeZone, dayStart, dueSoonDays, taskRetentionDays, fitnessDayEnd } = store.data;
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const zones = timeZones().map((zone) => html`<option value="${zone}"${raw(zone === timeZone ? ' selected' : '')}>${timeZoneLabel(zone)}</option>`).join('');
+  const zones = timeZones().map((zone) => html`<option value="${zone}"${flag('selected', zone === timeZone)}>${timeZoneLabel(zone)}</option>`).join('');
   const form = html`<form autocomplete="off" id="planner-settings" class="stack">
     ${raw(settingRow(t('Time zone', 'Zeitzone'), t('Decides when a planner day begins and ends.', 'Bestimmt, wann ein Planertag beginnt und endet.'),
       html`<select id="setting-timeZone" name="timeZone">${raw(zones)}</select>${raw(deviceZone && deviceZone !== timeZone ?
@@ -130,7 +130,7 @@ function plannerPanel() {
     ${raw(settingRow(t('Day starts at', 'Tageswechsel um'), t('Until this time, completions count toward the previous day.', 'Bis zu dieser Uhrzeit zählt Erledigtes noch zum Vortag.'),
       html`<input id="setting-dayStart" name="dayStart" type="time" required value="${dayStart}">`, 'setting-dayStart'))}
     ${raw(settingRow(t('Fitness day ends', 'Fitness-Tag endet'), t('When weight, steps and marks count for the next day. Step counters start again at midnight.', 'Ab wann Gewicht, Schritte und Markierungen zum nächsten Tag zählen. Schrittzähler beginnen um Mitternacht neu.'),
-      html`<select id="setting-fitnessDayEnd" name="fitnessDayEnd"><option value="midnight"${raw(fitnessDayEnd !== 'planner' ? ' selected' : '')}>${t('At midnight', 'Um Mitternacht')}</option><option value="planner"${raw(fitnessDayEnd === 'planner' ? ' selected' : '')}>${t('With the planner day', 'Mit dem Planertag')} (${dayStart})</option></select>`, 'setting-fitnessDayEnd'))}
+      html`<select id="setting-fitnessDayEnd" name="fitnessDayEnd"><option value="midnight"${flag('selected', fitnessDayEnd !== 'planner')}>${t('At midnight', 'Um Mitternacht')}</option><option value="planner"${flag('selected', fitnessDayEnd === 'planner')}>${t('With the planner day', 'Mit dem Planertag')} (${dayStart})</option></select>`, 'setting-fitnessDayEnd'))}
     ${raw(settingRow(t('“Due soon”', '„Bald fällig“'), t('How many days before its due date an entry turns yellow (0: only on the day itself).', 'So viele Tage vor dem Fälligkeitstag wird ein Eintrag gelb (0: erst am Tag selbst).'),
       html`<div class="input-unit"><input id="setting-dueSoon" name="dueSoonDays" type="number" min="0" max="30" step="1" required value="${dueSoonDays}"><span>${t('days before', 'Tage vorher')}</span></div>`, 'setting-dueSoon'))}
     ${raw(settingRow(t('Delete completed tasks after', 'Erledigte Aufgaben löschen nach'), t('0 keeps them forever. Older ones are deleted right away.', '0 behält sie für immer. Ältere werden sofort gelöscht.'),

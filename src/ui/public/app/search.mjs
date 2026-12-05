@@ -4,7 +4,7 @@ import { formatDate, html, intervalLabel, raw } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { articleName, groupName, stockLabel } from './household-format.mjs';
 import { openArticleEditor } from './household-stock.mjs';
-import { household } from './household-store.mjs';
+import { articleById, household } from './household-store.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { store } from './store.mjs';
@@ -99,7 +99,7 @@ function open(kind, id) {
   }
   // An article opens in its editor, on the page where it is kept.
   if (kind === 'article') {
-    const article = household.data?.articles.find((candidate) => candidate.id === id);
+    const article = articleById(id);
     if (!article) return;
     dialog.close();
     location.hash = article.stockMode === 'none' ? '#shopping' : '#stock';

@@ -3,10 +3,10 @@
  * Rendering from the household snapshot, the quick input, ticking, the dialog of an entry
  * and "finish shopping" with undo.
  */
-import { notify } from './dialogs.mjs';
-import { formatDecimal, html, parseDecimal, raw } from './format.mjs';
+import { notify, notifyUndo } from './dialogs.mjs';
+import { flag, formatDecimal, html, parseDecimal, raw } from './format.mjs';
 import { holdEntry, placed } from './hold.mjs';
-import { changeHousehold, createHousehold, household, householdName, switchHousehold } from './household-store.mjs';
+import { changeHousehold, createHousehold, household, householdName, shoppingEntryById, switchHousehold } from './household-store.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { amountLabel, articleName, groupName, groupOptions, UNIT_NAMES } from './household-format.mjs';
@@ -176,7 +176,7 @@ function showError(message) {
 
 function renderItemDialog() {
   const data = household.data;
-  const entry = data?.shopping.find(({ id }) => id === openEntryId);
+  const entry = shoppingEntryById(openEntryId);
   if (!entry) {
     if (dialog.open) dialog.close();
     return;
@@ -191,7 +191,7 @@ function renderItemDialog() {
         <label class="field">${t('Amount', 'Menge')} <span class="optional">${t('optional', 'optional')}</span>
           <input name="quantity" inputmode="decimal" autocomplete="off" value="${entry.quantity ? formatDecimal(entry.quantity / 1000) : ''}" placeholder="${t('e.g. 2', 'z. B. 2')}"></label>
         <label class="field">${t('Unit', 'Einheit')}
-          <select name="unit">${raw(units.map((name) => html`<option value="${name}"${raw(name === unit ? ' selected' : '')}>${UNIT_NAMES()[name]}</option>`).join(''))}</select></label>
+          <select name="unit">${raw(units.map((name) => html`<option value="${name}"${flag('selected', name === unit)}>${UNIT_NAMES()[name]}</option>`).join(''))}</select></label>
       </div>
       <button type="submit" class="button secondary">${t('Save amount', 'Menge speichern')}</button>
     </form>
@@ -216,10 +216,7 @@ async function removeWithUndo(entry) {
   const name = articleName(articleOf(household.data, entry));
   const backup = structuredClone(entry);
   if (!await changeHousehold({ action: 'removeItem', id: entry.id })) return false;
-  notify(t('“' + name + '” removed', '„' + name + '“ entfernt'), 'info', 8000, {
-    label: t('Undo', 'Rückgängig'),
-    run: () => changeHousehold({ action: 'restore', shopping: [backup] }, true).catch((error) => notify(error.message, 'error'))
-  });
+  notifyUndo(t('“' + name + '” removed', '„' + name + '“ entfernt'), () => changeHousehold({ action: 'restore', shopping: [backup] }, true));
   return true;
 }
 
@@ -243,7 +240,7 @@ dialog.addEventListener('submit', async (event) => {
 
 dialog.addEventListener('change', async (event) => {
   if (event.target.name !== 'categoryId') return;
-  const entry = household.data.shopping.find(({ id }) => id === openEntryId);
+  const entry = shoppingEntryById(openEntryId);
   if (!entry) return;
   try {
     await changeHousehold({ action: 'saveArticle', id: entry.articleId, fields: { categoryId: event.target.value } }, true);
@@ -255,13 +252,13 @@ dialog.addEventListener('change', async (event) => {
 
 dialog.addEventListener('click', async (event) => {
   if (event.target.closest('[data-item-action="article"]')) {
-    const entry = household.data.shopping.find(({ id }) => id === openEntryId);
+    const entry = shoppingEntryById(openEntryId);
     dialog.close();
     if (entry) openArticleEditor(entry.articleId);
     return;
   }
   if (event.target.closest('[data-item-action="remove"]')) {
-    const entry = household.data.shopping.find(({ id }) => id === openEntryId);
+    const entry = shoppingEntryById(openEntryId);
     if (!entry) return;
     try {
       if (await removeWithUndo(entry)) dialog.close();
@@ -281,7 +278,7 @@ export const householdActions = {
     menu.showModal();
   },
   'shopping-check': ({ id }) => {
-    const entry = household.data?.shopping.find((item) => item.id === id);
+    const entry = shoppingEntryById(id);
     if (!entry) return;
     holdEntry('shopping', id, structuredClone(entry));
     return changeHousehold({ action: 'checkItem', id, checked: !entry.checkedAt }, true);
@@ -290,10 +287,8 @@ export const householdActions = {
   async 'shopping-finish'() {
     const count = household.data?.counts.inCart ?? 0;
     if (!count || !await changeHousehold({ action: 'finishShopping' })) return;
-    notify(t('Shopping finished: ' + count + (count === 1 ? ' entry' : ' entries') + ' cleared', 'Einkauf abgeschlossen: ' + count + (count === 1 ? ' Eintrag' : ' Einträge') + ' erledigt'), 'info', 8000, {
-      label: t('Undo', 'Rückgängig'),
-      run: () => changeHousehold({ action: 'undoFinishShopping' }, true).catch((error) => notify(error.message, 'error'))
-    });
+    notifyUndo(t('Shopping finished: ' + count + (count === 1 ? ' entry' : ' entries') + ' cleared', 'Einkauf abgeschlossen: ' + count + (count === 1 ? ' Eintrag' : ' Einträge') + ' erledigt'),
+      () => changeHousehold({ action: 'undoFinishShopping' }, true));
   }
 };
 

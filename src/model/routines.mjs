@@ -503,9 +503,8 @@ function syncTimesCompletion(routine, schedule, today) {
 
 /** Ticks or unticks one time of the current occurrence. */
 export function toggleRoutineTime(routine, { occurrence, time, done }, today) {
-  const changed = ['This routine changed. Please try again.', 'Diese Routine wurde geändert. Bitte versuche es erneut.'];
-  const schedule = currentOccurrence(routine, today, occurrence, changed);
-  if (!routine.times?.includes(time) || typeof done !== 'boolean') throw conflict(...changed);
+  const schedule = currentOccurrence(routine, today, occurrence);
+  if (!routine.times?.includes(time) || typeof done !== 'boolean') throw changed();
   const ticked = new Set(schedule.timesDone);
   if (done) ticked.add(time);
   else ticked.delete(time);
@@ -515,9 +514,8 @@ export function toggleRoutineTime(routine, { occurrence, time, done }, today) {
 
 /** Ticks or unticks one step of the current occurrence; the routine itself is ticked on its own. */
 export function toggleRoutineStep(routine, { occurrence, itemId, done }, today) {
-  const changed = ['This routine changed. Please try again.', 'Diese Routine wurde geändert. Bitte versuche es erneut.'];
-  const schedule = currentOccurrence(routine, today, occurrence, changed);
-  if (!routine.checklist?.some(({ id }) => id === itemId) || typeof done !== 'boolean') throw conflict(...changed);
+  const schedule = currentOccurrence(routine, today, occurrence);
+  if (!routine.checklist?.some(({ id }) => id === itemId) || typeof done !== 'boolean') throw changed();
   const ticked = new Set(schedule.checklistDone);
   if (done) ticked.add(itemId);
   else ticked.delete(itemId);
@@ -593,16 +591,17 @@ export function routineHistory(routine, today, count = 12) {
   });
 }
 
-/** Throws unless `occurrence` is still the active occurrence of the routine. */
-export function currentOccurrence(routine, today, occurrence, [english, german]) {
+const ROUTINE_CHANGED = ['This routine changed. Please try again.', 'Diese Routine wurde geändert. Bitte versuche es erneut.'];
+const changed = () => conflict(...ROUTINE_CHANGED);
+
+/** Throws (with `message`, by default "This routine changed") unless `occurrence` is still the active occurrence of the routine. */
+export function currentOccurrence(routine, today, occurrence, [english, german] = ROUTINE_CHANGED) {
   const schedule = routineSchedule(routine, today);
   if (!schedule.current || schedule.current !== occurrence) throw new PlannerError(english, german, 409);
   return schedule;
 }
 
 /* ----- Skipping, postponing and pausing ----- */
-
-const changed = () => conflict('This routine changed. Please try again.', 'Diese Routine wurde geändert. Bitte versuche es erneut.');
 
 /** The occurrence a quick action applies to: the active one, or else the next one. */
 function targetOccurrence(routine, today, occurrence) {

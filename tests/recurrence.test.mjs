@@ -338,6 +338,10 @@ test('a routine with several times per day is done once every time is ticked', a
   setDay('2026-12-02');
   assert.deepEqual((await routine()).schedule.timesDone, [], 'a new day starts unticked');
   await assert.rejects(run('toggleTime', { time: '12:00', done: true }), { status: 409 });
+  // Not together with an amount, and only real times.
+  const fields = { title: 'x', start: '2026-12-01', every: 1, unit: 'days' };
+  await assert.rejects(create({ ...fields, times: ['08:00', '20:00'], measurement: { target: 2, step: 1, unit: '' } }), { status: 400 });
+  await assert.rejects(create({ ...fields, times: ['25:00'] }), { status: 400 });
 });
 
 test('a routine with steps: they start afresh each time, the routine itself is ticked on its own', async () => {
@@ -361,14 +365,6 @@ test('a routine with steps: they start afresh each time, the routine itself is t
   await assert.rejects(run('toggleChecklistItem', { itemId: 'gone', done: true }), { status: 409 });
   await assert.rejects(create({ title: 'x', start: '2026-12-01', every: 1, unit: 'days', times: ['08:00', '20:00'], checklist: [{ title: 'a' }] }), { status: 400 });
   await assert.rejects(create({ title: 'x', start: '2026-12-01', every: 1, unit: 'days', measurement: { target: 2, step: 1, unit: '' }, checklist: [{ title: 'a' }] }), { status: 400 });
-});
-
-test('several times per day cannot be combined with an amount', async () => {
-  const { planner } = await setup('2026-12-01');
-  await assert.rejects(planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'x', start: '2026-12-01', every: 1, unit: 'days',
-    times: ['08:00', '20:00'], measurement: { target: 2, step: 1, unit: '' } } }), { status: 400 });
-  await assert.rejects(planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'x', start: '2026-12-01', every: 1, unit: 'days',
-    times: ['25:00'] } }), { status: 400 });
 });
 
 test('the agenda lists what is due on each of the next seven days', async () => {
