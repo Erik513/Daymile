@@ -711,10 +711,10 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.eval(`document.querySelector('#household-article').close();`);
       // A second household from the household button: it opens, has its own stock, and can be deleted again.
       await page.eval(`document.querySelector('[data-action="household-menu"]').click();
-        const form = document.querySelector('[data-household-menu-form]'); form.elements.name.value = 'My room'; form.requestSubmit();`);
+        const form = document.querySelector('[data-household-new-form]'); form.elements.name.value = 'My room'; form.requestSubmit();`);
       await page.waitFor(`document.querySelector('.household-picker')?.textContent.includes('My room') && document.querySelectorAll('.stock-list .stock-row').length > 40`);
-      // Settings → Household: the households, a category moved up, a private storage location.
-      await page.eval(`document.querySelector('#settings-button').click(); document.querySelector('.settings-nav [data-section="household"]').click();`);
+      // The household menu: the households, a category moved up, a private storage location.
+      await page.eval(`document.querySelector('[data-action="household-menu"]').click();`);
       await page.waitFor(`document.querySelector('[data-household-delete]')`);
       await page.eval(`const group = document.querySelector('[data-group="household/categories"]'); group.open = true;
         group.querySelectorAll('[data-group-move="-1"]')[1].click();`);
@@ -728,10 +728,10 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.eval(`document.querySelector('#confirm-action').click();`);
       await page.waitFor(`document.querySelectorAll('[data-household-delete]').length === 1`);
       assert.equal(await page.eval(`return localStorage.getItem(${JSON.stringify(key)});`), null);
-      await page.eval(`document.querySelector('#settings').close(); location.hash = '#stock';`);
+      await page.eval(`document.querySelector('#household-menu').close(); location.hash = '#stock';`);
       await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length === 1`);
     } finally {
-      await page.eval(`document.querySelector('#settings').open && document.querySelector('#settings').close();
+      await page.eval(`document.querySelector('#household-menu').open && document.querySelector('#household-menu').close();
         const [household, workspace] = ${JSON.stringify(original)};
         if (household === null) localStorage.removeItem('daymile-household'); else localStorage.setItem('daymile-household', household);
         if (workspace !== null) localStorage.setItem('daymile-workspace', workspace);

@@ -1,6 +1,7 @@
 /** HTML escaping, number and date formatting. */
 import { isoWeekday } from '../../../model/calendar.mjs';
 import { locale, t } from './i18n.mjs';
+import { icon } from './icons.mjs';
 
 export const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -22,6 +23,10 @@ export function html(strings, ...values) {
 export const flag = (name, condition) => raw(condition ? ' ' + name : '');
 
 /** A decimal number field (up to three decimals, comma or point). */
+/** A group that folds, as in the settings and the household menu: title, an optional count, the content. */
+export const foldingGroup = (id, title, body, { count, open = false } = {}) => html`<details class="settings-group" data-group="${id}"${flag('open', open)}>
+    <summary><span class="settings-group-title">${title}</span>${raw(count === undefined ? '' : html`<span class="count">${count}</span>`)}${raw(icon('chevron'))}</summary>
+    <div class="settings-group-body">${raw(body)}</div></details>`;
 export const DECIMAL_PATTERN = '[0-9]+([.,][0-9]{1,3})?';
 
 /**

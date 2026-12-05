@@ -1,17 +1,22 @@
 /**
- * The "Household" section of the settings: categories (in the order of the shop, which sorts the
- * shopping list) and storage locations. Built like the planner categories: a form on top, the list below.
+ * The household menu, opened from the household button on the shopping list and the stock: switch,
+ * add, rename and delete households, and keep the categories (in the order of the shop, which sorts
+ * the shopping list) and storage locations of the open one. Groups that fold, as in the settings.
  */
 import { confirmAction, notify } from './dialogs.mjs';
-import { flag, html, raw } from './format.mjs';
+import { flag, foldingGroup, html, raw } from './format.mjs';
 import { groupName } from './household-format.mjs';
-import { changeHousehold, deleteHousehold, household, householdName, switchHousehold } from './household-store.mjs';
+import { changeHousehold, createHousehold, deleteHousehold, household, householdName, switchHousehold } from './household-store.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 
+const menu = document.querySelector('#household-menu');
+const body = menu.querySelector('.dialog-body');
+/** Which groups are open; untouched, only the households. */
+const groupState = new Map();
+
 /** The group being renamed: `{ list, id }`. */
 let editing;
-export const stopHouseholdEditing = () => { editing = undefined; };
 
 const LISTS = () => ({
   categories: {
@@ -42,11 +47,12 @@ function groupSection(data, list) {
     return html`<li>
       <span class="category-name">${name}</span>
       <span class="count">${data.articles.filter((article) => article[text.key] === group.id).length}</span>
-      <button type="button" class="icon-button" data-group-move="-1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move up: ', 'Nach oben: ') + name}"${flag('disabled', index === 0)}>${raw(icon('up'))}</button>
-      <button type="button" class="icon-button" data-group-move="1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move down: ', 'Nach unten: ') + name}"${flag('disabled', index === groups.length - 1)}>${raw(icon('down'))}</button>
-      ${raw(list === 'locations' ? html`<button type="button" class="icon-button lock-toggle" data-group-private="${group.private ? 'false' : 'true'}" data-list="${list}" data-id="${group.id}" aria-pressed="${Boolean(group.private)}" aria-label="${(group.private ? t('Private (only you): ', 'Privat (nur du): ') : t('Shared with the household: ', 'Für den ganzen Haushalt: ')) + name}" title="${group.private ? t('Private: only you will see it', 'Privat: nur du wirst ihn sehen') : t('Shared: everyone in the household will see it', 'Geteilt: alle im Haushalt werden ihn sehen')}">${raw(icon(group.private ? 'lock' : 'users'))}</button>` : '')}
-      <button type="button" class="icon-button" data-group-edit data-list="${list}" data-id="${group.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + name}">${raw(icon('edit'))}</button>
-      <button type="button" class="icon-button danger" data-group-delete data-list="${list}" data-id="${group.id}" aria-label="${t('Delete ', 'Löschen: ') + name}">${raw(icon('remove'))}</button>
+      <span class="group-actions">
+        <button type="button" class="icon-button" data-group-move="-1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move up: ', 'Nach oben: ') + name}"${flag('disabled', index === 0)}>${raw(icon('up'))}</button>
+        <button type="button" class="icon-button" data-group-move="1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move down: ', 'Nach unten: ') + name}"${flag('disabled', index === groups.length - 1)}>${raw(icon('down'))}</button>
+        ${raw(list === 'locations' ? html`<button type="button" class="icon-button lock-toggle" data-group-private="${group.private ? 'false' : 'true'}" data-list="${list}" data-id="${group.id}" aria-pressed="${Boolean(group.private)}" aria-label="${(group.private ? t('Private (only you): ', 'Privat (nur du): ') : t('Shared with the household: ', 'Für den ganzen Haushalt: ')) + name}" title="${group.private ? t('Private: only you will see it', 'Privat: nur du wirst ihn sehen') : t('Shared: everyone in the household will see it', 'Geteilt: alle im Haushalt werden ihn sehen')}">${raw(icon(group.private ? 'lock' : 'users'))}</button>` : '')}
+        <button type="button" class="icon-button" data-group-edit data-list="${list}" data-id="${group.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + name}">${raw(icon('edit'))}</button>
+        <button type="button" class="icon-button danger" data-group-delete data-list="${list}" data-id="${group.id}" aria-label="${t('Delete ', 'Löschen: ') + name}">${raw(icon('remove'))}</button></span>
     </li>`;
   }).join('');
   return html`<p class="hint">${text.hint}</p>
@@ -60,50 +66,72 @@ function groupSection(data, list) {
     ${raw(rows ? '<ul class="category-list group-list">' + rows + '</ul>' : '')}`;
 }
 
-/** The households of this browser: the open one can be renamed; others can be opened or deleted. */
+/** The households of this browser: a tap opens one; the open one can be renamed, the others deleted; a new one below. */
 function householdsSection(data) {
   const rows = household.list.map(({ key, name, active }) => html`<li>
-      <span class="kind-icon box">${raw(icon('home'))}</span><span class="category-name">${householdName(name)}</span>
-      ${raw(active ? html`<span class="badge">${t('Open', 'Geöffnet')}</span>` : html`<button type="button" class="button ghost small" data-household-open="${key}">${t('Open', 'Öffnen')}</button>`)}
+      <button type="button" class="household-choice" data-household-open="${key}" aria-pressed="${active}">${raw(icon('home'))}<span>${householdName(name)}</span>${raw(active ? icon('check') : '')}</button>
       <button type="button" class="icon-button danger" data-household-delete="${key}" aria-label="${t('Delete ', 'Löschen: ') + householdName(name)}"${flag('disabled', household.list.length < 2)}>${raw(icon('remove'))}</button>
     </li>`).join('');
-  return html`<p class="hint">${t('Categories and locations below belong to the open household. Add a household from the household button on the shopping list or stock.',
-      'Kategorien und Lagerorte unten gehören zum geöffneten Haushalt. Einen Haushalt legst du über die Haushalt-Schaltfläche auf der Einkaufsliste oder im Vorrat an.')}</p>
+  return html`<ul class="household-choices">${raw(rows)}</ul>
     <form autocomplete="off" class="panel stack" data-household-name-form>
       <label class="field">${t('Name of the open household', 'Name des geöffneten Haushalts')}<input name="name" required maxlength="40" autocomplete="off" value="${householdName(data.name)}"></label>
       <p class="form-error" role="alert" hidden></p>
-      <div class="form-footer"><button type="submit" class="button primary">${t('Rename', 'Umbenennen')}</button></div>
+      <div class="form-footer"><button type="submit" class="button secondary">${t('Rename', 'Umbenennen')}</button></div>
     </form>
-    <ul class="category-list group-list">${raw(rows)}</ul>`;
+    <form autocomplete="off" class="panel stack" data-household-new-form>
+      <label class="field">${t('New household', 'Neuer Haushalt')}<input name="name" required maxlength="40" autocomplete="off" placeholder="${t('e.g. My room, Holiday flat', 'z. B. Mein Zimmer, Ferienwohnung')}"></label>
+      <p class="hint">${t('It starts with the usual basic stock, all at 0. Remove what you do not need under “Set targets”.',
+        'Er startet mit der üblichen Grundausstattung, alles auf 0. Was du nicht brauchst, entfernst du unter „Soll festlegen“.')}</p>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-footer"><button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add household', 'Haushalt anlegen')}</span></button></div>
+    </form>`;
 }
 
-/** The panel, made of groups that fold (`group` from the settings: key, title, body, options). */
-export function householdPanel(group) {
+const group = (key, title, content, count) => foldingGroup('household/' + key, title, content, { count, open: groupState.get('household/' + key) ?? key === 'households' });
+
+function render() {
+  for (const details of body.querySelectorAll('[data-group]')) groupState.set(details.dataset.group, details.open);
   const data = household.data;
-  if (!data) return html`<p class="hint">${household.loadError ?? t('The household is loading …', 'Der Haushalt wird geladen …')}</p>`;
+  if (!data) {
+    body.innerHTML = html`<p class="hint">${household.loadError ?? t('The household is loading …', 'Der Haushalt wird geladen …')}</p>`;
+    return;
+  }
   const text = LISTS();
-  return group('households', t('Households', 'Haushalte'), householdsSection(data), { count: household.list.length, first: true }) +
-    group('categories', text.categories.title, groupSection(data, 'categories'), { count: data.categories.length }) +
-    group('locations', text.locations.title, groupSection(data, 'locations'), { count: data.locations.length });
+  body.innerHTML = group('households', t('Households', 'Haushalte'), householdsSection(data), household.list.length) +
+    group('categories', text.categories.title, groupSection(data, 'categories'), data.categories.length) +
+    group('locations', text.locations.title, groupSection(data, 'locations'), data.locations.length);
 }
 
-/** Clicks in the panel; returns true when it handled one. `rerender` draws the panel again. */
-export function householdSettingsClick(target, rerender) {
+export function openHouseholdMenu() {
+  editing = undefined;
+  render();
+  menu.showModal();
+}
+
+/** Keeps the menu in step with the data (another tab, an undo), never while a name is being typed. */
+export function renderHouseholdMenu() {
+  if (menu.open && !body.contains(document.activeElement?.closest('form'))) render();
+}
+
+menu.addEventListener('click', (event) => {
+  const target = event.target.closest('button');
+  if (!target) return;
   const { list, id, groupMove, groupPrivate, householdOpen, householdDelete } = target.dataset;
   if (groupPrivate) {
     changeHousehold({ action: 'setGroupPrivate', list, id, private: groupPrivate === 'true' }, true)
       .then(() => notify(groupPrivate === 'true' ? t('Private: only for you', 'Privat: nur für dich') : t('Shared with the household', 'Für den ganzen Haushalt')))
       .catch((error) => notify(error.message, 'error'));
-    return true;
+    return;
   }
   if (householdOpen) {
     editing = undefined;
-    switchHousehold(householdOpen).then(() => notify(t('Household opened', 'Haushalt geöffnet')));
-    return true;
+    if (household.list.find(({ key }) => key === householdOpen)?.active) menu.close();
+    else switchHousehold(householdOpen).then(() => { menu.close(); notify(t('Household opened', 'Haushalt geöffnet')); });
+    return;
   }
   if (householdDelete) {
     const entry = household.list.find(({ key }) => key === householdDelete);
-    if (!entry) return true;
+    if (!entry) return;
     confirmAction({
       apply: () => deleteHousehold(householdDelete),
       title: t('Delete household?', 'Haushalt löschen?'),
@@ -111,26 +139,26 @@ export function householdSettingsClick(target, rerender) {
       confirmLabel: t('Delete', 'Löschen'),
       done: t('Household deleted', 'Haushalt gelöscht')
     });
-    return true;
+    return;
   }
   if (groupMove) {
     changeHousehold({ action: 'moveGroup', list, id, direction: Number(groupMove) }, true).catch((error) => notify(error.message, 'error'));
-    return true;
+    return;
   }
   if ('groupEdit' in target.dataset) {
     editing = { list, id };
-    rerender();
+    render();
     target.ownerDocument.querySelector(`[data-household-group-form="${list}"] [name="name"]`)?.select();
-    return true;
+    return;
   }
   if ('groupCancel' in target.dataset) {
     editing = undefined;
-    rerender();
-    return true;
+    render();
+    return;
   }
   if ('groupDelete' in target.dataset) {
     const group = household.data?.[list].find((entry) => entry.id === id);
-    if (!group) return true;
+    if (!group) return;
     const text = LISTS()[list];
     confirmAction({
       apply: () => changeHousehold({ action: 'deleteGroup', list, id }, true),
@@ -138,29 +166,45 @@ export function householdSettingsClick(target, rerender) {
       confirmLabel: t('Delete', 'Löschen'),
       done: list === 'categories' ? t('Category deleted', 'Kategorie gelöscht') : t('Storage location deleted', 'Lagerort gelöscht')
     });
-    return true;
+    return;
   }
-  return false;
-}
+});
 
-/** Saves the form of a category or location; returns false for other forms. */
-export async function submitHouseholdSettings(form, rerender) {
+const showError = (element, error) => {
+  element.textContent = error.message;
+  element.hidden = false;
+};
+
+menu.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  if ('householdNewForm' in form.dataset) {
+    const errorText = form.querySelector('.form-error');
+    errorText.hidden = true;
+    try {
+      await createHousehold(form.elements.name.value);
+      menu.close();
+      notify(t('Household added', 'Haushalt angelegt'));
+    } catch (error) {
+      showError(errorText, error);
+    }
+    return;
+  }
   if ('householdNameForm' in form.dataset) {
     const errorText = form.querySelector('.form-error');
     errorText.hidden = true;
     const input = form.elements.name;
     // An untouched default name shown in English stays the stored one.
-    if (input.value === input.defaultValue) return true;
+    if (input.value === input.defaultValue) return;
     try {
       if (await changeHousehold({ action: 'renameHousehold', name: input.value }, true)) notify(t('Household renamed', 'Haushalt umbenannt'));
     } catch (error) {
-      errorText.textContent = error.message;
-      errorText.hidden = false;
+      showError(errorText, error);
     }
-    return true;
+    return;
   }
   const list = form.dataset.householdGroupForm;
-  if (!list) return false;
+  if (!list) return;
   const errorText = form.querySelector('.form-error');
   errorText.hidden = true;
   const renaming = editing?.list === list ? editing.id : undefined;
@@ -168,12 +212,10 @@ export async function submitHouseholdSettings(form, rerender) {
     if (await changeHousehold({ action: 'saveGroup', list, ...(renaming ? { id: renaming } : {}), name: form.elements.name.value }, true)) {
       notify(renaming ? t('Saved', 'Gespeichert') : list === 'categories' ? t('Category added', 'Kategorie angelegt') : t('Storage location added', 'Lagerort angelegt'));
       editing = undefined;
-      rerender();
+      render();
       form.ownerDocument.querySelector(`[data-household-group-form="${list}"] [name="name"]`)?.focus();
     }
   } catch (error) {
-    errorText.textContent = error.message;
-    errorText.hidden = false;
+    showError(errorText, error);
   }
-  return true;
-}
+});

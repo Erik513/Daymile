@@ -88,6 +88,7 @@ describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no C
         dialogState('routine menu', '#routines', `document.querySelector('#view-content [data-action="menu"][data-kind="routine"]').click();`, '#actions'),
         dialogState('task menu', '#tasks', `document.querySelector('#view-content [data-action="menu"][data-kind="task"]').click();`, '#actions'),
         dialogState('goal menu', '#goals', `document.querySelector('#view-content [data-action="menu"][data-kind="goal"]').click();`, '#actions'),
+        dialogState('household menu, all groups', '#stock', `document.querySelector('[data-action="household-menu"]').click(); document.querySelectorAll('#household-menu details').forEach((d) => { d.open = true; });`, '#household-menu'),
         dialogState('search', '', `document.querySelector('#search-button').click();`, '#search-dialog'),
         dialogState('plans', '#fitness', `document.querySelector('[data-action="fitness-plans"]').click();`, '#plans-view'),
         dialogState('plan editor', '#fitness', `document.querySelector('[data-action="fitness-plans"]').click(); document.querySelector('#plans-view [data-action="fitness-plan-new"]').click();`, '#plan-editor'),

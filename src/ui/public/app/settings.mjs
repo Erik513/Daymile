@@ -2,7 +2,7 @@
  * Settings dialog with sections for device preferences (stored in this
  * browser) and planner settings (stored with your planner data).
  */
-import { escapeHtml, flag, formatDate, html, raw, timeZoneLabel } from './format.mjs';
+import { escapeHtml, flag, foldingGroup, formatDate, html, raw, timeZoneLabel } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { reloadApp } from './refresh.mjs';
@@ -16,7 +16,6 @@ import { KEEP_DAYS, listAutoBackups, readAutoBackup } from './autobackup.mjs';
 import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { PAGE_PREFERENCE, pageInfo, sortedCategories, visiblePages } from './views.mjs';
 import { changeHousehold, household } from './household-store.mjs';
-import { householdPanel, householdSettingsClick, stopHouseholdEditing, submitHouseholdSettings } from './household-settings.mjs';
 
 const dialog = document.querySelector('#settings');
 const nav = dialog.querySelector('.settings-nav');
@@ -26,12 +25,11 @@ const CATEGORY_COLORS = ['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'r
 let activeSection = 'general';
 let categoryEditing;
 
-/** Six sections, each made of groups that fold; the first group of a section is open. */
+/** Five sections, each made of groups that fold; the first group of a section is open. */
 const sections = () => [
   { key: 'general', icon: 'globe', title: t('General', 'Allgemein') },
   { key: 'areas', icon: 'today', title: t('Today & areas', 'Heute & Bereiche') },
   { key: 'planner', icon: 'clock', title: t('Planner', 'Planer') },
-  ...(preferences().pageHousehold ? [{ key: 'household', icon: 'home', title: t('Household', 'Haushalt') }] : []),
   { key: 'data', icon: 'download', title: t('Data', 'Daten') },
   { key: 'about', icon: 'info', title: t('About', 'Über') }
 ];
@@ -39,13 +37,10 @@ const sections = () => [
 /** Which groups are open (`section/group` → true or false); untouched groups: only the first one of a section. */
 const groupState = new Map();
 
-/** A group of settings that folds: title, an optional count, the settings inside. */
+/** A group of settings that folds; untouched, only the first of a section is open. */
 function settingsGroup(key, title, body, { count, first = false } = {}) {
   const id = activeSection + '/' + key;
-  const open = groupState.get(id) ?? first;
-  return html`<details class="settings-group" data-group="${id}"${flag('open', open)}>
-    <summary><span class="settings-group-title">${title}</span>${raw(count === undefined ? '' : html`<span class="count">${count}</span>`)}${raw(icon('chevron'))}</summary>
-    <div class="settings-group-body">${raw(body)}</div></details>`;
+  return foldingGroup(id, title, body, { count, open: groupState.get(id) ?? first });
 }
 
 function settingRow(label, hint, control, id) {
@@ -247,7 +242,7 @@ function aboutPanel() {
       html`<button type="button" class="button ghost" data-reset-preferences>${t('Reset', 'Zurücksetzen')}</button>`))}`;
 }
 
-const panelRenderers = { general: generalPanel, areas: areasPanel, planner: plannerPanel, household: () => householdPanel(settingsGroup), data: dataPanel, about: aboutPanel };
+const panelRenderers = { general: generalPanel, areas: areasPanel, planner: plannerPanel, data: dataPanel, about: aboutPanel };
 
 function renderNav() {
   nav.innerHTML = sections().map(({ key, icon: name, title }) => html`<button type="button" role="tab" data-section="${key}" aria-selected="${key === activeSection}"${raw(key === activeSection ? '' : ' tabindex="-1"')}>${raw(icon(name))}<span>${title}</span></button>`).join('');
@@ -282,7 +277,6 @@ const renderWhenIdle = deferWhileEditing(panels, () => {
 export function openSettings(section = activeSection) {
   activeSection = section;
   categoryEditing = undefined;
-  stopHouseholdEditing();
   if (!dialog.open) dialog.showModal();
   renderNav();
   renderPanel();
@@ -292,7 +286,6 @@ export function openSettings(section = activeSection) {
 function selectSection(key) {
   activeSection = key;
   categoryEditing = undefined;
-  stopHouseholdEditing();
   renderNav();
   renderPanel();
 }
@@ -334,7 +327,6 @@ panels.addEventListener('change', (event) => {
 panels.addEventListener('click', (event) => {
   const target = event.target.closest('button');
   if (!target) return;
-  if (householdSettingsClick(target, renderPanel)) return;
   const { preference, value, categoryColor, categoryEdit, categoryDelete, useDeviceZone, templateDelete, autoRestore, autoDownload } = target.dataset;
   if (preference && value !== undefined) {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
@@ -442,7 +434,6 @@ panels.addEventListener('submit', async (event) => {
   try {
     if (form.id === 'planner-settings') await savePlannerSettings(form);
     if (form.id === 'category-form') await saveCategoryForm(form);
-    await submitHouseholdSettings(form, renderPanel);
   } finally {
     if (submit) submit.disabled = false;
   }
