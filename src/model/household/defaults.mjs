@@ -17,16 +17,15 @@ const DEFAULT_LOCATIONS = Object.freeze([
 ]);
 
 /**
- * Which defaults a household has been offered: version 2 added kitchen, spices, sauces and
- * electronics (and "under the sink", which older households had not got yet). Older households get those once (at their place in the order); groups the user
- * removed later are not brought back.
+ * The version of a household's setup (stored as `defaultsVersion`, see upgrade.mjs): 2 added kitchen, spices,
+ * sauces and electronics (and "under the sink", which older households had not got yet); 3 keeps the basic
+ * articles by level.
  */
-const DEFAULTS_VERSION = 2;
+export const HOUSEHOLD_VERSION = 3;
 const ADDED_IN_2 = ['kitchen', 'sink', 'spices', 'sauces', 'electronics'];
 
-/** Adds the defaults a household has not been offered yet. Returns whether anything changed. */
-export function updateDefaults(household) {
-  if ((household.defaultsVersion ?? 1) >= DEFAULTS_VERSION) return false;
+/** Adds the groups of version 2 at their place in the order; groups the user removed later are not brought back. */
+export function addGroupsOf2(household) {
   for (const [list, defaults] of [['categories', DEFAULT_CATEGORIES], ['locations', DEFAULT_LOCATIONS]]) {
     defaults.forEach(([key, name], index) => {
       if (!ADDED_IN_2.includes(key) || household[list].some((group) => group.key === key || group.name.toLowerCase() === name.toLowerCase())) return;
@@ -35,8 +34,6 @@ export function updateDefaults(household) {
       household[list].splice(next ?? household[list].length, 0, { id: newId(), key, name });
     });
   }
-  household.defaultsVersion = DEFAULTS_VERSION;
-  return true;
 }
 
 const groups = (list) => list.map(([key, name]) => ({ id: newId(), key, name }));
@@ -50,6 +47,6 @@ export function newHousehold(name = 'Zuhause') {
     locations: groups(DEFAULT_LOCATIONS),
     articles: [],
     shopping: [],
-    defaultsVersion: DEFAULTS_VERSION
+    defaultsVersion: HOUSEHOLD_VERSION
   };
 }

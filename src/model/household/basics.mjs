@@ -77,8 +77,9 @@ export const BASICS = Object.freeze([
 export const BASIC_NAMES_EN = Object.freeze(Object.fromEntries(BASICS.map(([key, , english]) => [key, english])));
 
 /**
- * Adds the basic articles that the household does not have yet (by name), kept by amount with
- * stock 0 and no target, so nothing lands on the shopping list. Returns how many were added.
+ * Adds the basic articles that the household does not have yet (by name), kept by level and "in stock":
+ * nobody counts spices or foil, you mark what runs low, and nothing lands on the shopping list at first.
+ * They stay `fresh` until changed, so unused ones can be removed at once. Returns how many were added.
  */
 export function addBasics(household, stamp) {
   const group = (list, key) => household[list].find((entry) => entry.key === key)?.id ?? '';
@@ -87,16 +88,32 @@ export function addBasics(household, stamp) {
     if (household.articles.some((article) => article.key === key || sameName(article.name, name))) continue;
     household.articles.push({
       id: newId(), key, name, categoryId: group('categories', category), locationId: location ? group('locations', location) : '',
-      unit, stockMode: 'amount', stock: 0, notes: '', changedAt: stamp
+      unit, stockMode: 'level', level: 'ok', fresh: true, notes: '', changedAt: stamp
     });
     added++;
   }
   return added;
 }
 
-/** An untouched basic article nobody has used yet: no stock, no target, not on the list. */
-export const isUnusedBasic = (household, article) => Boolean(article.key) && article.stockMode === 'amount' &&
-  article.stock === 0 && article.minStock == null && !household.shopping.some((entry) => entry.articleId === article.id);
+/** A basic article nobody has changed since it was added, and not on the list. */
+export const isUnusedBasic = (household, article) => Boolean(article.key && article.fresh) &&
+  !household.shopping.some((entry) => entry.articleId === article.id);
+
+/**
+ * Basic articles used to be kept by amount, starting at 0. Those still untouched (0, no target, not on the
+ * list) are kept by level from now on, "in stock", like new ones. Counted or changed ones stay as they are.
+ */
+export function keepBasicsByLevel(household) {
+  for (const article of household.articles) {
+    const untouched = article.key && article.stockMode === 'amount' && article.stock === 0 && article.minStock == null &&
+      !household.shopping.some((entry) => entry.articleId === article.id);
+    if (!untouched) continue;
+    article.stockMode = 'level';
+    article.level = 'ok';
+    article.fresh = true;
+    delete article.stock;
+  }
+}
 
 /**
  * After the new defaults came (kitchen, under the sink, spices, sauces, electronics): untouched basic

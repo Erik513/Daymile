@@ -148,8 +148,8 @@ export function stockPage(data) {
   const kept = data.articles.filter(tracked);
   const shown = kept.filter((article) => matches(data, article));
   const filtered = Boolean(search || filters.state || filters.location || filters.category);
-  const hint = targeting ? html`<p class="hint stock-count-hint">${t('Set how much you want at home. Below it, the rest goes on the shopping list; having more is fine. Without a target, an article never goes on the list by itself.',
-    'Lege fest, wie viel du zu Hause haben willst. Darunter kommt der Rest auf die Einkaufsliste, mehr zu haben ist in Ordnung. Ohne Soll kommt ein Artikel nie von selbst auf die Liste.')}</p>` : '';
+  const hint = targeting ? html`<p class="hint stock-count-hint">${t('Set how much you want at home. Below it, the rest goes on the shopping list; having more is fine. Without a target, an article never goes on the list by itself. Articles kept by level need none: “Low” and “Empty” put them on the list.',
+    'Lege fest, wie viel du zu Hause haben willst. Darunter kommt der Rest auf die Einkaufsliste, mehr zu haben ist in Ordnung. Ohne Soll kommt ein Artikel nie von selbst auf die Liste. Artikel nach Füllstand brauchen keins: „Knapp“ und „Leer“ setzen sie auf die Liste.')}</p>` : '';
   const groups = [...data.locations, { id: '', name: t('No location', 'Ohne Lagerort') }].map((location) => ({
     location, rows: shown.filter((article) => (article.locationId || '') === location.id).sort(byName)
   })).filter(({ rows }) => rows.length);
@@ -208,7 +208,8 @@ function showError(message) {
 }
 
 function articleFields(article) {
-  const mode = article?.stockMode ?? 'amount';
+  // By level unless counted: you mark what runs low instead of counting it.
+  const mode = article?.stockMode ?? 'level';
   const unit = article?.unit ?? 'piece';
   const data = household.data;
   const choice = (name, value, label, isChecked) => html`<label><input type="radio" name="${name}" value="${value}"${flag('checked', isChecked)}><span>${label}</span></label>`;
@@ -217,8 +218,8 @@ function articleFields(article) {
   return html`<label class="field">${t('Name', 'Name')}<input name="name" required maxlength="80" autocomplete="off" placeholder="${t('e.g. coffee', 'z. B. Kaffee')}" value="${article ? articleName(article) : ''}"></label>
     <fieldset class="field"><legend>${t('Keep in stock', 'Im Vorrat führen')}</legend>
       <div class="segmented choice-switch">
-        ${raw(choice('stockMode', 'amount', t('By amount', 'Menge'), mode === 'amount'))}
         ${raw(choice('stockMode', 'level', t('By level', 'Füllstand'), mode === 'level'))}
+        ${raw(choice('stockMode', 'amount', t('By amount', 'Menge'), mode === 'amount'))}
         ${raw(choice('stockMode', 'none', t('Not at all', 'Gar nicht'), mode === 'none'))}
       </div></fieldset>
     <label class="field" id="article-unit">${t('Unit', 'Einheit')}<select name="unit">${raw(Object.entries(UNIT_NAMES()).map(([value, label]) => html`<option value="${value}"${flag('selected', value === unit)}>${label}</option>`).join(''))}</select></label>

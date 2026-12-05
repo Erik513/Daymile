@@ -52,12 +52,30 @@ export function householdReminder(data = household.data) {
   </section>`;
 }
 
+/**
+ * Why an article is on the list, for the colour of its row: "empty" (none left), "low" (running low),
+ * "extra" (not kept in stock, only bought) or "" (in stock, added by hand).
+ */
+export function shoppingState(article) {
+  if (article.stockMode === 'none') return 'extra';
+  if (article.stockMode === 'level') return { empty: 'empty', low: 'low' }[article.level] ?? '';
+  if (article.stock === 0) return 'empty';
+  return article.low ? 'low' : '';
+}
+
+const STATE_BADGES = {
+  empty: ['overdue', () => t('Empty', 'Leer')],
+  low: ['dueSoon', () => t('Low', 'Knapp')]
+};
+
 function itemRow(data, entry) {
   const article = articleOf(data, entry);
   const checked = Boolean(entry.checkedAt);
   const amount = amountLabel(entry.quantity, entry.unit);
-  const low = entry.source === 'lowStock' ? html`<span class="badge" data-status="dueSoon">${t('Running low', 'Wird knapp')}</span>` : '';
-  return html`<li class="row shopping-row${raw(checked ? ' is-done' : '')}">
+  const state = shoppingState(article);
+  const badge = STATE_BADGES[state];
+  const low = badge ? html`<span class="badge" data-status="${badge[0]}">${badge[1]()}</span>` : '';
+  return html`<li class="row shopping-row${raw(checked ? ' is-done' : '')}" data-stock="${state}">
     <button type="button" class="check${raw(checked ? ' is-done' : '')}" data-action="shopping-check" data-id="${entry.id}" aria-pressed="${checked}" aria-label="${articleName(article)}"><span class="check-box">${raw(checked ? icon('check') : '')}</span></button>
     <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(low)}</span></div>
     <span class="shopping-amount">${amount}</span>

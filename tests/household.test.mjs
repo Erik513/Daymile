@@ -36,7 +36,7 @@ test('a new household has its owner and the usual categories and locations, stor
   assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).content.articles, undefined);
 });
 
-test('an older household gets kitchen, under the sink, spices, sauces and electronics once, and untouched basics move there', async () => {
+test('an older household gets kitchen, under the sink, spices, sauces and electronics once; untouched basics move there and are kept by level', async () => {
   const storage = memoryStorage();
   const id = (key) => 'id-' + key;
   const group = (key, name) => ({ id: id(key), key, name });
@@ -59,6 +59,10 @@ test('an older household gets kitchen, under the sink, spices, sauces and electr
   assert.deepEqual([groupKey('categories', article(data, 'Salz').categoryId), groupKey('locations', article(data, 'Salz').locationId)], ['spices', 'kitchen']);
   assert.equal(groupKey('locations', article(data, 'Spülmittel').locationId), 'sink');
   assert.deepEqual([groupKey('categories', article(data, 'Pfeffer').categoryId), groupKey('locations', article(data, 'Pfeffer').locationId)], ['other', 'fridge'], 'what the user chose stays');
+  // Basics still at 0 are kept by level, "in stock", from now on; counted ones stay counted.
+  assert.deepEqual([article(data, 'Spülmittel').stockMode, article(data, 'Spülmittel').level, article(data, 'Spülmittel').stock], ['level', 'ok', undefined]);
+  assert.deepEqual([article(data, 'Salz').stockMode, article(data, 'Salz').stock], ['amount', 1000]);
+  assert.equal(data.counts.low, 0, 'nothing goes on the list by it');
   // Removed again by the user: it does not come back.
   const kitchen = data.locations.find(({ key }) => key === 'kitchen');
   await change({ action: 'deleteGroup', list: 'locations', id: kitchen.id });
@@ -204,7 +208,7 @@ test('a new household can start with examples; "remove examples" keeps edited on
   assert.equal(data.shopping.length, 0, 'their entries went with them');
 });
 
-test('the basic stock: everything at 0 without a target, quick input, have and should have, unused ones go', async () => {
+test('the basic stock: kept by level and in stock, quick input, have and should have, unused ones go', async () => {
   const storage = memoryStorage();
   const repository = browserRepository(storage, { key: HOUSEHOLD_KEY, isContent: isHouseholdContent });
   const household = householdService(repository, () => new Date('2026-12-05T10:00:00Z'), { basics: true, name: 'WG' });
@@ -212,7 +216,7 @@ test('the basic stock: everything at 0 without a target, quick input, have and s
   let data = await household.read('me');
   assert.equal(data.name, 'WG');
   assert.ok(data.articles.length > 40);
-  assert.ok(data.articles.every((entry) => entry.stockMode === 'amount' && entry.stock === 0 && entry.minStock === undefined && entry.key));
+  assert.ok(data.articles.every((entry) => entry.stockMode === 'level' && entry.level === 'ok' && entry.key));
   assert.deepEqual(data.counts, { open: 0, inCart: 0, low: 0 }, 'nothing is low or on the list yet');
   const pasta = article(data, 'Nudeln');
   assert.equal(pasta.locationId, data.locations.find(({ key }) => key === 'cupboard').id);
@@ -237,6 +241,13 @@ test('the basic stock: everything at 0 without a target, quick input, have and s
   assert.equal(article(data, 'Nudeln').minStock, undefined);
   assert.equal(entryFor(data, 'Nudeln'), undefined, 'the automatic entry goes again');
 
+  // Without an amount the quick input keeps a new article by level, in stock.
+  data = await change({ action: 'addStockItem', text: 'Kapern' });
+  assert.deepEqual([article(data, 'Kapern').stockMode, article(data, 'Kapern').level], ['level', 'ok']);
+  // A basic article marked "low" is used: it goes on the list and is not removed with the unused ones.
+  data = await change({ action: 'setLevel', id: article(data, 'Salz').id, level: 'low' });
+  assert.ok(entryFor(data, 'Salz'));
+
   // A new name from the quick input: kept by amount, in the location of the page.
   const cellar = data.locations.find(({ key }) => key === 'cellar').id;
   data = await change({ action: 'addStockItem', text: '6 Bier', locationId: cellar });
@@ -251,7 +262,7 @@ test('the basic stock: everything at 0 without a target, quick input, have and s
   // Unused basic articles can be removed at once; used and own ones stay.
   const before = data.articles.length;
   data = await change({ action: 'removeUnusedBasics' });
-  assert.deepEqual(data.articles.map(({ name }) => name).sort(), ['Bier', 'Spaghetti']);
+  assert.deepEqual(data.articles.map(({ name }) => name).sort(), ['Bier', 'Kapern', 'Salz', 'Spaghetti']);
   assert.ok(before > data.articles.length);
 
   // A private storage location, and the name of the household.

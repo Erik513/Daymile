@@ -8,8 +8,9 @@
  */
 import { conflict } from '../errors.mjs';
 import { applyHouseholdChange } from './commands.mjs';
-import { newHousehold, updateDefaults } from './defaults.mjs';
-import { addBasics, moveBasicsToNewGroups } from './basics.mjs';
+import { newHousehold } from './defaults.mjs';
+import { addBasics } from './basics.mjs';
+import { upgradeHousehold } from './upgrade.mjs';
 import { withExamples } from './examples.mjs';
 import { saveWithRetry } from '../retry.mjs';
 import { buildHouseholdSnapshot } from './snapshot.mjs';
@@ -31,9 +32,8 @@ export function householdService(repository, now = () => new Date(), { examples 
   async function load(userId) {
     const household = await repository.find(userId);
     if (household) {
-      // Defaults that came later (e.g. the kitchen) are added once; if another tab saved first, read again.
-      if (!updateDefaults(household.content)) return household;
-      moveBasicsToNewGroups(household.content);
+      // A household from an older version is brought up to date once; if another tab saved first, read again.
+      if (!upgradeHousehold(household.content)) return household;
       if (await repository.update(userId, household.revision, household.content)) return { ...household, revision: household.revision + 1 };
       return repository.find(userId);
     }

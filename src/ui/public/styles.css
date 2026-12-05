@@ -1665,8 +1665,17 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
 .shopping-group { display: flex; align-items: center; gap: .4rem; margin: .9rem 0 .1rem; color: var(--text-subtle); font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .shopping-list .shopping-group:first-of-type { margin-top: .4rem; }
 .shopping-group .count { letter-spacing: 0; }
-/* One line per entry, all the same height: name (with a "running low" badge) on the left, the amount in its own column on the right */
-.row.shopping-row { grid-template-columns: auto minmax(0, 1fr) 5.5rem auto; min-height: 3rem; }
+/* One line per entry, all the same height: name (with a "low" or "empty" badge) on the left, the amount right-aligned before the menu */
+.row.shopping-row { grid-template-columns: auto minmax(0, 1fr) auto auto; min-height: 3rem; }
+/* Every entry is a tile of the same size; its colour says why it is on the list:
+   red = empty, yellow = running low, light blue = not kept in stock. In the cart the colour goes. */
+.shopping-list .rows, .shopping-cart .rows { gap: .3rem; }
+.row.shopping-row { padding-inline: .55rem .2rem; border: 1px solid var(--border); border-radius: .65rem; }
+.rows .row.shopping-row:first-child { border-top: 1px solid var(--border); }
+.row.shopping-row[data-stock="empty"]:not(.is-done) { background: var(--red-soft); border-color: transparent; }
+.row.shopping-row[data-stock="low"]:not(.is-done) { background: var(--amber-soft); border-color: transparent; }
+.row.shopping-row[data-stock="extra"]:not(.is-done) { background: var(--blue-soft); border-color: transparent; }
+.row.shopping-row[data-stock]:not([data-stock=""]):not(.is-done) .badge { background: var(--surface); }
 .shopping-title { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .shopping-title .entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shopping-title .badge { flex: none; }

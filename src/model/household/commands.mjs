@@ -57,6 +57,12 @@ function groupId(content, list, id) {
 /** An amount entered as a decimal number, stored in thousandths; '' or null for none. */
 const optionalAmount = (value, label, minimum = 0) => value === '' || value === null || value === undefined ? null : field.quantity(value, label, minimum);
 
+/** Marks an article as changed: a basic article is no longer "unused" (see isUnusedBasic). */
+function touch(article, stamp) {
+  article.changedAt = stamp;
+  delete article.fresh;
+}
+
 /** A shopping entry for an article tracked by amount must be in a unit that converts to the article's unit. */
 function checkUnit(article, unit) {
   if (article.stockMode !== 'amount' || !unit || convert(1, unit, article.unit) !== null) return;
@@ -220,7 +226,7 @@ const commands = {
         if (added === null) checkUnit(article, entry.unit);
         article.stock = Math.min(article.stock + added, field.MAX_QUANTITY);
       }
-      article.changedAt = stamp;
+      touch(article, stamp);
       touched.push(article);
     }
     content.shopping = content.shopping.filter((entry) => !entry.checkedAt);
@@ -280,7 +286,7 @@ const commands = {
     if (article.stockMode !== 'amount' || typeof command.delta !== 'number' || command.delta === 0) throw invalid();
     const delta = field.quantity(Math.abs(command.delta), ['The change', 'Die Änderung']) * Math.sign(command.delta);
     article.stock = Math.min(Math.max(0, article.stock + delta), field.MAX_QUANTITY);
-    article.changedAt = stamp;
+    touch(article, stamp);
     syncLow(content, article, stamp);
   },
 
@@ -288,7 +294,7 @@ const commands = {
     const article = articleOf(content, command.id);
     if (article.stockMode !== 'amount') throw invalid();
     article.stock = field.quantity(command.stock, ['The stock', 'Der Bestand'], 0);
-    article.changedAt = stamp;
+    touch(article, stamp);
     syncLow(content, article, stamp);
   },
 
@@ -297,7 +303,7 @@ const commands = {
     const article = articleOf(content, command.id);
     if (article.stockMode !== 'level') throw invalid();
     article.level = oneOf(command.level, LEVELS);
-    article.changedAt = stamp;
+    touch(article, stamp);
     syncLow(content, article, stamp);
   },
 
@@ -364,7 +370,8 @@ const commands = {
 
   /**
    * Quick input of the stock: "3 Nudeln" sets the stock of Nudeln to 3 (creating the article, kept by
-   * amount, with the category, location and unit of a basic article of that name, or in `locationId`).
+   * amount, with the category, location and unit of a basic article of that name, or in `locationId`);
+   * "Nudeln" without an amount keeps it by level, "in stock".
    */
   addStockItem(content, command, { stamp }) {
     const parsed = parseItemInput(command.text);
@@ -376,9 +383,13 @@ const commands = {
       article = {
         id: newId(), name, categoryId: basic ? group('categories', basic[3]) : '',
         locationId: groupId(content, 'locations', command.locationId) || (basic?.[4] ? group('locations', basic[4]) : ''),
-        unit: parsed.unit ?? basic?.[5] ?? 'piece', stockMode: 'amount', stock: 0, notes: '', changedAt: stamp
+        unit: parsed.unit ?? basic?.[5] ?? 'piece', ...(parsed.quantity ? { stockMode: 'amount', stock: 0 } : { stockMode: 'level', level: 'ok' }), notes: '', changedAt: stamp
       };
       content.articles.push(article);
+    } else if (!parsed.quantity && article.stockMode !== 'amount') {
+      // "Nudeln" without an amount: there is some; kept by level it is "in stock" again.
+      article.stockMode = 'level';
+      article.level = 'ok';
     } else if (article.stockMode !== 'amount') {
       article.stockMode = 'amount';
       article.stock = 0;
@@ -390,7 +401,7 @@ const commands = {
       if (amount === null) checkUnit(article, parsed.unit);
       article.stock = Math.min(amount, field.MAX_QUANTITY);
     }
-    article.changedAt = stamp;
+    touch(article, stamp);
     syncLow(content, article, stamp);
   },
 
@@ -402,7 +413,7 @@ const commands = {
     const target = Math.min((article.minStock ?? 0) + delta, field.MAX_QUANTITY);
     if (target > 0) article.minStock = target;
     else delete article.minStock;
-    article.changedAt = stamp;
+    touch(article, stamp);
     syncLow(content, article, stamp);
   },
 
@@ -413,7 +424,7 @@ const commands = {
     const target = optionalAmount(command.target, ['The target', 'Das Soll']);
     if (target === null) delete article.minStock;
     else article.minStock = target;
-    article.changedAt = stamp;
+    touch(article, stamp);
     syncLow(content, article, stamp);
   },
 

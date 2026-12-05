@@ -36,7 +36,8 @@ const isArticle = (article) => hasId(article) && isText(article.name) && article
   optional(isAmount)(article.stock) && optional(isAmount)(article.minStock) &&
   (article.level === undefined || LEVELS.includes(article.level)) &&
   (article.notes === undefined || isText(article.notes)) && isInstant(article.changedAt) &&
-  (article.sample === undefined || article.sample === true) && (article.key === undefined || isText(article.key));
+  (article.sample === undefined || article.sample === true) && (article.key === undefined || isText(article.key)) &&
+  (article.fresh === undefined || article.fresh === true);
 
 const isShoppingEntry = (entry) => hasId(entry) && isText(entry.articleId) && entry.articleId.length > 0 &&
   optional(isAmount)(entry.quantity) && (entry.unit === undefined || entry.unit === null || UNITS.includes(entry.unit)) &&

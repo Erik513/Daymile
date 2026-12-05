@@ -684,18 +684,18 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
   test('the household on Today, in the search and in the settings', async () => {
     const original = await page.eval(`return [localStorage.getItem('daymile-household'), localStorage.getItem('daymile-workspace')];`);
     try {
-      // A new household comes with the basic stock: all at 0, without a target, nothing on the list.
+      // A new household comes with the basic stock: kept by level, all in stock, nothing on the list.
       await page.eval(`localStorage.removeItem('daymile-household'); location.hash = '#stock';`);
       await page.reload();
       await page.waitFor(`document.querySelectorAll('.stock-list .stock-row').length > 40`);
       assert.equal(await page.eval(`return JSON.parse(localStorage.getItem('daymile-household')).content.shopping.length;`), 0);
-      // Coffee should be there twice: it is low and goes on the list; Today shows it.
-      await page.eval(`document.querySelector('[data-action="stock-targets"]').click();`);
-      await page.waitFor(`document.querySelector('[data-action="target-adjust"]')`);
+      // Coffee runs low: one tap on "Low" puts it on the list; Today shows it.
       await page.eval(`const row = [...document.querySelectorAll('.stock-row')].find((item) => item.querySelector('.entry-title').textContent === 'Coffee');
-        row.querySelector('[data-action="target-adjust"][data-direction="1"]').click();`);
+        row.querySelector('[data-action="stock-level"][data-level="low"]').click();`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.shopping.length === 1`);
       // Unused basics go at once (with undo); coffee stays.
+      await page.eval(`document.querySelector('[data-action="stock-targets"]').click();`);
+      await page.waitFor(`document.querySelector('[data-action="stock-remove-unused"]')`);
       await page.eval(`document.querySelector('[data-action="stock-remove-unused"]').click();`);
       await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.articles.length === 1`);
       await page.eval(`location.hash = '#today';`);
