@@ -708,12 +708,36 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Salz')).querySelector('[data-level="empty"]').click();`);
       await page.waitFor(`document.querySelector('[data-level="empty"][aria-pressed="true"]')`);
       assert.equal(await shopping(), 2);
+      // The rows are coloured like on the shopping list: the milk (half) yellow, the salt (empty) red.
+      assert.deepEqual(await page.eval(`return ['Milch', 'Salz'].map((name) => [...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes(name)).dataset.stock);`), ['low', 'empty']);
+      assert.equal(await page.eval(`const [milk, salt] = ['Milch', 'Salz'].map((name) => getComputedStyle([...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes(name))).backgroundColor);
+        return milk !== salt && ![milk, salt].includes('rgba(0, 0, 0, 0)');`), true, 'both rows have their own background');
+      // A counted article shows what is there and what should be in its editor, and both can be typed there.
+      await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Milch')).querySelector('[data-action="stock-edit"]').click();`);
+      await page.waitFor(`document.querySelector('#household-article').open`);
+      assert.deepEqual(await page.eval(`const form = document.querySelector('#household-article form'); return [form.elements.stock.value, form.elements.minStock.value];`), ['1', '2']);
+      await page.eval(`const form = document.querySelector('#household-article form'); form.elements.minStock.value = '1,5'; form.requestSubmit();`);
+      await page.waitFor(`!document.querySelector('#household-article').open && JSON.parse(localStorage.getItem('daymile-household')).content.articles.find(({ name }) => name === 'Milch').minStock === 1500`);
+      await page.eval(`[...document.querySelectorAll('.stock-row')].find((row) => row.textContent.includes('Milch')).querySelector('[data-action="stock-edit"]').click();`);
+      await page.waitFor(`document.querySelector('#household-article').open`);
+      await page.eval(`const form = document.querySelector('#household-article form'); form.elements.minStock.value = '2'; form.requestSubmit();`);
+      await page.waitFor(`!document.querySelector('#household-article').open && JSON.parse(localStorage.getItem('daymile-household')).content.articles.find(({ name }) => name === 'Milch').minStock === 2000`);
       // Both kinds of rows are the same height and their controls the same width.
       const layout = await page.eval(`const rows = [...document.querySelectorAll('.stock-list .stock-row')];
         const spread = (values) => Math.max(...values) - Math.min(...values) < 1.5;
         return { heights: spread(rows.map((row) => row.getBoundingClientRect().height - parseFloat(getComputedStyle(row).borderTopWidth))),
           widths: spread(rows.map((row) => row.querySelector('.stock-control').getBoundingClientRect().width)) };`);
       assert.deepEqual(layout, { heights: true, widths: true });
+      // Every location folds, and stays folded after a reload.
+      const group = `document.querySelector('.stock-list .stock-group[data-fold=""]')`;
+      assert.equal(await page.eval(`return ${group}.open;`), true, 'open at first');
+      await page.eval(`${group}.querySelector('summary').click();`);
+      await page.waitFor(`!${group}.open && JSON.parse(localStorage.getItem('daymile-view')).stockFolds?.[''] === false`);
+      await page.reload();
+      await page.waitFor(`document.querySelector('.stock-list .stock-group')`);
+      assert.equal(await page.eval(`return ${group}.open;`), false, 'still folded after a reload');
+      await page.eval(`${group}.querySelector('summary').click();`);
+      await page.waitFor(`${group}.open`);
       // The filters: by state, and back to everything (they are kept across visits).
       const filter = (name, value) => page.eval(`const select = document.querySelector('[data-stock-filter="${name}"]'); select.value = '${value}'; select.dispatchEvent(new Event('change', { bubbles: true }));`);
       await filter('state', 'empty');

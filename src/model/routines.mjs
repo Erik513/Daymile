@@ -24,7 +24,7 @@ import * as field from './fields.mjs';
 import { measurementConfig } from './measurement.mjs';
 import { validSteps } from './steps.mjs';
 import { writeLog } from './history.mjs';
-import { activeMilestone, configureMilestones, recordMilestone, shiftLevel, undoLastMilestone } from './milestones.mjs';
+import { activeMilestone, arrangeLevels, configureMilestones, recordMilestone, setCurrentLevel, shiftLevel, undoLastMilestone } from './milestones.mjs';
 
 const ROUTINE_UNITS = ['days', 'weeks', 'months', 'years'];
 const REPEAT_MODES = ['fixed', 'afterCompletion'];
@@ -340,9 +340,17 @@ function configureMeasurement(routine, input, entry, sameSchedule, today) {
   const previous = entry?.measurement;
   const config = measurementConfig(input, previous);
   if (!config) return;
+  // Entered as the current amount plus levels: the highest becomes the final target.
+  const levels = Object.hasOwn(input, 'levels') ? arrangeLevels(input, config.target / field.QUANTITY_SCALE, false) : null;
+  if (levels) {
+    config.target = field.quantity(levels.final, ['The target amount', 'Die Zielmenge']);
+    input = { ...input, milestones: levels.milestones };
+  }
   const milestones = configureMilestones(input, entry,
     { direction: 'increase', target: config.target / field.QUANTITY_SCALE }, sameSchedule);
+  if (levels) setCurrentLevel(milestones, levels.current, addDays(routineSchedule(routine, today).current ?? today, -1));
   if (milestones.length) routine.milestones = milestones;
+  else delete routine.milestones;
   const schedule = routineSchedule(routine, today);
   const retained = sameSchedule ? previous : null;
   routine.measurement = {

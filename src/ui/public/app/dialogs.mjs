@@ -29,7 +29,7 @@ export function notify(message, tone = 'info', duration = 4200, action) {
 
 /** The stored form of an entry from the UI snapshot (without derived fields). */
 function storedEntry(entry) {
-  const { status, schedule, ratio, activeMilestone, today, next, categoryId, categoryIds, ...stored } = entry;
+  const { status, schedule, ratio, activeMilestone, currentTarget, today, next, categoryId, categoryIds, ...stored } = entry;
   const ids = categoryIds ?? (categoryId ? [categoryId] : []);
   return structuredClone(ids.length ? { ...stored, categoryIds: ids } : stored);
 }

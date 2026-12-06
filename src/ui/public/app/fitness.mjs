@@ -149,17 +149,17 @@ function goalTrack(goal, format = kilograms, kind = 'goal', unit = '') {
     decrease: goal.direction === 'decrease', routine: kind === 'routine' });
   return html`<div class="goal-track-wrap">
     <div class="goal-track${upper ? ' has-upper' : ''}" role="img" aria-label="${t('Progress for ', 'Fortschritt für ') + goal.title + ': ' + Math.round(goal.ratio * 100) + ' %'}">
-      <span class="goal-track-fill" style="width:calc(var(--track-start) + (100% - var(--track-start)) * ${Math.min(1, Math.max(0, goal.ratio)).toFixed(4)})"></span>
+      <span class="goal-track-fill" style="width:calc(var(--track-start) + (100% - var(--track-start)) * ${(position(goal.progress) / 100).toFixed(4)})"></span>
       <span class="goal-station start" style="left:${along(0)}"><span class="goal-station-label">${formatDecimal(from)}</span></span>
       ${raw(stations)}
-      <span class="goal-station finish" data-state="${goal.ratio >= 1 ? 'reached' : 'ahead'}" style="left:${along(100)}"><span class="goal-dot">${raw(icon('flag'))}</span><span class="goal-station-label">${formatDecimal(goal.target)}</span></span>
+      <span class="goal-station finish" data-state="${position(goal.progress) >= 100 ? 'reached' : 'ahead'}" style="left:${along(100)}"><span class="goal-dot">${raw(icon('flag'))}</span><span class="goal-station-label">${formatDecimal(goal.target)}</span></span>
     </div>${raw(status)}</div>`;
 }
 
 /** A goal that follows a fitness value: title, values, buttons to edit it or open its menu, and its track. */
 function goalPanel(goal, format, kind = 'goal', shortFormat = format, unit = 'kg') {
   return html`<li class="goal-panel">
-      <div class="goal-panel-head"><span class="goal-panel-title">${raw(icon('goal'))}${goal.title}</span><span class="goal-panel-values">${shortFormat(goal.progress)} <span class="hint">→</span> ${shortFormat(goal.target)}</span>
+      <div class="goal-panel-head"><span class="goal-panel-title">${raw(icon('goal'))}${goal.title}</span><span class="goal-panel-values">${shortFormat(goal.progress)} <span class="hint">→</span> ${shortFormat(goal.currentTarget ?? goal.target)}</span>
         <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="${kind}" data-id="${goal.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + goal.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button>
         <button type="button" class="icon-button" data-action="menu" data-kind="${kind}" data-id="${goal.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + goal.title}" title="${t('Postpone, delete …', 'Verschieben, löschen …')}">${raw(icon('more'))}</button></span></div>
       ${raw(goalTrack(goal, format, kind, unit))}</li>`;
@@ -183,8 +183,10 @@ function stepsGoalsCard(data) {
   const steps = (value) => formatDecimal(value) + ' ' + t('steps', 'Schritte');
   const today = data.fitness.steps[data.today] ?? 0;
   const dailyTarget = routine ? Math.round(routine.measurement.target / 1000) : 0;
+  // The level that applies today (the final target is the end of the track).
+  const currentTarget = routine ? Math.round((routine.schedule.target ?? routine.measurement.target) / 1000) : 0;
   const daily = routine ? goalPanel({
-    id: routine.id, title: routine.title, direction: 'increase', startValue: 0, target: dailyTarget, progress: today, ratio: Math.min(1, today / dailyTarget),
+    id: routine.id, title: routine.title, direction: 'increase', startValue: 0, target: dailyTarget, currentTarget, progress: today, ratio: Math.min(1, today / dailyTarget),
     milestones: routine.milestones ?? [], activeMilestone: routine.schedule.activeMilestone ?? undefined
   }, steps, 'routine', formatDecimal, t('steps', 'Schritte')) : '';
   const goals = data.goals.filter((goal) => goal.fitnessSource?.type === 'steps').map((goal) => goalPanel(goal, steps, 'goal', formatDecimal, t('steps', 'Schritte'))).join('');

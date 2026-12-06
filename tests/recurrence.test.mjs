@@ -497,3 +497,38 @@ test('levels: switching by hand turns counted levels into levels switched by han
   assert.equal(done.status, 'done');
   await assert.rejects(planner.change('me', { action: 'shiftLevel', kind: 'goal', id: goal.id, direction: 'sideways' }), { status: 400 });
 });
+
+test('levels entered around the current target: easier and harder ones, sorted by themselves', async () => {
+  const { planner, create, run, setDay, routine } = await setup('2026-11-02');
+  // The current daily amount is 10000; 8000 is easier, 12000 harder.
+  let walk = await create({ title: 'Walk', start: '2026-11-01', every: 1, unit: 'days',
+    measurement: { target: 10000, step: 500, unit: 'steps' }, levels: [12000, 8000], levelDays: 0 });
+  assert.equal(walk.measurement.target, 12000000, 'the hardest level is the final target');
+  assert.deepEqual(walk.milestones.map(({ target, reachedOn }) => [target, reachedOn]), [[8000, '2026-11-01'], [10000, null]]);
+  assert.equal(walk.schedule.target, 10000000, 'the entered target applies now');
+  walk = await run('shiftLevel', { direction: 'up' });
+  assert.equal(walk.schedule.target, 12000000);
+  setDay('2026-11-03');
+  walk = await run('shiftLevel', { direction: 'down' });
+  walk = await run('shiftLevel', { direction: 'down' });
+  assert.equal(walk.schedule.target, 8000000, 'down to the easiest level');
+  // Saving again with another current target moves the levels along; only easier levels count as reached.
+  await planner.change('me', { action: 'save', kind: 'routine', id: walk.id, fields: { title: 'Walk', start: '2026-11-01', every: 1, unit: 'days',
+    measurement: { target: 6000, step: 500, unit: 'steps' }, levels: [8000, 10000, 12000], levelDays: 0 } });
+  assert.equal((await routine()).schedule.target, 6000000, 'a new easiest level as the current one');
+});
+
+test('levels of a goal where less is better: a harder level is a lower value, the current one decides when it is reached', async () => {
+  const { planner } = await setup('2026-11-01');
+  const save = async (fields, id) => (await planner.change('me', { action: 'save', kind: 'goal', id, fields: { title: 'Kcal', date: '', direction: 'decrease', startValue: 2200, ...fields } })).goals[0];
+  let goal = await save({ progress: 2000, target: 1500, levels: [1400, 1600], levelDays: 0 });
+  assert.equal(goal.target, 1400, 'the lowest value is the final target');
+  assert.deepEqual(goal.milestones.map(({ target }) => target), [1600, 1500], 'from easy to hard');
+  assert.equal(goal.currentTarget, 1500);
+  goal = (await planner.change('me', { action: 'setGoalProgress', kind: 'goal', id: goal.id, progress: 1500 })).goals[0];
+  assert.equal(goal.status, 'done', 'reaching the current target is enough; 1400 is there to raise it');
+  goal = (await planner.change('me', { action: 'shiftLevel', kind: 'goal', id: goal.id, direction: 'up' })).goals[0];
+  assert.equal(goal.currentTarget, 1400);
+  assert.notEqual(goal.status, 'done', 'the harder level is open again');
+  await assert.rejects(save({ progress: 2000, target: 1500, levels: [1500] }, goal.id), /eigenen Wert|own/);
+});

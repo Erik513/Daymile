@@ -473,7 +473,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chip input:disabled + span { opacity: .5; }
 .milestone-rows { display: grid; gap: .6rem; }
-.milestone-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: .6rem; }
+.milestone-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .6rem; }
 .form-error { color: var(--red); font-size: .875rem; }
 .form-status { font-size: .85rem; color: var(--green); }
 .form-status[data-error="true"] { color: var(--red); }
@@ -591,8 +591,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 }
 
 @media (max-width: 30rem) {
-  .grid-2, .milestone-row { grid-template-columns: minmax(0, 1fr); }
-  .milestone-row .icon-button { justify-self: end; }
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
   .header-progress { padding: .35rem; }
   .header-progress-text { display: none; }
   .header-progress.is-text { display: none; }
@@ -1781,10 +1780,29 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
   .stock-list .card-actions .button { width: var(--control-height, 2.5rem); padding-inline: 0; justify-content: center; }
 }
 .select-field.compact.is-active > .icon { color: var(--accent-text); }
-.stock-list .shopping-group:first-of-type { margin-top: .4rem; }
+.stock-list .stock-group:first-of-type > .shopping-group { margin-top: .4rem; }
+/* Every location folds: its heading is the switch, with the arrow at the right like the other folded sections. */
+.stock-group > summary { cursor: pointer; min-height: 2rem; border-radius: var(--radius-sm); }
+.stock-group > summary:hover { color: var(--accent-text); }
+.stock-group > summary::after { content: ''; margin-left: auto; margin-right: .5rem; width: .45rem; height: .45rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s; }
+.stock-group[open] > summary::after { transform: rotate(-135deg); }
+.stock-group:not([open]) > summary { margin-bottom: 0; }
 /* Name | control (always the same width) | menu: every row has the same columns and height. */
 .stock-list { --stock-control: 10.5rem; }
 .row.stock-row { grid-template-columns: minmax(0, 1fr) var(--stock-control) auto; min-height: 3rem; }
+/* Tiles like on the shopping list, coloured the same way: red = empty, yellow = half of what it should be or less,
+   light blue = not kept in stock (only bought); more than half and full stay plain (the line below the name says how full). */
+.stock-list .rows { gap: .3rem; }
+/* In the article editor: what is there and what should be, side by side at every width. */
+.article-amounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.row.stock-row { padding-inline: .55rem .2rem; border: 1px solid var(--border); border-radius: .65rem; }
+.rows .row.stock-row:first-child { border-top: 1px solid var(--border); }
+.row.stock-row[data-stock="empty"] { background: var(--red-soft); border-color: transparent; }
+.row.stock-row[data-stock="low"] { background: var(--amber-soft); border-color: transparent; }
+.row.stock-row[data-stock="extra"] { background: var(--blue-soft); border-color: transparent; }
+.row.stock-row:is([data-stock="empty"], [data-stock="low"]) .stock-state,
+.row.stock-row:is([data-stock="empty"], [data-stock="low"]) div.stock-control:not(.segmented),
+.row.stock-row:is([data-stock="empty"], [data-stock="low"]) .stock-levels { background: var(--surface); }
 .stock-control { justify-self: end; width: var(--stock-control); }
 /* Same frame as the level choice (a segmented control), so both kinds of rows look alike. */
 div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(var(--control-height) - 6px) minmax(0, 1fr) calc(var(--control-height) - 6px); align-items: center;

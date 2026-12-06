@@ -137,13 +137,15 @@ export function goalHistorySection(goal) {
       <p class="hint">${t('The history grows with every new value you enter.', 'Der Verlauf wächst mit jedem neuen Wert, den du einträgst.')}</p></section>`;
   }
   const values = points.map(([, value]) => value);
-  const low = Math.min(...values, goal.direction === 'decrease' ? goal.target : 0);
-  const high = Math.max(...values, goal.direction === 'decrease' ? Math.max(...values) : goal.target);
+  // The target that applies now (a level, or the final target).
+  const target = goal.currentTarget ?? goal.target;
+  const low = Math.min(...values, goal.direction === 'decrease' ? target : 0);
+  const high = Math.max(...values, goal.direction === 'decrease' ? Math.max(...values) : target);
   const span = high - low || 1;
   const x = (index) => (index / (points.length - 1)) * 300;
   const y = (value) => 70 - ((value - low) / span) * 64;
   const line = points.map(([, value], index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ');
-  const targetY = y(goal.target).toFixed(1);
+  const targetY = y(target).toFixed(1);
   const change = values.at(-1) - values[0];
   const unit = goal.unit ? ' ' + goal.unit : '';
   return html`<section class="action-section">
@@ -154,7 +156,7 @@ export function goalHistorySection(goal) {
     </svg>
     <div class="stat-chips">
       <span class="stat-chip">${t('Since ', 'Seit ') + formatDate(points[0][0])}: <strong>${(change > 0 ? '+' : '') + formatDecimal(change) + unit}</strong></span>
-      <span class="stat-chip">${t('Target', 'Ziel')}: <strong>${formatDecimal(goal.target) + unit}</strong></span>
+      <span class="stat-chip">${t('Target', 'Ziel')}: <strong>${formatDecimal(target) + unit}</strong></span>
     </div>
   </section>`;
 }

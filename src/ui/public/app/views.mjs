@@ -448,8 +448,8 @@ function goalCard(data, entry) {
   const meter = goalMeter(goal);
   const milestone = goal.activeMilestone && goal.milestones[goal.activeMilestone.index];
   const values = milestone?.days > 1 ? goal.activeMilestone.streak + '/' + milestone.days + ' ' + t('days', 'Tage') :
-    goal.direction === 'decrease' ? formatDecimal(goal.progress) + ' → ' + formatDecimal(goal.target) + unit :
-    formatDecimal(goal.progress) + '/' + formatDecimal(goal.target) + unit;
+    goal.direction === 'decrease' ? formatDecimal(goal.progress) + ' → ' + formatDecimal(goal.currentTarget ?? goal.target) + unit :
+    formatDecimal(goal.progress) + '/' + formatDecimal(goal.currentTarget ?? goal.target) + unit;
   const step = formatDecimal(goal.step ?? 1);
   const stepButton = (direction, label, disabled) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', 'goal', goal.id)} data-direction="${direction}" aria-label="${label}"${flag('disabled', disabled)}>${(direction < 0 ? '−' : '+') + step}</button>`;
   const source = goal.linkedRoutineId && data.routines.find(({ id }) => id === goal.linkedRoutineId);

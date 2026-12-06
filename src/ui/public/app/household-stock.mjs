@@ -4,7 +4,7 @@
  * low goes on the shopping list by itself (see model/household/commands.mjs).
  */
 import { notify, notifyUndo } from './dialogs.mjs';
-import { flag, formatDecimal, html, raw } from './format.mjs';
+import { DECIMAL_PATTERN, flag, formatDecimal, html, parseDecimal, raw } from './format.mjs';
 import { BASICS, isUnusedBasic } from '../../../model/household/basics.mjs';
 import { articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { articleById, changeHousehold, household, redrawHousehold } from './household-store.mjs';
@@ -15,6 +15,9 @@ import { remember, remembered } from './remember.mjs';
 
 /** The filters of the page (kept across visits): state, storage location and category; the search is not kept. */
 let filters = { state: '', location: '', category: '', ...remembered('stockFilters', {}) };
+/** Which groups are open (by location id, '' for no location, 'list-only' for the shopping-list articles), on this device. */
+const folds = remembered('stockFolds', {});
+const isOpen = (key, fallback) => folds[key] ?? fallback;
 let search = '';
 /**
  * "Set targets": the − / + of every row change what you should have instead of what you have.
@@ -90,7 +93,7 @@ function targetControl(article) {
 }
 
 function stockRow(article) {
-  return html`<li class="row stock-row" data-low="${article.low}">
+  return html`<li class="row stock-row" data-low="${article.low}" data-stock="${stockState(article)}">
     <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span>${raw(stateLine(article))}</div>
     ${raw(targeting ? targetControl(article) : stockControl(article))}
     ${raw(editButton(article))}
@@ -149,11 +152,14 @@ export function stockPage(data) {
   })).filter(({ rows }) => rows.length);
   const empty = filtered && kept.length ? t('Nothing matches these filters.', 'Nichts entspricht diesen Filtern.') :
     t('Nothing in stock yet. Add an article with “+ New”.', 'Noch nichts im Vorrat. Lege mit „+ Neu“ einen Artikel an.');
-  const heading = (location, rows) => html`<h3 class="shopping-group">${raw(location.private ? html`<span class="group-lock" title="${t('Private', 'Privat')}">${raw(icon('lock'))}</span>` : '')}${groupName(location)}<span class="count">${rows.length}</span></h3>`;
+  // Each location folds; while searching or filtering every group with a match is open.
+  const group = (location, rows) => html`<details class="stock-group" data-fold="${location.id}"${flag('open', filtered || isOpen(location.id, true))}>
+    <summary class="shopping-group">${raw(location.private ? html`<span class="group-lock" title="${t('Private', 'Privat')}">${raw(icon('lock'))}</span>` : '')}${groupName(location)}<span class="count">${rows.length}</span></summary>
+    <ul class="rows">${raw(rows.map(stockRow).join(''))}</ul></details>`;
   const list = html`<section class="card list-card stock-list">
     <header class="card-head"><div class="card-title"><span class="tile-icon household">${raw(icon('box'))}</span><h2>${t('In stock', 'Bestand')}</h2><span class="count">${shown.length}</span></div>
       <div class="card-actions">${raw(targetButton())}<button type="button" class="button primary small" data-action="stock-new" aria-label="${t('New article', 'Neuer Artikel')}" title="${t('New article', 'Neuer Artikel')}">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button></div></header>
-    ${raw(groups.length ? groups.map(({ location, rows }) => heading(location, rows) + html`<ul class="rows">${raw(rows.map(stockRow).join(''))}</ul>`).join('') : html`<div class="empty">${raw(icon('box'))}<p>${empty}</p></div>`)}
+    ${raw(groups.length ? groups.map(({ location, rows }) => group(location, rows)).join('') : html`<div class="empty">${raw(icon('box'))}<p>${empty}</p></div>`)}
   </section>`;
   // While taking stock: basic articles nobody needs can go at once, missing ones come back.
   const unused = data.articles.filter((article) => isUnusedBasic(data, article)).length;
@@ -164,10 +170,10 @@ export function stockPage(data) {
   </div>` : '';
   // Articles only used on the shopping list: folded away, each can be taken into the stock in its editor.
   const others = data.articles.filter((article) => !tracked(article)).sort(byName);
-  const listOnly = others.length && !filtered ? html`<details class="card today-section disclosure-card" data-tone="later">
+  const listOnly = others.length && !filtered ? html`<details class="card today-section disclosure-card" data-tone="later" data-fold="list-only"${flag('open', isOpen('list-only', false))}>
     <summary class="section-title"><span class="tone-dot"></span><h2>${t('Only on the shopping list', 'Nur für die Einkaufsliste')}</h2><span class="count">${others.length}</span></summary>
     <p class="hint list-only-hint">${t('Not kept in stock. Open one to keep it in stock.', 'Nicht im Vorrat geführt. Öffne einen Artikel, um ihn in den Vorrat aufzunehmen.')}</p>
-    <ul class="rows">${raw(others.map((article) => html`<li class="row stock-row list-only"><div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span></div>${raw(editButton(article))}</li>`).join(''))}</ul>
+    <ul class="rows">${raw(others.map((article) => html`<li class="row stock-row list-only" data-stock="extra"><div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span></div>${raw(editButton(article))}</li>`).join(''))}</ul>
   </details>` : '';
   return filterBar(data, kept) + hint + list + tidy + listOnly;
 }
@@ -190,8 +196,10 @@ function articleFields(article) {
   const unit = article?.unit ?? 'piece';
   const data = household.data;
   const choice = (name, value, label, isChecked) => html`<label><input type="radio" name="${name}" value="${value}"${flag('checked', isChecked)}><span>${label}</span></label>`;
-  // Most important first: the name and how it is kept; where it is comes after. What you have and should have
-  // is never typed here: it changes in steps on the stock page (− / +, and under "Set targets").
+  // Most important first: the name and how it is kept; where it is comes after. Counted articles show what you
+  // have and should have right here (on the stock page they change in steps with − / +).
+  const counted = article?.stockMode === 'amount';
+  const amountInput = (name, value, label, placeholder) => html`<label class="field">${label}<input name="${name}" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" autocomplete="off" value="${value}" placeholder="${placeholder}"></label>`;
   return html`<label class="field">${t('Name', 'Name')}<input name="name" required maxlength="80" autocomplete="off" placeholder="${t('e.g. coffee', 'z. B. Kaffee')}" value="${article ? articleName(article) : ''}"></label>
     <fieldset class="field"><legend>${t('Keep in stock', 'Im Vorrat führen')}</legend>
       <div class="segmented choice-switch">
@@ -200,6 +208,10 @@ function articleFields(article) {
         ${raw(choice('stockMode', 'none', t('Not at all', 'Gar nicht'), mode === 'none'))}
       </div></fieldset>
     <label class="field" id="article-unit">${t('Unit', 'Einheit')}<select name="unit">${raw(Object.entries(UNIT_NAMES()).map(([value, label]) => html`<option value="${value}"${flag('selected', value === unit)}>${label}</option>`).join(''))}</select></label>
+    <div class="article-amounts" data-mode="amount">
+      ${raw(amountInput('stock', counted ? formatDecimal(article.stock / 1000) : '0', t('In stock', 'Ist (da)'), '0'))}
+      ${raw(amountInput('minStock', counted && article.minStock ? formatDecimal(article.minStock / 1000) : '', t('Should have', 'Soll'), t('no target', 'kein Soll')))}
+    </div>
     <fieldset class="field" data-mode="level"><legend>${t('Level', 'Füllstand')}</legend>
       <div class="segmented choice-switch">${raw(Object.entries(LEVEL_LABELS()).map(([level, label]) => choice('level', level, label, (article?.level ?? 'ok') === level)).join(''))}</div></fieldset>
     <p class="hint" id="article-mode-hint"></p>
@@ -219,8 +231,8 @@ function updateMode() {
   }
   dialog.querySelector('#article-unit').hidden = mode === 'level';
   dialog.querySelector('#article-mode-hint').textContent = {
-    amount: t('Change what you have with − / + in the stock, and what you should have under “Set targets”.',
-      'Was du hast, änderst du im Vorrat mit − / +, was du haben sollst unter „Soll festlegen“.'),
+    amount: t('Once half of what you should have or less is left, the rest goes on the shopping list. In the stock, − / + change it step by step.',
+      'Ist nur noch die Hälfte vom Soll oder weniger da, kommt der Rest auf die Einkaufsliste. Im Vorrat änderst du es auch mit − / +.'),
     level: t('For things you do not count, like salt. “Low” and “Empty” put it on the shopping list.', 'Für Dinge, die man nicht zählt, wie Salz. „Knapp“ und „Leer“ setzen ihn auf die Einkaufsliste.'),
     none: t('Only for the shopping list; it does not appear in the stock.', 'Nur für die Einkaufsliste; er erscheint nicht im Vorrat.')
   }[mode];
@@ -256,6 +268,15 @@ form.addEventListener('submit', async (event) => {
     stockMode: mode, unit: elements.unit.value, notes: elements.notes.value
   };
   if (mode === 'level') fields.level = elements.level.value;
+  // What you have and should have, only when typed (an unchanged value follows a change of the unit by itself).
+  if (mode === 'amount') {
+    for (const name of ['stock', 'minStock']) {
+      const input = elements[name];
+      if (input.value.trim() === input.defaultValue && editingId && articleById(editingId)?.stockMode === 'amount') continue;
+      const value = input.value.trim() === '' ? '' : parseDecimal(input.value);
+      fields[name] = name === 'minStock' && value === 0 ? '' : value === '' && name === 'stock' ? 0 : value;
+    }
+  }
   try {
     if (await changeHousehold({ action: 'saveArticle', ...(editingId ? { id: editingId } : {}), fields }, true)) {
       dialog.close();
@@ -322,3 +343,12 @@ document.addEventListener('input', (event) => {
   search = event.target.value;
   redrawHousehold();
 });
+
+// Remember which groups are open (the toggle event does not bubble). Not while filtering: then every group is open.
+document.querySelector('#view-content')?.addEventListener('toggle', (event) => {
+  const key = event.target.dataset?.fold;
+  if (key === undefined || !event.target.closest('.stock-list, [data-fold="list-only"]')) return;
+  if (search || filters.state || filters.location || filters.category) return;
+  folds[key] = event.target.open;
+  remember('stockFolds', folds);
+}, true);

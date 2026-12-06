@@ -55,7 +55,7 @@ function dataset() {
   const points = lastDays(all, today, range);
   const average = new Map(movingAverage(all, 7).map(({ date, value }) => [date, value]));
   const targets = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight')
-    .map((goal) => ({ title: goal.title, target: goal.target, start: goal.startValue }));
+    .map((goal) => ({ title: goal.title, target: goal.currentTarget ?? goal.target, start: goal.startValue }));
   const marks = new Map(dates.filter((date) => date >= first && date <= today).map((date) => [date, marksOf(fitness, date)])
     .filter(([, set]) => markOrder().some((mark) => set[mark])));
   // Trainings are counted per session (xx = 2); alcohol and sick days per day.

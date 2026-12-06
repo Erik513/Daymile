@@ -40,6 +40,36 @@ export function recordMilestone(milestone, current, previous, streak, reached) {
 }
 
 /**
+ * Levels as entered: `current` is the target that applies now, `input.levels` the other values (easier or harder, in any
+ * order), `input.levelDays` after how many in a row a level moves on by itself (0: only by hand). Returns the hardest
+ * value as the final target, the others as milestones from easy to hard, and the index of the current one.
+ */
+export function arrangeLevels(input, current, decreasing) {
+  if (!Array.isArray(input.levels) || input.levels.length > MAX_MILESTONES) {
+    throw new PlannerError('You can add up to ' + MAX_MILESTONES + ' levels.', 'Du kannst bis zu ' + MAX_MILESTONES + ' Stufen eintragen.');
+  }
+  const values = input.levels.map((value) => field.decimal(value, ['The value of a level', 'Der Wert einer Stufe'], 0));
+  const days = field.integer(input.levelDays ?? 0, 0, 365, ['The number of days in a row', 'Die Anzahl der Tage in Folge']);
+  const all = [...values, current];
+  if (new Set(all).size !== all.length) {
+    throw new PlannerError('Every level needs a value of its own.', 'Jede Stufe braucht einen eigenen Wert.');
+  }
+  all.sort((a, b) => decreasing ? b - a : a - b);
+  return { final: all.at(-1), milestones: all.slice(0, -1).map((target) => ({ target, days })), current: all.indexOf(current) };
+}
+
+/** Makes the level at `index` the current one: the easier ones count as reached (from `before` on, if not already), the others as open. */
+export function setCurrentLevel(milestones, index, before) {
+  milestones.forEach((milestone, position) => {
+    if (position < index && !milestone.reachedOn) Object.assign(milestone, { streak: milestone.days, lastQualifiedOn: null, reachedOn: before });
+    if (position >= index && milestone.reachedOn) Object.assign(milestone, { streak: 0, lastQualifiedOn: null, reachedOn: null });
+  });
+}
+
+/** The value that applies now: the first level not reached yet, else the final target. */
+export const currentLevelTarget = (milestones, final) => milestones?.find(({ reachedOn }) => !reachedOn)?.target ?? final;
+
+/**
  * Validates milestone input against the final goal. Recorded progress is
  * kept for the unchanged leading milestones when `keepProgress` is set.
  */

@@ -3,7 +3,7 @@
  * downloaded snapshot (backup) into storable workspace content.
  */
 import { isDate, isWorkspaceContent } from '../data/workspace-schema.mjs';
-import { activeGoalMilestone, goalRatio, goalReached } from './goals.mjs';
+import { activeGoalMilestone, goalRatio, goalReached, goalTarget } from './goals.mjs';
 import { addDays } from './calendar.mjs';
 import { categoryIdsOf } from './categories.mjs';
 import { routineSchedule } from './routines.mjs';
@@ -99,6 +99,8 @@ export function buildSnapshot(workspace, now) {
         ...goal,
         categoryIds: categoryIdsOf(goal),
         activeMilestone: activeGoalMilestone(goal, today),
+        // The target that applies now (a level, or the final target).
+        currentTarget: goalTarget(goal),
         ratio: goalRatio(goal, reached),
         status: datedStatus(goal, reached, instant, calendar, settings.dueSoonDays)
       };
@@ -129,7 +131,7 @@ export function contentFromSnapshot(snapshot) {
     ...(fitness ? { fitness } : {}),
     tasks: snapshot.tasks.map(({ status, today, ...task }) => withCategories(task)),
     routines: snapshot.routines.map(({ status, schedule, today, ...routine }) => withCategories(routine)),
-    goals: snapshot.goals.map(({ status, ratio, activeMilestone, ...goal }) => withCategories(goal)),
+    goals: snapshot.goals.map(({ status, ratio, activeMilestone, currentTarget, ...goal }) => withCategories(goal)),
     events: (snapshot.events ?? []).map(({ next, ...event }) => withCategories(event))
   };
   buildSnapshot({ revision: 0, content }, new Date()); // Throws on content the planner cannot read.
