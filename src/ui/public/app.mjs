@@ -4,7 +4,7 @@ import { openActions, renderActions } from './app/actions.mjs';
 import { backupNotice, downloadBackup, snoozeBackupReminder } from './app/backup.mjs';
 import { scheduleAutoBackup } from './app/autobackup.mjs';
 import { celebrate } from './app/celebrate.mjs';
-import { dayRoutinePrefill, exerciseGoalPrefill, exerciseRoutinePrefill, fitnessMissing, fitnessView, presetPlans, stepsGoalPrefill, stepsRoutinePrefill, weightGoalPrefill } from './app/fitness.mjs';
+import { dayRoutinePrefill, exerciseGoalPrefill, exerciseRoutinePrefill, fitnessToday, fitnessView, presetPlans, stepsGoalPrefill, stepsRoutinePrefill, weightGoalPrefill } from './app/fitness.mjs';
 import { showDailySummary, updateAppBadge } from './app/reminders.mjs';
 import { openInstallGuide } from './app/install-guide.mjs';
 import { installState, onInstallChange } from './app/install.mjs';
@@ -28,7 +28,7 @@ import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, entryOf, KIND_LIST, onChange, refresh, store } from './app/store.mjs';
 import { householdActions, HOUSEHOLD_PAGES, renderHouseholdDialog, submitHouseholdForm } from './app/household.mjs';
 import { onHouseholdChange, refreshHousehold } from './app/household-store.mjs';
-import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, saveView, todayEntries, view, visiblePages } from './app/views.mjs';
+import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, eventsSoon, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, saveView, todayEntries, view, visiblePages } from './app/views.mjs';
 
 const main = document.querySelector('main');
 const moreMenu = document.querySelector('#more-menu');
@@ -62,8 +62,8 @@ function navLink(key, active, extraClass = '') {
   const progress = (page) => pageProgress(page, store.data);
   const count = !store.data || key === 'trips' ? null : key === 'household' ? progress('household') : key === 'plan' ?
     ['tasks', 'routines'].filter((page) => visiblePages().includes(page)).map(progress).reduce((sum, item) => ({ done: sum.done + item.done, total: sum.total + item.total }), { done: 0, total: 0 }) : progress(key);
-  // Fitness counts what is missing today (steps, weight) instead of the trainings of the week.
-  const open = key === 'fitness' ? fitnessMissing(store.data) : count ? Math.max(0, count.total - count.done) : 0;
+  // Fitness counts what is missing today (steps, weight), never the trainings of the week.
+  const open = key === 'fitness' ? fitnessToday(store.data).missing.length : count ? Math.max(0, count.total - count.done) : 0;
   return html`<a href="#${areaTarget(key)}"${raw(extraClass ? ' class="' + extraClass + '"' : '')}${raw(key === active ? ' aria-current="page"' : '')}>${raw(icon(name))}<span>${title}</span>${raw(open ? '<span class="nav-count">' + open + '</span>' : '')}</a>`;
 }
 
@@ -77,6 +77,11 @@ function renderNavigation() {
   moreMenu.querySelector('.more-links').innerHTML = overflow.map((key) => navLink(key, active)).join('');
 }
 
+/** "Steps and weight missing", "Weight missing", or all entered: the header of Fitness. */
+const fitnessMessage = (missing) => !missing.length ? t('Everything entered today', 'Heute alles eingetragen') :
+  missing.length === 2 ? t('Steps and weight missing', 'Schritte und Gewicht fehlen') :
+  missing[0] === 'steps' ? t('Steps missing', 'Schritte fehlen') : t('Weight missing', 'Gewicht fehlt');
+
 function renderHeader(key) {
   // The heading names the area, like the navigation does ("Plan", "Household"); its switch shows the page.
   const { title } = pageInfo(areaOf(key));
@@ -84,18 +89,26 @@ function renderHeader(key) {
   const date = store.data ? formatDate(store.data.today, 'full') : '';
   let progress = '';
   let status = '';
-  // Today shows its own summary card instead of the header ring.
+  // Today shows its own summary card instead of the header ring; events have nothing to finish, only a count.
+  if (store.data && key === 'events') {
+    const soon = eventsSoon(store.data);
+    const message = soon ? t(soon + (soon === 1 ? ' event' : ' events') + ' in the next 7 days', soon + (soon === 1 ? ' Termin' : ' Termine') + ' in den nächsten 7 Tagen') :
+      t('Nothing in the next 7 days', 'Nichts in den nächsten 7 Tagen');
+    status = html`<p class="header-status" aria-hidden="true">${message}</p>`;
+    progress = html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>`;
+  }
   if (store.data && key !== 'today' && key !== 'events') {
     const { done, total, articles } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
     const message = key === 'shopping' ? (!total ? t('List is empty', 'Liste ist leer') : t(done + ' of ' + total + ' in the cart', done + ' von ' + total + ' im Wagen')) :
       key === 'stock' ? (!total ? (articles ? t('No targets set yet', 'Noch kein Soll festgelegt') : t('Nothing in stock yet', 'Noch nichts im Vorrat')) : done === total ? t('Everything in stock', 'Alles vorrätig') : t((total - done) + ' running low', (total - done) + ' knapp')) :
+      key === 'fitness' && fitnessToday(store.data).total ? fitnessMessage(fitnessToday(store.data).missing) :
       !total ? (key === 'trips' ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
       done === total ? t('All done', 'Alles erledigt') :
       key === 'fitness' ? t(done + ' of ' + total + ' trainings this week', done + ' von ' + total + ' Trainings diese Woche') :
       t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
     progress = html`<div class="header-progress">
-      <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/><circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/></svg><span>${formatPercent(ratio)}</span></div>
+      <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/><circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/></svg><span>${total ? formatPercent(ratio) : '–'}</span></div>
       <span class="header-progress-text">${message}</span></div>`;
     // On a phone the same words stand under the heading, the ring alone on the right.
     status = html`<p class="header-status" aria-hidden="true">${message}</p>`;

@@ -200,6 +200,7 @@ main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min
 .header-progress { display: flex; align-items: center; gap: .75rem; padding: .5rem .9rem .5rem .5rem;
   border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm); }
 .header-progress-text { color: var(--text-muted); font-size: .88rem; font-weight: 550; white-space: nowrap; }
+.header-progress.is-text { padding-left: .9rem; min-height: 3.6rem; }
 .ring { position: relative; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; }
 .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke: var(--surface-hover); stroke-width: 3.5; }
@@ -398,8 +399,16 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 
 .goal-actions { display: flex; justify-content: flex-end; gap: .4rem; }
 
-.toolbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
   margin-inline: calc(-1 * var(--gutter)); padding: .25rem var(--gutter) .75rem; background: var(--surface-sunken); }
+/* The switch of an area (Plan: tasks … events; Household: list and stock) stays at the top while scrolling,
+   so a long list never needs the way back up. Search and filters scroll with the page. */
+.area-bar { position: sticky; top: 0; z-index: 3; margin-inline: calc(-1 * var(--gutter)); padding: .25rem var(--gutter) .5rem; background: var(--surface-sunken); }
+@media (max-width: 30rem) {
+  /* On a phone the four lists of Plan share the width in equal tabs, so none runs out of the screen. */
+  .area-bar > .plan-switch { display: flex; width: 100%; }
+  .area-bar > .plan-switch button { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; padding-inline: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 .search-field { flex: 1 1 14rem; max-width: 22rem; }
 .search-field input { padding-left: 2.1rem;
   background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23858b97' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") .65rem center / 1rem no-repeat; }
@@ -583,6 +592,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .milestone-row .icon-button { justify-self: end; }
   .header-progress { padding: .35rem; }
   .header-progress-text { display: none; }
+  .header-progress.is-text { display: none; }
   .header-status { display: block; }
   .amount-form { margin-left: 0; }
 }
@@ -1764,11 +1774,7 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .group-lock { display: inline-flex; color: var(--text-muted); }
 .group-lock svg { width: .85rem; height: .85rem; }
 /* The household bar: which page (shopping list or stock) and which household is open. */
-/* The switch between shopping list and stock stays at the top while scrolling, so a long stock never needs the way back up.
-   It takes the place of the sticky toolbar there; search and filters scroll with the page. */
-.household-bar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem;
-  margin-inline: calc(-1 * var(--gutter)); padding: .25rem var(--gutter) .5rem; background: var(--surface-sunken); }
-.toolbar.stock-toolbar { position: static; }
+.household-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
 .household-picker { max-width: 14rem; }
 .household-picker span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .household-picker svg:last-child { width: 1rem; height: 1rem; color: var(--text-muted); }

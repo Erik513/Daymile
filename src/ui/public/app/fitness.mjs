@@ -47,12 +47,19 @@ export function fitnessWeek(snapshot) {
  * How many of today's required entries are still missing (steps and weight, as set in the settings):
  * the number on the Fitness link, 2 when both are missing.
  */
-export function fitnessMissing(snapshot) {
-  if (!snapshot?.fitness) return 0;
+export const fitnessMissing = (snapshot) => fitnessToday(snapshot).missing.length;
+
+/**
+ * Today's required entries (steps, weight, as set in the settings): which are done and which are missing.
+ * The header ring and the number on the Fitness link both count these, so they always agree.
+ */
+export function fitnessToday(snapshot) {
+  if (!snapshot?.fitness) return { done: 0, total: 0, missing: [] };
   const data = fitnessData(snapshot);
   const prefs = preferences();
-  return Number(prefs.fitnessNeedSteps && data.fitness.steps[data.today] === undefined) +
-    Number(prefs.fitnessNeedWeight && data.fitness.weights[data.today] === undefined);
+  const required = [prefs.fitnessNeedSteps && 'steps', prefs.fitnessNeedWeight && 'weight'].filter(Boolean);
+  const missing = required.filter((kind) => (kind === 'steps' ? data.fitness.steps : data.fitness.weights)[data.today] === undefined);
+  return { done: required.length - missing.length, total: required.length, missing };
 }
 
 /** Training days planned for today, with whether each is done. */

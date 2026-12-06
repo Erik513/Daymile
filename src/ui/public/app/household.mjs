@@ -111,7 +111,7 @@ function shoppingPage(data) {
  */
 function householdSwitch(active, data) {
   const titles = { shopping: t('Shopping list', 'Einkaufsliste'), stock: t('Stock', 'Vorrat') };
-  return html`<div class="household-bar"><div class="segmented plan-switch" role="group" aria-label="${t('Household', 'Haushalt')}">${raw(HOUSEHOLD_PAGES.map((key) =>
+  return html`<div class="household-bar area-bar"><div class="segmented plan-switch" role="group" aria-label="${t('Household', 'Haushalt')}">${raw(HOUSEHOLD_PAGES.map((key) =>
     html`<button type="button" data-action="plan-page" data-page="${key}" aria-pressed="${key === active}">${titles[key]}</button>`).join(''))}</div>
     <button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Manage household', 'Haushalt verwalten')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button></div>`;
 }

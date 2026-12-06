@@ -10,7 +10,7 @@ import { MAX_AMOUNT } from '../../../model/fields.mjs';
 import { followsFitness } from '../../../model/fitness.mjs';
 import { eventOccurrences } from '../../../model/events.mjs';
 import { addDays } from '../../../model/calendar.mjs';
-import { fitnessLinkCard, fitnessPage, fitnessWeek, trainingTodayCard } from './fitness.mjs';
+import { fitnessLinkCard, fitnessPage, fitnessToday, fitnessWeek, trainingTodayCard } from './fitness.mjs';
 import { tripReminder } from './trip-reminder.mjs';
 import { hasExamples } from './examples.mjs';
 import { HOUSEHOLD_PAGES, householdInfo, householdPage, shoppingProgress, stockProgress } from './household.mjs';
@@ -746,6 +746,9 @@ function goalsPage(data) {
       t('You have no goals yet.', 'Du hast noch keine Ziele.'), filtered ? '' : 'goal') + '</div>');
 }
 
+/** How many events take place in the next 7 days (today included), as in "Next 7 days" of the events page. */
+export const eventsSoon = (data) => data.events.filter((event) => event.next && event.next.start <= addDays(data.today, 6)).length;
+
 function eventsPage(data) {
   const events = data.events.filter(matchesFilters);
   const startOf = (event) => (event.next?.start ?? '') + (event.startTime ?? '');
@@ -772,7 +775,8 @@ function tripsPage() {
 function planSwitch(active) {
   const buttons = visiblePages().filter((key) => PLAN_PAGES.includes(key))
     .map((key) => html`<button type="button" data-action="plan-page" data-page="${key}" aria-pressed="${key === active}">${pageInfo(key).title}</button>`).join('');
-  return html`<div class="segmented plan-switch" role="group" aria-label="${t('Plan', 'Planen')}">${raw(buttons)}</div>`;
+  // In a bar that stays at the top while scrolling, like the switch of the household.
+  return html`<div class="area-bar"><div class="segmented plan-switch" role="group" aria-label="${t('Plan', 'Planen')}">${raw(buttons)}</div></div>`;
 }
 
 const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, events: eventsPage, fitness: fitnessPage, shopping: () => householdPage('shopping'), stock: () => householdPage('stock'), trips: tripsPage };
@@ -785,7 +789,8 @@ export function pageProgress(key, data) {
   if (key === 'household' || HOUSEHOLD_PAGES.includes(key)) return shoppingProgress();
   // Events are not done; they have no progress.
   if (key === 'events') return { done: 0, total: 0 };
-  if (key === 'fitness') return fitnessWeek(data);
+  // Fitness counts today's required entries; with none required, the trainings of the week.
+  if (key === 'fitness') return fitnessToday(data).total ? fitnessToday(data) : fitnessWeek(data);
   if (key === 'today') {
     const { doneCount, total } = todayEntries(data);
     return { done: doneCount, total };
