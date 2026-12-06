@@ -7,11 +7,13 @@
 import { daysBetween } from '../../../model/calendar.mjs';
 import { ENGLISH_NAMES, TRAVEL_MODES } from '../../../model/trips/defaults.mjs';
 import { arrivals, clockOf, formatDuration, journeySummary, meetEnd, parseDuration, stopUntil } from '../../../model/trips/journey.mjs';
-import { notify, notifyUndo } from './dialogs.mjs';
+import { confirmAction, notify, notifyUndo } from './dialogs.mjs';
 import { flag, formatDate, html, raw } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
-import { activeTrip, changeTrips, openTrip, trips } from './trips-store.mjs';
+import { remember, remembered } from './remember.mjs';
+import { tripFromLegacy } from '../../../model/trips/legacy.mjs';
+import { activeTrip, changeTrips, openTrip, redrawTrips, trips } from './trips-store.mjs';
 
 /** The pages of the trips area, in the order of its switch. */
 export const TRIP_PAGES = ['trips', 'trip-lists', 'trip-packing'];
@@ -82,12 +84,41 @@ export function webLink(value) {
 function input({ kind, name, journey = '', leg = '', type = 'text', value = '', label, placeholder = '', extra = '' }) {
   const id = ['trip', kind, journey, leg, name].filter(Boolean).join('-');
   const attributes = html`id="${id}" data-trip-input="${kind}" data-name="${name}" data-journey="${journey}" data-leg="${leg}" aria-label="${label}"`;
-  if (type === 'textarea') return html`<textarea ${raw(attributes)} rows="3" maxlength="4000">${value}</textarea>`;
+  // A box of fixed width that grows with its text (fitTextareas).
+  if (type === 'textarea') return html`<textarea ${raw(attributes)} class="auto-grow" rows="2" maxlength="4000">${value}</textarea>`;
   if (type === 'duration') {
     return html`<input ${raw(attributes)} inputmode="decimal" autocomplete="off" maxlength="8" placeholder="0:00" value="${value == null ? '' : formatDuration(value)}" title="${t('Hours:minutes, e.g. 1:30', 'Stunden:Minuten, z. B. 1:30')}">`;
   }
-  return html`<input ${raw(attributes)} type="${type}" autocomplete="off" value="${value}"${raw(placeholder ? html` placeholder="${placeholder}"` : '')}${raw(extra)}>`;
+  const control = html`<input ${raw(attributes)} type="${type}" autocomplete="off" value="${value}"${raw(placeholder ? html` placeholder="${placeholder}"` : '')}${raw(extra)}>`;
+  // Dates and times show their symbol, so they are recognisable as such before anything is tapped.
+  return type === 'date' || type === 'time' ? html`<span class="picker-input">${raw(icon(type === 'date' ? 'calendar' : 'clock'))}${raw(control)}</span>` : control;
 }
+
+/** Lets every notes box grow with what is in it (no scrollbar, no fixed size). */
+export function fitTextareas(root = document) {
+  for (const area of root.querySelectorAll('textarea.auto-grow')) {
+    area.style.height = 'auto';
+    area.style.height = area.scrollHeight + 2 + 'px';
+  }
+}
+document.addEventListener('input', (event) => { if (event.target.matches?.('textarea.auto-grow')) fitTextareas(event.target.parentElement); });
+
+/* ----- Folding cards ----- */
+
+/** Which cards of the trip are open (by key), on this device; open unless folded. */
+const folds = remembered('tripFolds', {});
+const isOpen = (key) => folds[key] ?? true;
+document.querySelector('#view-content')?.addEventListener('toggle', (event) => {
+  const key = event.target.dataset?.tripFold;
+  if (key === undefined) return;
+  folds[key] = event.target.open;
+  remember('tripFolds', folds);
+  if (event.target.open) fitTextareas(event.target);
+}, true);
+
+/** A card whose parts fold in and out: the head is the button. */
+const foldCard = (key, className, head, body) => html`<details class="card list-card trip-fold ${className}" data-trip-fold="${key}"${flag('open', isOpen(key))}>
+  <summary class="card-head">${raw(head)}</summary>${raw(body)}</details>`;
 
 const field = (label, control, className = '') => html`<label class="field${raw(className ? ' ' + className : '')}">${label}${raw(control)}</label>`;
 
@@ -119,10 +150,9 @@ function infoCard(trip, today) {
   const link = webLink(trip.lodgingUrl);
   const stayWarning = trip.checkin && trip.checkout && trip.checkout < trip.checkin;
   const when = countdown(trip, today);
-  return html`<section class="card list-card trip-card">
-    <header class="card-head"><div class="card-title"><span class="tile-icon trip">${raw(icon('trip'))}</span><h2>${t('Trip & stay', 'Reise & Unterkunft')}</h2></div>
-      <span class="badge" id="trip-countdown" data-live data-status="${when ? 'open' : ''}"${flag('hidden', !when)}>${when}</span></header>
-    <div class="trip-fields">
+  const head = html`<div class="card-title"><span class="tile-icon trip">${raw(icon('trip'))}</span><h2>${t('Trip & stay', 'Reise & Unterkunft')}</h2></div>
+      <span class="badge" id="trip-countdown" data-live data-status="${when ? 'open' : ''}"${flag('hidden', !when)}>${when}</span>`;
+  return foldCard('info', 'trip-card', head, html`<div class="trip-fields">
       ${raw(field(t('Destination', 'Reiseziel'), f('destination', t('Destination', 'Reiseziel'), { placeholder: t('e.g. Lisbon', 'z. B. Lissabon') })))}
       ${raw(field(t('Accommodation', 'Unterkunft'), f('lodging', t('Accommodation', 'Unterkunft'))))}
       <div class="field wide"><label for="trip-field-lodgingUrl">${t('Link to the accommodation', 'Link zur Unterkunft')}</label>
@@ -134,8 +164,7 @@ function infoCard(trip, today) {
       <div class="field"><span>${t('Check-out', 'Check-out')}</span><div class="trip-pair">${raw(f('checkout', t('Check-out date', 'Check-out-Datum'), { type: 'date' }))}${raw(f('checkoutTime', t('Check-out time', 'Check-out-Uhrzeit'), { type: 'time' }))}</div></div>
       <p class="form-error wide" id="trip-stay-warning" data-live role="status"${flag('hidden', !stayWarning)}>${stayWarning ? t('Check-out is before check-in.', 'Der Check-out liegt vor dem Check-in.') : ''}</p>
       ${raw(field(t('Notes', 'Notizen'), f('notes', t('Notes', 'Notizen'), { type: 'textarea' }), 'wide'))}
-    </div>
-  </section>`;
+    </div>`);
 }
 
 /** "08:15 – about 15:00 (6 h 45 min)", or the travel time when departures are missing. */
@@ -219,10 +248,9 @@ function journeyCard(trip, name) {
       t('Add the legs of your way back, or take them from the outbound journey.', 'Lege die Etappen der Rückfahrt an oder übernimm sie aus der Hinfahrt.')}</p>` : '';
   const reverse = name === 'return' && trip.outbound.legs.length ?
     html`<button type="button" class="button secondary small" data-action="trip-return-from-outbound" title="${t('Reverse the outbound legs', 'Etappen der Hinfahrt umgekehrt übernehmen')}">${raw(icon('swap'))}<span>${t('From outbound', 'Aus Hinfahrt')}</span></button>` : '';
-  return html`<section class="card list-card trip-card trip-journey">
-    <header class="card-head"><div class="card-title"><span class="tile-icon trip">${raw(icon(name === 'outbound' ? 'right' : 'left'))}</span><h2>${JOURNEY_TITLES()[name]}</h2></div>
-      <div class="card-actions">${raw(reverse)}</div></header>
-    <p class="row-text trip-summary" id="trip-summary-${name}" data-live>${summaryText(journey)}</p>
+  const head = html`<div class="card-title"><span class="tile-icon trip">${raw(icon(name === 'outbound' ? 'right' : 'left'))}</span><h2>${JOURNEY_TITLES()[name]}</h2></div>
+      <div class="card-actions">${raw(reverse)}</div>`;
+  return foldCard(name, 'trip-card trip-journey', head, html`<p class="row-text trip-summary" id="trip-summary-${name}" data-live>${summaryText(journey)}</p>
     <div class="trip-fields">${raw(field(t('Date', 'Datum'), input({ kind: 'journey-date', name: 'date', journey: name, type: 'date', value: journey.date, label: t('Date of the ', 'Datum der ') + JOURNEY_TITLES()[name] })))}
       <p class="form-error" id="trip-${name}-warning" data-live role="status"${flag('hidden', !backwards)}>${backwards ? t('The return is before the outbound journey.', 'Die Rückfahrt liegt vor der Hinfahrt.') : ''}</p></div>
     ${raw(empty)}
@@ -231,8 +259,7 @@ function journeyCard(trip, name) {
     <div class="trip-add">
       ${raw(journey.meet ? '' : html`<button type="button" class="button ghost" data-action="trip-meet-add" data-journey="${name}">${raw(icon('pin'))}<span>${t('Meeting point', 'Treffpunkt')}</span></button>`)}
       <button type="button" class="button secondary" data-action="trip-leg-add" data-journey="${name}">${raw(icon('plus'))}<span>${t('Leg', 'Etappe')}</span></button>
-    </div>
-  </section>`;
+    </div>`);
 }
 
 const modeList = () => html`<datalist id="trip-modes">${raw(TRAVEL_MODES.map(([german, english]) => html`<option value="${t(english, german)}"></option>`).join(''))}</datalist>`;
@@ -284,24 +311,47 @@ const listsPage = (trip) => simpleList(trip, 'todos') + simpleList(trip, 'shoppi
 /** The packing category chosen last for quick input, so several things go into the same one. */
 let packingCategory = '';
 
+/** A packing entry edited right in the list: name and quantity are fields, the buttons move it or delete it. */
+function packingRow(trip, category, item, index) {
+  const title = itemTitle(item);
+  const base = { kind: 'item', journey: 'packing', leg: item.id };
+  const move = (direction, symbol, label, disabled) => html`<button type="button" class="icon-button" data-action="trip-item-move" data-id="${item.id}" data-direction="${direction}" aria-label="${label + title}"${flag('disabled', disabled)}>${raw(icon(symbol))}</button>`;
+  return html`<li class="row trip-row packing-row${raw(item.done ? ' is-done' : '')}">
+    ${raw(checkButton('trip-check', item.done, title, html`data-list="packing" data-id="${item.id}"`))}
+    <div class="packing-fields">
+      ${raw(input({ ...base, name: 'title', value: title, label: t('Name of the entry', 'Name des Eintrags'), extra: ' maxlength="200" enterkeyhint="done"' }))}
+      ${raw(input({ ...base, name: 'quantity', value: item.quantity ?? '', label: t('Quantity of ', 'Anzahl von ') + title, placeholder: t('Qty', 'Anz.'), extra: ' maxlength="12" enterkeyhint="done"' }))}
+    </div>
+    <div class="packing-tools">
+      <label class="select-field compact"><span class="sr-only">${t('Category of ', 'Kategorie von ') + title}</span><select data-trip-input="item" data-name="categoryId" data-journey="packing" data-leg="${item.id}" aria-label="${t('Move to category: ', 'In Kategorie verschieben: ') + title}">${raw(trip.packing.map((other) =>
+        html`<option value="${other.id}"${flag('selected', other === category)}>${categoryName(other)}</option>`).join(''))}</select></label>
+      ${raw(move(-1, 'up', t('Move up: ', 'Nach oben: '), index === 0))}${raw(move(1, 'down', t('Move down: ', 'Nach unten: '), index === category.items.length - 1))}
+      <button type="button" class="icon-button danger" data-action="trip-item-delete" data-id="${item.id}" aria-label="${t('Delete ', 'Löschen: ') + title}">${raw(icon('remove'))}</button>
+    </div>
+  </li>`;
+}
+
 function packingPage(trip) {
   const items = trip.packing.flatMap((category) => category.items);
   const empty = !items.length;
   if (!trip.packing.some(({ id }) => id === packingCategory)) packingCategory = trip.packing[0]?.id ?? '';
   const select = trip.packing.length ? html`<label class="select-field compact"><span class="sr-only">${t('Category', 'Kategorie')}</span><select name="categoryId">${raw(trip.packing.map((category) =>
     html`<option value="${category.id}"${flag('selected', category.id === packingCategory)}>${categoryName(category)}</option>`).join(''))}</select></label>` : '';
-  const groups = trip.packing.map((category) => html`<h3 class="shopping-group trip-group">${categoryName(category)}<span class="count">${counted(category.items)}</span>
-      <button type="button" class="icon-button" data-action="trip-category-edit" data-id="${category.id}" aria-haspopup="dialog" aria-label="${t('Edit category ', 'Kategorie bearbeiten: ') + categoryName(category)}">${raw(icon('edit'))}</button></h3>
-    ${raw(category.items.length ? '<ul class="rows">' + category.items.map((item) => itemRow('packing', item)).join('') + '</ul>' : '')}`).join('');
+  // Each category folds (open unless folded); its head also holds the way to rename or delete it.
+  const groups = trip.packing.map((category) => html`<details class="trip-category" data-trip-fold="cat-${category.id}"${flag('open', isOpen('cat-' + category.id))}>
+      <summary class="shopping-group trip-group"><span class="trip-group-name">${categoryName(category)}</span><span class="count">${counted(category.items)}</span>
+        <button type="button" class="icon-button" data-action="trip-category-edit" data-id="${category.id}" aria-haspopup="dialog" aria-label="${t('Rename or delete category ', 'Kategorie umbenennen oder löschen: ') + categoryName(category)}">${raw(icon('edit'))}</button></summary>
+      ${raw(category.items.length ? '<ul class="rows">' + category.items.map((item, index) => packingRow(trip, category, item, index)).join('') + '</ul>' : html`<p class="hint trip-empty">${t('Nothing in here yet.', 'Hier ist noch nichts drin.')}</p>`)}</details>`).join('');
   return html`<section class="card list-card trip-list trip-packing">
     <header class="card-head"><div class="card-title"><span class="tile-icon trip">${raw(icon('suitcase'))}</span><h2>${LIST_TITLES().packing}</h2><span class="count">${counted(items)}</span></div>
-      <div class="card-actions">
-        <button type="button" class="button ${empty ? 'primary' : 'secondary'} small" data-action="trip-suggestions" title="${t('Add typical things to pack', 'Typische Dinge zum Einpacken hinzufügen')}">${raw(icon('sparkle'))}<span>${t('Suggestions', 'Vorschläge')}</span></button>
-        <button type="button" class="button secondary small" data-action="trip-category-new" aria-label="${t('New category', 'Neue Kategorie')}" title="${t('New category', 'Neue Kategorie')}">${raw(icon('tag'))}<span>${t('Category', 'Kategorie')}</span></button>
-        ${raw(clearButton('packing', items.length))}</div></header>
+      <div class="card-actions">${raw(clearButton('packing', items.length))}</div></header>
+    <div class="packing-tasks">
+      <button type="button" class="button ${empty ? 'primary' : 'secondary'} small" data-action="trip-suggestions">${raw(icon('sparkle'))}<span>${t('Insert example entries', 'Beispieleinträge einfügen')}</span></button>
+      <button type="button" class="button secondary small" data-action="trip-category-new">${raw(icon('plus'))}<span>${t('New category', 'Neue Kategorie')}</span></button>
+    </div>
     ${raw(trip.packing.length ? addForm('packing', t('e.g. swimwear', 'z. B. Badesachen'), select) : '')}
-    ${raw(empty ? html`<p class="hint trip-empty">${t('Start with the suggestions: typical things to pack, sorted into categories. Remove what you do not need.', 'Starte mit den Vorschlägen: typische Dinge zum Einpacken, nach Kategorien sortiert. Was du nicht brauchst, entfernst du wieder.')}</p>` : '')}
-    ${raw(trip.packing.length ? groups : html`<div class="empty">${raw(icon('suitcase'))}<p>${t('No categories yet. Add one or use the suggestions.', 'Noch keine Kategorien. Lege eine an oder nutze die Vorschläge.')}</p></div>`)}
+    ${raw(empty ? html`<p class="hint trip-empty">${t('“Insert example entries” adds typical things to pack, sorted into categories. You can change or delete every one afterwards, and take the whole insert back.', '„Beispieleinträge einfügen“ ergänzt typische Dinge zum Einpacken, nach Kategorien sortiert. Du kannst jeden danach ändern oder löschen und das ganze Einfügen rückgängig machen.')}</p>` : '')}
+    ${raw(trip.packing.length ? groups : html`<div class="empty">${raw(icon('suitcase'))}<p>${t('No categories yet. Add one or insert the examples.', 'Noch keine Kategorien. Lege eine an oder füge die Beispiele ein.')}</p></div>`)}
   </section>`;
 }
 
@@ -347,8 +397,13 @@ const COMMANDS = {
   'journey-date': (tripId, { journey }, value) => ({ action: 'setJourneyDate', tripId, journey, date: value }),
   meet: (tripId, { journey, name }, value) => ({ action: 'updateMeet', tripId, journey, fields: { [name]: value } }),
   leg: (tripId, { journey, leg, name }, value) => ({ action: 'updateLeg', tripId, journey, legId: leg, fields: { [name]: value } }),
+  item: (tripId, { journey, leg, name }, value) => ({ action: 'updateItem', tripId, list: journey, itemId: leg, fields: { [name]: value } }),
   stop: (tripId, { journey, leg, name }, value) => ({ action: 'updateStop', tripId, journey, legId: leg, fields: { [name]: value } })
 };
+
+let quietRender = false;
+/** True once for the draw that follows a change already visible in the page. */
+export const isQuietTripRender = () => quietRender;
 
 /** Saves a trip field that was changed; returns false if `element` is not one. */
 export function saveTripField(element) {
@@ -365,7 +420,11 @@ export function saveTripField(element) {
     }
     element.removeAttribute('aria-invalid');
   }
-  changeTrips(COMMANDS[kind](trip.id, element.dataset, value), true).catch((error) => notify(error.message, 'error'));
+  // A name or quantity typed in the list is already on screen: no redraw (it would swallow the tap that left the field).
+  quietRender = kind === 'item' && element.dataset.name !== 'categoryId';
+  changeTrips(COMMANDS[kind](trip.id, element.dataset, value), true)
+    .catch((error) => { quietRender = false; notify(error.message, 'error'); redrawTrips(); })
+    .finally(() => { quietRender = false; });
   return true;
 }
 
@@ -463,7 +522,8 @@ function openEdit(target) {
   editing = target;
   if (!renderEditDialog()) return;
   editDialog.showModal();
-  editDialog.querySelector('input')?.focus();
+  if (target.type === 'category' && !target.id) editDialog.querySelector('input')?.focus();
+  else document.activeElement?.blur?.();
 }
 
 editForm.addEventListener('submit', async (event) => {
@@ -548,7 +608,49 @@ export function renderTripsMenu() {
     <form autocomplete="off" class="panel stack" data-trip-form="create">
       <label class="field">${t('New trip', 'Neue Reise')}<input name="destination" maxlength="200" autocomplete="off" placeholder="${t('Destination, e.g. Lisbon', 'Reiseziel, z. B. Lissabon')}"></label>
       <div class="form-footer"><button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Plan trip', 'Reise anlegen')}</span></button></div>
-    </form>`;
+    </form>
+    <section class="panel stack trip-transfer">
+      <h3 class="subhead">${t('Export & import', 'Export & Import')}</h3>
+      <div class="button-row">
+        <button type="button" class="button secondary" data-trip-export${flag('disabled', !active)}>${raw(icon('download'))}<span>${t('Export this trip', 'Diese Reise exportieren')}</span></button>
+        <button type="button" class="button secondary" data-trip-import-file>${raw(icon('upload'))}<span>${t('Import from file', 'Aus Datei importieren')}</span></button>
+        <input type="file" id="trip-import-file" accept=".json,application/json,text/plain" hidden>
+      </div>
+      <details><summary>${t('Paste text instead', 'Stattdessen Text einfügen')}</summary>
+        <label class="field"><span class="sr-only">${t('Exported trip', 'Exportierte Reise')}</span><textarea id="trip-import-text" rows="3" maxlength="400000" placeholder="{ … }"></textarea></label>
+        <div class="form-footer"><button type="button" class="button primary" data-trip-import-text>${t('Import', 'Importieren')}</button></div></details>
+      <p class="hint">${t('Files from Daymile and from the former trip planner can be imported. Sharing by link or QR code is not available.', 'Dateien aus Daymile und aus dem früheren Reiseplaner lassen sich importieren. Teilen per Link oder QR-Code gibt es nicht.')}</p>
+    </section>`;
+}
+
+/** The open trip as a file: the same format `importTripText` reads. */
+function exportTrip() {
+  const trip = activeTrip();
+  if (!trip) return;
+  const { progress, start, end, ...stored } = trip;
+  const link = document.createElement('a');
+  link.download = 'daymile-reise-' + (trip.destination || 'neu').toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') + '.json';
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({ daymile: 'trip', version: 1, trip: stored }, null, 2)], { type: 'application/json' }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+/** Adds a trip from the text of an export (as a new trip, never over an existing one). */
+async function importTripText(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error(t('This is not a trip file.', 'Das ist keine Reise-Datei.')); }
+  const stamp = new Date().toISOString();
+  const trip = data?.daymile === 'trip' && data.trip && typeof data.trip === 'object' ? structuredClone(data.trip) : tripFromLegacy(data, stamp);
+  if (!trip) throw new Error(t('No trip found in this file.', 'In dieser Datei wurde keine Reise gefunden.'));
+  trip.id = crypto.randomUUID?.() ?? String(Date.now());
+  try {
+    await changeTrips({ action: 'restoreTrip', trip }, true);
+  } catch {
+    throw new Error(t('This file does not contain a valid trip.', 'Diese Datei enthält keine gültige Reise.'));
+  }
+  openTrip(trip.id);
+  menu.close();
+  notify(t('Trip imported', 'Reise importiert'));
 }
 
 export function openTripsMenu() {
@@ -563,6 +665,12 @@ menu.addEventListener('click', async (event) => {
     menu.close();
     return;
   }
+  if (event.target.closest('[data-trip-export]')) return exportTrip();
+  if (event.target.closest('[data-trip-import-file]')) return menu.querySelector('#trip-import-file').click();
+  if (event.target.closest('[data-trip-import-text]')) {
+    try { await importTripText(menu.querySelector('#trip-import-text').value); } catch (error) { notify(error.message, 'error'); }
+    return;
+  }
   const remove = event.target.closest('[data-trip-delete]');
   if (!remove) return;
   const index = trips.data.trips.findIndex(({ id }) => id === remove.dataset.tripDelete);
@@ -574,6 +682,19 @@ menu.addEventListener('click', async (event) => {
       renderTripsMenu();
       notifyUndo(t('“' + tripName(trip) + '” deleted', '„' + tripName(trip) + '“ gelöscht'), () => changeTrips({ action: 'restoreTrip', trip: before, index }, true), t('Restored', 'Wiederhergestellt'));
     }
+  } catch (error) {
+    notify(error.message, 'error');
+  }
+});
+
+menu.addEventListener('change', async (event) => {
+  if (event.target.id !== 'trip-import-file') return;
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 400_000) throw new Error(t('This file is too large.', 'Diese Datei ist zu groß.'));
+    await importTripText(await file.text());
   } catch (error) {
     notify(error.message, 'error');
   }
@@ -623,7 +744,22 @@ export const tripsActions = {
   'trip-item-edit': ({ list, id }) => openEdit({ type: 'item', list, id }),
   'trip-category-edit': ({ id }) => openEdit({ type: 'category', id }),
   'trip-category-new': () => openEdit({ type: 'category' }),
-  'trip-suggestions': onTrip(() => ({ action: 'addSuggestions' })),
+  'trip-suggestions'() {
+    const trip = activeTrip();
+    if (trip) return withUndo(trip, { action: 'addSuggestions', tripId: trip.id }, t('Example entries inserted', 'Beispieleinträge eingefügt'));
+  },
+  'trip-item-move': onTrip(({ id, direction }) => ({ action: 'moveItem', list: 'packing', itemId: id, direction: Number(direction) })),
+  'trip-item-delete'({ id }) {
+    const trip = activeTrip();
+    const found = trip && findItem(trip, 'packing', id);
+    if (!found) return;
+    const name = itemTitle(found.item);
+    confirmAction({
+      title: t('Delete entry?', 'Eintrag löschen?'), text: t('“' + name + '” is taken off the packing list.', '„' + name + '“ wird von der Packliste genommen.'),
+      confirmLabel: t('Delete', 'Löschen'),
+      apply: async () => { await withUndo(trip, { action: 'removeItem', tripId: trip.id, list: 'packing', itemId: id }, t('“' + name + '” deleted', '„' + name + '“ gelöscht')); return true; }
+    });
+  },
   'trip-clear'({ list }) {
     const trip = activeTrip();
     if (trip) return withUndo(trip, { action: 'clearList', tripId: trip.id, list }, t(LIST_TITLES()[list] + ' emptied', LIST_TITLES()[list] + ' geleert'));

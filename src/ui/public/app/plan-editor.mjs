@@ -49,7 +49,8 @@ export function openPlanEditor(plan) {
     <div class="plan-days">${raw((plan?.days ?? [{ name: '', exercises: [{}] }]).map(dayBlock).join(''))}</div>
     <button type="button" class="add-row" data-add-day>${raw(icon('plus'))}${t('Add training day', 'Trainingstag hinzufügen')}</button>`;
   if (!dialog.open) dialog.showModal();
-  fields.querySelector('[name="planName"]').focus();
+  if (plan) document.activeElement?.blur?.();
+  else fields.querySelector('[name="planName"]').focus();
 }
 
 /** Reads the form into the `plan` of the `savePlan` command. */

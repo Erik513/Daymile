@@ -400,9 +400,17 @@ export function plansBody(snapshot) {
   return plans.length ? plans.map((plan) => planCard(data, plan)).join('') + newButton : emptyPlans();
 }
 
-export function fitnessPage(snapshot) {
+export const FITNESS_TABS = ['today', 'week', 'goals'];
+
+/** Fitness in three parts, switched by a bar that stays at the top: today, the last 7 days, the goals. */
+export function fitnessPage(snapshot, tab = 'today') {
   const data = fitnessData(snapshot);
-  return todayEntryCard(data) + plansLink(data) + lastDaysCard(data) + goalsCard(data) + stepsGoalsCard(data);
+  const names = { today: t('Today', 'Heute'), week: t('Last 7 days', 'Letzte 7 Tage'), goals: t('Goals', 'Ziele') };
+  const shown = FITNESS_TABS.includes(tab) ? tab : 'today';
+  const bar = html`<div class="area-bar"><div class="segmented plan-switch" role="group" aria-label="Fitness">${raw(FITNESS_TABS.map((key) =>
+    html`<button type="button" data-action="fitness-tab" data-tab="${key}" aria-pressed="${key === shown}">${names[key]}</button>`).join(''))}</div></div>`;
+  const body = shown === 'today' ? todayEntryCard(data) + plansLink(data) : shown === 'week' ? lastDaysCard(data) : goalsCard(data) + stepsGoalsCard(data);
+  return bar + body;
 }
 
 /** A compact card on Today with the training days planned for today. */

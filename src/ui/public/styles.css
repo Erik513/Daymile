@@ -405,7 +405,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
   margin-inline: calc(-1 * var(--gutter)); padding: .25rem var(--gutter) .75rem; background: var(--surface-sunken); }
 /* The switch of an area (Plan: tasks … events; Household: list and stock) stays at the top while scrolling,
-   so a long list never needs the way back up. Search and filters scroll with the page. */
+   so a long list never needs the way back up. Search and filters stay below it. */
 .area-bar { position: sticky; top: 0; z-index: 3; margin-inline: calc(-1 * var(--gutter)); padding: .25rem var(--gutter) .5rem; background: var(--surface-sunken); }
 @media (max-width: 30rem) {
   /* On a phone the four lists of Plan share the width in equal tabs, so none runs out of the screen. */
@@ -556,7 +556,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   :root { --gutter: 1rem; }
   body { grid-template: "top" auto "main" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
   .sidebar { display: contents; }
-  .brand { grid-area: top; padding: calc(.7rem + env(safe-area-inset-top, 0px)) var(--gutter) .2rem; background: var(--surface-sunken); }
+  .brand { pointer-events: none; grid-area: top; padding: calc(.7rem + env(safe-area-inset-top, 0px)) var(--gutter) .2rem; background: var(--surface-sunken); }
   .sidebar-actions { grid-area: top; justify-self: end; align-self: end; display: flex; align-items: center; gap: .35rem; margin: 0 var(--gutter) 0 0; }
   .settings-button { width: auto; padding: .3rem; border: 0; background: none; }
   .install-button { width: auto; padding: .3rem .6rem .3rem .3rem; font-size: .8rem; }
@@ -1751,7 +1751,6 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
 /* ----- Household: stock ----- */
 /* "Set targets" and "+ New" sit in the head of the stock card, so nothing fixed takes room above the list. */
 .card-actions { display: flex; align-items: center; gap: .4rem; margin-left: auto; }
-.stock-count-button .narrow-only { display: none; }
 .select-field.compact.is-active select { border-color: var(--accent); color: var(--accent-text); }
 /* Search and the three filters in one row of fixed slots, so none of them wraps on its own. */
 .stock-toolbar { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
@@ -1769,8 +1768,6 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
   .stock-toolbar .select-field.compact > .icon { display: none; }
   .stock-toolbar .select-field.compact select { width: 100%; max-width: none; min-width: 0; padding-left: .7rem; text-overflow: ellipsis; }
   /* The head of the stock card stays one line: "Set targets" becomes "Targets". */
-  .stock-count-button .wide-only { display: none; }
-  .stock-count-button .narrow-only { display: inline; }
 }
 @media (max-width: 22rem) {
   /* The smallest phones: tighter filters, so "Kategorie" still fits; the head buttons keep only their icons. */
@@ -1843,8 +1840,13 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .group-lock { display: inline-flex; color: var(--text-muted); }
 .group-lock svg { width: .85rem; height: .85rem; }
 /* The household bar: which page (shopping list or stock) and which household is open. */
-.household-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
-.household-picker { max-width: 14rem; }
+.household-bar { display: grid; gap: .3rem; }
+.household-bar > .plan-switch { display: flex; width: 100%; }
+.household-bar > .plan-switch button { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Which household / trip is open: a quiet line under the switch (a tap opens the list), not a button of its own. */
+.household-picker { justify-self: start; display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; min-height: 1.9rem; padding: .1rem .4rem; border: 0; background: none; box-shadow: none; color: var(--text-muted); font: 600 .85rem/1.2 inherit; cursor: pointer; }
+.household-picker:hover { color: var(--text); background: var(--surface-hover); }
+.household-picker svg:first-child { width: .95rem; height: .95rem; }
 .household-picker span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .household-picker svg:last-child { width: 1rem; height: 1rem; color: var(--text-muted); }
 .household-choices { display: grid; gap: 2px; margin-bottom: .6rem; }
@@ -1865,4 +1867,69 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
   .group-list li { gap: .15rem; }
   .group-list .count { margin-right: .25rem; }
   .group-list .icon-button { width: 1.9rem; }
+}
+
+/* Only logo and name link to Today (the bar around them is just space on phones). */
+.brand > * { pointer-events: auto; }
+/* App feel: no text selection or callout on controls, except where text is entered. */
+button, a, summary, nav, .row, .card, label { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+img, svg, a { -webkit-user-drag: none; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
+
+/* Today's summary: a slim strip, so the tasks get the room. */
+.today-hero, .today-hero[data-state] { grid-template-columns: auto minmax(0, 1fr) auto; gap: .65rem; padding: .5rem .75rem; }
+.hero-count { width: 2.1rem; height: 2.1rem; font-size: 1.05rem; box-shadow: none; }
+.hero-count .icon { width: 1.1rem; height: 1.1rem; }
+.hero-copy { gap: .2rem; }
+.hero-copy h2 { font-size: .95rem; }
+.hero-facts { gap: .25rem; }
+.fact { padding: 0 .45rem; font-size: .72rem; }
+.hero-progress { gap: .5rem; }
+.hero-progress progress { height: .35rem; }
+.hero-fraction, .hero-percent { font-size: .75rem; }
+.hero-percent { padding: 0 .4rem; }
+.hero-actions { grid-column: auto; flex-direction: row; }
+/* Search and filters stay below the switch while the list scrolls. */
+.toolbar { position: sticky; top: var(--area-bar-h, 0px); z-index: 2; }
+/* Stock: have / should have as a switch in the fixed bar; "+" per storage location sits before the fold arrow. */
+.household-line { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+.household-line .household-picker { min-width: 0; flex: 0 1 auto; }
+.stock-mode { flex: none; }
+.stock-mode button { min-height: 2rem; padding-inline: .7rem; font-size: .82rem; }
+.stock-group > summary > .group-add { margin-left: auto; width: 1.8rem; height: 1.8rem; color: var(--accent-text); text-transform: none; }
+.stock-group > summary::after { margin-left: .2rem; }
+/* Trip: cards fold from their head; dates and times show their symbol; notes keep their width and grow in height. */
+.trip-fold > summary { cursor: pointer; list-style: none; }
+.trip-fold > summary::-webkit-details-marker { display: none; }
+.trip-fold > summary::after { content: ''; flex: none; margin-left: .5rem; width: .5rem; height: .5rem; border-right: 2px solid var(--text-subtle); border-bottom: 2px solid var(--text-subtle); transform: rotate(45deg); transition: transform .15s; }
+.trip-fold[open] > summary::after { transform: rotate(-135deg); }
+.trip-fold:not([open]) > summary { margin-bottom: 0; }
+.trip-card .card-head .badge { margin-left: auto; }
+.picker-input { position: relative; display: block; margin-top: .35rem; min-width: 0; }
+.picker-input > .icon { position: absolute; left: .6rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%); color: var(--text-subtle); pointer-events: none; }
+.picker-input > input { width: 100%; min-width: 0; margin-top: 0; padding-left: 2.1rem; }
+.trip-pair .picker-input { margin-top: 0; }
+textarea.auto-grow { display: block; width: 100%; min-height: 3rem; resize: none; overflow: hidden; }
+/* Packing list: name and quantity are fields in the row; the tools sit on a line of their own under it. */
+.row.packing-row { grid-template-columns: auto minmax(0, 1fr); row-gap: .35rem; align-items: center; }
+.packing-fields { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem; gap: .4rem; min-width: 0; }
+.packing-fields input { width: 100%; min-width: 0; }
+.packing-tools { grid-column: 2; display: flex; align-items: center; justify-content: flex-end; gap: .15rem; min-width: 0; }
+.packing-tools .select-field { flex: 1 1 auto; min-width: 0; max-width: 12rem; margin-right: auto; }
+.packing-tools .select-field select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
+.packing-tools .icon-button { width: 2rem; height: 2rem; }
+.packing-tools .icon-button:disabled { opacity: .3; }
+.packing-tasks { display: flex; flex-wrap: wrap; gap: .5rem; padding-bottom: .6rem; }
+.packing-tasks .button span { display: inline; }
+.trip-category > summary { cursor: pointer; list-style: none; }
+.trip-category > summary::-webkit-details-marker { display: none; }
+.trip-category > summary::after { content: ''; flex: none; width: .45rem; height: .45rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s; margin: 0 .3rem; }
+.trip-category[open] > summary::after { transform: rotate(-135deg); }
+.trip-group .trip-group-name { min-width: 0; overflow-wrap: anywhere; }
+.trip-group .icon-button { margin-left: auto; }
+.packing-row input, .packing-row select { min-height: 2.2rem; padding-block: .25rem; }
+.packing-row { padding-block: .45rem; }
+@media (min-width: 40rem) {
+  .row.packing-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .packing-tools { grid-column: 3; }
 }

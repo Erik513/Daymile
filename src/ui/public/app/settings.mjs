@@ -32,8 +32,8 @@ const sections = () => [
   { key: 'general', icon: 'globe', title: t('General', 'Allgemein') },
   { key: 'today', icon: 'today', title: t('Today', 'Heute') },
   { key: 'planner', icon: 'clock', title: t('Plan', 'Planen') },
-  { key: 'fitness', icon: pageInfo('fitness').icon, title: pageInfo('fitness').title },
   { key: 'household', icon: pageInfo('household').icon, title: pageInfo('household').title },
+  { key: 'fitness', icon: pageInfo('fitness').icon, title: pageInfo('fitness').title },
   { key: 'trips', icon: pageInfo('trips').icon, title: pageInfo('trips').title },
   { key: 'data', icon: 'download', title: t('Data', 'Daten') },
   { key: 'about', icon: 'info', title: t('About', 'Über') }

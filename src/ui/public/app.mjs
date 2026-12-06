@@ -28,7 +28,7 @@ import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, entryOf, KIND_LIST, onChange, refresh, store } from './app/store.mjs';
 import { householdActions, HOUSEHOLD_PAGES, renderHouseholdDialog, submitHouseholdForm } from './app/household.mjs';
 import { onHouseholdChange, refreshHousehold } from './app/household-store.mjs';
-import { renderTripsDialogs, saveTripField, submitTripForm, TRIP_PAGES, tripsActions } from './app/trips.mjs';
+import { fitTextareas, isQuietTripRender, renderTripsDialogs, saveTripField, submitTripForm, TRIP_PAGES, tripsActions } from './app/trips.mjs';
 import { activeTrip, onTripsChange, openTrip, refreshTrips } from './app/trips-store.mjs';
 import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, eventsSoon, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, saveView, todayEntries, view, visiblePages } from './app/views.mjs';
 
@@ -168,6 +168,7 @@ function render() {
   if (PLAN_PAGES.includes(key)) view.lastPlan = key;
   if (HOUSEHOLD_PAGES.includes(key)) view.lastHousehold = key;
   if (TRIP_PAGES.includes(key)) view.lastTrip = key;
+  if (isQuietTripRender() && TRIP_PAGES.includes(key) && key === renderedPage) return;
   saveView();
   renderNavigation();
   document.title = (globalThis.DAYMILE_DEV ? 'DEV · ' : '') + pageInfo(key).title + ' · Daymile';
@@ -186,6 +187,9 @@ function render() {
     view.categoryFilter = '';
   }
   preserveInteraction(() => { viewContent.innerHTML = (key === 'today' ? backupNotice(data) : '') + renderPage(key, data); });
+  // Bars that stay at the top stack: the search and filters sit right below the switch.
+  fitTextareas(viewContent);
+  viewContent.style.setProperty('--area-bar-h', (viewContent.querySelector('.area-bar')?.offsetHeight ?? 0) + 'px');
 }
 
 /**
@@ -285,6 +289,7 @@ const actions = {
     return change({ action: 'setMark', mark, value: mark === 'trained' ? (current + 1) % 3 : !current }, true);
   },
   'fitness-weight-import': () => main.querySelector('#weight-import-file')?.click(),
+  'fitness-tab': ({ tab }) => { view.fitnessTab = tab; render(); },
   'fitness-weight-details': () => openWeightDetails(),
   'fitness-steps-details': () => openStepsDetails(),
   restore: () => openSettings('data'),
@@ -350,10 +355,17 @@ const actions = {
   'undo-milestone': async ({ kind, id }, entry) => {
     if (entry && await change({ action: 'undoMilestone', kind, id })) notify(t('Level taken back', 'Stufe zurückgenommen'));
   },
-  toggle: ({ kind, id }, entry) => entry && change({
+  toggle: ({ kind, id }, entry) => {
+    // A task or routine with steps is done only once every step is.
+    const steps = entry?.checklist ?? [];
+    const open = steps.filter((step) => kind === 'routine' ? !entry.schedule.checklistDone?.includes(step.id) : !step.done).length;
+    const isDone = kind === 'task' ? Boolean(entry?.completedOn) : Boolean(entry?.schedule.done);
+    if (entry && !isDone && open) return notify(t('Finish the steps first (' + open + ' open).', 'Erst die Teilschritte erledigen (' + open + ' offen).'), 'error');
+    return entry && change({
     action: 'complete', kind, id, occurrence: entry.schedule?.current,
     done: kind === 'task' ? !entry.completedOn : !entry.schedule.done
-  })
+  });
+  }
 };
 
 document.addEventListener('click', (event) => {
@@ -364,6 +376,12 @@ document.addEventListener('click', (event) => {
     notify(error.message, 'error');
     refresh();
   });
+});
+
+// The whole card folds its details in and out; buttons, links and the opened details keep their own meaning.
+viewContent.addEventListener('click', (event) => {
+  if (event.target.closest('button, a, input, select, textarea, label, summary, .entry-details, .level-switch')) return;
+  event.target.closest('li.row, .goal-card')?.querySelector('.entry-title.expandable')?.click();
 });
 
 main.addEventListener('input', (event) => {
@@ -569,7 +587,11 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-document.querySelector('#settings-button').addEventListener('click', () => openSettings());
+document.querySelector('#settings-button').addEventListener('click', () => {
+  // The settings open at the section of the current area (Fitness → Fitness settings).
+  const area = areaOf(currentPage());
+  openSettings({ plan: 'planner', fitness: 'fitness', household: 'household', trips: 'trips', today: 'today' }[area]);
+});
 document.querySelector('#search-button').addEventListener('click', () => store.data && openSearch());
 const installButton = document.querySelector('#install-button');
 installButton.addEventListener('click', openInstallGuide);
@@ -670,6 +692,8 @@ document.querySelector('#settings-button .icon-slot').innerHTML = icon('settings
 document.querySelector('#search-button .icon-slot').innerHTML = icon('search');
 document.querySelector('#install-button .icon-slot').innerHTML = icon('download');
 setupDialogs();
+// Feels like an app: no web context menu (long press) except in text fields.
+document.addEventListener('contextmenu', (event) => { if (!event.target.closest?.('input, textarea, [contenteditable]')) event.preventDefault(); });
 setupPullToRefresh(viewScroll);
 // Remember which folded sections on Today are open (the toggle event does not bubble).
 viewContent.addEventListener('toggle', (event) => {

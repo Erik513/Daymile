@@ -206,7 +206,7 @@ export function weekReview(data, offset = 0) {
   }).join('');
   const goalRows = goals.slice(0, 5).map(({ goal, before, after }) => html`<li class="review-row"><span class="review-title">${goal.title}</span>
       <span class="review-count">${formatDecimal(after) + (goal.unit ? ' ' + goal.unit : '')} (${before === undefined ? t('new', 'neu') : signedDecimal(after - before, 3)})</span></li>`).join('');
-  const taskRows = tasks.slice(0, 8).map((task) => html`<li class="review-row"><span class="review-title">${task.title}</span><span class="review-count">${formatDate(task.completedOn)}</span></li>`).join('');
+  const taskRows = [...tasks].sort((a, b) => a.completedOn.localeCompare(b.completedOn) || a.title.localeCompare(b.title)).slice(0, 8).map((task) => html`<li class="review-row"><span class="review-title">${task.title}</span><span class="review-count">${formatDate(task.completedOn)}</span></li>`).join('');
   const highlight = (symbol, text, entry) => html`<p>${raw(icon(symbol))}<span>${text}<strong>${entry.routine.title}</strong> (${entry.done + '/' + entry.dates.length})</span></p>`;
   const highlights = best && routines.length > 1 ? highlight('sparkle', t('Strongest: ', 'Am besten: '), best) +
     (worst.ratio < 1 && worst !== best ? highlight('flag', t('Needs attention: ', 'Mehr Aufmerksamkeit: '), worst) : '') : '';

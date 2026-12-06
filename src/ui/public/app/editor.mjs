@@ -516,7 +516,9 @@ export function openEditor(kind, entry, prefill, templateId) {
   updateSummaries();
   updateStepMoves();
   if (!dialog.open) dialog.showModal();
-  form.elements.title.focus();
+  // Only a new entry opens the keyboard; editing an existing one does not.
+  if (entry) document.activeElement?.blur?.();
+  else form.elements.title.focus();
 }
 
 function toggleFields(container, enabled) {

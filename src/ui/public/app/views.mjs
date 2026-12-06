@@ -29,8 +29,8 @@ export const PLAN_PAGES = ['tasks', 'routines', 'goals', 'events'];
 export const navigationAreas = () => {
   const pages = visiblePages();
   const lists = pages.filter((key) => PLAN_PAGES.includes(key));
-  return ['today', ...(lists.length ? ['plan'] : []), ...(pages.includes('fitness') ? ['fitness'] : []),
-    ...(pages.some((key) => HOUSEHOLD_PAGES.includes(key)) ? ['household'] : []), ...(pages.includes('trips') ? ['trips'] : [])];
+  return ['today', ...(lists.length ? ['plan'] : []), ...(pages.some((key) => HOUSEHOLD_PAGES.includes(key)) ? ['household'] : []),
+    ...(pages.includes('fitness') ? ['fitness'] : []), ...(pages.includes('trips') ? ['trips'] : [])];
 };
 /** The page a navigation area opens, and the area a page belongs to. */
 export const areaTarget = (area) => area === 'plan' ? (visiblePages().includes(view.lastPlan) ? view.lastPlan : visiblePages().find((key) => PLAN_PAGES.includes(key))) :
@@ -70,6 +70,7 @@ export function pageInfo(key) {
 /** UI-only view state (not persisted). */
 export const view = {
   todayMode: remembered('todayMode', 'day'),
+  fitnessTab: remembered('fitnessTab', 'today'),
   /** The list of the Plan area opened last (the Plan entry of the navigation leads there). */
   lastPlan: remembered('lastPlan', 'tasks'),
   /** The household page opened last (shopping list or stock). */
@@ -90,6 +91,7 @@ export const view = {
 /** Keeps the view state for the next visit (called after every render). */
 export function saveView() {
   remember('todayMode', view.todayMode);
+  remember('fitnessTab', view.fitnessTab);
   remember('lastPlan', view.lastPlan);
   remember('lastHousehold', view.lastHousehold);
   remember('lastTrip', view.lastTrip);
@@ -178,7 +180,8 @@ function toolbar(data, kind, extra = '') {
 
 /** The title: a tap opens the entry (its editor); with an amount or steps it folds them out instead. */
 function entryTitle(entry, kind, expandable) {
-  if (!expandable) return html`<button type="button" class="entry-title opens"${actionAttributes('edit', kind, entry.id)} aria-haspopup="dialog"><span>${entry.title}</span></button>`;
+  // Only the three dots open the editor; a title with nothing to fold out is just text.
+  if (!expandable) return html`<span class="entry-title"><span>${entry.title}</span></span>`;
   return html`<button type="button" class="entry-title expandable"${actionAttributes('expand', kind, entry.id)}${expandedAttributes(kind, entry.id)}><span>${entry.title}</span>${raw(icon('chevron'))}</button>`;
 }
 
@@ -629,7 +632,7 @@ function agendaDays(data, offsets) {
 
 function todaySwitch() {
   const option = (mode, label) => html`<button type="button" data-action="today-mode" data-mode="${mode}" aria-pressed="${view.todayMode === mode}">${label}</button>`;
-  return html`<div class="segmented today-switch" role="group" aria-label="${t('View', 'Ansicht')}">${raw(option('day', t('Day', 'Tag')))}${raw(option('tomorrow', t('Tomorrow', 'Morgen')))}${raw(option('week', t('Week', 'Woche')))}</div>`;
+  return html`<div class="area-bar"><div class="segmented plan-switch today-switch" role="group" aria-label="${t('View', 'Ansicht')}">${raw(option('day', t('Day', 'Tag')))}${raw(option('tomorrow', t('Tomorrow', 'Morgen')))}${raw(option('week', t('Week', 'Woche')))}</div></div>`;
 }
 
 /** For someone new: what the entries on the page are, and how to start with an empty planner. */
@@ -762,7 +765,7 @@ function planSwitch(active) {
   return html`<div class="area-bar"><div class="segmented plan-switch" role="group" aria-label="${t('Plan', 'Planen')}">${raw(buttons)}</div></div>`;
 }
 
-const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, events: eventsPage, fitness: fitnessPage, shopping: () => householdPage('shopping'), stock: () => householdPage('stock'),
+const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, events: eventsPage, fitness: (data) => fitnessPage(data, view.fitnessTab), shopping: () => householdPage('shopping'), stock: () => householdPage('stock'),
   ...Object.fromEntries(TRIP_PAGES.map((key) => [key, (data) => tripsPage(key, data.today)])) };
 export const renderPage = (key, data) => (PLAN_PAGES.includes(key) ? planSwitch(key) : '') + pages[key](data);
 

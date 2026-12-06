@@ -11,7 +11,7 @@ import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { amountLabel, articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { openHouseholdMenu, renderHouseholdMenu } from './household-manage.mjs';
-import { openArticleEditor, stockActions, stockPage } from './household-stock.mjs';
+import { openArticleEditor, stockActions, stockModeSwitch, stockPage } from './household-stock.mjs';
 export { stockProgress } from './household-stock.mjs';
 
 /** The pages of the household area, in the order of its switch. */
@@ -113,7 +113,7 @@ function householdSwitch(active, data) {
   const titles = { shopping: t('Shopping list', 'Einkaufsliste'), stock: t('Stock', 'Vorrat') };
   return html`<div class="household-bar area-bar"><div class="segmented plan-switch" role="group" aria-label="${t('Household', 'Haushalt')}">${raw(HOUSEHOLD_PAGES.map((key) =>
     html`<button type="button" data-action="plan-page" data-page="${key}" aria-pressed="${key === active}">${titles[key]}</button>`).join(''))}</div>
-    <button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Manage household', 'Haushalt verwalten')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button></div>`;
+    <div class="household-line"><button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Manage household', 'Haushalt verwalten')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button>${raw(active === 'stock' ? stockModeSwitch() : '')}</div></div>`;
 }
 
 /** The household page `key`, or a loading state until the household is read. */
@@ -172,6 +172,7 @@ function openItemDialog(id) {
   dialogError.hidden = true;
   renderItemDialog();
   if (!dialog.open) dialog.showModal();
+  document.activeElement?.blur?.();
 }
 
 /** Takes an entry off the list right away and offers to put it back for a few seconds. */

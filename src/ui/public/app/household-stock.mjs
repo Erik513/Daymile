@@ -120,8 +120,8 @@ function filterBar(data, kept) {
   const listed = kept.filter((article) => data.shopping.some((entry) => entry.articleId === article.id && !entry.checkedAt)).length;
   const option = (value, label, selected) => html`<option value="${value}"${flag('selected', selected)}>${label}</option>`;
   const select = (name, label, options) => html`<label class="select-field compact${raw(filters[name] ? ' is-active' : '')}">${raw(icon('filter'))}<span class="sr-only">${label}</span>
-    <select data-stock-filter="${name}">${raw(options)}</select></label>`;
-  const states = option('', t('State', 'Zustand'), !filters.state) +
+    <select data-stock-filter="${name}" title="${label}">${raw(options)}</select></label>`;
+  const states = option('', t('All', 'Alle'), !filters.state) +
     ['empty', 'low', 'mid', 'full', 'none'].map((state) => option(state, STATE_LABELS()[state] + ' (' + (counts[state] ?? 0) + ')', filters.state === state)).join('') +
     option('listed', t('On the shopping list', 'Auf der Einkaufsliste') + ' (' + listed + ')', filters.state === 'listed');
   const groups = (list, all, none) => option('', all, false) + data[list].map((group) => option(group.id, groupName(group), filters[list === 'locations' ? 'location' : 'category'] === group.id)).join('') +
@@ -130,13 +130,15 @@ function filterBar(data, kept) {
     <label class="search-field"><span class="sr-only">${t('Search the stock', 'Vorrat durchsuchen')}</span>
       <input id="stock-search" type="search" placeholder="${t('Search …', 'Suchen …')}" value="${search}" autocomplete="off"></label>
     ${raw(select('state', t('State', 'Zustand'), states))}
-    ${raw(select('location', t('Storage location', 'Lagerort'), groups('locations', t('Location', 'Lagerort'), t('No location', 'Ohne Lagerort'))))}
-    ${raw(select('category', t('Category', 'Kategorie'), groups('categories', t('Category', 'Kategorie'), t('No category', 'Ohne Kategorie'))))}
+    ${raw(select('location', t('Storage location', 'Lagerort'), groups('locations', t('All', 'Alle'), t('No location', 'Ohne Lagerort'))))}
+    ${raw(select('category', t('Category', 'Kategorie'), groups('categories', t('All', 'Alle'), t('No category', 'Ohne Kategorie'))))}
   </div>`;
 }
 
-/** "Set targets" switches the rows to what you should have; then it reads "Done". */
-const targetButton = () => html`<button type="button" class="button ${targeting ? 'primary' : 'secondary'} small stock-count-button" data-action="stock-targets" aria-pressed="${targeting}" title="${targeting ? t('Done', 'Fertig') : t('Set targets', 'Soll festlegen')}">${raw(icon(targeting ? 'check' : 'goal'))}${raw(targeting ? html`<span>${t('Done', 'Fertig')}</span>` : html`<span class="wide-only">${t('Set targets', 'Soll festlegen')}</span><span class="narrow-only">${t('Targets', 'Soll')}</span>`)}</button>`;
+/** Have or should have: the same two buttons stay in the bar at the top, so there is no "Done" to scroll back to. */
+export const stockModeSwitch = () => html`<div class="segmented stock-mode" role="group" aria-label="${t('What the − / + change', 'Was − / + ändern')}">
+  <button type="button" data-action="stock-mode" data-mode="have" aria-pressed="${!targeting}">${t('Stock now', 'Ist-Bestand')}</button>
+  <button type="button" data-action="stock-mode" data-mode="should" aria-pressed="${targeting}">${t('Target stock', 'Soll-Bestand')}</button></div>`;
 
 export function stockPage(data) {
   // A deleted location or category no longer filters.
@@ -154,11 +156,12 @@ export function stockPage(data) {
     t('Nothing in stock yet. Add an article with “+ New”.', 'Noch nichts im Vorrat. Lege mit „+ Neu“ einen Artikel an.');
   // Each location folds; while searching or filtering every group with a match is open.
   const group = (location, rows) => html`<details class="stock-group" data-fold="${location.id}"${flag('open', filtered || isOpen(location.id, true))}>
-    <summary class="shopping-group">${raw(location.private ? html`<span class="group-lock" title="${t('Private', 'Privat')}">${raw(icon('lock'))}</span>` : '')}${groupName(location)}<span class="count">${rows.length}</span></summary>
+    <summary class="shopping-group">${raw(location.private ? html`<span class="group-lock" title="${t('Private', 'Privat')}">${raw(icon('lock'))}</span>` : '')}${groupName(location)}<span class="count">${rows.length}</span>
+      <button type="button" class="icon-button group-add" data-action="stock-new" data-location="${location.id}" aria-label="${t('New article in ', 'Neuer Artikel in ') + groupName(location)}" title="${t('New article here', 'Neuer Artikel hier')}">${raw(icon('plus'))}</button></summary>
     <ul class="rows">${raw(rows.map(stockRow).join(''))}</ul></details>`;
   const list = html`<section class="card list-card stock-list">
     <header class="card-head"><div class="card-title"><span class="tile-icon household">${raw(icon('box'))}</span><h2>${t('In stock', 'Bestand')}</h2><span class="count">${shown.length}</span></div>
-      <div class="card-actions">${raw(targetButton())}<button type="button" class="button primary small" data-action="stock-new" aria-label="${t('New article', 'Neuer Artikel')}" title="${t('New article', 'Neuer Artikel')}">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button></div></header>
+      <div class="card-actions"><button type="button" class="button primary small" data-action="stock-new" aria-label="${t('New article', 'Neuer Artikel')}" title="${t('New article', 'Neuer Artikel')}">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button></div></header>
     ${raw(groups.length ? groups.map(({ location, rows }) => group(location, rows)).join('') : html`<div class="empty">${raw(icon('box'))}<p>${empty}</p></div>`)}
   </section>`;
   // While taking stock: basic articles nobody needs can go at once, missing ones come back.
@@ -190,7 +193,7 @@ function showError(message) {
   errorText.hidden = false;
 }
 
-function articleFields(article) {
+function articleFields(article, presetLocation = '') {
   // By level unless counted: you mark what runs low instead of counting it.
   const mode = article?.stockMode ?? 'level';
   const unit = article?.unit ?? 'piece';
@@ -216,7 +219,7 @@ function articleFields(article) {
       <div class="segmented choice-switch">${raw(Object.entries(LEVEL_LABELS()).map(([level, label]) => choice('level', level, label, (article?.level ?? 'ok') === level)).join(''))}</div></fieldset>
     <p class="hint" id="article-mode-hint"></p>
     <div class="grid-2">
-      <label class="field">${t('Location', 'Lagerort')}<select name="locationId">${raw(groupOptions(data.locations, article?.locationId, t('No location', 'Ohne Lagerort')))}</select></label>
+      <label class="field">${t('Location', 'Lagerort')}<select name="locationId">${raw(groupOptions(data.locations, article ? article.locationId : presetLocation, t('No location', 'Ohne Lagerort')))}</select></label>
       <label class="field">${t('Category', 'Kategorie')} <span class="optional">${t('for the list', 'für die Liste')}</span><select name="categoryId">${raw(groupOptions(data.categories, article?.categoryId, t('No category', 'Ohne Kategorie')))}</select></label>
     </div>
     <label class="field">${t('Note', 'Notiz')} <span class="optional">${t('optional', 'optional')}</span><textarea name="notes" maxlength="1000" rows="2" placeholder="${t('e.g. the brand you like', 'z. B. die Marke, die du magst')}">${article?.notes ?? ''}</textarea></label>`;
@@ -239,17 +242,18 @@ function updateMode() {
 }
 
 /** Opens the editor of an article (`id`), or of a new one. */
-export function openArticleEditor(id) {
+export function openArticleEditor(id, locationId = '') {
   const article = articleById(id);
   if (id && !article) return;
   editingId = article?.id;
   dialog.querySelector('#household-article-title').textContent = article ? t('Edit article', 'Artikel bearbeiten') : t('New article', 'Neuer Artikel');
   dialog.querySelector('#delete-article').hidden = !article;
   errorText.hidden = true;
-  dialog.querySelector('#household-article-fields').innerHTML = articleFields(article);
+  dialog.querySelector('#household-article-fields').innerHTML = articleFields(article, locationId);
   updateMode();
   if (!dialog.open) dialog.showModal();
-  if (!article) form.elements.name.focus();
+  if (article) document.activeElement?.blur?.();
+  else form.elements.name.focus();
 }
 
 form.addEventListener('change', (event) => {
@@ -315,9 +319,9 @@ export const stockActions = {
   'stock-adjust': adjustBy('adjustStock'),
   'stock-level': ({ id, level }) => changeHousehold({ action: 'setLevel', id, level }, true),
   'stock-edit': ({ id }) => openArticleEditor(id),
-  'stock-new': () => household.data && openArticleEditor(),
-  'stock-targets': () => {
-    targeting = !targeting;
+  'stock-new': ({ location }) => household.data && openArticleEditor(undefined, location),
+  'stock-mode': ({ mode }) => {
+    targeting = mode === 'should';
     redrawHousehold();
   },
   'target-adjust': adjustBy('adjustTarget'),
