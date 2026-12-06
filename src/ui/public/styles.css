@@ -1532,7 +1532,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .disclosure-card > summary:hover, .wd-add > summary:hover { color: var(--accent-text); }
 .nav-more:hover { background: var(--surface-hover); color: var(--text); }
 .filter-chip[aria-pressed="true"]:hover { border-color: var(--accent-hover); filter: brightness(.96); }
-.skip-link:hover, .brand:hover > * { opacity: .85; }
+.skip-link:hover { opacity: .85; }
 
 /* ----- Last days: fixed columns, so adding or removing a mark never moves anything ----- */
 .last-days-table { table-layout: fixed; width: 100%; }

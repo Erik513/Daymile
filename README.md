@@ -26,7 +26,7 @@ On phones, the areas appear in the bottom navigation; when there are more than f
 
 **Fitness** keeps your training and your body weight in one place and connects them with the rest of Daymile. It is part of the planner data, so it is included in backups.
 
-- **Three parts:** a bar at the top switches between **Today**, **Last 7 days** and **Goals** (the part last used is remembered).
+- **Two parts:** a bar at the top switches between **Progress** (today and the last 7 days) and **Goals** (the part last used is remembered).
 - **Today and the last 7 days:** **Today** holds your weight, the marks *Trained*, *Alcohol* and *Sick*, and the training days of your plans that are planned for today, so everything of the day is entered in one place. Below it, **Last 7 days** shows each day with its weight, the change to the weight before and its marks (read-only), with the average, the change and how many trainings, alcohol and sick days there were. Earlier days are changed in the detail view.
 - **Steps:** the **Steps** card below Today takes the steps of the day (saved by itself) and shows the last seven days as bars. **Daily target as routine** creates a routine that follows the steps: the steps set its amount, and an amount entered on **Today** counts as steps. Only one routine follows the steps. Goals can follow the steps too (*total*, up to what a goal can hold, or the *best day*).
 - **Weight goals and more:** the Fitness page also lists the goal that follows your weight (with buttons to edit or delete it; only one open weight goal can exist at a time, levels cover the steps on the way), and has the buttons for the training plans and for *All values & statistics*.
