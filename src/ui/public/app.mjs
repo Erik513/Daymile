@@ -28,6 +28,8 @@ import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, entryOf, KIND_LIST, onChange, refresh, store } from './app/store.mjs';
 import { householdActions, HOUSEHOLD_PAGES, renderHouseholdDialog, submitHouseholdForm } from './app/household.mjs';
 import { onHouseholdChange, refreshHousehold } from './app/household-store.mjs';
+import { renderTripsDialogs, saveTripField, submitTripForm, TRIP_PAGES, tripsActions } from './app/trips.mjs';
+import { activeTrip, onTripsChange, openTrip, refreshTrips } from './app/trips-store.mjs';
 import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, eventsSoon, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, saveView, todayEntries, view, visiblePages } from './app/views.mjs';
 
 const main = document.querySelector('main');
@@ -103,12 +105,12 @@ function renderHeader(key) {
     const message = key === 'shopping' ? (!total ? t('List is empty', 'Liste ist leer') : t(done + ' of ' + total + ' in the cart', done + ' von ' + total + ' im Wagen')) :
       key === 'stock' ? (!total ? (articles ? t('No targets set yet', 'Noch kein Soll festgelegt') : t('Nothing in stock yet', 'Noch nichts im Vorrat')) : done === total ? t('Everything in stock', 'Alles vorrätig') : t((total - done) + ' running low', (total - done) + ' knapp')) :
       key === 'fitness' && fitnessToday(store.data).total ? fitnessMessage(fitnessToday(store.data).missing) :
-      !total ? (key === 'trips' ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
+      !total ? (TRIP_PAGES.includes(key) ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
       done === total ? t('All done', 'Alles erledigt') :
       key === 'fitness' ? t(done + ' of ' + total + ' trainings this week', done + ' von ' + total + ' Trainings diese Woche') :
       t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
     progress = html`<div class="header-progress">
-      <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/><circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/></svg><span>${total ? formatPercent(ratio) : '–'}</span></div>
+      <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/>${raw(total ? html`<circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/>` : '')}</svg><span>${total ? formatPercent(ratio) : '–'}</span></div>
       <span class="header-progress-text">${message}</span></div>`;
     // On a phone the same words stand under the heading, the ring alone on the right.
     status = html`<p class="header-status" aria-hidden="true">${message}</p>`;
@@ -124,7 +126,7 @@ function preserveInteraction(renderContent) {
   const draft = input && { id: input.form.dataset.id, value: input.value, dirty: input.value !== input.defaultValue, focused: active === input };
   const search = active?.id === 'search' || active?.id === 'stock-search' ? { id: active.id, start: active.selectionStart, end: active.selectionEnd } : null;
   // The quick input of the shopping list keeps what is being typed while the list re-renders.
-  const quick = main.querySelector('#shopping-input');
+  const quick = active?.matches?.('.trip-add-form input') ? active : main.querySelector('#shopping-input');
   const typing = quick && { value: quick.value, focused: active === quick, start: quick.selectionStart, end: quick.selectionEnd };
   const scrollTop = viewScroll.scrollTop;
   renderContent();
@@ -147,6 +149,9 @@ function preserveInteraction(renderContent) {
     const field = main.querySelector('#' + search.id);
     field?.focus({ preventScroll: true });
     field?.setSelectionRange(search.start, search.end);
+  } else if (focus?.tripInput && focus.elementId) {
+    // A field of a trip keeps the focus (the next one after a field was saved).
+    main.querySelector('#' + CSS.escape(focus.elementId))?.focus({ preventScroll: true });
   } else if (focus?.elementId === 'category-filter') {
     main.querySelector('#category-filter')?.focus({ preventScroll: true });
   } else if (focus?.stockFilter) {
@@ -162,6 +167,7 @@ function render() {
   const key = currentPage();
   if (PLAN_PAGES.includes(key)) view.lastPlan = key;
   if (HOUSEHOLD_PAGES.includes(key)) view.lastHousehold = key;
+  if (TRIP_PAGES.includes(key)) view.lastTrip = key;
   saveView();
   renderNavigation();
   document.title = (globalThis.DAYMILE_DEV ? 'DEV · ' : '') + pageInfo(key).title + ' · Daymile';
@@ -172,24 +178,40 @@ function render() {
       html`<div class="skeleton" role="status" aria-label="${t('Loading Daymile …', 'Daymile wird geladen …')}"><div></div><div></div><div></div></div>`;
     return;
   }
-  if (key === 'trips') {
-    // Keep the planner frame alive across Daymile updates; only (re)create it when needed.
-    if (!viewContent.querySelector('.trips-frame')) {
-      try {
-        localStorage.setItem('trip-planner-lang', preferences().language);
-        localStorage.setItem('trip-planner-theme', document.documentElement.dataset.theme);
-      } catch { /* The planner falls back to its own defaults. */ }
-      viewContent.innerHTML = renderPage(key, store.data);
-      viewContent.querySelector('.trips-frame').addEventListener('load', syncTripsAppearance);
-    }
-    return;
-  }
+  if (renderTripLive(key)) return;
+  tripRenderPending = false;
+  renderedPage = key;
   const { data } = store;
   if (view.categoryFilter && view.categoryFilter !== 'uncategorized' && !data.categories.some(({ id }) => id === view.categoryFilter)) {
     view.categoryFilter = '';
   }
   preserveInteraction(() => { viewContent.innerHTML = (key === 'today' ? backupNotice(data) : '') + renderPage(key, data); });
 }
+
+/**
+ * While a field of a trip has the focus, only the calculated parts (arrival times, summaries, warnings)
+ * are drawn again, so moving from field to field keeps the keyboard; the rest follows once the focus leaves.
+ */
+let tripRenderPending = false;
+/** The page drawn last in full: only the same page can be updated in part. */
+let renderedPage;
+function renderTripLive(key) {
+  const active = document.activeElement;
+  if (!TRIP_PAGES.includes(key) || key !== renderedPage || !active?.matches('[data-trip-input]') || !viewContent.contains(active)) return false;
+  const next = document.createElement('div');
+  next.innerHTML = renderPage(key, store.data);
+  for (const element of viewContent.querySelectorAll('[data-live]')) {
+    const fresh = next.querySelector('#' + CSS.escape(element.id));
+    if (!fresh) continue;
+    element.innerHTML = fresh.innerHTML;
+    element.hidden = fresh.hidden;
+  }
+  tripRenderPending = true;
+  return true;
+}
+viewContent.addEventListener('focusout', () => setTimeout(() => {
+  if (tripRenderPending && !document.activeElement?.matches('[data-trip-input]')) render();
+}));
 
 /* ----- Input ----- */
 
@@ -208,6 +230,11 @@ function trainingOf({ plan, day, exercise }) {
 
 const actions = {
   ...householdActions,
+  ...tripsActions,
+  'trip-open'({ id }) {
+    openTrip(id);
+    location.hash = 'trips';
+  },
   retry: () => refresh(),
   'toggle-important'() {
     view.importantOnly = !view.importantOnly;
@@ -315,8 +342,13 @@ const actions = {
     }
     return change({ action: 'toggleChecklistItem', kind, id, itemId: item, done: !current.done }, true);
   },
+  'shift-level': async ({ kind, id, direction, value }, entry) => {
+    if (entry && await change({ action: 'shiftLevel', kind, id, direction, occurrence: entry.schedule?.current })) {
+      notify(t('Now aiming for ', 'Jetzt gilt: ') + value);
+    }
+  },
   'undo-milestone': async ({ kind, id }, entry) => {
-    if (entry && await change({ action: 'undoMilestone', kind, id })) notify(t('Milestone taken back', 'Zwischenziel zurückgenommen'));
+    if (entry && await change({ action: 'undoMilestone', kind, id })) notify(t('Level taken back', 'Stufe zurückgenommen'));
   },
   toggle: ({ kind, id }, entry) => entry && change({
     action: 'complete', kind, id, occurrence: entry.schedule?.current,
@@ -376,6 +408,7 @@ main.addEventListener('input', (event) => {
 });
 
 main.addEventListener('change', (event) => {
+  if (saveTripField(event.target)) return;
   if (event.target.matches('.weight-form [name="weight"]')) {
     saveTodayWeight(event.target);
     return;
@@ -471,6 +504,7 @@ async function submitFitnessForm(form, event) {
 document.addEventListener('submit', async (event) => {
   const form = event.target;
   if (form.dataset.householdForm) return submitHouseholdForm(form, event);
+  if (form.dataset.tripForm) return submitTripForm(form, event);
   if (form.dataset.fitnessForm) return submitFitnessForm(form, event);
   const { id, progressForm: kind } = form.dataset;
   if (!kind) return;
@@ -503,6 +537,14 @@ document.addEventListener('submit', async (event) => {
 document.addEventListener('submit', (event) => { if (!event.defaultPrevented) event.preventDefault(); });
 
 /* Keyboard shortcuts: n = new entry, / = search, Ctrl+K = search everything, 1–9 = switch page. */
+// Enter in a field of a trip saves it (by leaving it), as the device keyboard's "done" does.
+main.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.target.matches('input[data-trip-input]')) {
+    event.preventDefault();
+    event.target.blur();
+  }
+});
+
 document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && store.data && !document.querySelector('dialog[open]')) {
     openSearch();
@@ -554,6 +596,7 @@ const reloadVisible = () => {
   if (document.hidden) return;
   refresh();
   refreshHousehold();
+  refreshTrips();
 };
 window.addEventListener('focus', reloadVisible);
 document.addEventListener('visibilitychange', reloadVisible);
@@ -589,6 +632,18 @@ onHouseholdChange(() => {
   renderHouseholdDialog();
 });
 
+/** Celebrates the moment everything of the open trip is ticked (not when opening a finished trip). */
+let tripOpen;
+onTripsChange(() => {
+  const trip = activeTrip();
+  const open = trip ? { id: trip.id, left: trip.progress.total - trip.progress.done } : undefined;
+  if (open && tripOpen?.id === open.id && tripOpen.left > 0 && open.left === 0 && trip.progress.total && preferences().celebrate) celebrate();
+  tripOpen = open;
+  if (store.data) scheduleAutoBackup(store.data);
+  render();
+  renderTripsDialogs();
+});
+
 onChange(() => {
   scheduleAutoBackup(store.data);
   renderWeightDetails();
@@ -602,30 +657,12 @@ onChange(() => {
   renderSettings();
   renderActions();
 });
-/** The trip planner uses Daymile's design tokens; hand it the current theme, accent colour and density. */
-function syncTripsAppearance() {
-  const frame = viewContent.querySelector('.trips-frame')?.contentDocument?.documentElement;
-  if (!frame) return;
-  const { theme, accent, density } = document.documentElement.dataset;
-  Object.assign(frame.dataset, { theme, accent, density });
-  try { localStorage.setItem('trip-planner-theme', theme); } catch { /* Only used on the next start. */ }
-}
-
-// The trip planner reports its progress for the header ring.
-window.addEventListener('message', ({ origin, data }) => {
-  if (origin !== location.origin || data?.type !== 'daymile-trips-progress') return;
-  view.tripProgress = { done: Number(data.done) || 0, total: Number(data.total) || 0 };
-  if (currentPage() === 'trips') renderHeader('trips');
-});
-
 onPreferenceChange((_preferences, key) => {
-  // A language change reaches the trip planner by reloading its frame; appearance is handed over directly.
-  if (key === null || key === 'language') viewContent.querySelector('.trips-frame')?.remove();
   if (key === 'appBadge' || key === null) updateAppBadge(store.data);
   applyAppearance();
-  syncTripsAppearance();
   if (key === null || key === 'language') applyLanguage();
   else render();
+  if (key === 'fitnessAlcohol' || key === null) renderWeightDetails();
   renderSettings();
 });
 
@@ -645,3 +682,4 @@ applyAppearance();
 applyLanguage();
 refresh();
 refreshHousehold();
+refreshTrips();

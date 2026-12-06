@@ -179,6 +179,32 @@
     </div>
   </dialog>
 
+  <dialog id="trip-edit" class="sheet" aria-labelledby="trip-edit-title">
+    <form autocomplete="off">
+      <header class="dialog-head">
+        <h2 id="trip-edit-title"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body" id="trip-edit-fields"></div>
+      <footer class="dialog-foot">
+        <p class="form-error" id="trip-edit-error" role="alert" hidden></p>
+        <button type="button" id="trip-edit-delete" class="button danger" data-de="Löschen" hidden>Delete</button>
+        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
+        <button type="submit" class="button primary" data-de="Speichern">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="trips-menu" class="sheet household-menu" aria-labelledby="trips-menu-title">
+    <div class="sheet-frame">
+      <header class="dialog-head">
+        <h2 id="trips-menu-title" data-de="Deine Reisen">Your trips</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body"></div>
+    </div>
+  </dialog>
+
   <dialog id="new-menu" class="sheet new-menu" aria-labelledby="new-title">
     <div class="sheet-frame">
       <header class="dialog-head">

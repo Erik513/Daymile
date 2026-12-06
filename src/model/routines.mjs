@@ -24,7 +24,7 @@ import * as field from './fields.mjs';
 import { measurementConfig } from './measurement.mjs';
 import { validSteps } from './steps.mjs';
 import { writeLog } from './history.mjs';
-import { activeMilestone, configureMilestones, recordMilestone, undoLastMilestone } from './milestones.mjs';
+import { activeMilestone, configureMilestones, recordMilestone, shiftLevel, undoLastMilestone } from './milestones.mjs';
 
 const ROUTINE_UNITS = ['days', 'weeks', 'months', 'years'];
 const REPEAT_MODES = ['fixed', 'afterCompletion'];
@@ -308,7 +308,8 @@ export function markRoutineOpen(routine, schedule) {
 export function recountMilestones(routine, valueOn, today) {
   const singleDays = isDayBased(routine) || (!isRelative(routine) && routine.unit === 'days' && (routine.every ?? 1) === 1);
   if (!routine.milestones?.length || !singleDays) return;
-  for (const milestone of routine.milestones) Object.assign(milestone, { streak: 0, lastQualifiedOn: null, reachedOn: null });
+  // Levels switched by hand keep their state; only those reached by counting are counted again.
+  for (const milestone of routine.milestones) if (milestone.days) Object.assign(milestone, { streak: 0, lastQualifiedOn: null, reachedOn: null });
   const end = routineSchedule(routine, today).current ?? today;
   let previous = null;
   for (let day = routine.start; day <= end; day = addDays(day, 1)) {
@@ -782,4 +783,11 @@ export function resumeRoutine(routine, today) {
 /** Takes back the last reached milestone of a measured routine (scheduled occurrences count). */
 export function undoRoutineMilestone(routine) {
   undoLastMilestone(routine.milestones, (date) => previousOccurrence(routine, date));
+}
+
+/** Switches a measured routine to its next or previous level; the current occurrence already uses the new amount. */
+export function shiftRoutineLevel(routine, direction, today) {
+  const schedule = routineSchedule(routine, today);
+  shiftLevel(routine.milestones, direction, addDays(schedule.current ?? today, -1));
+  if (routine.measurement) updateRoutineCompletion(routine, routineSchedule(routine, today), today);
 }

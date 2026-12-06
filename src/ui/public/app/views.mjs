@@ -10,14 +10,16 @@ import { MAX_AMOUNT } from '../../../model/fields.mjs';
 import { followsFitness } from '../../../model/fitness.mjs';
 import { eventOccurrences } from '../../../model/events.mjs';
 import { addDays } from '../../../model/calendar.mjs';
-import { fitnessLinkCard, fitnessPage, fitnessToday, fitnessWeek, trainingTodayCard } from './fitness.mjs';
+import { fitnessPage, fitnessToday, fitnessWeek, trainingTodayCard } from './fitness.mjs';
+import { levelSwitch } from './levels.mjs';
 import { tripReminder } from './trip-reminder.mjs';
 import { hasExamples } from './examples.mjs';
 import { HOUSEHOLD_PAGES, householdInfo, householdPage, shoppingProgress, stockProgress } from './household.mjs';
+import { TRIP_PAGES, tripsInfo, tripsPage, tripsProgress } from './trips.mjs';
 
-const PAGES = ['today', 'tasks', 'routines', 'goals', 'events', 'fitness', 'shopping', 'stock', 'trips'];
+const PAGES = ['today', 'tasks', 'routines', 'goals', 'events', 'fitness', 'shopping', 'stock', ...TRIP_PAGES];
 /** Preference that switches an area on or off (Today is always shown). */
-export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', events: 'pageEvents', fitness: 'pageFitness', shopping: 'pageHousehold', stock: 'pageHousehold', trips: 'pageTrips' };
+export const PAGE_PREFERENCE = { tasks: 'pageTasks', routines: 'pageRoutines', goals: 'pageGoals', events: 'pageEvents', fitness: 'pageFitness', shopping: 'pageHousehold', stock: 'pageHousehold', trips: 'pageTrips', 'trip-lists': 'pageTrips', 'trip-packing': 'pageTrips' };
 export const visiblePages = () => PAGES.filter((key) => !PAGE_PREFERENCE[key] || preferences()[PAGE_PREFERENCE[key]]);
 /** Phones show this many areas in the bottom bar; the rest goes into "More". */
 export const BOTTOM_BAR_SLOTS = 5;
@@ -32,8 +34,9 @@ export const navigationAreas = () => {
 };
 /** The page a navigation area opens, and the area a page belongs to. */
 export const areaTarget = (area) => area === 'plan' ? (visiblePages().includes(view.lastPlan) ? view.lastPlan : visiblePages().find((key) => PLAN_PAGES.includes(key))) :
-  area === 'household' ? (HOUSEHOLD_PAGES.includes(view.lastHousehold) ? view.lastHousehold : HOUSEHOLD_PAGES[0]) : area;
-export const areaOf = (page) => PLAN_PAGES.includes(page) ? 'plan' : HOUSEHOLD_PAGES.includes(page) ? 'household' : page;
+  area === 'household' ? (HOUSEHOLD_PAGES.includes(view.lastHousehold) ? view.lastHousehold : HOUSEHOLD_PAGES[0]) :
+  area === 'trips' ? (TRIP_PAGES.includes(view.lastTrip) ? view.lastTrip : TRIP_PAGES[0]) : area;
+export const areaOf = (page) => PLAN_PAGES.includes(page) ? 'plan' : HOUSEHOLD_PAGES.includes(page) ? 'household' : TRIP_PAGES.includes(page) ? 'trips' : page;
 
 export function pageInfo(key) {
   return {
@@ -56,8 +59,11 @@ export function pageInfo(key) {
       description: t('What to buy next, sorted by the sections of the shop.', 'Was du als Nächstes kaufen willst, nach Ladenbereichen sortiert.') },
     stock: { icon: 'box', title: t('Stock', 'Vorrat'),
       description: t('What is at home, by storage location.', 'Was zu Hause ist, nach Lagerort.') },
-    trips: { icon: 'trip', title: t('Trips', 'Reisen'),
-      description: t('Plan a trip: route, to-dos, shopping and packing.', 'Plane eine Reise: Route, To-dos, Einkauf und Packliste.') }
+    trips: tripsInfo(),
+    'trip-lists': { icon: 'task', title: t('Trip lists', 'Reiselisten'),
+      description: t('What to do and to buy before the trip.', 'Was vor der Reise zu tun und zu kaufen ist.') },
+    'trip-packing': { icon: 'suitcase', title: t('Packing list', 'Packliste'),
+      description: t('What goes into the suitcase, by category.', 'Was in den Koffer kommt, nach Kategorien.') }
   }[key];
 }
 
@@ -68,6 +74,8 @@ export const view = {
   lastPlan: remembered('lastPlan', 'tasks'),
   /** The household page opened last (shopping list or stock). */
   lastHousehold: remembered('lastHousehold', 'shopping'),
+  /** The trip page opened last (trip, lists or packing). */
+  lastTrip: remembered('lastTrip', 'trips'),
   taskFilter: remembered('taskFilter', 'open'),
   categoryFilter: remembered('categoryFilter', ''),
   importantOnly: remembered('importantOnly', false),
@@ -76,9 +84,7 @@ export const view = {
   reviewOffset: 0,
   expanded: remembered('expanded', undefined),
   /** Folded sections on Today the user opened; they stay open when the page re-renders and after a reload. */
-  openSections: new Set(remembered('openSections', [])),
-  /** Progress of the trip planner, reported by its frame. */
-  tripProgress: { done: 0, total: 0 }
+  openSections: new Set(remembered('openSections', []))
 };
 
 /** Keeps the view state for the next visit (called after every render). */
@@ -86,6 +92,7 @@ export function saveView() {
   remember('todayMode', view.todayMode);
   remember('lastPlan', view.lastPlan);
   remember('lastHousehold', view.lastHousehold);
+  remember('lastTrip', view.lastTrip);
   remember('taskFilter', view.taskFilter);
   remember('categoryFilter', view.categoryFilter);
   remember('importantOnly', view.importantOnly);
@@ -247,32 +254,12 @@ function milestoneUnit(entry) {
   return unit ? ' ' + unit : '';
 }
 
-function milestoneDuration(days, routine) {
-  return routine ? t(days + ' occurrences in a row', days + ' Wiederholungen in Folge') : t(days + ' days in a row', days + ' Tage in Folge');
-}
-
+/** The current level with buttons to the one below and above (only for entries with levels). */
 function milestoneSummary(entry, routine = false) {
   if (!entry.milestones?.length) return '';
-  const active = routine ? entry.schedule.activeMilestone : entry.activeMilestone;
-  if (!active) return html`<p class="milestone-summary">${raw(icon('check'))}${t('All milestones reached', 'Alle Zwischenziele erreicht')}</p>`;
-  const milestone = entry.milestones[active.index];
-  const bound = entry.direction === 'decrease' ? t('At most ', 'Höchstens ') : t('At least ', 'Mindestens ');
-  const streak = milestone.days > 1 ? ' · ' + active.streak + ' / ' + milestoneDuration(milestone.days, routine) : '';
-  return html`<p class="milestone-summary">${raw(icon('goal'))}<strong>${t('Milestone ', 'Zwischenziel ') + (active.index + 1)}</strong><span>${bound + formatDecimal(milestone.target) + milestoneUnit(entry) + streak}</span></p>`;
-}
-
-function milestoneList(entry, routine) {
-  if (!entry.milestones?.length) return '';
-  const active = routine ? entry.schedule.activeMilestone : entry.activeMilestone;
-  const lastReached = entry.milestones.findLastIndex(({ reachedOn }) => reachedOn);
-  const kind = routine ? 'routine' : 'goal';
-  const undo = html`<button type="button" class="link small undo-milestone"${actionAttributes('undo-milestone', kind, entry.id)} title="${t('Take back the last counted day', 'Den zuletzt gezählten Tag zurücknehmen')}">${t('Undo', 'Rückgängig')}</button>`;
-  return html`<ol class="milestone-list">${raw(entry.milestones.map((milestone, index) => {
-    const duration = milestone.days > 1 ? ' · ' + milestoneDuration(milestone.days, routine) : '';
-    const state = milestone.reachedOn ? statusBadge('done') + (index === lastReached ? undo : '') :
-      index === active?.index ? html`<span class="badge" data-status="open">${t('Current', 'Aktuell')}</span>` : '';
-    return html`<li><span>${formatDecimal(milestone.target) + milestoneUnit(entry) + duration}</span>${raw(state)}</li>`;
-  }).join(''))}</ol>`;
+  return levelSwitch({ kind: routine ? 'routine' : 'goal', id: entry.id, milestones: entry.milestones,
+    active: (routine ? entry.schedule.activeMilestone : entry.activeMilestone) ?? undefined,
+    final: routine ? entry.measurement.target / 1000 : entry.target, unit: milestoneUnit(entry), decrease: entry.direction === 'decrease', routine });
 }
 
 /** "1/2 steps" with a small bar: how far the preparation is. */
@@ -291,7 +278,7 @@ function entryDetails(entry, kind, today) {
   const body = kind === 'goal' ? goalProgressForm(entry) : entry.checklist?.length ? checklistDetails(entry, kind) : measuredProgress(entry, kind);
   const notes = entry.notes ? html`<p class="entry-notes">${entry.notes}</p>` : '';
   const chart = kind === 'routine' && entry.measurement && today ? amountBar(entry, today) : '';
-  return html`<div class="entry-details" id="details-${entry.id}">${raw(body)}${raw(chart)}${raw(milestoneList(entry, kind === 'routine'))}${raw(notes)}</div>`;
+  return html`<div class="entry-details" id="details-${entry.id}">${raw(body)}${raw(chart)}${raw(notes)}</div>`;
 }
 
 /** "Example" on a built-in example that has not been edited. */
@@ -677,7 +664,8 @@ function todayPage(data) {
     </section>` : '';
   // The household shows what is to buy by the number on its navigation link instead of a card here.
   const trip = prefs.pageTrips ? tripReminder(data) : '';
-  const training = prefs.pageFitness ? (prefs.todayFitnessLink ? fitnessLinkCard(data) : '') + trainingTodayCard(data) : '';
+  // Weight and steps are entered in Fitness only; a missing one shows as the number on Fitness in the navigation.
+  const training = prefs.pageFitness ? trainingTodayCard(data) : '';
   const events = data.agenda[0].events.map((id) => data.events.find((event) => event.id === id)).filter(Boolean).sort(byEventTime);
   return todaySwitch() + welcomeCard() + trip + todayHero(entries) + training +
     todaySection('event', t('Events', 'Termine'), t('What takes place today', 'Was heute stattfindet'), events.map((event) => eventRow(data, event, data.today))) +
@@ -766,11 +754,6 @@ function eventsPage(data) {
   </div>` + (past.length ? todayDisclosure('past-events', t('Past', 'Vergangen'), rows(past)) : '');
 }
 
-/** The trip planner runs as its own page in a frame; it shares this browser's storage. */
-function tripsPage() {
-  return html`<iframe class="trips-frame" src="./trips/index.html" title="${t('Trip planner', 'Reiseplaner')}"></iframe>`;
-}
-
 /** Switch between the lists of the Plan area (only the areas that are switched on in the settings). */
 function planSwitch(active) {
   const buttons = visiblePages().filter((key) => PLAN_PAGES.includes(key))
@@ -779,12 +762,13 @@ function planSwitch(active) {
   return html`<div class="area-bar"><div class="segmented plan-switch" role="group" aria-label="${t('Plan', 'Planen')}">${raw(buttons)}</div></div>`;
 }
 
-const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, events: eventsPage, fitness: fitnessPage, shopping: () => householdPage('shopping'), stock: () => householdPage('stock'), trips: tripsPage };
+const pages = { today: todayPage, tasks: tasksPage, routines: routinesPage, goals: goalsPage, events: eventsPage, fitness: fitnessPage, shopping: () => householdPage('shopping'), stock: () => householdPage('stock'),
+  ...Object.fromEntries(TRIP_PAGES.map((key) => [key, (data) => tripsPage(key, data.today)])) };
 export const renderPage = (key, data) => (PLAN_PAGES.includes(key) ? planSwitch(key) : '') + pages[key](data);
 
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {
-  if (key === 'trips') return view.tripProgress;
+  if (key === 'trips' || TRIP_PAGES.includes(key)) return tripsProgress();
   if (key === 'stock') return stockProgress();
   if (key === 'household' || HOUSEHOLD_PAGES.includes(key)) return shoppingProgress();
   // Events are not done; they have no progress.

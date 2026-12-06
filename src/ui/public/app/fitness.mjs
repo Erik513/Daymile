@@ -10,6 +10,7 @@ import { routineTargetOn } from '../../../model/routines.mjs';
 import { DECIMAL_PATTERN, escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
+import { levelSwitch } from './levels.mjs';
 import { preferences } from './preferences.mjs';
 
 /** The snapshot as Fitness sees it: "today" is the day of the fitness data (by default the calendar date). */
@@ -93,15 +94,15 @@ const sortedLog = (log) => Object.entries(log ?? {}).sort(([a], [b]) => a.locale
 /** Today's marks as toggle buttons: trained, alcohol, sick. */
 export const MARK_LABELS = () => ({ trained: t('Trained', 'Trainiert'), alcohol: t('Alcohol', 'Alkohol'), sick: t('Sick', 'Krank') });
 export const MARK_ICONS = { trained: 'dumbbell', alcohol: 'glass', sick: 'thermo' };
-/** The marks always appear in this order, left to right, wherever they are shown. */
-export const MARK_ORDER = ['alcohol', 'sick', 'trained'];
+/** The marks shown, always in this order, left to right, wherever they appear. Alcohol only when switched on in the settings. */
+export const markOrder = () => preferences().fitnessAlcohol ? ['alcohol', 'sick', 'trained'] : ['sick', 'trained'];
 
 /**
  * The three marks in fixed slots of equal size (an empty slot keeps its place). `numbers` shows the count in each badge;
  * otherwise only a second training is marked (x2). `wrap` puts the slots into their own grid for use in a table cell.
  */
 export function markSlots(values, numbers = false, wrap = false) {
-  const slots = MARK_ORDER.map((mark) => {
+  const slots = markOrder().map((mark) => {
     const value = values[mark];
     if (!value) return '<span class="mark-slot"></span>';
     const text = numbers ? String(value) : mark === 'trained' && value > 1 ? '×' + value : '';
@@ -113,14 +114,14 @@ export function markSlots(values, numbers = false, wrap = false) {
 function markChips(data) {
   const marks = marksOf(data.fitness, data.today);
   const labels = MARK_LABELS();
-  return html`<div class="mark-chips" role="group" aria-label="${t('Today', 'Heute')}">${raw(MARK_ORDER.map((mark) => html`<button type="button" class="mark-chip" data-mark="${mark}" data-action="fitness-mark" aria-pressed="${Boolean(marks[mark])}"${raw(mark === 'trained' ? ' title="' + t('Tap again for a second training', 'Nochmal tippen für ein zweites Training') + '"' : '')}>${raw(icon(MARK_ICONS[mark]))}${labels[mark]}${raw(mark === 'trained' && marks.trained > 1 ? '<span class="mark-count">×' + marks.trained + '</span>' : '')}</button>`).join(''))}</div>`;
+  return html`<div class="mark-chips" role="group" aria-label="${t('Today', 'Heute')}">${raw(markOrder().map((mark) => html`<button type="button" class="mark-chip" data-mark="${mark}" data-action="fitness-mark" aria-pressed="${Boolean(marks[mark])}"${raw(mark === 'trained' ? ' title="' + t('Tap again for a second training', 'Nochmal tippen für ein zweites Training') + '"' : '')}>${raw(icon(MARK_ICONS[mark]))}${labels[mark]}${raw(mark === 'trained' && marks.trained > 1 ? '<span class="mark-count">×' + marks.trained + '</span>' : '')}</button>`).join(''))}</div>`;
 }
 
 /**
  * The way from the start to the target as one bar. The milestones sit on it as stations at their real position
  * (reached ones green, the current one ringed), each with its value, so they clearly belong to the goal.
  */
-function goalTrack(goal, format = kilograms) {
+function goalTrack(goal, format = kilograms, kind = 'goal', unit = '') {
   const from = goal.startValue ?? (goal.direction === 'decrease' ? goal.progress : 0);
   const span = goal.target - from;
   const position = (value) => span === 0 ? 100 : Math.min(100, Math.max(0, (value - from) / span * 100));
@@ -144,10 +145,8 @@ function goalTrack(goal, format = kilograms) {
     return html`<span class="goal-station" data-state="${state}" data-lane="${lane}" style="left:${along(at)}" title="${bound + format(milestone.target)}">
         <span class="goal-dot">${raw(milestone.reachedOn ? icon('check') : '')}</span><span class="goal-station-label">${formatDecimal(milestone.target)}</span></span>`;
   }).join('');
-  const active = current === undefined ? undefined : milestones[current];
-  const status = !milestones.length ? '' : active ?
-    html`<p class="goal-status">${t('Milestone ', 'Zwischenziel ')}<strong>${current + 1} ${t('of', 'von')} ${milestones.length}</strong>: ${bound + format(active.target)}${raw(active.days > 1 ? html` · <strong>${goal.activeMilestone.streak} ${t('of', 'von')} ${active.days}</strong> ${t('days in a row', 'Tage in Folge')}` : '')}</p>` :
-    html`<p class="goal-status">${raw(icon('check'))}${t('All milestones reached', 'Alle Zwischenziele erreicht')}</p>`;
+  const status = levelSwitch({ kind, id: goal.id, milestones, active: goal.activeMilestone, final: goal.target, unit: unit ? ' ' + unit : '',
+    decrease: goal.direction === 'decrease', routine: kind === 'routine' });
   return html`<div class="goal-track-wrap">
     <div class="goal-track${upper ? ' has-upper' : ''}" role="img" aria-label="${t('Progress for ', 'Fortschritt für ') + goal.title + ': ' + Math.round(goal.ratio * 100) + ' %'}">
       <span class="goal-track-fill" style="width:calc(var(--track-start) + (100% - var(--track-start)) * ${Math.min(1, Math.max(0, goal.ratio)).toFixed(4)})"></span>
@@ -158,12 +157,12 @@ function goalTrack(goal, format = kilograms) {
 }
 
 /** A goal that follows a fitness value: title, values, buttons to edit it or open its menu, and its track. */
-function goalPanel(goal, format, kind = 'goal', shortFormat = format) {
+function goalPanel(goal, format, kind = 'goal', shortFormat = format, unit = 'kg') {
   return html`<li class="goal-panel">
       <div class="goal-panel-head"><span class="goal-panel-title">${raw(icon('goal'))}${goal.title}</span><span class="goal-panel-values">${shortFormat(goal.progress)} <span class="hint">→</span> ${shortFormat(goal.target)}</span>
         <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="${kind}" data-id="${goal.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + goal.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button>
         <button type="button" class="icon-button" data-action="menu" data-kind="${kind}" data-id="${goal.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + goal.title}" title="${t('Postpone, delete …', 'Verschieben, löschen …')}">${raw(icon('more'))}</button></span></div>
-      ${raw(goalTrack(goal, format))}</li>`;
+      ${raw(goalTrack(goal, format, kind, unit))}</li>`;
 }
 
 /** Goals that follow the body weight, with a button for a new one; the import file input lives here too. */
@@ -187,8 +186,8 @@ function stepsGoalsCard(data) {
   const daily = routine ? goalPanel({
     id: routine.id, title: routine.title, direction: 'increase', startValue: 0, target: dailyTarget, progress: today, ratio: Math.min(1, today / dailyTarget),
     milestones: routine.milestones ?? [], activeMilestone: routine.schedule.activeMilestone ?? undefined
-  }, steps, 'routine', formatDecimal) : '';
-  const goals = data.goals.filter((goal) => goal.fitnessSource?.type === 'steps').map((goal) => goalPanel(goal, steps, 'goal', formatDecimal)).join('');
+  }, steps, 'routine', formatDecimal, t('steps', 'Schritte')) : '';
+  const goals = data.goals.filter((goal) => goal.fitnessSource?.type === 'steps').map((goal) => goalPanel(goal, steps, 'goal', formatDecimal, t('steps', 'Schritte'))).join('');
   const group = (title, hint, rows) => html`<h3 class="goal-group">${title}</h3>${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${hint}</p>`)}`;
   return html`<section class="card fitness-card" id="fitness-steps-goals">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Step goals', 'Schrittziele')}</h2></div>
@@ -385,7 +384,7 @@ function lastDaysCard(data) {
       ${raw(change === null ? '' : statChip(t('Change', 'Änderung'), signedDecimal(change, 1) + ' kg'))}
       ${raw(stepsAverage === null ? '' : statChip('Ø ' + t('steps', 'Schritte'), formatDecimal(Math.round(stepsAverage))))}
       ${raw(reached === null ? '' : statChip(t('Step target', 'Schrittziel'), reached + '/7'))}
-      ${raw(statChip(MARK_LABELS().trained, String(trainings)))}${raw(statChip(MARK_LABELS().alcohol, String(alcohol)))}${raw(statChip(MARK_LABELS().sick, String(sick)))}
+      ${raw(statChip(MARK_LABELS().trained, String(trainings)))}${raw(preferences().fitnessAlcohol ? statChip(MARK_LABELS().alcohol, String(alcohol)) : '')}${raw(statChip(MARK_LABELS().sick, String(sick)))}
     </div>
     <table class="wd-table last-days-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num">${t('Steps', 'Schritte')}</th><th>${t('Marks', 'Markiert')}</th></tr></thead><tbody>${raw(rows)}</tbody></table>
   </section>`;
@@ -418,19 +417,6 @@ export function trainingTodayCard(snapshot) {
   return html`<section class="card today-section" data-tone="fitness">
     <header class="section-title"><span class="tone-dot"></span><h2>${t('Training today', 'Training heute')}</h2></header>
     <ul class="rows">${raw(rows)}</ul>
-  </section>`;
-}
-
-/** Weight and steps are entered in Fitness only; this card (if switched on in the settings) leads there from Today. */
-export function fitnessLinkCard(snapshot) {
-  const data = fitnessData(snapshot);
-  const weight = data.fitness.weights[data.today];
-  const steps = data.fitness.steps[data.today];
-  const facts = [weight === undefined ? '' : kilograms(weight), steps === undefined ? '' : formatDecimal(steps) + ' ' + t('steps', 'Schritte')].filter(Boolean).join(' · ');
-  return html`<section class="card fitness-link-card" id="fitness-link">
-    <span class="tile-icon fitness">${raw(icon('dumbbell'))}</span>
-    <div class="fitness-link-copy"><strong>${t('Weight and steps', 'Gewicht und Schritte')}</strong><span class="hint">${facts || t('Nothing entered today yet', 'Heute noch nichts eingetragen')}</span></div>
-    <a class="button primary small" href="#fitness">${raw(icon('plus'))}${t('Enter in Fitness', 'In Fitness eintragen')}</a>
   </section>`;
 }
 

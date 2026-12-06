@@ -10,7 +10,7 @@ import { loggedDates, marksOf, weekStartOf } from '../../../model/fitness.mjs';
 import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, projectedDate, roundTo, summary, weekdayDeviation, weeklySummary, weeklyTrend, weightSeries } from '../../../model/weight-stats.mjs';
 import { downloadTextFile } from './backup.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
-import { fitnessData, MARK_ICONS, MARK_LABELS, MARK_ORDER, markSlots } from './fitness.mjs';
+import { fitnessData, MARK_ICONS, MARK_LABELS, markOrder, markSlots } from './fitness.mjs';
 import { DECIMAL_PATTERN, escapeHtml, flag, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf, weekdayName } from './format.mjs';
 import { language, locale, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
@@ -26,7 +26,6 @@ const figures = body.querySelector('.wd-figures');
 const charts = body.querySelector('.wd-charts');
 const tables = body.querySelector('.wd-tables');
 
-const MARKS = MARK_ORDER;
 let range = remembered('weightDetailsRange', 180);
 let editing;
 /** Which marks the charts show. */
@@ -45,7 +44,7 @@ const twoDecimals = (value) => new Intl.NumberFormat(locale(), { minimumFraction
 /* ----- Data for the chosen range ----- */
 
 /** How often each mark was set in these days; training counts every session. */
-const markCounts = (sets) => Object.fromEntries(MARKS.map((mark) => [mark, mark === 'trained' ? sets.reduce((sum, set) => sum + set.trained, 0) : sets.filter((set) => set[mark]).length]));
+const markCounts = (sets) => Object.fromEntries(markOrder().map((mark) => [mark, mark === 'trained' ? sets.reduce((sum, set) => sum + set.trained, 0) : sets.filter((set) => set[mark]).length]));
 
 function dataset() {
   const { data } = store;
@@ -58,7 +57,7 @@ function dataset() {
   const targets = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight')
     .map((goal) => ({ title: goal.title, target: goal.target, start: goal.startValue }));
   const marks = new Map(dates.filter((date) => date >= first && date <= today).map((date) => [date, marksOf(fitness, date)])
-    .filter(([, set]) => MARKS.some((mark) => set[mark])));
+    .filter(([, set]) => markOrder().some((mark) => set[mark])));
   // Trainings are counted per session (xx = 2); alcohol and sick days per day.
   const counts = markCounts([...marks.values()]);
   const trainedDays = [...marks.values()].filter((set) => set.trained).length;
@@ -101,8 +100,8 @@ function figureGroup({ data, all, points, targets, counts, trainedDays, span }) 
   }
   const perWeek = formatDecimal(roundTo(counts.trained / span * 7, 1)) + ' ' + t('per week', 'pro Woche');
   const share = (count) => Math.round(count / span * 100) + ' % ' + t('of ', 'von ') + span + ' ' + t('days', 'Tagen');
+  if (preferences().fitnessAlcohol) cells.push(cell(labels.alcohol, String(counts.alcohol), share(counts.alcohol), 'mark-alcohol'));
   cells.push(
-    cell(labels.alcohol, String(counts.alcohol), share(counts.alcohol), 'mark-alcohol'),
     cell(labels.sick, String(counts.sick), share(counts.sick), 'mark-sick'),
     cell(labels.trained, String(counts.trained), trainedDays + ' ' + t('days', 'Tage') + ' · ' + perWeek, 'mark-trained')
   );
@@ -122,7 +121,7 @@ let mainGeometry;
 /** The weight over time with the 7-day average, goal lines, extremes, and sick days / trainings / alcohol as overlays. */
 function mainChart(width, { points, average, targets: allTargets, marks }) {
   if (points.length < 2) return empty(t('At least two weights are needed for a chart.', 'Für ein Diagramm braucht es mindestens zwei Gewichte.'));
-  const lanes = ['trained', 'alcohol'].filter((mark) => overlay[mark]);
+  const lanes = ['trained', 'alcohol'].filter((mark) => overlay[mark] && markOrder().includes(mark));
   const frame = chartFrame(width, 300, lanes.length * LANE);
   const first = dayNumber(points[0].date);
   const days = Math.max(1, dayNumber(points.at(-1).date) - first);
@@ -219,7 +218,7 @@ function attachTooltip(width, { points, average, marks }) {
     cursor.style.display = dot.style.display = '';
     const previous = points[index - 1];
     const set = marks.get(point.date);
-    const marked = set ? MARKS.filter((key) => set[key]).map((key) => MARK_LABELS()[key] + (key === 'trained' && set.trained > 1 ? ' ×' + set.trained : '')).join(' · ') : '';
+    const marked = set ? markOrder().filter((key) => set[key]).map((key) => MARK_LABELS()[key] + (key === 'trained' && set.trained > 1 ? ' ×' + set.trained : '')).join(' · ') : '';
     tip.innerHTML = html`<strong>${formatDate(point.date)}</strong><span>${kg(point.value)}</span><span class="hint">Ø 7 ${t('days', 'Tage')}: ${kg(average.get(point.date))}</span>${raw(previous ? html`<span class="hint">${signedDecimal(point.value - previous.value)} kg ${t('to the entry before', 'zum Eintrag davor')}</span>` : '')}${raw(marked ? html`<span class="hint">${marked}</span>` : '')}`;
     tip.hidden = false;
     const tipWidth = tip.offsetWidth;
@@ -286,8 +285,8 @@ function weekdayChart(width, { points }) {
 
 /** Trainings, alcohol days and sick days per week as grouped bars. */
 function activityChart(width, { marks, first, data }) {
-  const shown = MARKS.filter((mark) => overlay[mark]);
-  if (!marks.size || !shown.length) return empty(t('Nothing marked in this range. Mark today as trained, alcohol or sick on the Fitness page, or fill in the table below.', 'In diesem Zeitraum ist nichts markiert. Markiere heute auf der Fitness-Seite als trainiert, Alkohol oder krank, oder trage es unten in der Tabelle ein.'));
+  const shown = markOrder().filter((mark) => overlay[mark]);
+  if (!marks.size || !shown.length) return empty(t('Nothing marked in this range. Mark today on the Fitness page, or fill in the table below.', 'In diesem Zeitraum ist nichts markiert. Markiere heute auf der Fitness-Seite, oder trage es unten in der Tabelle ein.'));
   const weekStart = preferences().weekStart;
   const weeks = [];
   for (let from = weekStartOf(first, weekStart); from <= fitnessData(data).today; from = addDays(from, 7)) {
@@ -319,9 +318,11 @@ function activityChart(width, { marks, first, data }) {
 function renderCharts() {
   if (!store.data) return;
   const context = dataset();
+  const alcohol = preferences().fitnessAlcohol;
   const cards = [
-    ['main', t('Development', 'Verlauf'), t('Every weight, the average of the last 7 days, your goals, and trainings, alcohol and sick days. Point at the chart for exact values.', 'Jedes Gewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings, Alkohol- und Krankheitstage. Fahre über das Diagramm für genaue Werte.'), mainChart],
-    ['activity', t('Trainings, alcohol and sick days', 'Training, Alkohol und Krankheit'), t('How many days per week were marked.', 'Wie viele Tage pro Woche markiert waren.'), activityChart],
+    ['main', t('Development', 'Verlauf'), alcohol ? t('Every weight, the average of the last 7 days, your goals, and trainings, alcohol and sick days. Point at the chart for exact values.', 'Jedes Gewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings, Alkohol- und Krankheitstage. Fahre über das Diagramm für genaue Werte.') :
+      t('Every weight, the average of the last 7 days, your goals, and trainings and sick days. Point at the chart for exact values.', 'Jedes Gewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings und Krankheitstage. Fahre über das Diagramm für genaue Werte.'), mainChart],
+    ['activity', alcohol ? t('Trainings, alcohol and sick days', 'Training, Alkohol und Krankheit') : t('Trainings and sick days', 'Training und Krankheit'), t('How many days per week were marked.', 'Wie viele Tage pro Woche markiert waren.'), activityChart],
     ['months', t('Months', 'Monate'), t('From the lowest to the highest value of each month; the line marks the average.', 'Vom niedrigsten bis zum höchsten Wert eines Monats; die Linie zeigt den Durchschnitt.'), monthChart],
     ['weeks', t('Change per week', 'Veränderung pro Woche'), t('Average of a week compared with the week before. Green: lighter, amber: heavier.', 'Durchschnitt einer Woche gegenüber der Woche davor. Grün: leichter, gelb: schwerer.'), weekChart],
     ['weekdays', t('By weekday', 'Nach Wochentag'), t('How far the average of each weekday lies from your overall average.', 'Wie weit der Durchschnitt jedes Wochentags von deinem Gesamtdurchschnitt abweicht.'), weekdayChart]
@@ -329,7 +330,7 @@ function renderCharts() {
   const labels = MARK_LABELS();
   const toolbar = html`<div class="chart-toolbar" role="group" aria-label="${t('Show in the charts', 'In den Diagrammen zeigen')}">
     <span class="chart-toolbar-title">${t('Show in the charts', 'In den Diagrammen zeigen')}</span>
-    ${raw(MARKS.map((mark) => html`<button type="button" class="overlay-toggle" data-wd-overlay="${mark}" data-mark="${mark}" aria-pressed="${overlay[mark]}">${raw(icon(MARK_ICONS[mark]))}<span>${labels[mark]}</span><span class="mark-count">${context.counts[mark]}</span></button>`).join(''))}</div>`;
+    ${raw(markOrder().map((mark) => html`<button type="button" class="overlay-toggle" data-wd-overlay="${mark}" data-mark="${mark}" aria-pressed="${overlay[mark]}">${raw(icon(MARK_ICONS[mark]))}<span>${labels[mark]}</span><span class="mark-count">${context.counts[mark]}</span></button>`).join(''))}</div>`;
   charts.innerHTML = toolbar + cards.map(([key, title, description]) => html`<section class="chart-card" data-card="${key}"><h3>${title}</h3><p class="hint">${description}</p><div class="chart-slot" data-slot="${key}"></div></section>`).join('');
   for (const [key, , , draw] of cards) {
     const slot = charts.querySelector('[data-slot="' + key + '"]');
@@ -367,7 +368,7 @@ function markEditors(set, formId = '') {
   const labels = MARK_LABELS();
   const form = formId ? ' form="' + formId + '"' : '';
   const options = [0, 1, 2, 3].map((count) => '<option value="' + count + '"' + (set.trained === count ? ' selected' : '') + '>' + (count ? count + '×' : '–') + '</option>').join('');
-  return MARK_ORDER.map((mark) => mark === 'trained' ?
+  return markOrder().map((mark) => mark === 'trained' ?
     html`<label class="mark-select" data-mark="trained" title="${labels.trained}">${raw(icon(MARK_ICONS.trained))}<span class="sr-only">${labels.trained}</span><select name="trained"${raw(form)} aria-label="${labels.trained}">${raw(options)}</select></label>` :
     html`<label class="mark-toggle" data-mark="${mark}" title="${labels[mark]}"><input type="checkbox" name="${mark}"${raw(form + (set[mark] ? ' checked' : ''))}>${raw(icon(MARK_ICONS[mark]))}<span class="sr-only">${labels[mark]}</span></label>`).join('');
 }
@@ -416,7 +417,7 @@ function monthSection(month, rows, stats, change, counts, open) {
 
 function renderTables() {
   const { fitness, all, average } = dataset();
-  const dates = loggedDates(fitness).filter((date) => Object.hasOwn(fitness.weights, date) || MARKS.some((mark) => marksOf(fitness, date)[mark]));
+  const dates = loggedDates(fitness).filter((date) => Object.hasOwn(fitness.weights, date) || markOrder().some((mark) => marksOf(fitness, date)[mark]));
   if (!dates.length) {
     tables.innerHTML = html`<p class="hint">${t('Nothing logged yet. Add the first day above.', 'Noch nichts eingetragen. Trage oben den ersten Tag ein.')}</p>`;
     return;
@@ -513,7 +514,7 @@ dialog.addEventListener('click', (event) => {
     const { fitness } = store.data;
     const weight = fitness.weights[wdDelete];
     const set = marksOf(fitness, wdDelete);
-    const parts = [weight === undefined ? '' : kg(weight), ...MARKS.filter((mark) => set[mark]).map((mark) => MARK_LABELS()[mark] + (mark === 'trained' && set.trained > 1 ? ' ×' + set.trained : ''))].filter(Boolean).join(', ');
+    const parts = [weight === undefined ? '' : kg(weight), ...markOrder().filter((mark) => set[mark]).map((mark) => MARK_LABELS()[mark] + (mark === 'trained' && set.trained > 1 ? ' ×' + set.trained : ''))].filter(Boolean).join(', ');
     confirmAction({
       command: { action: 'deleteDay', date: wdDelete },
       title: t('Delete this day?', 'Diesen Tag löschen?'),
@@ -537,7 +538,7 @@ dialog.addEventListener('toggle', (event) => {
   }
 }, true);
 
-const checkedMarks = (form) => Object.fromEntries(MARKS.map((mark) => [mark, mark === 'trained' ? Number(form.elements.trained?.value || 0) : Boolean(form.elements[mark]?.checked)]));
+const checkedMarks = (form) => Object.fromEntries(markOrder().map((mark) => [mark, mark === 'trained' ? Number(form.elements.trained?.value || 0) : Boolean(form.elements[mark]?.checked)]));
 
 dialog.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -549,10 +550,10 @@ dialog.addEventListener('submit', async (event) => {
     const weight = weightText ? parseDecimal(weightText) : undefined;
     if (form.dataset.wdForm === 'add') {
       const ticked = checkedMarks(form);
-      if (weight === undefined && !MARKS.some((mark) => ticked[mark])) throw new Error(t('Enter a weight or tick a mark.', 'Trage ein Gewicht ein oder kreuze eine Markierung an.'));
+      if (weight === undefined && !markOrder().some((mark) => ticked[mark])) throw new Error(t('Enter a weight or tick a mark.', 'Trage ein Gewicht ein oder kreuze eine Markierung an.'));
       // Ticked marks are added to the marks the day already has.
       const existing = marksOf(store.data.fitness, form.elements.date.value);
-      const marks = MARKS.some((mark) => ticked[mark]) ? Object.fromEntries(MARKS.map((mark) => [mark, ticked[mark] || existing[mark]])) : undefined;
+      const marks = markOrder().some((mark) => ticked[mark]) ? Object.fromEntries(markOrder().map((mark) => [mark, ticked[mark] || existing[mark]])) : undefined;
       if (await change({ action: 'saveDay', date: form.elements.date.value, weight, marks })) {
         notify(t('Day saved', 'Tag gespeichert'));
         form.elements.weight.value = '';

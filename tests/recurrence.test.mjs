@@ -452,3 +452,48 @@ test('a date moved too far can be moved back, but not before its original day or
   const { tasks: [moved] } = await planner.change('me', { action: 'postpone', kind: 'task', id: task.id, days: -15 });
   assert.equal(moved.date, '2026-11-05');
 });
+
+test('levels: a daily amount is raised and lowered by hand, today already counts with the new one', async () => {
+  const { create, run, setDay, routine } = await setup('2026-11-02');
+  const { routineTargetOn } = await import('../src/model/routines.mjs');
+  // Lowest level first: 6000, later 8000, the final target 10000. New levels are switched by hand (days 0).
+  await create({ title: 'Walk', start: '2026-11-01', every: 1, unit: 'days',
+    measurement: { target: 10000, step: 500, unit: 'steps' }, milestones: [{ target: 6000, days: 0 }, { target: 8000, days: 0 }] });
+  await run('adjustRoutine', { amount: 7000, direction: 1 });
+  let walk = await routine();
+  assert.equal(walk.schedule.target, 6000000);
+  assert.equal(walk.schedule.done, true, '7000 meets the first level');
+  setDay('2026-11-03');
+  await run('adjustRoutine', { amount: 7000, direction: 1 });
+  assert.equal((await routine()).milestones[0].reachedOn, null, 'a level switched by hand is not reached by counting');
+
+  walk = await run('shiftLevel', { direction: 'up' });
+  assert.equal(walk.schedule.target, 8000000, 'today uses the new level');
+  assert.equal(walk.schedule.done, false, '7000 no longer meets it');
+  assert.equal(routineTargetOn(walk, '2026-11-02'), 6000000, 'yesterday still counted with the old level');
+  walk = await run('shiftLevel', { direction: 'up' });
+  assert.equal(walk.schedule.target, 10000000, 'the final target');
+  await assert.rejects(run('shiftLevel', { direction: 'up' }), { status: 409 }, 'no level above the final target');
+
+  walk = await run('shiftLevel', { direction: 'down' });
+  assert.equal(walk.schedule.target, 8000000);
+  walk = await run('shiftLevel', { direction: 'down' });
+  assert.equal(walk.schedule.target, 6000000);
+  assert.equal(walk.schedule.done, true, 'back on the first level, 7000 counts again');
+  await assert.rejects(run('shiftLevel', { direction: 'down' }), { status: 409 }, 'no level below the first');
+});
+
+test('levels: switching by hand turns counted levels into levels switched by hand', async () => {
+  const { planner } = await setup('2026-11-01');
+  const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields: {
+    title: 'Run', date: '', progress: 0, target: 10, milestones: [{ target: 5, days: 3 }, { target: 8, days: 2 }]
+  } });
+  const shift = async (direction) => (await planner.change('me', { action: 'shiftLevel', kind: 'goal', id: goal.id, direction })).goals[0];
+  const raised = await shift('up');
+  assert.deepEqual(raised.milestones.map(({ days, reachedOn }) => [days, reachedOn]), [[0, '2026-10-31'], [0, null]]);
+  assert.equal(raised.activeMilestone.index, 1, 'the second level is current');
+  // Reaching the final value finishes the goal even if the last level was never switched to.
+  const done = (await planner.change('me', { action: 'setGoalProgress', kind: 'goal', id: goal.id, progress: 10 })).goals[0];
+  assert.equal(done.status, 'done');
+  await assert.rejects(planner.change('me', { action: 'shiftLevel', kind: 'goal', id: goal.id, direction: 'sideways' }), { status: 400 });
+});

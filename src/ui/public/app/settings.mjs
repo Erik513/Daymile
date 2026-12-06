@@ -17,6 +17,7 @@ import { confirmAction, deferWhileEditing, notify } from './dialogs.mjs';
 import { PAGE_PREFERENCE, pageInfo, sortedCategories, visiblePages } from './views.mjs';
 import { hasExamples, removeExamples } from './examples.mjs';
 import { openHouseholdMenu } from './household-manage.mjs';
+import { openTripsMenu } from './trips.mjs';
 
 const dialog = document.querySelector('#settings');
 const nav = dialog.querySelector('.settings-nav');
@@ -118,9 +119,9 @@ function fitnessPanel() {
       settingRow(t('Steps required', 'Schritte sind Pflicht'), '', preferenceSwitch('fitnessNeedSteps')) +
       settingRow(t('Weight required', 'Gewicht ist Pflicht'), '', preferenceSwitch('fitnessNeedWeight')) +
       dayEnd, { first: true }) +
-    settingsGroup('today', t('On Today', 'Auf „Heute“'),
-      settingRow(t('Link to Fitness', 'Verknüpfung zu Fitness'), t('A card on Today that leads straight to entering weight and steps in Fitness.', 'Eine Karte auf „Heute“, die direkt zur Eingabe von Gewicht und Schritten in Fitness führt.'),
-        preferenceSwitch('todayFitnessLink')));
+    settingsGroup('marks', t('Marks', 'Markierungen'),
+      settingRow(t('Track alcohol', 'Alkohol erfassen'), t('Mark days with alcohol and see them in the statistics. Off: the mark and its figures are hidden; marks already set are kept.', 'Tage mit Alkohol markieren und in der Statistik sehen. Aus: Die Markierung und ihre Zahlen sind ausgeblendet; bereits gesetzte bleiben gespeichert.'),
+        preferenceSwitch('fitnessAlcohol')));
 }
 
 function householdPanel() {
@@ -129,7 +130,9 @@ function householdPanel() {
       html`<button type="button" class="button secondary" data-open-household>${raw(icon('home'))}${t('Open', 'Öffnen')}</button>`);
 }
 
-const tripsPanel = () => areaSwitch('trips', 'pageTrips');
+const tripsPanel = () => areaSwitch('trips', 'pageTrips') +
+  settingRow(t('Your trips', 'Deine Reisen'), t('Open another trip, plan a new one or delete one.', 'Eine andere Reise öffnen, eine neue anlegen oder eine löschen.'),
+    html`<button type="button" class="button secondary" data-open-trips>${raw(icon('trip'))}${t('Open', 'Öffnen')}</button>`);
 
 function timeZones() {
   const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
@@ -358,6 +361,12 @@ panels.addEventListener('click', (event) => {
     dialog.close();
     if (!location.hash.match(/^#(shopping|stock)$/)) location.hash = '#stock';
     openHouseholdMenu();
+    return;
+  }
+  if ('openTrips' in target.dataset) {
+    dialog.close();
+    if (!location.hash.startsWith('#trip')) location.hash = '#trips';
+    openTripsMenu();
     return;
   }
   if ('export' in target.dataset) {

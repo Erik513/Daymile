@@ -8,6 +8,7 @@ import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
 import { allHouseholds } from './household-store.mjs';
+import { tripsForBackup } from './trips-store.mjs';
 import { store } from './store.mjs';
 
 const LAST_BACKUP = 'daymile-last-backup';
@@ -21,11 +22,12 @@ const lastBackup = () => read(LAST_BACKUP);
 
 /**
  * The backup file: the planner, and the households next to it once there are some
- * (`households`; `household` is the open one, as older versions read it).
+ * (`households`; `household` is the open one, as older versions read it), and the trips.
  */
 export function backupJson(data = store.data) {
   const households = allHouseholds();
-  return JSON.stringify(households.length ? { ...data, household: households[0], households } : data, null, 2);
+  const trips = tripsForBackup();
+  return JSON.stringify({ ...data, ...(households.length ? { household: households[0], households } : {}), ...(trips?.trips.length ? { trips } : {}) }, null, 2);
 }
 
 /** Downloads the whole planner as JSON and remembers the day. */

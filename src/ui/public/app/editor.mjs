@@ -259,28 +259,30 @@ function pauseOption(entry) {
     <button type="button" class="add-row" data-add-pause>${raw(icon('plus'))}${t('Add pause', 'Pause hinzufügen')}</button>`);
 }
 
+/** A level below the final target: its value, and optionally after how many in a row it moves on by itself (empty: by hand). */
 function milestoneRow(milestone, routine) {
+  const days = milestone?.days || '';
   return html`<div class="milestone-row">
     <label class="field">${t('Value', 'Wert')}${raw(decimalInput('milestoneTarget', milestone?.target, ' required'))}</label>
-    <label class="field">${routine ? t('Occurrences in a row', 'Wiederholungen in Folge') : t('Days in a row', 'Tage in Folge')}
-      <input name="milestoneDays" type="number" min="1" max="365" step="1" inputmode="numeric" value="${milestone?.days ?? 1}"></label>
-    <button type="button" class="icon-button" data-remove-milestone aria-label="${t('Remove milestone', 'Zwischenziel entfernen')}">${raw(icon('remove'))}</button>
+    <label class="field">${routine ? t('Raise by itself after … in a row', 'Selbst steigern nach … in Folge') : t('Raise by itself after … days in a row', 'Selbst steigern nach … Tagen in Folge')}
+      <input name="milestoneDays" type="number" min="1" max="365" step="1" inputmode="numeric" value="${days}" placeholder="${t('by hand', 'von Hand')}"></label>
+    <button type="button" class="icon-button" data-remove-milestone aria-label="${t('Remove level', 'Stufe entfernen')}">${raw(icon('remove'))}</button>
   </div>`;
 }
 
 function milestoneBody(entry, routine) {
   const milestones = entry?.milestones ?? [];
   return html`<p class="hint">${routine ?
-      t('The current milestone is the target for each occurrence. After enough completions in a row, the next one applies.',
-        'Das aktuelle Zwischenziel gilt pro Wiederholung. Nach genug Erledigungen in Folge gilt das nächste.') :
-      t('Add milestones in order toward your final target. Log your progress on a day for it to count.',
-        'Trage die Zwischenziele der Reihe nach ein. Erfasse deinen Stand an einem Tag, damit er zählt.')}</p>
+      t('Start lower and raise it when you are ready, e.g. 6000 and 8000 steps before the target of 10000. The lowest level applies first; on the entry, one tap switches to the next level or back.',
+        'Niedriger anfangen und steigern, wenn du so weit bist, z. B. 6000 und 8000 Schritte vor dem Ziel von 10000. Zuerst gilt die niedrigste Stufe; am Eintrag wechselst du mit einem Tipp zur nächsten Stufe oder zurück.') :
+      t('Levels on the way to your target, in order. The lowest applies first; on the goal, one tap switches to the next level or back.',
+        'Stufen auf dem Weg zu deinem Ziel, der Reihe nach. Zuerst gilt die niedrigste; am Ziel wechselst du mit einem Tipp zur nächsten Stufe oder zurück.')}</p>
     <div class="milestone-rows">${raw(milestones.map((milestone) => milestoneRow(milestone, routine)).join(''))}</div>
-    <button type="button" class="add-row" data-add-milestone>${raw(icon('plus'))}${t('Add milestone', 'Zwischenziel hinzufügen')}</button>`;
+    <button type="button" class="add-row" data-add-milestone>${raw(icon('plus'))}${t('Add level', 'Stufe hinzufügen')}</button>`;
 }
 
-/** Routine milestones live inside "Track an amount", as a small sub-section. */
-const routineMilestones = (entry) => html`<fieldset class="field sub-section"><legend>${t('Milestones', 'Zwischenziele')}${raw(optional())}</legend>${raw(milestoneBody(entry, true))}</fieldset>`;
+/** Routine levels live inside "Track an amount", as a small sub-section. */
+const routineMilestones = (entry) => html`<fieldset class="field sub-section"><legend>${t('Levels before the target', 'Stufen vor dem Ziel')}${raw(optional())}</legend>${raw(milestoneBody(entry, true))}</fieldset>`;
 
 function linkedRoutineOption(entry) {
   const routines = store.data.routines.filter((routine) => routine.measurement);
@@ -451,7 +453,7 @@ function fieldsFor(kind, entry) {
       optionList([startOption(entry), measurementOption(entry?.measurement), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
   }
   return head + goalPeriodFields(entry) + goalValueFields(entry) + category +
-    optionList([fitnessOption(entry), linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Milestones', 'Zwischenziele'), milestoneBody(entry, false)), goalTimesOption(entry), notesOption(entry)]);
+    optionList([fitnessOption(entry), linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Levels', 'Stufen'), milestoneBody(entry, false)), goalTimesOption(entry), notesOption(entry)]);
 }
 
 /** Short current value of each option, shown while it is folded. */
@@ -461,7 +463,7 @@ const SUMMARIES = {
   measurement: () => form.elements.trackQuantity?.checked ?
     [form.elements.targetAmount.value, form.elements.measurementUnit.value].filter(Boolean).join(' ') : t('Off', 'Aus'),
   pauses: () => count(form.querySelectorAll('[name="pauseFrom"]').length, t('pause', 'Pause'), t('pauses', 'Pausen')),
-  milestones: () => count(form.querySelectorAll('[name="milestoneTarget"]').length, t('milestone', 'Zwischenziel'), t('milestones', 'Zwischenziele')),
+  milestones: () => count(form.querySelectorAll('[name="milestoneTarget"]').length, t('level', 'Stufe'), t('levels', 'Stufen')),
   goaltimes: () => [form.elements.startTime?.value, form.elements.dueTime?.value].some(Boolean) ?
     (form.elements.startTime.value || '–') + ' → ' + (form.elements.dueTime.value || '–') : t('None', 'Keine'),
   start: () => form.elements.start?.value ? formatDate(form.elements.start.value) + (form.elements.startTime.value ? ' ' + form.elements.startTime.value : '') : t('None', 'Keins'),
@@ -711,7 +713,7 @@ function readFields(kind) {
   if (kind === 'goal' || (kind === 'routine' && fields.measurement)) {
     const days = formData.getAll('milestoneDays');
     fields.milestones = formData.getAll('milestoneTarget').map((target, index) => ({
-      target: parseDecimal(target), days: Number(days[index] || 1)
+      target: parseDecimal(target), days: Number(days[index] || 0)
     }));
   }
   delete fields.milestoneTarget;

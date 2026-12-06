@@ -3,12 +3,13 @@ import { addDays } from './calendar.mjs';
 import { PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { writeLog } from './history.mjs';
-import { activeMilestone, configureMilestones, recordMilestone, undoLastMilestone } from './milestones.mjs';
+import { activeMilestone, configureMilestones, recordMilestone, shiftLevel, undoLastMilestone } from './milestones.mjs';
 
 const valueReached = (goal, target = goal.target) =>
   goal.direction === 'decrease' ? goal.progress <= target : goal.progress >= target;
 
-export const goalReached = (goal) => valueReached(goal) && (goal.milestones ?? []).every(({ reachedOn }) => reachedOn);
+// Levels switched by hand do not hold the goal back once its final value is reached.
+export const goalReached = (goal) => valueReached(goal) && (goal.milestones ?? []).every(({ reachedOn, days }) => reachedOn || !days);
 
 /** The goal that follows the body weight and is not reached yet (other than `exceptId`), or undefined: only one makes sense at a time. */
 export const openWeightGoal = (goals, exceptId) => goals.find((goal) => goal.id !== exceptId && goal.fitnessSource?.type === 'bodyweight' && !goalReached(goal));
@@ -68,4 +69,9 @@ export function setGoalProgress(goal, progress, today) {
 /** Takes back the last reached milestone of a goal (planner days count as occurrences). */
 export function undoGoalMilestone(goal) {
   undoLastMilestone(goal.milestones, (date) => addDays(date, -1));
+}
+
+/** Switches a goal to its next or previous level, from today on. */
+export function shiftGoalLevel(goal, direction, today) {
+  shiftLevel(goal.milestones, direction, addDays(today, -1));
 }

@@ -33,7 +33,7 @@ describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no C
     const page = await launch();
     try {
       await page.goto(server.url);
-      await page.eval(`localStorage.setItem('daymile-preferences', JSON.stringify({ language: 'de' })); localStorage.setItem('daymile-last-summary', '9999-12-31');`);
+      await page.eval(`localStorage.setItem('daymile-preferences', JSON.stringify({ language: 'de', fitnessAlcohol: true })); localStorage.setItem('daymile-last-summary', '9999-12-31');`);
       await page.reload();
       await page.eval(EXTREME_DATA);
       await page.reload();
@@ -50,16 +50,6 @@ describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no C
           if (/(auto|scroll)/.test(cs.overflowX) && el.clientWidth && el.scrollWidth > el.clientWidth + 1) out.push('scrolls ' + describe(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
           const box = el.getBoundingClientRect();
           if (box.width && cs.position !== 'fixed' && cs.visibility !== 'hidden' && !el.closest('.sr-only') && (box.right > vw + 1 || box.left < -1) && !inScroller(el)) out.push('outside ' + describe(el) + ' ' + Math.round(box.left) + '..' + Math.round(box.right));
-        }
-        const frame = root.querySelector('iframe.trips-frame');
-        if (frame?.contentDocument?.documentElement) {
-          const inner = frame.contentDocument.documentElement;
-          if (!frame.contentDocument.body?.children.length) out.push('trip planner has not loaded');
-          if (inner.scrollWidth > inner.clientWidth + 1) out.push('trip planner ' + inner.scrollWidth + '>' + inner.clientWidth);
-          for (const el of frame.contentDocument.querySelectorAll('*')) {
-            const cs = frame.contentWindow.getComputedStyle(el);
-            if (cs.display !== 'none' && /(auto|scroll)/.test(cs.overflowX) && el.clientWidth && el.scrollWidth > el.clientWidth + 1) out.push('trip planner scrolls ' + el.tagName + '.' + String(el.className).slice(0, 30) + ' ' + el.scrollWidth + '>' + el.clientWidth);
-          }
         }
         return [...new Set(out)].slice(0, 5);
       };`;
@@ -78,7 +68,12 @@ describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no C
         pageState('fitness', '#fitness'),
         pageState('shopping list', '#shopping'),
         pageState('stock', '#stock'),
-        [...pageState('trips', '#trips').slice(0, 5), 1500],
+        pageState('trip', '#trips'),
+        pageState('trip lists', '#trip-lists'),
+        pageState('packing list', '#trip-packing'),
+        dialogState('trips menu', '#trips', `document.querySelector('[data-action="trips-menu"]').click();`, '#trips-menu'),
+        dialogState('packing entry', '#trip-packing', `document.querySelector('#view-content [data-action="trip-item-edit"]').click();`, '#trip-edit'),
+        dialogState('packing category', '#trip-packing', `document.querySelector('#view-content [data-action="trip-category-edit"]').click();`, '#trip-edit'),
         dialogState('new menu', '#today', `document.querySelector('[data-action="new-choose"]').click();`, '#new-menu'),
         dialogState('new task', '#today', `document.querySelector('[data-action="new-choose"]').click(); document.querySelector('#new-menu [data-kind="task"]').click(); document.querySelectorAll('#editor details.option').forEach((d) => { d.open = true; });`, '#editor'),
         dialogState('new routine', '#today', `document.querySelector('[data-action="new-choose"]').click(); document.querySelector('#new-menu [data-kind="routine"]').click(); document.querySelectorAll('#editor details.option').forEach((d) => { d.open = true; });`, '#editor'),

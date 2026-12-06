@@ -14,10 +14,10 @@ import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
 import { feedStepGoals, fitnessCommands, validatedSource, writeSteps } from './fitness.mjs';
 import { writeLog } from './history.mjs';
-import { openWeightGoal, setGoalProgress, undoGoalMilestone } from './goals.mjs';
+import { openWeightGoal, setGoalProgress, shiftGoalLevel, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
-  completeAllTimes, recordRoutineLog, recountMilestones, routineSchedule, toggleRoutineStep, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
+  completeAllTimes, recordRoutineLog, recountMilestones, routineSchedule, shiftRoutineLevel, toggleRoutineStep, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
 import { fitnessCalendar, saveSettings } from './settings.mjs';
 import { DAY_WINDOWS, endCalendar, entryToday } from './day-window.mjs';
 import { templateCommands } from './templates.mjs';
@@ -281,6 +281,11 @@ const entryCommands = {
     goal: (entry) => undoGoalMilestone(entry),
     routine: (entry) => undoRoutineMilestone(entry)
   },
+  /** One level up or down (`direction` 'up' / 'down'), switched by hand. */
+  shiftLevel: {
+    goal: (entry, command, { today }) => shiftGoalLevel(entry, command.direction, today),
+    routine: (entry, command, { today }) => shiftRoutineLevel(entry, command.direction, today)
+  },
   setGoalProgress: {
     goal(entry, command, { today }) {
       setGoalProgress(entry, field.decimal(command.progress, ['The current value', 'Der aktuelle Stand'], 0), today);
@@ -334,7 +339,7 @@ export function applyChange(state, command, context) {
     { ...context, calendar: endCalendar(context.calendar, entry), today: entryToday(context.calendar, entry, context.now, command.kind) };
   handler(entry, command, { ...entryContext, state }, entries);
   if (command.action !== 'delete') adoptExample(entry);
-  if (command.kind === 'routine' && ['complete', 'adjustRoutine', 'toggleTime'].includes(command.action)) {
+  if (command.kind === 'routine' && ['complete', 'adjustRoutine', 'toggleTime', 'shiftLevel'].includes(command.action)) {
     recordRoutineLog(entry, entryContext.today);
   }
 }

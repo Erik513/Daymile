@@ -187,22 +187,30 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`document.querySelector('#page-title')?.textContent === 'Today'`);
   });
 
-  test('the trip planner opens as an area and keeps its data', async () => {
-    // A trip saved by the former stand-alone planner on the same site is picked up.
-    await page.eval(`localStorage.setItem('trip-planner-v1', JSON.stringify({ trip: { dest: 'Lissabon' } }));`);
-    await page.eval(`location.hash = '#trips';`);
-    await page.waitFor(`document.querySelector('.trips-frame')?.contentDocument?.readyState === 'complete' && document.querySelector('.trips-frame').contentDocument.body.children.length > 0`, 8000);
-    const frame = await page.eval(`const doc = document.querySelector('.trips-frame').contentDocument;
-      return { embedded: doc.documentElement.classList.contains('embedded'), lang: localStorage.getItem('trip-planner-lang'), hasTripUi: doc.body.textContent.length > 200 };`);
-    assert.deepEqual(frame, { embedded: true, lang: 'en', hasTripUi: true });
-    assert.equal(await text('#page-title'), 'Trips');
-    // It uses Daymile's design and reports its progress to the header ring.
-    const look = await page.eval(`const doc = document.querySelector('.trips-frame').contentDocument;
-      const style = (name) => getComputedStyle(doc.documentElement).getPropertyValue(name).trim();
-      return { accent: style('--accent') === getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
-        theme: doc.documentElement.dataset.theme === document.documentElement.dataset.theme };`);
-    assert.deepEqual(look, { accent: true, theme: true });
-    await page.waitFor(`document.querySelector('.header-progress-text')?.textContent === 'Nothing planned yet'`);
+  test('trips: the trip of the former planner is taken over; the route, the lists and the header follow', async () => {
+    await page.eval(`localStorage.removeItem('daymile-trips');
+      localStorage.setItem('trip-planner-v1', JSON.stringify({ info: { destination: 'Lissabon', outLegs: [{ from: 'Köln', to: 'Frankfurt', mode: 'Bahn', time: '08:00', dur: '1:30' }] }, todos: [{ t: 'Pass', d: true }] }));
+      location.hash = '#trips';`);
+    await page.reload();
+    try {
+      await page.waitFor(`document.querySelector('[data-action="trips-menu"]')?.textContent.includes('Lissabon')`);
+      assert.equal(await text('#page-title'), 'Trips');
+      assert.equal(await text('[id^="trip-summary-outbound"]'), '08:00 – about 09:30 (1 h 30 min)');
+      // A field saves when it is left; the times are calculated again at once, the focus stays in the next field.
+      await page.eval(`const field = document.querySelector('[data-trip-input="leg"][data-name="duration"]'); const next = document.querySelector('[data-trip-input="leg"][data-name="mode"]');
+        field.focus(); field.value = '200'; next.focus(); field.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await page.waitFor(`document.querySelector('[id^="trip-summary-outbound"]')?.textContent.includes('about 10:00')`);
+      assert.equal(await page.eval(`return document.activeElement.dataset.name;`), 'mode');
+      // The lists: add, tick; the header counts what is ticked.
+      await page.eval(`location.hash = '#trip-lists';`);
+      await page.waitFor(`document.querySelector('#trip-add-todos')`);
+      await page.eval(`const input = document.querySelector('#trip-add-todos'); input.value = 'Tickets'; input.form.requestSubmit();`);
+      await page.waitFor(`document.querySelector('.trip-list')?.textContent.includes('Tickets') && document.activeElement?.id === 'trip-add-todos'`);
+      await page.waitFor(`document.querySelector('.header-progress-text')?.textContent === '1 of 2 done'`);
+      assert.equal(await text('[data-action="plan-page"][aria-pressed="true"]'), 'Lists');
+    } finally {
+      await page.eval(`localStorage.removeItem('trip-planner-v1');`);
+    }
   });
 
   const workspace = () => page.eval(`return JSON.parse(localStorage.getItem('daymile-workspace')).content;`);
@@ -282,6 +290,42 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     await page.waitFor(`document.querySelector('#plans-view .training-day.is-done')`);
     assert.equal(Object.values((await workspace()).fitness.sessions).flat().length, 1);
     await page.eval(`document.querySelector('#plans-view').close();`);
+  });
+
+  test('alcohol is hidden until it is switched on in the settings', async () => {
+    await page.eval(`location.hash = '#fitness';`);
+    await page.waitFor(`document.querySelector('[data-action="fitness-mark"]')`);
+    const shown = () => page.eval(`return [...document.querySelectorAll('[data-action="fitness-mark"]')].map((chip) => chip.dataset.mark).join(',') + '|' +
+      [...document.querySelectorAll('.last-days .stat-chip')].some((chip) => /Alkohol|Alcohol/.test(chip.textContent));`);
+    assert.equal(await shown(), 'sick,trained|false', 'off by default: no alcohol mark and no figure');
+    await click('#settings-button');
+    await click('[data-section="fitness"]');
+    await page.eval(`const box = document.querySelector('#pref-fitnessAlcohol'); box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('#settings').close();`);
+    await page.waitFor(`document.querySelector('[data-action="fitness-mark"][data-mark="alcohol"]')`);
+    assert.equal(await shown(), 'alcohol,sick,trained|true', 'switched on: the mark and its figure in the usual order');
+  });
+
+  test('levels: one tap raises a daily amount to the next level and back', async () => {
+    const original = await page.eval(`return localStorage.getItem('daymile-workspace');`);
+    try {
+      await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); const level = (target) => ({ target, days: 0, streak: 0, lastQualifiedOn: null, reachedOn: null });
+        w.content.routines.push({ id: 'levels', title: 'Stufen-Routine', notes: '', start: '2026-01-01', every: 1, unit: 'days', lastDone: null,
+          measurement: { target: 10000000, step: 500000, unit: 'Schritte', amount: 0 }, milestones: [level(6000), level(8000)] });
+        w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w)); location.hash = '#today';`);
+      await page.reload();
+      const level = `document.querySelector('[data-action="shift-level"][data-id="levels"]')?.closest('.level-switch')?.querySelector('strong')?.textContent`;
+      await page.waitFor(`/^(Stufe|Level) 1 (von|of) 3$/.test(${level})`);
+      assert.ok(await page.eval(`return document.querySelector('[data-action="shift-level"][data-id="levels"][data-direction="down"]').disabled;`), 'nothing below the first level');
+      await click('[data-action="shift-level"][data-id="levels"][data-direction="up"]');
+      await page.waitFor(`/^(Stufe|Level) 2 (von|of) 3$/.test(${level})`);
+      assert.equal(await page.eval(`return JSON.parse(localStorage.getItem('daymile-workspace')).content.routines.find(({ id }) => id === 'levels').milestones.filter(({ reachedOn }) => reachedOn).length;`), 1);
+      await click('[data-action="shift-level"][data-id="levels"][data-direction="down"]');
+      await page.waitFor(`/^(Stufe|Level) 1 (von|of) 3$/.test(${level})`);
+    } finally {
+      await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(original)});`);
+      await page.reload();
+    }
   });
 
   test('the last days keep their columns when marks change', async () => {
@@ -418,17 +462,14 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
   });
 
   test('a trip that starts soon is announced on Today, and safety copies are kept', async () => {
-    const original = await page.eval(`return localStorage.getItem('trip-planner-v1');`);
-    await page.eval(`const start = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
-      localStorage.setItem('trip-planner-v1', JSON.stringify({ info: { destination: 'Lissabon', outDate: start }, todos: [{ t: 'Pass', d: true }, { t: 'Tickets', d: false }], cats: [] }));
-      location.hash = '#today';`);
-    await page.reload();
-    try {
-      await page.waitFor(`document.querySelector('.trip-reminder')?.textContent.includes('Lissabon')`);
-      assert.match(await text('.trip-reminder'), /1 of 2 items still open/);
-    } finally {
-      await page.eval(`${original === null ? "localStorage.removeItem('trip-planner-v1')" : `localStorage.setItem('trip-planner-v1', ${JSON.stringify(original)})`};`);
-    }
+    await page.eval(`location.hash = '#trips';`);
+    await page.waitFor(`document.querySelector('[data-trip-input="journey-date"][data-journey="outbound"]')`);
+    await page.eval(`const field = document.querySelector('[data-trip-input="journey-date"][data-journey="outbound"]');
+      field.value = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10); field.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await page.waitFor(`document.querySelector('#trip-countdown')?.textContent.startsWith('In ')`);
+    await page.eval(`location.hash = '#today';`);
+    await page.waitFor(`document.querySelector('.trip-reminder')?.textContent.includes('Lissabon')`);
+    assert.match(await text('.trip-reminder'), /1 of 2 items still open/);
     // The copy of the day appears in the browser database a few seconds after a change.
     await addEntry('task');
     await page.waitFor(`document.querySelector('#editor').open`);
@@ -506,12 +547,8 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       // Weight and steps are entered in Fitness only: Today has no entry fields and no row of the steps routine.
       await page.eval(`location.hash = '#today';`);
       await page.waitFor(`document.querySelector('.today-hero')`);
-      assert.equal(await page.eval(`return document.querySelector('#fitness-today') === null && document.querySelector('#fitness-link') === null;`), true, 'no entry fields and no link card by default');
+      assert.equal(await page.eval(`return document.querySelector('#fitness-today') === null && document.querySelector('#fitness-link') === null;`), true, 'no entry fields and no link card');
       assert.equal(await page.eval(`return [...document.querySelectorAll('#view-content .row')].some((row) => /10[.,]000 (steps|Schritte)/i.test(row.textContent));`), false, 'the steps routine is not a row of the lists');
-      // The setting adds a card that leads to the entry in Fitness.
-      await page.eval(`const preferences = JSON.parse(localStorage.getItem('daymile-preferences') ?? '{}'); preferences.todayFitnessLink = true; localStorage.setItem('daymile-preferences', JSON.stringify(preferences));`);
-      await page.reload();
-      await page.waitFor(`document.querySelector('#fitness-link a[href="#fitness"]')`);
       // The routine and goals that follow the steps or the weight are not listed under Plan either.
       await page.eval(`location.hash = '#routines';`);
       await page.waitFor(`document.querySelector('.plan-switch')`);

@@ -36,8 +36,9 @@ const isEntry = (entry) => hasId(entry) && typeof entry.title === 'string' &&
   (entry.dayWindow === undefined || ['planner', 'calendar', 'evening', 'night'].includes(entry.dayWindow)) &&
   (entry.categoryIds === undefined || (Array.isArray(entry.categoryIds) && entry.categoryIds.every((id) => typeof id === 'string')));
 
+// `days` 0: a level that is only switched by hand (no streak).
 const isMilestone = (value) => value && isAmount(value.target) && Number.isInteger(value.days) &&
-  value.days > 0 && value.days <= 365 && Number.isInteger(value.streak) && value.streak >= 0 &&
+  value.days >= 0 && value.days <= 365 && Number.isInteger(value.streak) && value.streak >= 0 &&
   value.streak <= value.days && optional(isDate)(value.lastQualifiedOn) && optional(isDate)(value.reachedOn);
 
 const isMilestoneList = (value) => value === undefined ||

@@ -1,4 +1,4 @@
-/** Extreme data for the layout tests: very long titles, many categories, milestones, weights, steps and a plan with long names. */
+/** Extreme data for the layout tests: very long titles, many categories, milestones, weights, steps and a plan and trips with long names. */
 export const EXTREME_DATA = `(() => {
       const long = 'Sehr langer Titel mit vielen Wörtern die umbrechen müssen ';
       const colors = ['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'violet'];
@@ -9,7 +9,8 @@ export const EXTREME_DATA = `(() => {
       const milestones = (n, base) => Array.from({ length: n }, (_, i) => ({ target: base - i * 2, days: 3 + i, streak: 0, lastQualifiedOn: null, reachedOn: i < 2 ? plus(-5 + i) : null }));
       const tasks = Array.from({ length: 6 }, (_, i) => ({ id: 't' + i, title: i % 2 ? 'A'.repeat(70) : long.repeat(3), notes: long.repeat(3), date: plus(i - 2), start: '', startTime: '', dueTime: '18:30', completedOn: null, important: true, categoryIds: ids(8) }));
       const routines = [{ id: 'r1', title: long.repeat(2), notes: long, every: 1, unit: 'days', weekdays: null, start: plus(-30), end: '', dueTime: '07:30', lastDone: null, completedOn: null,
-        measurement: { target: 10000000, step: 500000, unit: 'Schritte pro Tag insgesamt', amount: 3500000, occurrence: today }, categoryIds: ids(6) }];
+        measurement: { target: 10000000, step: 500000, unit: 'Schritte pro Tag insgesamt', amount: 3500000, occurrence: today },
+        milestones: [{ target: 2000, days: 0, streak: 0, lastQualifiedOn: null, reachedOn: plus(-3) }, { target: 5000, days: 0, streak: 0, lastQualifiedOn: null, reachedOn: null }], categoryIds: ids(6) }];
       const goals = [{ id: 'g1', title: long.repeat(3), notes: long, date: plus(100), start: '', startTime: '', dueTime: '', direction: 'decrease', target: 77, progress: 99.5, step: 0.5, unit: 'Kilogramm Körpergewicht', startValue: 120, milestones: milestones(12, 110), categoryIds: ids(8) },
         { id: 'g2', title: 'Wunschgewicht', date: '', start: '', startTime: '', dueTime: '', direction: 'decrease', target: 90, progress: 99.5, step: 1, unit: 'kg', startValue: 120, milestones: milestones(5, 110), categoryIds: [], fitnessSource: { type: 'bodyweight' } }];
       const weights = {}; const days = {}; let v = 199.95;
@@ -21,4 +22,14 @@ export const EXTREME_DATA = `(() => {
       workspace.content = { ...workspace.content, categories, tasks, routines, goals, templates: [], fitness: { weights, steps, sessions: { [today]: ['d1'] }, days, plans } };
       workspace.revision += 5000;
       localStorage.setItem('daymile-workspace', JSON.stringify(workspace));
+      const item = (i, title, quantity) => ({ id: 'i' + i + title.length, title, done: i % 2 === 0, ...(quantity ? { quantity } : {}) });
+      const leg = (i) => ({ id: 'l' + i, mode: 'Mitfahrgelegenheit mit sehr langem Namen', from: long, to: 'W'.repeat(60), time: '23:10', duration: 1500, done: i === 0,
+        stop: i === 0 ? { place: long, from: '23:55', duration: 600, done: false } : null });
+      const journey = (date) => ({ date, meet: { place: long, time: '22:00', duration: 45, done: false }, legs: [leg(0), leg(1), leg(2)] });
+      const trip = { id: 'trip1', destination: long.repeat(2), lodging: long, lodgingUrl: 'https://' + 'sehr-lange-adresse.example/'.repeat(5), address: long.repeat(2),
+        checkin: plus(5), checkinTime: '15:00', checkout: plus(3), checkoutTime: '11:00', notes: long.repeat(10), outbound: journey(plus(5)), return: journey(plus(2)),
+        todos: Array.from({ length: 4 }, (_, i) => item(i, i % 2 ? 'B'.repeat(80) : long.repeat(3))), shopping: [item(9, long)],
+        packing: [{ id: 'k1', name: 'Kategorie mit einem sehr langen Namen der umbricht', items: Array.from({ length: 4 }, (_, i) => item(i, long.repeat(2), '12 Paar')) }, { id: 'k2', key: 'tech', name: 'Technik', items: [] }],
+        changedAt: new Date().toISOString() };
+      localStorage.setItem('daymile-trips', JSON.stringify({ revision: 5000, content: { id: 'trips', version: 1, trips: [trip, { ...trip, id: 'trip2', destination: 'Z'.repeat(80) }] } }));
     })();`;

@@ -1,6 +1,7 @@
 /**
- * Milestones are intermediate targets that must be reached on a number of
- * consecutive planner days (goals) or scheduled occurrences (routines).
+ * Milestones are the levels below the final target of a goal or measured routine. The first one not reached
+ * is the current target. A level with `days` > 0 is reached by itself after that many consecutive planner
+ * days (goals) or scheduled occurrences (routines); one with `days` 0 only by hand (`shiftLevel`).
  */
 import { MAX_MILESTONES } from '../data/workspace-schema.mjs';
 import { PlannerError } from './errors.mjs';
@@ -24,7 +25,7 @@ export function activeMilestone(milestones, current, previous, keepReachedToday 
 
 /** Records whether the occurrence `current` met the milestone threshold. Idempotent within one occurrence. */
 export function recordMilestone(milestone, current, previous, streak, reached) {
-  if (milestone.reachedOn) return;
+  if (milestone.reachedOn || !milestone.days) return;
   if (!reached) {
     if (milestone.lastQualifiedOn === current) {
       milestone.streak--;
@@ -46,26 +47,48 @@ export function configureMilestones(input, entry, goal, keepProgress) {
   const previous = entry?.milestones ?? [];
   const configured = Object.hasOwn(input, 'milestones') ? input.milestones : previous;
   if (!Array.isArray(configured) || configured.length > MAX_MILESTONES) {
-    throw new PlannerError('You can add up to ' + MAX_MILESTONES + ' milestones.',
-      'Du kannst bis zu ' + MAX_MILESTONES + ' Zwischenziele eintragen.');
+    throw new PlannerError('You can add up to ' + MAX_MILESTONES + ' levels.',
+      'Du kannst bis zu ' + MAX_MILESTONES + ' Stufen eintragen.');
   }
   const decreasing = goal.direction === 'decrease';
   let lastTarget = decreasing ? goal.startValue : 0;
   let preserve = keepProgress;
   return configured.map((item, index) => {
-    const target = field.decimal(item?.target, ['The milestone value', 'Der Wert des Zwischenziels'], 0);
-    const days = field.integer(item?.days ?? 1, 1, 365,
+    const target = field.decimal(item?.target, ['The value of a level', 'Der Wert einer Stufe'], 0);
+    const days = field.integer(item?.days ?? 1, 0, 365,
       ['The number of consecutive completions', 'Die Anzahl aufeinanderfolgender Erledigungen']);
     const outOfOrder = decreasing ? target >= lastTarget || target <= goal.target : target <= lastTarget || target >= goal.target;
     if (outOfOrder) {
-      throw new PlannerError('Milestone values must move in order toward the final target.',
-        'Die Werte der Zwischenziele müssen der Reihe nach zum Zielwert führen.');
+      throw new PlannerError('Levels must lead to the final target in order.',
+        'Die Stufen müssen der Reihe nach zum Zielwert führen.');
     }
     lastTarget = target;
     const existing = previous[index];
     preserve = preserve && existing?.target === target && existing.days === days;
     return preserve ? { ...existing } : { target, days, streak: 0, lastQualifiedOn: null, reachedOn: null };
   });
+}
+
+/**
+ * Switches to the next level up (`direction` 'up') or back down ('down') by hand. From then on every level of the
+ * entry is switched by hand only, so counting days does not move it again. `before` is the last day that still
+ * counts for the old level (the day before the current occurrence), so today already uses the new one.
+ */
+export function shiftLevel(milestones, direction, before) {
+  if (!milestones?.length || !['up', 'down'].includes(direction)) {
+    throw new PlannerError('This entry has no levels.', 'Dieser Eintrag hat keine Stufen.');
+  }
+  for (const milestone of milestones) Object.assign(milestone, { days: 0, streak: 0, lastQualifiedOn: null });
+  if (direction === 'up') {
+    const index = milestones.findIndex(({ reachedOn }) => !reachedOn);
+    if (index < 0) throw new PlannerError('This is already the highest level.', 'Das ist schon die höchste Stufe.', 409);
+    for (const milestone of milestones.slice(0, index)) if (milestone.reachedOn > before) milestone.reachedOn = before;
+    milestones[index].reachedOn = before;
+  } else {
+    const index = milestones.findLastIndex(({ reachedOn }) => reachedOn);
+    if (index < 0) throw new PlannerError('This is already the lowest level.', 'Das ist schon die niedrigste Stufe.', 409);
+    milestones[index].reachedOn = null;
+  }
 }
 
 /**
@@ -77,11 +100,11 @@ export function configureMilestones(input, entry, goal, keepProgress) {
 export function undoLastMilestone(milestones, previousOf) {
   const index = milestones?.findLastIndex(({ reachedOn }) => reachedOn) ?? -1;
   if (index < 0) {
-    throw new PlannerError('No milestone has been reached yet.', 'Es wurde noch kein Zwischenziel erreicht.', 409);
+    throw new PlannerError('No level has been reached yet.', 'Es wurde noch keine Stufe erreicht.', 409);
   }
   for (const later of milestones.slice(index + 1)) Object.assign(later, { streak: 0, lastQualifiedOn: null, reachedOn: null });
   const milestone = milestones[index];
-  const streak = milestone.days - 1;
+  const streak = Math.max(0, milestone.days - 1);
   milestone.streak = streak;
   milestone.lastQualifiedOn = streak ? previousOf(milestone.reachedOn) : null;
   milestone.reachedOn = null;

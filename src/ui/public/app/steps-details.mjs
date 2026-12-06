@@ -62,7 +62,7 @@ function figureGroup({ data, all, points, target, targetOn }) {
       cell(t('Total', 'Summe'), count(total), points.length + ' ' + t('days', 'Tage') + ' · ' + count(total / Math.max(1, stats.span) * 7) + ' ' + t('per week', 'pro Woche')),
       cell(t('Logged', 'Eingetragen'), String(stats.count), Math.round(stats.coverage * 100) + ' % ' + t('of ', 'von ') + stats.span + ' ' + t('days', 'Tagen') + ' · ' + t('streak ', 'Serie ') + loggingStreak(data.fitness.steps, data.today))
     );
-    if (target) cells.push(cell(t('Target reached', 'Ziel erreicht'), reached + ' / ' + stats.count, t('target now ', 'Ziel jetzt ') + count(target) + ' · ' + Math.round(reached / stats.count * 100) + ' % ' + t('(each day against its own milestone)', '(jeder Tag gegen sein damaliges Zwischenziel)')));
+    if (target) cells.push(cell(t('Target reached', 'Ziel erreicht'), reached + ' / ' + stats.count, t('target now ', 'Ziel jetzt ') + count(target) + ' · ' + Math.round(reached / stats.count * 100) + ' % ' + t('(each day against its level then)', '(jeder Tag gegen seine damalige Stufe)')));
   }
   return html`<details class="wd-stats" open>
     <summary><span class="wd-stats-title">${raw(icon('gauge'))}${t('Figures', 'Kennzahlen')} · ${rangeLabel(range)}</span><span class="wd-stats-headline">${headline}</span></summary>
