@@ -1404,6 +1404,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .goal-station[data-state="current"] .goal-dot { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 5px var(--accent-soft); }
 .goal-station[data-state="current"] .goal-station-label { color: var(--accent-text); }
 .goal-station.finish .goal-dot { color: var(--text-subtle); }
+.goal-station.finish[data-state="current"] .goal-dot { color: var(--accent); }
 .goal-station.finish[data-state="reached"] .goal-dot { color: #fff; }
 .goal-station.start { top: 50%; }
 .goal-station.start::before { content: ''; display: block; border-radius: 50%; background: var(--accent); width: .75rem; height: .75rem; }
@@ -1531,7 +1532,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .disclosure-card > summary:hover, .wd-add > summary:hover { color: var(--accent-text); }
 .nav-more:hover { background: var(--surface-hover); color: var(--text); }
 .filter-chip[aria-pressed="true"]:hover { border-color: var(--accent-hover); filter: brightness(.96); }
-.skip-link:hover, .brand:hover { opacity: .85; }
+.skip-link:hover, .brand:hover > * { opacity: .85; }
 
 /* ----- Last days: fixed columns, so adding or removing a mark never moves anything ----- */
 .last-days-table { table-layout: fixed; width: 100%; }
@@ -1933,3 +1934,7 @@ textarea.auto-grow { display: block; width: 100%; min-height: 3rem; resize: none
   .row.packing-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .packing-tools { grid-column: 3; }
 }
+
+/* Sharing a trip: the QR code is always black on white, so a camera reads it in dark mode too. */
+.qr-box { display: grid; justify-items: center; }
+.qr-box svg { display: block; width: 100%; max-width: 18rem; height: auto; background: #fff; border-radius: var(--radius-sm, .5rem); }

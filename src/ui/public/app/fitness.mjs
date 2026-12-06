@@ -152,7 +152,7 @@ function goalTrack(goal, format = kilograms, kind = 'goal', unit = '') {
       <span class="goal-track-fill" style="width:calc(var(--track-start) + (100% - var(--track-start)) * ${(position(goal.progress) / 100).toFixed(4)})"></span>
       <span class="goal-station start" style="left:${along(0)}"><span class="goal-station-label">${formatDecimal(from)}</span></span>
       ${raw(stations)}
-      <span class="goal-station finish" data-state="${position(goal.progress) >= 100 ? 'reached' : 'ahead'}" style="left:${along(100)}"><span class="goal-dot">${raw(icon('flag'))}</span><span class="goal-station-label">${formatDecimal(goal.target)}</span></span>
+      <span class="goal-station finish" data-state="${position(goal.progress) >= 100 ? 'reached' : current === undefined ? 'current' : 'ahead'}" style="left:${along(100)}"><span class="goal-dot">${raw(icon('flag'))}</span><span class="goal-station-label">${formatDecimal(goal.target)}</span></span>
     </div>${raw(status)}</div>`;
 }
 

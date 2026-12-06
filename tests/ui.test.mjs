@@ -224,6 +224,31 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
     }
   });
 
+  test('trips: a trip is shared as a link with a QR code, and opening the link offers to add it', async () => {
+    const saved = await page.eval(`return localStorage.getItem('daymile-trips');`);
+    try {
+      await page.eval(`location.hash = '#trips';`);
+      await page.waitFor(`document.querySelector('[data-action="trips-menu"]')`);
+      await page.eval(`document.querySelector('[data-action="trips-menu"]').click();`);
+      await page.waitFor(`document.querySelector('[data-trip-share]')`);
+      await page.eval(`document.querySelector('[data-trip-share]').click();`);
+      await page.waitFor(`document.querySelector('#trip-share-link')`);
+      const link = await page.eval(`return document.querySelector('#trip-share-link').value;`);
+      assert.match(link, /#trip=TRIP2:/);
+      assert.equal(await page.eval(`return Boolean(document.querySelector('.qr-box svg'));`), true);
+      const before = await page.eval(`return JSON.parse(localStorage.getItem('daymile-trips')).content.trips.length;`);
+      await page.goto(link);
+      await page.reload();
+      await page.waitFor(`document.querySelector('#confirm-title')?.textContent === 'Add this trip?' && document.querySelector('#confirmation')?.open`);
+      await page.eval(`document.querySelector('#confirm-action').click();`);
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-trips')).content.trips.length === ${before} + 1`);
+      assert.equal(await page.eval(`return location.hash;`), '#trips');
+    } finally {
+      await page.eval(`localStorage.${saved === null ? 'removeItem("daymile-trips")' : 'setItem("daymile-trips", ' + JSON.stringify(saved) + ')'}; location.hash = '#today';`);
+      await page.reload();
+    }
+  });
+
   const workspace = () => page.eval(`return JSON.parse(localStorage.getItem('daymile-workspace')).content;`);
 
   test('Fitness: a plan from a template, body weight and a goal that follows it', async () => {

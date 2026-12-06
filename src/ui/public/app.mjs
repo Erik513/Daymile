@@ -28,7 +28,7 @@ import { openSettings, renderSettings } from './app/settings.mjs';
 import { change, entryOf, KIND_LIST, onChange, refresh, store } from './app/store.mjs';
 import { householdActions, HOUSEHOLD_PAGES, renderHouseholdDialog, submitHouseholdForm } from './app/household.mjs';
 import { onHouseholdChange, refreshHousehold } from './app/household-store.mjs';
-import { fitTextareas, isQuietTripRender, renderTripsDialogs, saveTripField, submitTripForm, TRIP_PAGES, tripsActions } from './app/trips.mjs';
+import { fitTextareas, isQuietTripRender, offerSharedTrip, renderTripsDialogs, saveTripField, submitTripForm, TRIP_PAGES, tripsActions } from './app/trips.mjs';
 import { activeTrip, onTripsChange, openTrip, refreshTrips } from './app/trips-store.mjs';
 import { addLabel, areaOf, areaTarget, BOTTOM_BAR_SLOTS, eventsSoon, navigationAreas, pageInfo, pageProgress, PLAN_PAGES, renderPage, saveView, todayEntries, view, visiblePages } from './app/views.mjs';
 
@@ -706,4 +706,4 @@ applyAppearance();
 applyLanguage();
 refresh();
 refreshHousehold();
-refreshTrips();
+refreshTrips().then(offerSharedTrip);

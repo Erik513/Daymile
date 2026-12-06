@@ -152,5 +152,5 @@ Assign one or more categories (up to 10) when editing a task, routine or goal by
 
 ## Trips: export, import and packing
 
-- **Export / import:** in the list of trips (tap the trip name under the switch), *Export this trip* saves it as a file; *Import from file* (or pasted text) adds it as a new trip. Files of the former stand-alone trip planner can be imported too. Sharing by link or QR code is not available.
+- **Export / import:** in the list of trips (tap the trip name under the switch), *Export this trip* saves it as a file; *Import from file* (or pasted text) adds it as a new trip. Files of the former stand-alone trip planner can be imported too. *Link & QR code* shows a link and a QR code that add a copy of the trip (without ticks) on another device after a confirmation.
 - **Packing list:** name and quantity are edited right in the list; ↑/↓ and the category field move an entry, deleting asks first (and can be undone). Categories fold. *Insert example entries* can be undone.

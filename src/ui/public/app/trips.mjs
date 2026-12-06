@@ -13,6 +13,7 @@ import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { remember, remembered } from './remember.mjs';
 import { tripFromLegacy } from '../../../model/trips/legacy.mjs';
+import { qrSvg } from './qrcode.mjs';
 import { activeTrip, changeTrips, openTrip, redrawTrips, trips } from './trips-store.mjs';
 
 /** The pages of the trips area, in the order of its switch. */
@@ -597,6 +598,9 @@ function tripDatesLabel(trip) {
   return trip.end && trip.end !== trip.start ? formatDate(trip.start) + ' – ' + formatDate(trip.end) : formatDate(trip.start);
 }
 
+/** What the share section of the menu shows: the link and its QR code (set by "Link & QR code"). */
+let shared;
+
 export function renderTripsMenu() {
   if (!menu.open || !trips.data) return;
   const active = activeTrip();
@@ -619,7 +623,16 @@ export function renderTripsMenu() {
       <details><summary>${t('Paste text instead', 'Stattdessen Text einfügen')}</summary>
         <label class="field"><span class="sr-only">${t('Exported trip', 'Exportierte Reise')}</span><textarea id="trip-import-text" rows="3" maxlength="400000" placeholder="{ … }"></textarea></label>
         <div class="form-footer"><button type="button" class="button primary" data-trip-import-text>${t('Import', 'Importieren')}</button></div></details>
-      <p class="hint">${t('Files from Daymile and from the former trip planner can be imported. Sharing by link or QR code is not available.', 'Dateien aus Daymile und aus dem früheren Reiseplaner lassen sich importieren. Teilen per Link oder QR-Code gibt es nicht.')}</p>
+      <p class="hint">${t('Files from Daymile and from the former trip planner can be imported. Ticks are not shared.', 'Dateien aus Daymile und aus dem früheren Reiseplaner lassen sich importieren. Abhaken wird nicht mitgeteilt.')}</p>
+    </section>
+    <section class="panel stack trip-share">
+      <h3 class="subhead">${t('Share', 'Teilen')}</h3>
+      <div class="button-row"><button type="button" class="button secondary" data-trip-share${flag('disabled', !active)}>${raw(icon('share'))}<span>${t('Link & QR code', 'Link & QR-Code')}</span></button></div>
+      ${raw(shared ? html`<label class="field">${t('Link to this trip', 'Link zu dieser Reise')}<input readonly id="trip-share-link" value="${shared.link}"></label>
+        <div class="button-row"><button type="button" class="button secondary" data-trip-copy-link>${raw(icon('copy'))}<span>${t('Copy link', 'Link kopieren')}</span></button></div>
+        ${raw(shared.svg ? html`<div class="qr-box" role="img" aria-label="${t('QR code of the trip', 'QR-Code der Reise')}">${raw(shared.svg)}</div>
+          <p class="hint">${t('Scan it with the camera of another device: Daymile opens and offers to add the trip.', 'Mit der Kamera eines anderen Geräts scannen: Daymile öffnet sich und bietet an, die Reise hinzuzufügen.')}</p>` :
+          html`<p class="hint">${t('Too much data for a QR code. Use the link or a file instead.', 'Zu viele Daten für einen QR-Code. Nimm stattdessen den Link oder eine Datei.')}</p>`)}` : html`<p class="hint">${t('Creates a link and a QR code that add a copy of this trip on another device. Ticks are not included.', 'Erzeugt einen Link und einen QR-Code, die auf einem anderen Gerät eine Kopie dieser Reise hinzufügen. Abgehakt-Stände sind nicht dabei.')}</p>`)}
     </section>`;
 }
 
@@ -635,9 +648,68 @@ function exportTrip() {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
+const toBase64Url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromBase64Url = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
+const canDeflate = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+async function pipe(bytes, stream) {
+  const writer = stream.writable.getWriter();
+  writer.write(bytes);
+  writer.close();
+  return new Uint8Array(await new Response(stream.readable).arrayBuffer());
+}
+
+/** The trip as a short text ("TRIP2:" = compressed, "TRIP-B:" = plain where the browser cannot compress). */
+async function tripCode(trip) {
+  const { progress, start, end, ...stored } = trip;
+  const bytes = new TextEncoder().encode(JSON.stringify({ daymile: 'trip', version: 1, trip: stored }));
+  if (canDeflate) {
+    try { return 'TRIP2:' + toBase64Url(await pipe(bytes, new CompressionStream('deflate-raw'))); } catch { /* fall through */ }
+  }
+  return 'TRIP-B:' + toBase64Url(bytes);
+}
+
+/** The JSON text inside a shared code or link (anywhere in `text`), or `text` itself when it holds no code. */
+async function textOfCode(text) {
+  const match = /TRIP(2|-B):([A-Za-z0-9_-]+)/.exec(text);
+  if (!match) return text;
+  try {
+    const bytes = fromBase64Url(match[2]);
+    if (match[1] === '-B') return new TextDecoder().decode(bytes);
+    if (!canDeflate) throw new Error('no deflate');
+    return new TextDecoder().decode(await pipe(bytes, new DecompressionStream('deflate-raw')));
+  } catch {
+    throw new Error(t('This link or code is damaged.', 'Dieser Link oder Code ist beschädigt.'));
+  }
+}
+
+/** The link that opens Daymile and offers to add the trip (the plain code when Daymile is not opened from a web address). */
+async function shareLink(trip) {
+  const code = await tripCode(trip);
+  return /^https?:$/.test(location.protocol) ? location.origin + location.pathname + '#trip=' + code : code;
+}
+
+/** A trip link was opened (`#trip=…`): asks before adding the trip as a new one. */
+export async function offerSharedTrip() {
+  if (!location.hash.startsWith('#trip=')) return;
+  const hash = location.hash;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const text = await textOfCode(hash.slice(1));
+    const data = JSON.parse(text);
+    const name = tripName(data?.trip ?? {});
+    confirmAction({ title: t('Add this trip?', 'Diese Reise hinzufügen?'),
+      text: t('“' + name + '” was shared with you. It is added as a new trip.', '„' + name + '“ wurde mit dir geteilt. Sie wird als neue Reise hinzugefügt.'),
+      confirmLabel: t('Add trip', 'Reise hinzufügen'),
+      apply: async () => { await importTripText(text); return true; } });
+  } catch (error) {
+    notify(error instanceof SyntaxError ? t('This link or code is damaged.', 'Dieser Link oder Code ist beschädigt.') : error.message, 'error');
+  }
+}
+
 /** Adds a trip from the text of an export (as a new trip, never over an existing one). */
 async function importTripText(text) {
   let data;
+  text = await textOfCode(text.trim());
   try { data = JSON.parse(text); } catch { throw new Error(t('This is not a trip file.', 'Das ist keine Reise-Datei.')); }
   const stamp = new Date().toISOString();
   const trip = data?.daymile === 'trip' && data.trip && typeof data.trip === 'object' ? structuredClone(data.trip) : tripFromLegacy(data, stamp);
@@ -649,11 +721,13 @@ async function importTripText(text) {
     throw new Error(t('This file does not contain a valid trip.', 'Diese Datei enthält keine gültige Reise.'));
   }
   openTrip(trip.id);
-  menu.close();
+  if (menu.open) menu.close();
+  location.hash = 'trips';
   notify(t('Trip imported', 'Reise importiert'));
 }
 
 export function openTripsMenu() {
+  shared = undefined;
   menu.showModal();
   renderTripsMenu();
 }
@@ -666,6 +740,19 @@ menu.addEventListener('click', async (event) => {
     return;
   }
   if (event.target.closest('[data-trip-export]')) return exportTrip();
+  if (event.target.closest('[data-trip-share]')) {
+    const trip = activeTrip();
+    if (!trip) return;
+    const link = await shareLink(trip);
+    shared = { link, svg: qrSvg(link) };
+    return renderTripsMenu();
+  }
+  if (event.target.closest('[data-trip-copy-link]')) {
+    const field = menu.querySelector('#trip-share-link');
+    field.select();
+    try { await navigator.clipboard.writeText(field.value); } catch { document.execCommand?.('copy'); }
+    return notify(t('Link copied', 'Link kopiert'));
+  }
   if (event.target.closest('[data-trip-import-file]')) return menu.querySelector('#trip-import-file').click();
   if (event.target.closest('[data-trip-import-text]')) {
     try { await importTripText(menu.querySelector('#trip-import-text').value); } catch (error) { notify(error.message, 'error'); }
