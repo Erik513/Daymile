@@ -9,7 +9,7 @@ import { amountBar, weekReview } from './history.mjs';
 import { MAX_AMOUNT } from '../../../model/fields.mjs';
 import { followsFitness } from '../../../model/fitness.mjs';
 import { eventOccurrences } from '../../../model/events.mjs';
-import { addDays } from '../../../model/calendar.mjs';
+import { addDays, daysBetween } from '../../../model/calendar.mjs';
 import { fitnessPage, fitnessToday, fitnessWeek, trainingTodayCard } from './fitness.mjs';
 import { levelSwitch } from './levels.mjs';
 import { tripReminder } from './trip-reminder.mjs';
@@ -313,7 +313,15 @@ function entryBadge(data, entry, kind, { done = false, dueToday = isDueToday(dat
 }
 export const searchBadge = (data, entry, kind) => entryBadge(data, displayEntry(entry), kind, { done: Boolean(entry.completedOn) });
 
-function listRow(data, entry, kind, { meta, notes = '', done, checkable = true, extra = '', showKind = false, dueToday = false, dueTime = '' }) {
+/** A small count of the days until a due date ("in 3 d"), or since it ("2 d late"); nothing on the day itself. */
+function daysChip(data, entry, date) {
+  if (!date) return '';
+  const days = daysBetween(todayOf(data, entry), date);
+  if (!days) return '';
+  return html`<span class="days-chip" data-late="${days < 0}">${days > 0 ? t('in ' + days + ' d', 'in ' + days + ' T.') : t(-days + ' d late', 'seit ' + -days + ' T.')}</span>`;
+}
+
+function listRow(data, entry, kind, { due = '', meta, notes = '', done, checkable = true, extra = '', showKind = false, dueToday = false, dueTime = '' }) {
   // Steps fold out under the title; the task itself keeps its own tick.
   const checklist = checkable && entry.checklist?.length ? entry.checklist : null;
   const measured = checkable && Boolean(entry.measurement);
@@ -324,7 +332,7 @@ function listRow(data, entry, kind, { meta, notes = '', done, checkable = true, 
     ${raw(check)}
     <div class="row-body">
       ${raw(entryTitle(entry, kind, expandable))}
-      <div class="row-meta">${raw(sampleBadge(entry))}${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(entryBadge(data, entry, kind, { done, dueToday, dueTime }))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
+      <div class="row-meta">${raw(sampleBadge(entry))}${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(entryBadge(data, entry, kind, { done, dueToday, dueTime }))}${raw(done ? '' : daysChip(data, entry, due))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
       ${raw(notes ? html`<p class="row-notes">${notes}</p>` : '')}
       ${raw(checklist ? checklistProgress(checklist, entry.title) :
         measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}
@@ -346,7 +354,7 @@ function taskRow(data, entry, showKind = false) {
   const dueToday = isDueToday(data, task, 'task');
   const when = dueToday ? '' : taskDate(data, task);
   // The note goes on its own line below; with an amount or steps it is in the details that open.
-  return listRow(data, task, 'task', { meta: when, notes: task.measurement || task.checklist?.length ? '' : task.notes, done: Boolean(task.completedOn), showKind,
+  return listRow(data, task, 'task', { meta: when, notes: task.measurement || task.checklist?.length ? '' : task.notes, done: Boolean(task.completedOn), showKind, due: task.date,
     dueToday, dueTime: task.dueTime });
 }
 
@@ -374,7 +382,7 @@ function eventWhen(data, event, day) {
 function eventRow(data, entry, day, showKind = false) {
   const event = displayEntry(entry);
   const meta = [...eventWhen(data, event, day), event.location, RECURRENCE_LABELS()[event.recurrence]].filter(Boolean).join(' · ');
-  return listRow(data, event, 'event', { meta, notes: event.notes, checkable: false, showKind });
+  return listRow(data, event, 'event', { due: day ? '' : event.next?.start, meta, notes: event.notes, checkable: false, showKind });
 }
 
 /** Events in the order of the day: all-day ones first, then by start time. */
@@ -414,7 +422,10 @@ function routineRow(data, entry, upcoming = false, showKind = false) {
   // The steps of the current occurrence, ticked or not (they start afresh every time).
   const shown = routine.checklist?.length ?
     { ...routine, checklist: routine.checklist.map((step) => ({ ...step, done: Boolean(schedule.checklistDone?.includes(step.id)) })) } : routine;
+  // The date the next tick is due: of the running or coming occurrence, after a tick the following one.
+  const due = schedule.paused || schedule.ended ? '' : upcoming ? schedule.next : schedule.done ? schedule.nextDueOn ?? schedule.next : schedule.dueOn ?? schedule.current;
   return listRow(data, shown, 'routine', {
+    due: schedule.done && !upcoming ? '' : due,
     dueToday, dueTime: routine.dueTime,
     meta: [intervalLabel(routine), date].filter(Boolean).join(' · ') + end,
     done: !upcoming && schedule.done,
@@ -458,7 +469,7 @@ function goalCard(data, entry) {
   const source = goal.linkedRoutineId && data.routines.find(({ id }) => id === goal.linkedRoutineId);
   const linked = source ? html`<span class="linked-source" title="${t('Progress comes from this routine', 'Der Fortschritt kommt aus dieser Routine')}">${raw(icon('routine'))}${displayEntry(source).title}</span>` : '';
   const fitnessSource = goal.fitnessSource ? html`<span class="linked-source" title="${t('Progress comes from Fitness', 'Der Fortschritt kommt aus Fitness')}">${raw(icon('dumbbell'))}${fitnessSourceLabel(data, goal.fitnessSource)}</span>` : '';
-  const due = goal.date ? html`<span class="row-text">${t('By ', 'Bis ') + formatDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '')}</span>` : '';
+  const due = goal.date ? html`<span class="row-text">${t('By ', 'Bis ') + formatDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '')}</span>${raw(goal.status === 'done' ? '' : daysChip(data, goal, goal.date))}` : '';
   return html`<article class="card goal-card${raw(goal.status === 'done' ? ' is-done' : '')}">
     <header class="goal-head">
       <span class="tile-icon goal">${raw(icon('goal'))}</span>

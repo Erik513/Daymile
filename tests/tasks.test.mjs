@@ -1,3 +1,4 @@
+import { applyChange } from '../src/model/commands.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserRepository } from '../src/data/browser-repository.mjs';
@@ -9,6 +10,21 @@ async function setup(day = '2026-12-01') {
   await planner.change('me', { action: 'clearExamples' });
   return planner;
 }
+
+test('forgotten days can be added or corrected later', () => {
+  const state = { tasks: [{ id: 't', title: 'T', completedOn: null }], goals: [{ id: 'g', title: 'G', progress: 5, log: {} }],
+    routines: [{ id: 'r', title: 'R', start: '2026-01-01', every: 1, unit: 'days' }], categories: [], events: [] };
+  const run = (command) => applyChange(state, command, { today: '2026-01-10' });
+  run({ action: 'setPast', kind: 'task', id: 't', date: '2026-01-08' });
+  assert.equal(state.tasks[0].completedOn, '2026-01-08');
+  run({ action: 'setPast', kind: 'routine', id: 'r', date: '2026-01-07', value: true });
+  assert.deepEqual([state.routines[0].log['2026-01-07'], state.routines[0].lastDone], [1, '2026-01-07']);
+  run({ action: 'setPast', kind: 'routine', id: 'r', date: '2026-01-07', value: false });
+  assert.deepEqual([state.routines[0].log['2026-01-07'], state.routines[0].lastDone], [undefined, null]);
+  run({ action: 'setPast', kind: 'goal', id: 'g', date: '2026-01-09', value: 8 });
+  assert.equal(state.goals[0].progress, 8);
+  assert.throws(() => run({ action: 'setPast', kind: 'routine', id: 'r', date: '2026-01-10', value: true }));
+});
 
 test('steps come before the task: ticking them keeps the task open, the task is ticked on its own', async () => {
   const planner = await setup();

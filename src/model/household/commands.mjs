@@ -8,6 +8,9 @@
  * - An article whose stock falls to half of its target or less (or whose level is "low" or "empty")
  *   gets an entry on the shopping list, once: removing that entry by hand keeps it off
  *   until the stock changes again.
+ * - An article can have a second storage location. `stock` is always the total (target and shopping
+ *   list use it); `otherStock` is the part of it at the second location. The target counts for both,
+ *   or only for `targetLocationId`; what is bought goes there, else to the first location.
  * - Ticking an entry only puts it in the cart; "finish shopping" adds what was bought
  *   to the stock and clears the ticked entries. It can be taken back right after.
  */
@@ -57,6 +60,31 @@ function groupId(content, list, id) {
 /** An amount entered as a decimal number, stored in thousandths; '' or null for none. */
 const optionalAmount = (value, label, minimum = 0) => value === '' || value === null || value === undefined ? null : field.quantity(value, label, minimum);
 
+/** How much of an article is at `locationId`: the second location holds `otherStock`, the first one the rest. */
+export function stockAt(article, locationId) {
+  const other = article.otherStock ?? 0;
+  return article.otherLocationId && locationId === article.otherLocationId ? other : article.stock - other;
+}
+
+/** The amount the target is compared with: the total, or what is at the one location the target is for. */
+export const targetStock = (article) => article.targetLocationId ? stockAt(article, article.targetLocationId) : article.stock;
+
+/** Drops the second location; the whole amount is then at the first one. */
+function dropSecond(article) {
+  delete article.otherLocationId;
+  delete article.otherStock;
+  delete article.targetLocationId;
+}
+
+/** Sets the amount at `locationId` (the first location unless it is the second one); the total follows. */
+function setStockAt(article, locationId, amount) {
+  const second = Boolean(article.otherLocationId) && locationId === article.otherLocationId;
+  const rest = article.stock - stockAt(article, locationId);
+  const next = Math.min(Math.max(0, amount), field.MAX_QUANTITY - rest);
+  article.stock = rest + next;
+  if (second) article.otherStock = next;
+}
+
 /** Marks an article as changed: a basic article is no longer "unused" (see isUnusedBasic). */
 function touch(article, stamp) {
   article.changedAt = stamp;
@@ -78,14 +106,14 @@ function checkUnit(article, unit) {
  * 4 of 8 is low; then the list fills it up to the target again), or marked "low" or "empty".
  */
 export function isLow(article) {
-  if (article.stockMode === 'amount') return article.minStock != null && article.stock * 2 <= article.minStock;
+  if (article.stockMode === 'amount') return article.minStock != null && targetStock(article) * 2 <= article.minStock;
   return article.stockMode === 'level' && (article.level === 'low' || article.level === 'empty');
 }
 
 /** How much a low article needs to reach its minimum again, in whole units; null for articles kept by level. */
 function missingAmount(article) {
   if (article.stockMode !== 'amount') return null;
-  return Math.ceil((article.minStock - article.stock) / field.QUANTITY_SCALE) * field.QUANTITY_SCALE;
+  return Math.ceil((article.minStock - targetStock(article)) / field.QUANTITY_SCALE) * field.QUANTITY_SCALE;
 }
 
 /**
@@ -125,12 +153,29 @@ function articleFields(content, input, article, stamp) {
     notes: field.text(value('notes') ?? '', NOTES_MAX, ['The note', 'Die Notiz']),
     changedAt: stamp
   };
+  let second = groupId(content, 'locations', value('otherLocationId'));
+  if (second && !next.locationId) next.locationId = second;
+  if (second === next.locationId) second = '';
+  if (second) {
+    next.otherLocationId = second;
+    const scope = value('targetLocationId');
+    if (scope === next.locationId || scope === second) next.targetLocationId = scope;
+  }
   // A basic article keeps its key (and so its English name) until it is renamed.
   if (article?.key && article.name === name) next.key = article.key;
   if (stockMode === 'amount') {
     // A changed stock or minimum is entered as a decimal; an unchanged one is already stored in thousandths.
-    next.stock = Object.hasOwn(input, 'stock') ? optionalAmount(input.stock, ['The stock', 'Der Bestand']) ?? 0 :
-      article?.stockMode === 'amount' ? convert(article.stock, article.unit, next.unit) ?? article.stock : 0;
+    // `stock` and `otherStock` of the input are the amounts at the first and the second location.
+    const counted = article?.stockMode === 'amount';
+    const kept = (amount) => counted ? convert(amount, article.unit, next.unit) ?? amount : 0;
+    const entered = (key) => optionalAmount(input[key], ['The stock', 'Der Bestand']) ?? 0;
+    const keptOther = kept(article?.otherStock ?? 0);
+    const keptFirst = kept(article?.stock ?? 0) - keptOther;
+    const other = !second ? 0 : Object.hasOwn(input, 'otherStock') ? entered('otherStock') : keptOther;
+    // Without a second location any more, its amount moves to the first one.
+    const first = Object.hasOwn(input, 'stock') ? entered('stock') : second ? keptFirst : keptFirst + keptOther;
+    next.stock = Math.min(first + other, field.MAX_QUANTITY);
+    if (second) next.otherStock = Math.min(other, next.stock);
     const minimum = Object.hasOwn(input, 'minStock') ? optionalAmount(input.minStock, ['The minimum stock', 'Der Mindestbestand']) :
       article?.stockMode === 'amount' && article.minStock != null ? convert(article.minStock, article.unit, next.unit) ?? article.minStock : null;
     if (minimum !== null) next.minStock = minimum;
@@ -227,7 +272,7 @@ const commands = {
       else {
         const added = entry.quantity ? convert(entry.quantity, entry.unit, article.unit) : field.QUANTITY_SCALE;
         if (added === null) checkUnit(article, entry.unit);
-        article.stock = Math.min(article.stock + added, field.MAX_QUANTITY);
+        setStockAt(article, article.targetLocationId, stockAt(article, article.targetLocationId) + added);
       }
       touch(article, stamp);
       touched.push(article);
@@ -288,7 +333,7 @@ const commands = {
     const article = articleOf(content, command.id);
     if (article.stockMode !== 'amount' || typeof command.delta !== 'number' || command.delta === 0) throw invalid();
     const delta = field.quantity(Math.abs(command.delta), ['The change', 'Die Änderung']) * Math.sign(command.delta);
-    article.stock = Math.min(Math.max(0, article.stock + delta), field.MAX_QUANTITY);
+    setStockAt(article, command.locationId, stockAt(article, command.locationId) + delta);
     touch(article, stamp);
     syncLow(content, article, stamp);
   },
@@ -296,7 +341,7 @@ const commands = {
   setStock(content, command, { stamp }) {
     const article = articleOf(content, command.id);
     if (article.stockMode !== 'amount') throw invalid();
-    article.stock = field.quantity(command.stock, ['The stock', 'Der Bestand'], 0);
+    setStockAt(article, command.locationId, field.quantity(command.stock, ['The stock', 'Der Bestand'], 0));
     touch(article, stamp);
     syncLow(content, article, stamp);
   },
@@ -333,7 +378,19 @@ const commands = {
     if (index < 0) throw gone();
     content[list].splice(index, 1);
     const key = list === 'categories' ? 'categoryId' : 'locationId';
-    for (const article of content.articles) if (article[key] === command.id) article[key] = '';
+    for (const article of content.articles) {
+      if (list === 'locations' && article.otherLocationId === command.id) {
+        // The amount stays, now all at the first location.
+        dropSecond(article);
+      }
+      if (article[key] !== command.id) continue;
+      article[key] = '';
+      if (list === 'locations' && article.otherLocationId) {
+        // The second location becomes the first one; the amounts of both are kept in the total.
+        article.locationId = article.otherLocationId;
+        dropSecond(article);
+      }
+    }
   },
 
   /** Removes the example articles (and their entries); edited ones are no longer examples and stay. */
@@ -402,7 +459,7 @@ const commands = {
     if (parsed.quantity) {
       const amount = parsed.unit ? convert(parsed.quantity, parsed.unit, article.unit) : parsed.quantity;
       if (amount === null) checkUnit(article, parsed.unit);
-      article.stock = Math.min(amount, field.MAX_QUANTITY);
+      setStockAt(article, command.locationId, amount);
     }
     touch(article, stamp);
     syncLow(content, article, stamp);

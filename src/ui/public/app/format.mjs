@@ -41,6 +41,10 @@ export function formatDate(date, dateStyle = 'short-weekday') {
 }
 export const formatPercent = (ratio) => new Intl.NumberFormat(locale(), { style: 'percent' }).format(ratio);
 export const formatDecimal = (value) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 3 }).format(value);
+/** Always `digits` decimal places, so the commas of a column of figures stand below each other. */
+export const fixedDecimal = (value, digits) => new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+/** The decimal places for a column of weights: one, or two if any of them has a second one. */
+export const columnDigits = (values) => values.some((value) => Math.round(value * 100) % 10) ? 2 : 1;
 /** Amounts of tasks and routines are stored in thousandths. */
 export const formatAmount = (scaled, unit = '') => formatDecimal(scaled / 1000) + (unit ? ' ' + unit : '');
 
@@ -101,9 +105,9 @@ export function unitLabel(unit, count = 2) {
 export const statChip = (label, value) => html`<span class="stat-chip">${label}: <strong>${value}</strong></span>`;
 
 /** A change with its sign always shown: "+1,5", "−0,2" or "±0". */
-export function signedDecimal(value, digits = 2) {
+export function signedDecimal(value, digits = 2, fixed = false) {
   const rounded = Math.round(value * 10 ** digits) / 10 ** digits;
-  return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + formatDecimal(Math.abs(rounded));
+  return (rounded > 0 ? '+' : rounded < 0 ? '−' : '±') + (fixed ? fixedDecimal(Math.abs(rounded), digits) : formatDecimal(Math.abs(rounded)));
 }
 
 /** 'up', 'down' or 'same': the direction of a change (for the colour of its figure). */

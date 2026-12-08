@@ -6,6 +6,7 @@
 import { notify, notifyUndo } from './dialogs.mjs';
 import { DECIMAL_PATTERN, flag, formatDecimal, html, parseDecimal, raw } from './format.mjs';
 import { BASICS, isUnusedBasic } from '../../../model/household/basics.mjs';
+import { stockAt, targetStock } from '../../../model/household/commands.mjs';
 import { articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { articleById, changeHousehold, household, redrawHousehold } from './household-store.mjs';
 import { t } from './i18n.mjs';
@@ -46,25 +47,30 @@ export function stockProgress(data = household.data) {
 function stockState(article) {
   if (article.stockMode === 'level') return { ok: 'full', low: 'low', empty: 'empty' }[article.level] ?? 'full';
   if (article.stockMode !== 'amount' || !article.minStock) return 'none';
-  if (article.stock === 0) return 'empty';
-  if (article.stock >= article.minStock) return 'full';
-  return article.stock * 2 <= article.minStock ? 'low' : 'mid';
+  const have = targetStock(article);
+  if (have === 0) return 'empty';
+  if (have >= article.minStock) return 'full';
+  return have * 2 <= article.minStock ? 'low' : 'mid';
 }
 
 const STATE_LABELS = () => ({ empty: t('Empty', 'Leer'), low: t('Low', 'Knapp'), mid: t('More than half', 'Mehr als halb'), full: t('Full', 'Voll'), none: t('No target', 'Ohne Soll') });
 
 /** Below the name, coloured by how full it is: "1/2 pk" (have/should have); nothing without a target. */
 function stateLine(article) {
+  // With two locations the row shows what is here, this line what the target counts: the total or one location.
+  const place = household.data.locations.find(({ id }) => id === article.targetLocationId);
+  const total = place ? ' · ' + groupName(place) : article.otherLocationId ? t(' total', ' gesamt') : '';
+  if (article.stockMode === 'amount' && !article.minStock && total) return html`<span class="stock-state">${stockLabel(article.stock, article.unit) + total}</span>`;
   // An empty slot keeps every row the same height.
   if (article.stockMode !== 'amount' || !article.minStock) return html`<span class="stock-state is-empty" aria-hidden="true">&nbsp;</span>`;
   const state = stockState(article);
-  return html`<span class="stock-state" data-state="${state}" title="${STATE_LABELS()[state]}">${formatDecimal(article.stock / 1000) + '/' + stockLabel(article.minStock, article.unit)}<span class="sr-only"> · ${STATE_LABELS()[state]}</span></span>`;
+  return html`<span class="stock-state" data-state="${state}" title="${STATE_LABELS()[state]}">${formatDecimal(targetStock(article) / 1000) + '/' + stockLabel(article.minStock, article.unit) + total}<span class="sr-only"> · ${STATE_LABELS()[state]}</span></span>`;
 }
 
 /** The same − value + frame for what you have and what you should have. */
-function stepControl(article, { action, className = '', label, less, more, value, canLess }) {
+function stepControl(article, { action, className = '', label, less, more, value, canLess, location = '' }) {
   const name = articleName(article);
-  const step = (direction, text, symbol, enabled) => html`<button type="button" class="icon-button stock-step" data-action="${action}" data-id="${article.id}" data-direction="${direction}" aria-label="${text + name}"${flag('disabled', !enabled)}>${raw(icon(symbol))}</button>`;
+  const step = (direction, text, symbol, enabled) => html`<button type="button" class="icon-button stock-step" data-action="${action}" data-id="${article.id}" data-location="${location}" data-direction="${direction}" aria-label="${text + name}"${flag('disabled', !enabled)}>${raw(icon(symbol))}</button>`;
   return html`<div class="stock-control${className}" role="group" aria-label="${label + name}">
       ${raw(step(-1, less, 'minus', canLess))}
       <span class="stock-value">${value}</span>
@@ -73,10 +79,11 @@ function stepControl(article, { action, className = '', label, less, more, value
 }
 
 /** − amount + for articles kept by amount; three choices for articles kept by level. Both take the same place. */
-function stockControl(article) {
+function stockControl(article, location) {
   if (article.stockMode === 'amount') {
+    const here = stockAt(article, location);
     return stepControl(article, { action: 'stock-adjust', label: t('Stock of ', 'Bestand von '), less: t('Less ', 'Weniger '), more: t('More ', 'Mehr '),
-      value: stockLabel(article.stock, article.unit), canLess: article.stock > 0 });
+      value: stockLabel(here, article.unit), canLess: here > 0, location });
   }
   return html`<div class="segmented stock-control stock-levels" role="group" aria-label="${t('Level of ', 'Füllstand von ') + articleName(article)}">${raw(Object.entries(LEVEL_LABELS()).map(([level, label]) =>
     html`<button type="button" data-action="stock-level" data-id="${article.id}" data-level="${level}" aria-pressed="${article.level === level}">${label}</button>`).join(''))}</div>`;
@@ -92,10 +99,10 @@ function targetControl(article) {
     value: article.minStock ? stockLabel(article.minStock, article.unit) : t('none', 'keins'), canLess: Boolean(article.minStock) });
 }
 
-function stockRow(article) {
+function stockRow(article, location) {
   return html`<li class="row stock-row" data-low="${article.low}" data-stock="${stockState(article)}">
     <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span>${raw(stateLine(article))}</div>
-    ${raw(targeting ? targetControl(article) : stockControl(article))}
+    ${raw(targeting ? targetControl(article) : stockControl(article, location))}
     ${raw(editButton(article))}
   </li>`;
 }
@@ -106,7 +113,7 @@ const byName = (a, b) => articleName(a).localeCompare(articleName(b), preference
 function matches(data, article) {
   if (filters.state === 'listed' ? !data.shopping.some((entry) => entry.articleId === article.id && !entry.checkedAt) :
     filters.state && stockState(article) !== filters.state) return false;
-  if (filters.location && (article.locationId || 'none') !== filters.location) return false;
+  if (filters.location && (article.locationId || 'none') !== filters.location && article.otherLocationId !== filters.location) return false;
   if (filters.category && (article.categoryId || 'none') !== filters.category) return false;
   if (!search) return true;
   const text = [articleName(article), article.name, article.notes].join(' ').toLocaleLowerCase();
@@ -150,7 +157,7 @@ export function stockPage(data) {
   const hint = targeting ? html`<p class="hint stock-count-hint">${t('Set how much you want at home. Once half of it or less is left, what is missing goes on the shopping list; having more is fine. Without a target, an article never goes on the list by itself. Articles kept by level need none: “Low” and “Empty” put them on the list.',
     'Lege fest, wie viel du zu Hause haben willst. Ist nur noch die Hälfte oder weniger da, kommt, was bis dahin fehlt, auf die Einkaufsliste; mehr zu haben ist in Ordnung. Ohne Soll kommt ein Artikel nie von selbst auf die Liste. Artikel nach Füllstand brauchen keins: „Knapp“ und „Leer“ setzen sie auf die Liste.')}</p>` : '';
   const groups = [...data.locations, { id: '', name: t('No location', 'Ohne Lagerort') }].map((location) => ({
-    location, rows: shown.filter((article) => (article.locationId || '') === location.id).sort(byName)
+    location, rows: shown.filter((article) => (article.locationId || '') === location.id || (location.id && article.otherLocationId === location.id)).sort(byName)
   })).filter(({ rows }) => rows.length);
   const empty = filtered && kept.length ? t('Nothing matches these filters.', 'Nichts entspricht diesen Filtern.') :
     t('Nothing in stock yet. Add an article with “+ New”.', 'Noch nichts im Vorrat. Lege mit „+ Neu“ einen Artikel an.');
@@ -158,7 +165,7 @@ export function stockPage(data) {
   const group = (location, rows) => html`<details class="stock-group" data-fold="${location.id}"${flag('open', filtered || isOpen(location.id, true))}>
     <summary class="shopping-group">${raw(location.private ? html`<span class="group-lock" title="${t('Private', 'Privat')}">${raw(icon('lock'))}</span>` : '')}${groupName(location)}<span class="count">${rows.length}</span>
       <button type="button" class="icon-button group-add" data-action="stock-new" data-location="${location.id}" aria-label="${t('New article in ', 'Neuer Artikel in ') + groupName(location)}" title="${t('New article here', 'Neuer Artikel hier')}">${raw(icon('plus'))}</button></summary>
-    <ul class="rows">${raw(rows.map(stockRow).join(''))}</ul></details>`;
+    <ul class="rows">${raw(rows.map((article) => stockRow(article, location.id)).join(''))}</ul></details>`;
   const list = html`<section class="card list-card stock-list">
     <header class="card-head"><div class="card-title"><span class="tile-icon household">${raw(icon('box'))}</span><h2>${t('In stock', 'Bestand')}</h2><span class="count">${shown.length}</span></div>
       <div class="card-actions"><button type="button" class="button primary small" data-action="stock-new" aria-label="${t('New article', 'Neuer Artikel')}" title="${t('New article', 'Neuer Artikel')}">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button></div></header>
@@ -213,13 +220,16 @@ function articleFields(article, presetLocation = '') {
     <label class="field" id="article-unit">${t('Unit', 'Einheit')}<select name="unit">${raw(Object.entries(UNIT_NAMES()).map(([value, label]) => html`<option value="${value}"${flag('selected', value === unit)}>${label}</option>`).join(''))}</select></label>
     <div class="article-amounts" data-mode="amount">
       ${raw(amountInput('stock', counted ? formatDecimal(article.stock / 1000) : '0', t('In stock', 'Ist (da)'), '0'))}
+      ${raw(amountInput('otherStock', counted && article.otherStock !== undefined ? formatDecimal(article.otherStock / 1000) : '0', t('At 2nd location', 'Ist am 2. Ort'), '0'))}
       ${raw(amountInput('minStock', counted && article.minStock ? formatDecimal(article.minStock / 1000) : '', t('Should have', 'Soll'), t('no target', 'kein Soll')))}
     </div>
     <fieldset class="field" data-mode="level"><legend>${t('Level', 'Füllstand')}</legend>
       <div class="segmented choice-switch">${raw(Object.entries(LEVEL_LABELS()).map(([level, label]) => choice('level', level, label, (article?.level ?? 'ok') === level)).join(''))}</div></fieldset>
+    <label class="field" id="article-target-scope">${t('The target counts for', 'Soll gilt für')}<select name="targetLocationId" data-value="${article?.targetLocationId ?? ''}"></select></label>
     <p class="hint" id="article-mode-hint"></p>
     <div class="grid-2">
       <label class="field">${t('Location', 'Lagerort')}<select name="locationId">${raw(groupOptions(data.locations, article ? article.locationId : presetLocation, t('No location', 'Ohne Lagerort')))}</select></label>
+      <label class="field">${t('2nd location', '2. Lagerort')} <span class="optional">${t('optional', 'optional')}</span><select name="otherLocationId">${raw(groupOptions(data.locations, article?.otherLocationId, t('None', 'Keiner')))}</select></label>
       <label class="field">${t('Category', 'Kategorie')} <span class="optional">${t('for the list', 'für die Liste')}</span><select name="categoryId">${raw(groupOptions(data.categories, article?.categoryId, t('No category', 'Ohne Kategorie')))}</select></label>
     </div>
     <label class="field">${t('Note', 'Notiz')} <span class="optional">${t('optional', 'optional')}</span><textarea name="notes" maxlength="1000" rows="2" placeholder="${t('e.g. the brand you like', 'z. B. die Marke, die du magst')}">${article?.notes ?? ''}</textarea></label>`;
@@ -233,6 +243,18 @@ function updateMode() {
     for (const input of part.querySelectorAll('input')) input.disabled = part.hidden;
   }
   dialog.querySelector('#article-unit').hidden = mode === 'level';
+  // The amount at the second location is only asked for when there is one.
+  const second = form.elements.otherStock;
+  second.closest('label').hidden = !form.elements.otherLocationId.value;
+  second.disabled = mode !== 'amount' || !form.elements.otherLocationId.value;
+  // With two locations: whether the target means both together or one of them.
+  const { locationId, otherLocationId, targetLocationId: scope } = form.elements;
+  const places = [...new Set([locationId.value, otherLocationId.value])].filter(Boolean);
+  const chosen = scope.options.length ? scope.value : scope.dataset.value;
+  scope.innerHTML = [['', t('Both together', 'Beide zusammen')], ...places.map((id) => [id, t('Only ', 'Nur ') + groupName(household.data.locations.find((group) => group.id === id))])]
+    .map(([value, label]) => html`<option value="${value}">${label}</option>`).join('');
+  scope.value = places.includes(chosen) ? chosen : '';
+  dialog.querySelector('#article-target-scope').hidden = mode !== 'amount' || !otherLocationId.value || places.length < 2;
   dialog.querySelector('#article-mode-hint').textContent = {
     amount: t('Once half of what you should have or less is left, the rest goes on the shopping list. In the stock, − / + change it step by step.',
       'Ist nur noch die Hälfte vom Soll oder weniger da, kommt der Rest auf die Einkaufsliste. Im Vorrat änderst du es auch mit − / +.'),
@@ -257,7 +279,7 @@ export function openArticleEditor(id, locationId = '') {
 }
 
 form.addEventListener('change', (event) => {
-  if (event.target.name === 'stockMode') updateMode();
+  if (event.target.name === 'stockMode' || event.target.name === 'otherLocationId' || event.target.name === 'locationId') updateMode();
 });
 
 form.addEventListener('submit', async (event) => {
@@ -268,17 +290,18 @@ form.addEventListener('submit', async (event) => {
   const fields = {
     // An untouched name shown in English stays the stored one.
     name: editingId && elements.name.value === elements.name.defaultValue ? articleById(editingId)?.name ?? elements.name.value : elements.name.value,
-    categoryId: elements.categoryId.value, locationId: elements.locationId.value,
+    categoryId: elements.categoryId.value, locationId: elements.locationId.value, otherLocationId: elements.otherLocationId.value, targetLocationId: elements.targetLocationId.value,
     stockMode: mode, unit: elements.unit.value, notes: elements.notes.value
   };
   if (mode === 'level') fields.level = elements.level.value;
   // What you have and should have, only when typed (an unchanged value follows a change of the unit by itself).
   if (mode === 'amount') {
-    for (const name of ['stock', 'minStock']) {
+    for (const name of ['stock', 'otherStock', 'minStock']) {
+      if (name === 'otherStock' && !elements.otherLocationId.value) continue;
       const input = elements[name];
       if (input.value.trim() === input.defaultValue && editingId && articleById(editingId)?.stockMode === 'amount') continue;
       const value = input.value.trim() === '' ? '' : parseDecimal(input.value);
-      fields[name] = name === 'minStock' && value === 0 ? '' : value === '' && name === 'stock' ? 0 : value;
+      fields[name] = name === 'minStock' && value === 0 ? '' : value === '' && name !== 'minStock' ? 0 : value;
     }
   }
   try {
@@ -310,9 +333,9 @@ dialog.querySelector('#delete-article').addEventListener('click', async () => {
 /* ----- Actions on the page ----- */
 
 /** − / + of what you have (`adjustStock`) or should have (`adjustTarget`), one step of the article's unit. */
-const adjustBy = (action) => ({ id, direction }) => {
+const adjustBy = (action) => ({ id, direction, location }) => {
   const article = articleById(id);
-  return article && changeHousehold({ action, id, delta: STEP[article.unit] * Number(direction) }, true);
+  return article && changeHousehold({ action, id, locationId: location, delta: STEP[article.unit] * Number(direction) }, true);
 };
 
 export const stockActions = {

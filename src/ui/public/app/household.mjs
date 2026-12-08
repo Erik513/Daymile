@@ -3,6 +3,7 @@
  * Rendering from the household snapshot, the quick input, ticking, the dialog of an entry
  * and "finish shopping" with undo.
  */
+import { targetStock } from '../../../model/household/commands.mjs';
 import { notify, notifyUndo } from './dialogs.mjs';
 import { flag, formatDecimal, html, parseDecimal, raw } from './format.mjs';
 import { holdEntry, placed } from './hold.mjs';
@@ -38,7 +39,7 @@ export function shoppingProgress(data = household.data) {
 export function shoppingState(article) {
   if (article.stockMode === 'none') return 'extra';
   if (article.stockMode === 'level') return { empty: 'empty', low: 'low' }[article.level] ?? '';
-  if (article.stock === 0) return 'empty';
+  if (targetStock(article) === 0) return 'empty';
   return article.low ? 'low' : '';
 }
 
@@ -50,7 +51,7 @@ const STATE_STATUS = { empty: 'overdue', low: 'dueSoon', '': 'open' };
  */
 function stateBadge(article, state) {
   if (article.stockMode === 'amount' && article.minStock) {
-    const label = formatDecimal(article.stock / 1000) + '/' + stockLabel(article.minStock, article.unit);
+    const label = formatDecimal(targetStock(article) / 1000) + '/' + stockLabel(article.minStock, article.unit);
     return html`<span class="badge" data-status="${STATE_STATUS[state] ?? 'open'}" title="${t('In stock / should have', 'Da / Soll')}">${label}</span>`;
   }
   const text = { empty: t('Empty', 'Leer'), low: t('Low', 'Knapp') }[state];

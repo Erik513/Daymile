@@ -1449,7 +1449,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .last-days .mark-slots { grid-template-columns: repeat(3, 2.15rem); gap: .2rem; }
   .last-days-table { font-size: .84rem; width: 100%; }
   .last-days-table th { font-size: .64rem; letter-spacing: .02em; }
-  .last-days-table .wd-weekday { min-width: 1.3rem; }
+  .last-days-table .wd-weekday { display: inline-block; min-width: 1.6rem; }
   .last-days .mark-slot > .mark-badge { padding-inline: .1rem; font-size: .7rem; }
 }
 /* Long meta text may take two lines; many badges wrap instead of running out of the row */
@@ -1792,7 +1792,7 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
    light blue = not kept in stock (only bought); more than half and full stay plain (the line below the name says how full). */
 .stock-list .rows { gap: .3rem; }
 /* In the article editor: what is there and what should be, side by side at every width. */
-.article-amounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.article-amounts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: .6rem; }
 .row.stock-row { padding-inline: .55rem .2rem; border: 1px solid var(--border); border-radius: .65rem; }
 .rows .row.stock-row:first-child { border-top: 1px solid var(--border); }
 .row.stock-row[data-stock="empty"] { background: var(--red-soft); border-color: transparent; }
@@ -1938,3 +1938,10 @@ textarea.auto-grow { display: block; width: 100%; min-height: 3rem; resize: none
 /* Sharing a trip: the QR code is always black on white, so a camera reads it in dark mode too. */
 .qr-box { display: grid; justify-items: center; }
 .qr-box svg { display: block; width: 100%; max-width: 18rem; height: auto; background: #fff; border-radius: var(--radius-sm, .5rem); }
+
+/* Days until (or since) a due date, as a small figure. */
+.days-chip { flex: none; padding: .05rem .4rem; border-radius: 999px; background: var(--surface-sunken); color: var(--text-muted); font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.days-chip[data-late="true"] { background: var(--red-soft); color: var(--red); }
+.past-fields { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .6rem; }
+.past-check { display: flex; align-items: center; min-height: 2.6rem; }
+.past-check input { width: 1.4rem; height: 1.4rem; }

@@ -3,13 +3,13 @@
  * Opened from the ⋯ button of every task, routine and goal.
  */
 import { addDays, daysBetween } from '../../../model/calendar.mjs';
-import { flag, formatDate, html, raw, weekdayOf } from './format.mjs';
+import { flag, formatDate, html, raw, weekdayOf, parseDecimal } from './format.mjs';
 import { displayEntry, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { change, entryOf, KIND_LIST, store } from './store.mjs';
 import { deferWhileEditing, deleteWithUndo, notify } from './dialogs.mjs';
 import { openEditor } from './editor.mjs';
-import { goalHistorySection, routineHistorySection, setAmountRange } from './history.mjs';
+import { correctSection, goalHistorySection, routineHistorySection, setAmountRange } from './history.mjs';
 
 const dialog = document.querySelector('#actions');
 const body = dialog.querySelector('.dialog-body');
@@ -140,7 +140,7 @@ function render() {
       <button type="submit" class="button secondary" disabled>${t('Save note', 'Notiz speichern')}</button>
     </form>`;
   const history = kind === 'routine' ? routineHistorySection(entry, store.data.today) : kind === 'goal' ? goalHistorySection(entry) : '';
-  const sections = noteSection + importance + history + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry));
+  const sections = noteSection + importance + history + correctSection(kind, entry, store.data.today) + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry));
   body.innerHTML = sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`;
   // The buttons stay at the bottom of the dialog while the sections above scroll.
   footer.innerHTML = html`<div class="action-more">
@@ -165,6 +165,16 @@ export function renderActions() {
 
 const renderWhenIdle = deferWhileEditing(body, () => {
   if (dialog.open && current) render();
+});
+
+// Correcting a past day: the form of the "add or correct" section.
+body.addEventListener('submit', (event) => {
+  const form = event.target.closest('[data-form="past"]');
+  if (!form) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const { date, value } = form.elements;
+  send({ action: 'setPast', date: date.value, value: value ? (value.type === 'checkbox' ? value.checked : parseDecimal(value.value)) : undefined }, t('Saved', 'Gespeichert'), true);
 });
 
 async function send(command, message, keepOpen = false) {

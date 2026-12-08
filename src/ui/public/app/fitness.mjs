@@ -7,7 +7,7 @@ import { openWeightGoal } from '../../../model/goals.mjs';
 import { exerciseMetric, exerciseValue, latestWeight, marksOf, stepsProgress, trainedDates, weekStartOf } from '../../../model/fitness.mjs';
 import { addDays, isoWeekday } from '../../../model/calendar.mjs';
 import { routineTargetOn } from '../../../model/routines.mjs';
-import { DECIMAL_PATTERN, escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf } from './format.mjs';
+import { columnDigits, fixedDecimal, DECIMAL_PATTERN, escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf } from './format.mjs';
 import { t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { levelSwitch } from './levels.mjs';
@@ -355,6 +355,7 @@ function lastDaysCard(data) {
   const { fitness, today } = data;
   const dates = Array.from({ length: 7 }, (_, index) => addDays(today, -index));
   const before = Object.keys(fitness.weights).filter((date) => date < dates.at(-1)).sort().at(-1);
+  const digits = columnDigits([...dates, before].map((date) => fitness.weights[date]).filter((value) => value !== undefined));
   const rows = dates.map((date, index) => {
     const value = fitness.weights[date];
     const earlier = dates.slice(index + 1).find((day) => fitness.weights[day] !== undefined) ?? before;
@@ -363,8 +364,8 @@ function lastDaysCard(data) {
     const badges = markSlots(set, false, true);
     const weekday = weekdayOf(date);
     const walked = fitness.steps[date];
-    return html`<tr${raw(index === 0 ? ' class="is-today"' : '')}><td><span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}</td><td class="num">${raw(value === undefined ? '–' : '<strong>' + escapeHtml(formatDecimal(value)) + '<span class="unit"> kg</span></strong>')}</td>
-      <td class="num" data-direction="${delta === null ? 'same' : trendOf(delta)}">${delta === null ? '–' : signedDecimal(delta)}</td><td class="num">${raw(walked === undefined ? '–' : '<span class="long">' + escapeHtml(formatDecimal(walked)) + '</span><span class="short">' + escapeHtml(compactSteps(walked)) + '</span>')}</td><td class="wd-marks">${raw(badges)}</td></tr>`;
+    return html`<tr${raw(index === 0 ? ' class="is-today"' : '')}><td><span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}</td><td class="num">${raw(value === undefined ? '–' : '<strong>' + escapeHtml(fixedDecimal(value, digits)) + '<span class="unit"> kg</span></strong>')}</td>
+      <td class="num" data-direction="${delta === null ? 'same' : trendOf(delta)}">${delta === null ? '–' : signedDecimal(delta, digits, true)}</td><td class="num">${raw(walked === undefined ? '–' : '<span class="long">' + escapeHtml(formatDecimal(walked)) + '</span><span class="short">' + escapeHtml(compactSteps(walked)) + '</span>')}</td><td class="wd-marks">${raw(badges)}</td></tr>`;
   }).join('');
   const weighed = dates.filter((date) => fitness.weights[date] !== undefined);
   const average = weighed.length ? weighed.reduce((sum, date) => sum + fitness.weights[date], 0) / weighed.length : null;

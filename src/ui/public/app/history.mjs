@@ -54,6 +54,26 @@ export function routineHistorySection(routine, today) {
   </section>`;
 }
 
+/**
+ * Add or correct what was forgotten: for a routine an earlier day (ticked, or its amount), for a goal
+ * the value on a date, for a task the day it was done.
+ */
+export function correctSection(kind, entry, today) {
+  if (!['task', 'routine', 'goal'].includes(kind) || (kind === 'routine' && entry.fitnessSource) || entry.linkedRoutineId || (kind === 'goal' && entry.fitnessSource)) return '';
+  const latest = kind === 'routine' ? addDays(today, -1) : today;
+  if (kind === 'routine' && latest < entry.start) return '';
+  const unit = kind === 'goal' ? entry.unit : entry.measurement?.unit;
+  const label = kind === 'task' ? t('Done on', 'Erledigt am') : t('Date', 'Datum');
+  const value = kind === 'task' ? '' : kind === 'routine' && !entry.measurement ?
+    html`<label class="field">${t('Done', 'Erledigt')}<span class="past-check"><input type="checkbox" name="value" checked></span></label>` :
+    html`<label class="field">${(kind === 'goal' ? t('Value', 'Stand') : t('Amount', 'Menge')) + (unit ? ' (' + unit + ')' : '')}<input name="value" type="text" inputmode="decimal" autocomplete="off" required></label>`;
+  return html`<form autocomplete="off" class="action-section" data-form="past">
+    <h3>${raw(icon('edit'))}${t('Add or correct', 'Nachtragen & korrigieren')}</h3>
+    <div class="past-fields"><label class="field">${label}<input name="date" type="date" required max="${latest}" value="${kind === 'task' ? entry.completedOn ?? latest : latest}"${raw(kind === 'routine' ? ' min="' + entry.start + '"' : '')}></label>${raw(value)}</div>
+    <button type="submit" class="button secondary">${t('Save', 'Speichern')}</button>
+  </form>`;
+}
+
 /* ----- Amounts over time ----- */
 
 /** How many dates the amount chart shows. */

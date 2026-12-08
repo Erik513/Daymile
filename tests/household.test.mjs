@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserRepository, STORAGE_KEY } from '../src/data/browser-repository.mjs';
 import { isHouseholdContent } from '../src/data/household-schema.mjs';
+import { applyHouseholdChange } from '../src/model/household/commands.mjs';
 import { householdService } from '../src/model/household/service.mjs';
 import { householdContentFromSnapshot } from '../src/model/household/snapshot.mjs';
 import { parseItemInput } from '../src/model/household/units.mjs';
@@ -19,6 +20,30 @@ function setup(storage = memoryStorage()) {
 
 const article = (data, name) => data.articles.find((entry) => entry.name === name);
 const entryFor = (data, name) => data.shopping.find((entry) => entry.articleId === article(data, name)?.id);
+
+test('an article at two storage locations: the total counts, each location has its own amount', () => {
+  const content = { name: 'H', members: [{ id: 'm', name: 'Me' }], categories: [], locations: [{ id: 'a', name: 'Kitchen' }, { id: 'b', name: 'Cellar' }], articles: [], shopping: [] };
+  const run = (command) => applyHouseholdChange(content, command, { now: new Date('2026-01-01T00:00:00Z') });
+  run({ action: 'saveArticle', fields: { name: 'Pasta', stockMode: 'amount', locationId: 'a', otherLocationId: 'b', stock: 2, otherStock: 4, minStock: 8 } });
+  const article = () => content.articles[0];
+  assert.deepEqual([article().stock, article().otherStock, content.shopping.length], [6000, 4000, 0]);
+  run({ action: 'adjustStock', id: article().id, locationId: 'b', delta: -1 });
+  run({ action: 'adjustStock', id: article().id, locationId: 'a', delta: -5 });
+  assert.deepEqual([article().stock, article().otherStock, content.shopping[0].quantity], [3000, 3000, 5000]);
+  // The target for one location only: just that amount counts, and what is bought goes there.
+  run({ action: 'saveArticle', id: article().id, fields: { targetLocationId: 'a', stock: 8, otherStock: 3 } });
+  assert.equal(content.shopping.length, 0);
+  run({ action: 'saveArticle', id: article().id, fields: { targetLocationId: 'b' } });
+  run({ action: 'checkItem', id: content.shopping[0].id, checked: true });
+  run({ action: 'finishShopping' });
+  assert.deepEqual([article().stock, article().otherStock], [16000, 8000]);
+  run({ action: 'saveArticle', id: article().id, fields: { targetLocationId: '', stock: 0, otherStock: 3 } });
+  run({ action: 'saveArticle', id: article().id, fields: { otherLocationId: '' } });
+  assert.deepEqual([article().stock, article().otherStock], [3000, undefined]);
+  run({ action: 'saveArticle', id: article().id, fields: { otherLocationId: 'b', stock: 1, otherStock: 2 } });
+  run({ action: 'deleteGroup', list: 'locations', id: 'a' });
+  assert.deepEqual([article().locationId, article().otherLocationId, article().stock], ['b', undefined, 3000]);
+});
 
 test('a new household has its owner and the usual categories and locations, stored apart from the planner', async () => {
   const storage = memoryStorage();

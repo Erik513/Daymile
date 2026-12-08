@@ -11,7 +11,7 @@ import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, proj
 import { downloadTextFile } from './backup.mjs';
 import { confirmAction, notify } from './dialogs.mjs';
 import { fitnessData, MARK_ICONS, MARK_LABELS, markOrder, markSlots } from './fitness.mjs';
-import { DECIMAL_PATTERN, escapeHtml, flag, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf, weekdayName } from './format.mjs';
+import { columnDigits, DECIMAL_PATTERN, escapeHtml, fixedDecimal, flag, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf, weekdayName } from './format.mjs';
 import { language, locale, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
@@ -373,6 +373,9 @@ function markEditors(set, formId = '') {
     html`<label class="mark-toggle" data-mark="${mark}" title="${labels[mark]}"><input type="checkbox" name="${mark}"${raw(form + (set[mark] ? ' checked' : ''))}>${raw(icon(MARK_ICONS[mark]))}<span class="sr-only">${labels[mark]}</span></label>`).join('');
 }
 
+/** Decimal places of the figures in the day tables, the same in every month. */
+let digits = 1;
+
 function entryRow({ date, value, set, delta, average }) {
   const isEditing = editing === date;
   const hasWeight = value !== undefined;
@@ -391,8 +394,8 @@ function entryRow({ date, value, set, delta, average }) {
     </div></td></tr>`;
   }
 
-  return html`<tr><td>${raw(day)}</td><td class="num">${raw(hasWeight ? html`<strong>${kg(value, false)}<span class="unit"> kg</span></strong>` : '–')}</td>
-    <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta)}</td><td class="num wd-optional">${average === undefined ? '–' : kg(average, false)}</td>
+  return html`<tr><td>${raw(day)}</td><td class="num">${raw(hasWeight ? html`<strong>${fixedDecimal(value, digits)}<span class="unit"> kg</span></strong>` : '–')}</td>
+    <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta, digits, true)}</td><td class="num wd-optional">${average === undefined ? '–' : fixedDecimal(average, digits)}</td>
     <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(dayActions('wd', date))}</td></tr>`;
 }
 
@@ -422,6 +425,7 @@ function renderTables() {
     tables.innerHTML = html`<p class="hint">${t('Nothing logged yet. Add the first day above.', 'Noch nichts eingetragen. Trage oben den ersten Tag ein.')}</p>`;
     return;
   }
+  digits = columnDigits(Object.values(fitness.weights));
   // Change to the weight before, across days without one.
   const deltas = new Map();
   let previous = null;

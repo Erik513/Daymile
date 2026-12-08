@@ -42,7 +42,7 @@ function findMatches(data, query) {
   const home = preferences().pageHousehold ? household.data : undefined;
   const groupOf = (list, id) => list.find((group) => group.id === id);
   for (const article of home?.articles ?? []) {
-    const groups = [groupOf(home.categories, article.categoryId), groupOf(home.locations, article.locationId)].filter(Boolean).map(groupName);
+    const groups = [groupOf(home.categories, article.categoryId), groupOf(home.locations, article.locationId), groupOf(home.locations, article.otherLocationId)].filter(Boolean).map(groupName);
     consider('article', article, articleName(article), (article.notes ?? '') + ' ' + groups.join(' '), '');
   }
   return found.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title)).slice(0, MAX_RESULTS);

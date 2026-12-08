@@ -46,7 +46,7 @@ function groupSection(data, list) {
     const name = groupName(group);
     return html`<li>
       <span class="category-name">${name}</span>
-      <span class="count">${data.articles.filter((article) => article[text.key] === group.id).length}</span>
+      <span class="count">${data.articles.filter((article) => article[text.key] === group.id || (text.key === 'locationId' && article.otherLocationId === group.id)).length}</span>
       <span class="group-actions">
         <button type="button" class="icon-button" data-group-move="-1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move up: ', 'Nach oben: ') + name}"${flag('disabled', index === 0)}>${raw(icon('up'))}</button>
         <button type="button" class="icon-button" data-group-move="1" data-list="${list}" data-id="${group.id}" aria-label="${t('Move down: ', 'Nach unten: ') + name}"${flag('disabled', index === groups.length - 1)}>${raw(icon('down'))}</button>

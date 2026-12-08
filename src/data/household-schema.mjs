@@ -31,7 +31,8 @@ const isGroup = (group) => hasId(group) && isText(group.name) && (group.key === 
   (group.private === undefined || group.private === true) && optionalId(group.ownerId);
 
 const isArticle = (article) => hasId(article) && isText(article.name) && article.name.length > 0 &&
-  optionalId(article.categoryId) && optionalId(article.locationId) &&
+  optionalId(article.categoryId) && optionalId(article.locationId) && optionalId(article.otherLocationId) && optionalId(article.targetLocationId) &&
+  optional(isAmount)(article.otherStock) &&
   UNITS.includes(article.unit) && STOCK_MODES.includes(article.stockMode) &&
   optional(isAmount)(article.stock) && optional(isAmount)(article.minStock) &&
   (article.level === undefined || LEVELS.includes(article.level)) &&

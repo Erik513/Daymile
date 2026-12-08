@@ -17,7 +17,7 @@ import { writeLog } from './history.mjs';
 import { openWeightGoal, setGoalProgress, shiftGoalLevel, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
 import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
-  completeAllTimes, recordRoutineLog, recountMilestones, routineSchedule, shiftRoutineLevel, toggleRoutineStep, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
+  completeAllTimes, recordRoutineLog, recountMilestones, routineSchedule, routineTargetOn, shiftRoutineLevel, toggleRoutineStep, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
 import { fitnessCalendar, saveSettings } from './settings.mjs';
 import { DAY_WINDOWS, endCalendar, entryToday } from './day-window.mjs';
 import { templateCommands } from './templates.mjs';
@@ -173,6 +173,14 @@ function save(state, entries, entry, command, { today, calendar }) {
   }
 }
 
+/** A date up to today (`withToday`) or before it; correcting the running occurrence is done with its own controls. */
+function pastDate(value, today, withToday = false) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today || (!withToday && value === today)) {
+    throw new PlannerError('Choose a past date.', 'Wähle ein Datum in der Vergangenheit.');
+  }
+  return value;
+}
+
 /** Commands on an existing entry, keyed by `action`, then by `kind` (or `*` for all kinds). */
 const entryCommands = {
   delete: {
@@ -285,6 +293,37 @@ const entryCommands = {
   shiftLevel: {
     goal: (entry, command, { today }) => shiftGoalLevel(entry, command.direction, today),
     routine: (entry, command, { today }) => shiftRoutineLevel(entry, command.direction, today)
+  },
+  /** Corrects or adds what was done on a past date: a routine's amount or tick, a goal's value, when a task was done. */
+  setPast: {
+    task(entry, command, { today }) {
+      const date = pastDate(command.date, today, true);
+      entry.completedOn = date;
+      if (entry.measurement) entry.measurement.amount = Math.max(entry.measurement.amount, entry.measurement.target);
+    },
+    routine(entry, command, { today, state }) {
+      if (entry.fitnessSource) throw conflict('This routine follows the steps. Correct them in Fitness.', 'Diese Routine folgt den Schritten. Korrigiere sie in Fitness.');
+      const date = pastDate(command.date, today);
+      if (date < entry.start) throw invalid();
+      const target = routineTargetOn(entry, date);
+      const amount = entry.measurement ? field.quantity(command.value, ['The amount', 'Die Menge'], 0) : command.value ? target : 0;
+      const before = entry.log?.[date] ?? (entry.lastDone === date ? target : 0);
+      entry.log = writeLog(entry.log, date, amount || null);
+      entry.logSince = entry.logSince && entry.logSince < date ? entry.logSince : date;
+      if (!amount && entry.lastDone === date) entry.lastDone = Object.keys(entry.log).filter((day) => entry.log[day] >= routineTargetOn(entry, day)).sort().at(-1) ?? null;
+      else if (amount >= target && (!entry.lastDone || entry.lastDone < date)) entry.lastDone = date;
+      if (entry.measurement) {
+        feedLinkedGoals(state, entry, amount - before, today);
+        recountMilestones(entry, (day) => (entry.log[day] ?? 0) / field.QUANTITY_SCALE, today);
+      }
+    },
+    goal(entry, command, { today }) {
+      const date = pastDate(command.date, today, true);
+      const value = field.decimal(command.value, ['The value', 'Der Wert'], 0);
+      entry.log = writeLog(entry.log, date, value);
+      // The latest entry is the current value.
+      if (Object.keys(entry.log).sort().at(-1) === date) entry.progress = value;
+    }
   },
   setGoalProgress: {
     goal(entry, command, { today }) {
