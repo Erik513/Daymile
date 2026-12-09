@@ -1449,7 +1449,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .last-days .mark-slots { grid-template-columns: repeat(3, 2.15rem); gap: .2rem; }
   .last-days-table { font-size: .84rem; width: 100%; }
   .last-days-table th { font-size: .64rem; letter-spacing: .02em; }
-  .last-days-table .wd-weekday { display: inline-block; min-width: 1.6rem; }
+  .last-days-table .wd-weekday { display: inline-block; min-width: 1.3rem; }
   .last-days .mark-slot > .mark-badge { padding-inline: .1rem; font-size: .7rem; }
 }
 /* Long meta text may take two lines; many badges wrap instead of running out of the row */
@@ -1604,15 +1604,16 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 /* On a phone the day and the weight have fixed columns and the steps take what is left, so "Steps" is never cut off */
 @media (max-width: 40rem) {
   .last-days-table th:nth-child(3), .last-days-table td:nth-child(3) { display: none; }
-  .last-days-table th:nth-child(1) { width: 3.4rem; }
+  .last-days-table th:nth-child(1) { width: 3.6rem; }
   .last-days-table th:nth-child(2) { width: 4.6rem; }
   .last-days-table th:nth-child(4) { width: auto; }
   .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 8.1rem; }
 }
 @media (max-width: 24rem) {
-  .last-days-table th:nth-child(1) { width: 3.2rem; }
+  .last-days-table th:nth-child(1) { width: 3.3rem; }
   .last-days-table th:nth-child(2) { width: 4.2rem; }
-  .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 7.3rem; }
+  .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 7.2rem; }
+  .last-days-table .wd-weekday { min-width: 0; }
   .last-days-table .unit, .last-days-table .long { display: none; }
   .last-days-table .short { display: inline; }
 }
