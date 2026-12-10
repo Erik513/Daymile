@@ -380,7 +380,7 @@ function lastDaysCard(data) {
   const sick = sets.filter((set) => set.sick).length;
   return html`<section class="card fitness-card last-days">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('clock'))}</span><h2>${t('Last 7 days', 'Letzte 7 Tage')}</h2></div>
-      <button type="button" class="button secondary small" data-action="fitness-details">${raw(icon('gauge'))}${t('Statistics', 'Statistik')}</button></header>
+      <button type="button" class="button secondary small" data-action="fitness-details">${raw(icon('gauge'))}${t('Statistics', 'Statistiken')}</button></header>
     <div class="stat-chips">
       ${raw(average === null ? '' : statChip('Ø ' + t('weight', 'Gewicht'), kilograms(Math.round(average * 10) / 10)))}
       ${raw(change === null ? '' : statChip(t('Change', 'Änderung'), signedDecimal(change, 1) + ' kg'))}

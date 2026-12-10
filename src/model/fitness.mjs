@@ -31,7 +31,7 @@ const WEIGHT_LIMIT = 5000;
 export const MARKS = Object.freeze(['trained', 'alcohol', 'sick']);
 
 /** The most steps one day can hold. */
-const MAX_STEPS = 200000;
+export const MAX_STEPS = 200000;
 
 const emptyFitness = () => ({ weights: {}, steps: {}, sessions: {}, days: {}, plans: [] });
 
@@ -249,13 +249,15 @@ export const fitnessCommands = {
   /**
    * Saves one day: its weight (omit to leave it, null to remove it) and/or its marks (replaced as a whole).
    */
-  saveDay(state, { date, weight, marks }, { today }) {
+  saveDay(state, { date, weight, steps, marks }, { today }) {
     const day = pastDate(date, today);
     const fitness = own(state);
     const nextMarks = marks === undefined ? undefined : validMarks(marks);
     if (weight !== undefined && weight !== null) fitness.weights = writeLog(fitness.weights, day, weightValue(weight), WEIGHT_LIMIT);
     else if (weight === null && Object.hasOwn(fitness.weights, day)) fitness.weights = writeLog(fitness.weights, day, null, WEIGHT_LIMIT);
+    const nextSteps = steps === undefined ? undefined : stepsValue(steps);
     if (nextMarks) writeMarks(fitness, day, nextMarks);
+    if (nextSteps !== undefined) writeSteps(state, day, nextSteps, today);
     feedWeightGoals(state, today);
   },
 
@@ -288,10 +290,11 @@ export const fitnessCommands = {
   },
 
   /** Adds many weights at once (an import). Values of the same day are replaced. */
-  importWeights(state, { weights, marks }, { today }) {
+  importWeights(state, { weights, marks, steps }, { today }) {
     const entries = weights && typeof weights === 'object' && !Array.isArray(weights) ? Object.entries(weights) : [];
     const markEntries = marks && typeof marks === 'object' && !Array.isArray(marks) ? Object.entries(marks) : [];
-    if ((!entries.length && !markEntries.length) || entries.length > WEIGHT_LIMIT || markEntries.length > WEIGHT_LIMIT) {
+    const stepEntries = steps && typeof steps === 'object' && !Array.isArray(steps) ? Object.entries(steps) : [];
+    if ((!entries.length && !markEntries.length && !stepEntries.length) || [entries, markEntries, stepEntries].some((list) => list.length > WEIGHT_LIMIT)) {
       throw new PlannerError('Import between 1 and ' + WEIGHT_LIMIT + ' weights at a time.', 'Importiere zwischen 1 und ' + WEIGHT_LIMIT + ' Gewichten auf einmal.');
     }
     const fitness = own(state);
@@ -307,10 +310,18 @@ export const fitnessCommands = {
       if (Object.keys(set).length) nextDays[date] = set;
       else delete nextDays[date];
     }
+    const nextSteps = { ...fitness.steps };
+    for (const [date, count] of stepEntries) {
+      pastDate(date, today);
+      nextSteps[date] = stepsValue(count);
+    }
     const dayDates = Object.keys(nextDays).sort();
     fitness.days = Object.fromEntries(dayDates.slice(Math.max(0, dayDates.length - WEIGHT_LIMIT)).map((date) => [date, nextDays[date]]));
     const dates = Object.keys(next).sort();
     fitness.weights = Object.fromEntries(dates.slice(Math.max(0, dates.length - WEIGHT_LIMIT)).map((date) => [date, next[date]]));
+    const stepDates = Object.keys(nextSteps).sort();
+    fitness.steps = Object.fromEntries(stepDates.slice(Math.max(0, stepDates.length - WEIGHT_LIMIT)).map((date) => [date, nextSteps[date]]));
+    if (stepEntries.length) feedStepGoals(state, today);
     feedWeightGoals(state, today);
   },
 

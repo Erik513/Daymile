@@ -398,18 +398,19 @@ async function importWeightFile(input) {
   if (!file) return;
   try {
     if (file.size > 1_000_000) throw new Error(t('This file is too large.', 'Diese Datei ist zu groß.'));
-    const { weights, marks, skipped } = parseWeights(await file.text(), store.data.fitnessToday ?? store.data.today);
-    const dates = [...new Set([...Object.keys(weights), ...Object.keys(marks)])].sort();
-    if (!dates.length) throw new Error(t('No weights found. Use one line per day, e.g. 2026-12-01;82,4', 'Keine Gewichte gefunden. Nutze eine Zeile pro Tag, z. B. 2026-12-01;82,4'));
-    const replaced = Object.keys(weights).filter((date) => Object.hasOwn(store.data.fitness.weights, date)).length;
-    const weightCount = Object.keys(weights).length;
-    const markCount = Object.keys(marks).length;
-    const question = t(weightCount + ' weights' + (markCount ? ' and ' + markCount + ' days with marks (trained, alcohol, sick)' : '') + ' from ' + formatDate(dates[0]) + ' to ' + formatDate(dates.at(-1)) + ' will be imported' +
-      (replaced ? ' (' + replaced + ' existing values of the same days are replaced)' : '') + (skipped ? '. ' + skipped + ' lines were skipped' : '') + '. Continue?',
-      weightCount + ' Gewichte' + (markCount ? ' und ' + markCount + ' Tage mit Markierungen (Training, Alkohol, krank)' : '') + ' vom ' + formatDate(dates[0]) + ' bis ' + formatDate(dates.at(-1)) + ' werden importiert' +
-      (replaced ? ' (' + replaced + ' vorhandene Werte derselben Tage werden ersetzt)' : '') + (skipped ? '. ' + skipped + ' Zeilen wurden übersprungen' : '') + '. Fortfahren?');
+    const { weights, steps, marks, skipped } = parseWeights(await file.text(), store.data.fitnessToday ?? store.data.today);
+    const dates = [...new Set([...Object.keys(weights), ...Object.keys(steps), ...Object.keys(marks)])].sort();
+    if (!dates.length) throw new Error(t('Nothing found to import. Use one line per day, e.g. 2026-12-01;82,4', 'Nichts zum Importieren gefunden. Nutze eine Zeile pro Tag, z. B. 2026-12-01;82,4'));
+    const replaced = Object.keys(weights).filter((date) => Object.hasOwn(store.data.fitness.weights, date)).length +
+      Object.keys(steps).filter((date) => Object.hasOwn(store.data.fitness.steps, date)).length;
+    const kinds = [[Object.keys(weights).length, t('weights', 'Gewichte')], [Object.keys(steps).length, t('days with steps', 'Tage mit Schritten')],
+      [Object.keys(marks).length, t('days with marks', 'Tage mit Markierungen')]].filter(([count]) => count).map(([count, label]) => count + ' ' + label).join(', ');
+    const period = formatDate(dates[0]) + ' – ' + formatDate(dates.at(-1));
+    const question = t('Import ' + kinds + ' (' + period + ')?', kinds + ' (' + period + ') importieren?') +
+      (replaced ? t(' ' + replaced + ' existing values of the same days are replaced.', ' ' + replaced + ' vorhandene Werte derselben Tage werden ersetzt.') : '') +
+      (skipped ? t(' ' + skipped + ' lines are skipped.', ' ' + skipped + ' Zeilen werden übersprungen.') : '');
     if (!confirm(question)) return;
-    if (await change({ action: 'importWeights', weights, marks })) notify(t(dates.length + ' days imported', dates.length + ' Tage importiert'));
+    if (await change({ action: 'importWeights', weights, steps, marks })) notify(t(dates.length + ' days imported', dates.length + ' Tage importiert'));
   } catch (error) {
     notify(error.message, 'error');
   }

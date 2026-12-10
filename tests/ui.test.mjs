@@ -635,13 +635,13 @@ describe('Daymile in the browser', { skip: !browserPath() && 'no Chrome or Edge 
       await page.eval(`location.hash = '#fitness';`);
     await tab('today');
       await page.waitFor(`document.querySelector('[data-action="fitness-details"]')`);
-      // The last days show the steps column, and the details open with figures and four charts.
+      // The last days show the steps column, and the details open with figures and the same five charts as the weight.
       assert.ok(await page.eval(`return document.querySelectorAll('.last-days-table tbody tr td:nth-child(4)').length === 7 && document.querySelector('.last-days .stat-chips').textContent.includes('Ø');`));
       await tab('today');
       await click('[data-action="fitness-details"]');
       // One view for both, switched at the top.
       await click('#fitness-details [data-wd-view="steps"]');
-      await page.waitFor(`document.querySelector('#fitness-details').open && document.querySelectorAll('#fitness-details .chart-card .chart, #fitness-details .chart-card .chart-empty').length === 4`);
+      await page.waitFor(`document.querySelector('#fitness-details').open && document.querySelectorAll('#fitness-details .chart-card .chart, #fitness-details .chart-card .chart-empty').length === 5`);
       assert.ok(await page.eval(`return document.querySelectorAll('#fitness-details .stat-cell').length >= 5 && document.querySelectorAll('#fitness-details .wd-month').length >= 1;`));
       // A day is added later, corrected and deleted (with a confirmation).
       const long = await page.eval(`return new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);`);

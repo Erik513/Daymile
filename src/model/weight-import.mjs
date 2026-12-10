@@ -1,16 +1,16 @@
 /**
- * Reads body weights and day marks from pasted or exported text, one day per line.
+ * Reads body weights, steps and day marks from pasted or exported text, one day per line.
  *
  * Plain lines: a date and a weight, e.g.
  *   2023-04-24;74,30        24.04.2023 74,3        24.4.23<TAB>74.3
  * With a header line (the same file Daymile exports): columns separated by ; or a tab, named
- *   Datum;Gewicht;Trainiert;Alkohol;Krank      (English names work too)
+ *   Datum;Gewicht;Trainiert;Alkohol;Krank;Schritte      (English names work too)
  * The marks are filled with x, 1, ja or yes; for trainings every x counts (xx = two trainings) or a number. The weight may be empty on days that only have marks.
  *
  * The date is an ISO date or day.month.year (two-digit years count as 20xx); the weight is a number
  * between 10 and 700 with a comma or point.
  */
-import { MAX_BODY_WEIGHT, MIN_BODY_WEIGHT } from './fitness.mjs';
+import { MAX_BODY_WEIGHT, MAX_STEPS, MIN_BODY_WEIGHT } from './fitness.mjs';
 
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -40,7 +40,8 @@ const COLUMNS = {
   weight: /gewicht|weight/i,
   trained: /trainiert|training|workout|sport/i,
   alcohol: /alkohol|alcohol/i,
-  sick: /krank|^sick|^ill$/i
+  sick: /krank|^sick|^ill$/i,
+  steps: /schritte|steps/i
 };
 const isSet = (cell) => String(cell ?? '').trim() !== '' && !/^(0|nein|no|false|-|–)$/i.test(String(cell).trim());
 
@@ -66,7 +67,7 @@ function headerOf(lines) {
 }
 
 /**
- * Returns `{ weights: { 'YYYY-MM-DD': kg }, marks: { 'YYYY-MM-DD': { trained?, alcohol?, sick? } }, skipped }`.
+ * Returns `{ weights: { 'YYYY-MM-DD': kg }, steps: { 'YYYY-MM-DD': count }, marks: { 'YYYY-MM-DD': { trained?, alcohol?, sick? } }, skipped }`.
  * `skipped` counts lines that look like entries but have no valid date or weight, or lie after `today`.
  */
 export function parseWeights(text, today) {
@@ -74,6 +75,7 @@ export function parseWeights(text, today) {
   const columns = headerOf(lines);
   const weights = {};
   const marks = {};
+  const steps = {};
   let skipped = 0;
   const header = columns && lines.findIndex((line) => line.trim());
 
@@ -86,9 +88,13 @@ export function parseWeights(text, today) {
       const weight = weightText ? weightIn(weightText) : undefined;
       const set = Object.fromEntries(['trained', 'alcohol', 'sick'].filter((key) => columns[key] !== undefined && (key === 'trained' ? trainings(cells[columns[key]]) > 0 : isSet(cells[columns[key]])))
         .map((key) => [key, key === 'trained' ? trainings(cells[columns[key]]) : true]));
-      if (!date || date.iso > today || (weightText && weight === undefined)) {
+      // Thousands may be written with a point or a space.
+      const stepsText = (cells[columns.steps] ?? '').replace(/[.\s]/g, '');
+      const count = /^\d+$/.test(stepsText) && Number(stepsText) <= MAX_STEPS ? Number(stepsText) : undefined;
+      if (!date || date.iso > today || (weightText && weight === undefined) || (stepsText && count === undefined)) {
         skipped++;
-      } else if (weight !== undefined || Object.keys(set).length) {
+      } else if (weight !== undefined || count || Object.keys(set).length) {
+        if (count) steps[date.iso] = count;
         if (weight !== undefined) weights[date.iso] = weight;
         if (Object.keys(set).length) marks[date.iso] = set;
       }
@@ -102,5 +108,5 @@ export function parseWeights(text, today) {
     }
     weights[date.iso] = weight;
   });
-  return { weights, marks, skipped };
+  return { weights, steps, marks, skipped };
 }

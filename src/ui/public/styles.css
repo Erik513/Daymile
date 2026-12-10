@@ -266,6 +266,8 @@ select {
 input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent); }
 
 .segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius); background: var(--surface-hover); }
+/* Wherever a switch is wider than its words, every choice gets the same share of it. */
+.segmented > button { flex: 1 1 0; justify-content: center; text-align: center; }
 .segmented button {
   display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
   min-height: calc(var(--control-height) - 6px); padding: .25rem .8rem;
@@ -1127,9 +1129,10 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 /* ----- Body weight in detail ----- */
 .wide-sheet { width: min(66rem, 100vw - 2rem); height: min(100dvh - 2rem, 62rem); }
 .wide-sheet .sheet-frame { height: 100%; max-height: none; }
-.weight-details-body { flex: 1; min-height: 0; align-content: start; gap: .9rem; }
+.weight-details-body { flex: 1; min-height: 0; align-content: start; gap: .9rem; position: relative; }
 .wd-controls { flex-wrap: wrap; align-items: flex-start; justify-content: space-between; display: grid; gap: .6rem; }
-.wd-add { position: relative; justify-self: start; }
+.wd-add { position: relative; }
+.wd-add > summary { justify-content: center; width: 100%; }
 .wd-add-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; align-items: end; margin-top: .6rem; padding: .85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); min-width: min(22rem, 80vw); }
 .wd-add-form .button, .wd-add-form .hint { grid-column: 1 / -1; }
 .wd-add[open] { flex: 1 1 100%; }
@@ -1169,6 +1172,9 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .swatch.raw, .swatch.average, .swatch.target { display: inline-block; width: 1.1rem; height: 0; border-top: 2px solid var(--text-subtle); border-radius: 0; background: none; box-shadow: none; }
 .swatch.average { border-top: 3px solid var(--accent); }
 .swatch.target { border-top: 2px dashed var(--green); }
+.chart-value.tight { font-size: 9.5px; stroke-width: 2px; }
+.swatch.day-steps { display: inline-block; width: .75rem; height: .75rem; border: 0; border-radius: 2px; background: var(--accent); box-shadow: none; }
+.swatch.day-average { display: inline-block; width: 1.1rem; height: 0; border: 0; border-top: 2px solid var(--text); border-radius: 0; background: none; box-shadow: none; }
 .month-bar rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
 .month-bar line { stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
 .dev-bar rect { fill: var(--text-subtle); }
@@ -1211,9 +1217,10 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .wd-table th, .wd-table td { padding-inline: .5rem; }
 }
 .chart-slot { min-width: 0; }
-.wd-controls .segmented { max-width: 100%; overflow-x: auto; }
-.wd-controls .wd-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(24rem, 100%); }
-.wd-controls .segmented button { white-space: nowrap; padding-inline: .6rem; }
+/* The two switches stay above the scrolling part and use the whole width. */
+.details-head { display: grid; gap: .5rem; padding: .75rem 1.25rem; border-bottom: 1px solid var(--border); }
+.details-head .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+.details-head .segmented button { min-width: 0; white-space: nowrap; padding-inline: .1rem; }
 
 /* ----- Marks: trained, alcohol, sick ----- */
 
@@ -1243,9 +1250,8 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .weight-list .row-tools { display: inline-flex; gap: .1rem; margin-left: .2rem; }
 .weight-list.goals li > span:first-child { flex: 1; min-width: 0; }
 
-.wd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; width: 100%; }
 .wd-overlays { display: flex; flex-wrap: wrap; gap: .35rem; }
-.wd-tools { display: flex; gap: .25rem; margin-left: auto; flex-wrap: wrap; }
+.wd-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; width: 100%; }
 .wd-add-marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 
 .figure[data-tone="mark-trained"] strong { color: var(--mark-trained); }
@@ -1286,12 +1292,12 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 /* Compact figures and the chart toolbar */
 .wd-stats { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: clip; }
 .wd-stats > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: .55rem .85rem; }
-.wd-stats > summary::after { content: ''; margin-left: auto; width: .45rem; height: .45rem; border-right: 2px solid var(--text-subtle); border-bottom: 2px solid var(--text-subtle); transform: rotate(-45deg); transition: transform .15s; }
+.wd-stats > summary::after { content: ''; order: 1; margin-left: auto; width: .45rem; height: .45rem; border-right: 2px solid var(--text-subtle); border-bottom: 2px solid var(--text-subtle); transform: rotate(-45deg); transition: transform .15s; }
 .wd-stats[open] > summary::after { transform: rotate(45deg); }
 .wd-stats > summary:hover { background: var(--surface-hover); }
 .wd-stats-title { display: inline-flex; align-items: center; gap: .45rem; font-weight: 650; }
 .wd-stats-title .icon { width: 1rem; height: 1rem; color: var(--accent); }
-.wd-stats-headline { color: var(--text-muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.wd-stats-headline { order: 2; flex-basis: 100%; color: var(--text-muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .4rem; padding: .25rem .6rem .7rem; }
 .stat-cell { display: grid; gap: .05rem; align-content: start; padding: .4rem .6rem; border-radius: var(--radius-sm); background: var(--surface-sunken); }
 
@@ -1344,7 +1350,6 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 
 @media (max-width: 40rem) {
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wd-tools { margin-left: 0; }
   .wd-month { overflow-x: auto; }
   .wd-table .icon-button { width: 2rem; height: 2rem; }
   .wd-marks .mark-select, .wd-marks .mark-toggle { margin-right: .1rem; }
@@ -1624,10 +1629,6 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 }
 
 /* Steps in detail */
-.steps-month-facts { grid-template-columns: minmax(0, 1fr) 8rem 6.5rem 5.8rem; }
-.steps-table { table-layout: fixed; }
-.wd-month .steps-table th:nth-child(2), .wd-month .steps-table th:nth-child(3), .wd-month .steps-table th:nth-child(4) { width: 7rem; }
-.wd-month .steps-table th:nth-child(5) { width: 5.5rem; }
 .steps-reached { color: var(--green); font-weight: 700; }
 .chart .day-bar rect { fill: var(--accent); }
 .chart .day-bar[data-reached="false"] rect { opacity: .5; }
@@ -1635,10 +1636,6 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .chart .target-line { fill: none; stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .chart .target-label { fill: var(--green); font-weight: 650; }
 @media (max-width: 40rem) {
-  .steps-month-facts { grid-template-columns: minmax(0, 1fr) 5rem; }
-  .steps-month-facts .wd-optional { display: none; }
-  .wd-month .steps-table th:nth-child(2), .wd-month .steps-table th:nth-child(4) { width: 5rem; }
-  .wd-month .steps-table th:nth-child(5) { width: 5rem; }
 }
 
 /* Today card: every field has its save button next to it (greyed out while there is nothing to save); no text that squeezes the field */
@@ -1651,8 +1648,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 
 /* Range switch of the detail views: on phones it spans the full width, one equal slot per range (and never wider than the screen) */
 @media (max-width: 40rem) {
-  .wd-bar .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
-  .wd-bar .segmented button { min-width: 0; padding-inline: .1rem; font-size: .72rem; white-space: nowrap; }
+  .details-head .segmented[data-details="ranges"] button { font-size: .72rem; }
 }
 
 /* Goal panels (weight and steps): one column as wide as the card, so both boxes look the same */
@@ -1675,14 +1671,14 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 /* 320 px, whatever the font: the day table of a month has fixed columns, so it can never be wider than its box */
 @media (max-width: 24rem) {
   .wd-month { overflow-x: clip; }
-  .wd-month .wd-table:not(.steps-table) { table-layout: fixed; }
-  .wd-month .wd-table:not(.steps-table) th:nth-child(1) { width: 3.4rem; }
-  .wd-month .wd-table:not(.steps-table) th:nth-child(5), .wd-month .wd-table:not(.steps-table) td.wd-marks { width: 6.6rem; }
-  .wd-month .wd-table:not(.steps-table) th:nth-child(6) { width: 4rem; }
-  .wd-month .wd-table:not(.steps-table) td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+  .wd-month .wd-table { table-layout: fixed; }
+  .wd-month .wd-table th:nth-child(1) { width: 3.4rem; }
+  .wd-month .wd-table th:nth-child(5), .wd-month .wd-table td.wd-marks { width: 6.6rem; }
+  .wd-month .wd-table th:nth-child(6) { width: 4rem; }
+  .wd-month .wd-table td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
   /* The hidden columns stay as columns of zero width: a day being corrected spans all six, and missing columns
      would otherwise be added as empty ones that squeeze the headings together. */
-  .wd-month .wd-table:not(.steps-table) :is(th, td):is(:nth-child(3), .wd-optional) { display: table-cell; width: 0; padding: 0; overflow: hidden; visibility: hidden; }
+  .wd-month .wd-table :is(th, td):is(:nth-child(3), .wd-optional) { display: table-cell; width: 0; padding: 0; overflow: hidden; visibility: hidden; }
 }
 
 /* Safety net: a few pixels too much (another font, a classic scrollbar that takes room) must never make a window scroll sideways; the content then simply ends in the padding */
@@ -1964,3 +1960,7 @@ textarea.auto-grow { display: block; width: 100%; min-height: 3rem; resize: none
 
 /* The average of a month stays on one line, also on narrow phones. */
 .wd-avg { white-space: nowrap; }
+
+/* The three file buttons are equally wide and keep their words whole, also on narrow phones. */
+.wd-tools .button { min-width: 0; padding-inline: .3rem; gap: .3rem; white-space: nowrap; justify-content: center; }
+@media (max-width: 24rem) { .wd-tools .button { font-size: .8rem; padding-inline: .15rem; gap: .2rem; } }

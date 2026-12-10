@@ -229,13 +229,27 @@ test('the import takes marks along and the export reads back the same', async ()
   const data = await change({ action: 'importWeights', weights, marks });
   assert.deepEqual(data.fitness.days, { '2026-11-27': { trained: 1 }, '2026-11-28': { alcohol: true }, '2026-11-29': { sick: true } });
   const csv = fitnessCsv(data.fitness, ',');
-  assert.equal(csv, '\uFEFFDatum;Gewicht;Trainiert;Alkohol;Krank\r\n2026-11-27;82,4;x;;\r\n2026-11-28;;;x;\r\n2026-11-29;81,9;;;x\r\n');
-  assert.deepEqual(parseWeights(csv, '2026-12-01'), { weights, marks, skipped: 0 });
+  assert.equal(csv, '﻿Datum;Gewicht;Trainiert;Alkohol;Krank;Schritte\r\n2026-11-27;82,4;x;;;\r\n2026-11-28;;;x;;\r\n2026-11-29;81,9;;;x;\r\n');
+  assert.deepEqual(parseWeights(csv, '2026-12-01'), { weights, steps: {}, marks, skipped: 0 });
   assert.match(fitnessCsv(data.fitness, '.'), /2026-11-27;82.4;x/);
   const json = JSON.parse(fitnessJson(data.fitness, '2026-12-01'));
   assert.equal(json.type, 'fitness');
   assert.deepEqual(json.fitness.days, data.fitness.days);
   await assert.rejects(change({ action: 'importWeights', weights: {}, marks: {} }), /Import between/);
+});
+
+test('steps travel with the file, and a day is saved with its steps and marks in one go', async () => {
+  const { parseWeights } = await import('../src/model/weight-import.mjs');
+  const { fitnessCsv } = await import('../src/model/fitness-export.mjs');
+  const { change } = await fixture();
+  const read = parseWeights('Datum;Schritte\n2026-11-27;8.200\n2026-11-28;viele\n', '2026-12-01');
+  assert.deepEqual(read, { weights: {}, steps: { '2026-11-27': 8200 }, marks: {}, skipped: 1 });
+  await change({ action: 'importWeights', weights: {}, steps: read.steps, marks: {} });
+  let data = await change({ action: 'saveDay', date: '2026-11-28', steps: '9000', marks: { sick: true } });
+  assert.deepEqual(data.fitness.steps, { '2026-11-27': 8200, '2026-11-28': 9000 });
+  assert.equal(parseWeights(fitnessCsv(data.fitness, ','), '2026-12-01').steps['2026-11-28'], 9000);
+  data = await change({ action: 'saveDay', date: '2026-11-28', steps: 0, marks: {} });
+  assert.deepEqual([data.fitness.steps, data.fitness.days], [{ '2026-11-27': 8200 }, {}]);
 });
 
 test('two trainings on a day are written xx, counted twice and read back', async () => {

@@ -50,6 +50,14 @@ const workspaceCommands = {
     fitnessCommands.logSteps(state, command, context);
     syncStepRoutine(state, command.date || context.today, context.today);
   },
+  saveDay(state, command, context) {
+    fitnessCommands.saveDay(state, command, context);
+    if (command.steps !== undefined) syncStepRoutine(state, command.date || context.today, context.today);
+  },
+  importWeights(state, command, context) {
+    fitnessCommands.importWeights(state, command, context);
+    for (const date of Object.keys(command.steps ?? {}).sort()) syncStepRoutine(state, date, context.today);
+  },
   ...templateCommands,
   clearExamples(state) {
     for (const collection of Object.values(ENTRY_KINDS)) {
