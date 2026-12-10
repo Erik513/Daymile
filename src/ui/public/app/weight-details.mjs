@@ -1,6 +1,6 @@
 /**
- * Body weight and daily marks in detail: figures, charts (with axes, values and tooltips) and every day as
- * tables per month, where entries can be corrected, added, deleted (with a confirmation) and exported.
+ * Body weight and daily marks as shown in the detail view: figures, charts (with axes, values and tooltips) and
+ * every day per month. The view around them (range, folding, tables, input) is in fitness-details.mjs.
  *
  * Every chart keeps its data inside its axes: the axes are padded and each position is clamped to the plot.
  */
@@ -9,31 +9,17 @@ import { fitnessCsv, fitnessJson } from '../../../model/fitness-export.mjs';
 import { loggedDates, marksOf, weekStartOf } from '../../../model/fitness.mjs';
 import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, projectedDate, roundTo, summary, weekdayDeviation, weeklySummary, weeklyTrend, weightSeries } from '../../../model/weight-stats.mjs';
 import { downloadTextFile } from './backup.mjs';
-import { confirmAction, notify } from './dialogs.mjs';
+import { notify } from './dialogs.mjs';
 import { fitnessData, MARK_ICONS, MARK_LABELS, markOrder, markSlots } from './fitness.mjs';
-import { columnDigits, DECIMAL_PATTERN, escapeHtml, fixedDecimal, flag, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf, weekdayName } from './format.mjs';
+import { columnDigits, DECIMAL_PATTERN, escapeHtml, fixedDecimal, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf, weekdayName } from './format.mjs';
 import { language, locale, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
-import { change, store } from './store.mjs';
-import { chartFrame, clamp, empty, MARGIN, monthName, paddedTicks, rangeLabel, RANGES, shortDay, shortMonth, verticalScale, xLabels, yAxis, dayActions, dayLabel, editActions } from './chart-parts.mjs';
-import { remember, remembered } from './remember.mjs';
+import { store } from './store.mjs';
+import { chartFrame, clamp, deviationChart, empty, MARGIN, monthName, paddedTicks, rangeLabel, shortDay, shortMonth, verticalScale, xLabels, yAxis, dayActions, dayLabel, editActions } from './chart-parts.mjs';
 
-const dialog = document.querySelector('#weight-details');
-const body = dialog.querySelector('#weight-details-body');
-const controls = body.querySelector('.wd-controls');
-const figures = body.querySelector('.wd-figures');
-const charts = body.querySelector('.wd-charts');
-const tables = body.querySelector('.wd-tables');
-
-let range = remembered('weightDetailsRange', 180);
-let editing;
 /** Which marks the charts show. */
 const overlay = { trained: true, alcohol: true, sick: true };
-const openMonths = new Set(remembered('weightDetailsMonths', []));
-let latestMonthOpened = remembered('weightDetailsMonths', null) !== null;
-/** Whether the group of figures is unfolded (it starts folded so the charts come first). */
-let statsOpen = remembered('weightDetailsFigures', false);
 
 /* ----- Formatting ----- */
 
@@ -46,7 +32,7 @@ const twoDecimals = (value) => new Intl.NumberFormat(locale(), { minimumFraction
 /** How often each mark was set in these days; training counts every session. */
 const markCounts = (sets) => Object.fromEntries(markOrder().map((mark) => [mark, mark === 'trained' ? sets.reduce((sum, set) => sum + set.trained, 0) : sets.filter((set) => set[mark]).length]));
 
-function dataset() {
+function dataset(range) {
   const { data } = store;
   const { fitness, today } = fitnessData(data);
   const all = weightSeries(fitness.weights);
@@ -61,7 +47,7 @@ function dataset() {
   // Trainings are counted per session (xx = 2); alcohol and sick days per day.
   const counts = markCounts([...marks.values()]);
   const trainedDays = [...marks.values()].filter((set) => set.trained).length;
-  return { data, fitness, all, points, average, targets, marks, counts, trainedDays, first, span: daysBetween(first, today) + 1 };
+  return { range, data, fitness, all, points, average, targets, marks, counts, trainedDays, first, span: daysBetween(first, today) + 1 };
 }
 
 /* ----- Figures ----- */
@@ -70,8 +56,8 @@ function cell(label, value, note = '', tone = '') {
   return html`<div class="stat-cell"${raw(tone ? ' data-tone="' + tone + '"' : '')}><span class="stat-label">${label}</span><strong>${value}</strong>${raw(note ? '<span class="stat-note">' + escapeHtml(note) + '</span>' : '')}</div>`;
 }
 
-/** The figures as compact cells in a group that can be folded; its summary line carries the essentials. */
-function figureGroup({ data, all, points, targets, counts, trainedDays, span }) {
+/** The figures as compact cells; the headline carries the essentials. */
+function figures({ range, data, all, points, targets, counts, trainedDays, span }) {
   const stats = summary(points);
   const labels = MARK_LABELS();
   const cells = [];
@@ -105,9 +91,7 @@ function figureGroup({ data, all, points, targets, counts, trainedDays, span }) 
     cell(labels.sick, String(counts.sick), share(counts.sick), 'mark-sick'),
     cell(labels.trained, String(counts.trained), trainedDays + ' ' + t('days', 'Tage') + ' · ' + perWeek, 'mark-trained')
   );
-  return html`<details class="wd-stats" data-wd-stats${flag('open', statsOpen)}>
-    <summary><span class="wd-stats-title">${raw(icon('gauge'))}${t('Figures', 'Kennzahlen')} · ${rangeLabel(range)}</span><span class="wd-stats-headline">${headline}</span></summary>
-    <div class="stat-grid">${raw(cells.join(''))}</div></details>`;
+  return { headline, cells };
 }
 
 /* ----- Charts ----- */
@@ -190,7 +174,7 @@ function mainChart(width, { points, average, targets: allTargets, marks }) {
 }
 
 /** Tooltip and cursor for the main chart; the data is looked up by the pointer position. */
-function attachTooltip(width, { points, average, marks }) {
+function attachTooltip(charts, width, { points, average, marks }) {
   const wrap = charts.querySelector('[data-chart="main"]');
   if (!wrap || points.length < 2 || !mainGeometry) return;
   const svg = wrap.querySelector('svg');
@@ -249,24 +233,6 @@ function monthChart(width, { points }) {
     ${raw(yAxis(frame, ticks, y))}${raw(xLabels(frame, months.map((month, index) => ({ x: centre(index), label: shortMonth(month.month) })), 46))}${raw(bars)}</svg>`;
 }
 
-/** Zero-centred bars (gain up, loss down) for a list of `{ label, value, title }`. */
-function deviationChart(width, items, { height = 220, valueLabels = false, minGap = 46, ariaLabel }) {
-  const frame = chartFrame(width, height);
-  const limit = Math.max(...items.map(({ value }) => Math.abs(value)), 0.1);
-  const { ticks, min, max } = axisTicks(-limit * 1.25, limit * 1.25, 4);
-  const y = verticalScale(frame, min, max);
-  const slot = frame.innerWidth / items.length;
-  const barWidth = Math.min(36, Math.max(3, slot * 0.62));
-  const centre = (index) => MARGIN.left + slot * (index + 0.5);
-  const showValues = valueLabels || slot >= 36;
-  const bars = items.map((item, index) => `<g class="dev-bar" data-direction="${trendOf(item.value)}"><title>${escapeHtml(item.title)}</title>` +
-    `<rect x="${(centre(index) - barWidth / 2).toFixed(1)}" y="${Math.min(y(item.value), y(0)).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${Math.max(1.5, Math.abs(y(item.value) - y(0))).toFixed(1)}" rx="2"/>` +
-    (showValues ? `<text class="chart-value" x="${centre(index).toFixed(1)}" y="${clamp(item.value >= 0 ? y(item.value) - 5 : y(item.value) + 13, 13, frame.height - MARGIN.bottom - 3).toFixed(1)}" text-anchor="middle">${escapeHtml(signedDecimal(item.value))}</text>` : '') + '</g>').join('');
-  return html`<svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${ariaLabel}">
-    ${raw(yAxis(frame, ticks, y))}<line class="chart-zero" x1="${MARGIN.left}" x2="${frame.width - MARGIN.right}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>
-    ${raw(xLabels(frame, items.map((item, index) => ({ x: centre(index), label: item.label })), minGap))}${raw(bars)}</svg>`;
-}
-
 function weekChart(width, { points }) {
   const weeks = weeklySummary(points, preferences().weekStart).filter(({ change: weekChange }) => weekChange !== null).slice(-52);
   if (weeks.length < 2) return empty(t('Needs weights from at least three weeks.', 'Braucht Gewichte aus mindestens drei Wochen.'));
@@ -314,52 +280,38 @@ function activityChart(width, { marks, first, data }) {
     <div class="chart-legend">${raw(shown.map((mark) => '<span><i class="swatch activity ' + mark + '"></i>' + escapeHtml(labels[mark]) + '</span>').join(''))}</div>`;
 }
 
-/** Each chart is drawn at the width of its own card, so text keeps its size in one or two columns. */
-function renderCharts() {
-  if (!store.data) return;
-  const context = dataset();
+function charts() {
   const alcohol = preferences().fitnessAlcohol;
-  const cards = [
+  return [
     ['main', t('Development', 'Verlauf'), alcohol ? t('Every weight, the average of the last 7 days, your goals, and trainings, alcohol and sick days. Point at the chart for exact values.', 'Jedes Gewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings, Alkohol- und Krankheitstage. Fahre über das Diagramm für genaue Werte.') :
       t('Every weight, the average of the last 7 days, your goals, and trainings and sick days. Point at the chart for exact values.', 'Jedes Gewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings und Krankheitstage. Fahre über das Diagramm für genaue Werte.'), mainChart],
-    ['activity', alcohol ? t('Trainings, alcohol and sick days', 'Training, Alkohol und Krankheit') : t('Trainings and sick days', 'Training und Krankheit'), t('How many days per week were marked.', 'Wie viele Tage pro Woche markiert waren.'), activityChart],
     ['months', t('Months', 'Monate'), t('From the lowest to the highest value of each month; the line marks the average.', 'Vom niedrigsten bis zum höchsten Wert eines Monats; die Linie zeigt den Durchschnitt.'), monthChart],
     ['weeks', t('Change per week', 'Veränderung pro Woche'), t('Average of a week compared with the week before. Green: lighter, amber: heavier.', 'Durchschnitt einer Woche gegenüber der Woche davor. Grün: leichter, gelb: schwerer.'), weekChart],
-    ['weekdays', t('By weekday', 'Nach Wochentag'), t('How far the average of each weekday lies from your overall average.', 'Wie weit der Durchschnitt jedes Wochentags von deinem Gesamtdurchschnitt abweicht.'), weekdayChart]
+    ['weekdays', t('By weekday', 'Nach Wochentag'), t('How far the average of each weekday lies from your overall average.', 'Wie weit der Durchschnitt jedes Wochentags von deinem Gesamtdurchschnitt abweicht.'), weekdayChart],
+    ['activity', alcohol ? t('Trainings, alcohol and sick days', 'Training, Alkohol und Krankheit') : t('Trainings and sick days', 'Training und Krankheit'), t('How many days per week were marked.', 'Wie viele Tage pro Woche markiert waren.'), activityChart]
   ];
-  const labels = MARK_LABELS();
-  const toolbar = html`<div class="chart-toolbar" role="group" aria-label="${t('Show in the charts', 'In den Diagrammen zeigen')}">
-    <span class="chart-toolbar-title">${t('Show in the charts', 'In den Diagrammen zeigen')}</span>
-    ${raw(markOrder().map((mark) => html`<button type="button" class="overlay-toggle" data-wd-overlay="${mark}" data-mark="${mark}" aria-pressed="${overlay[mark]}"><span class="overlay-name">${raw(icon(MARK_ICONS[mark]))}${labels[mark]}</span><span class="mark-count">${context.counts[mark]}</span></button>`).join(''))}</div>`;
-  charts.innerHTML = toolbar + cards.map(([key, title, description]) => html`<section class="chart-card" data-card="${key}"><h3>${title}</h3><p class="hint">${description}</p><div class="chart-slot" data-slot="${key}"></div></section>`).join('');
-  for (const [key, , , draw] of cards) {
-    const slot = charts.querySelector('[data-slot="' + key + '"]');
-    const width = Math.max(240, Math.floor(slot.clientWidth) || 600);
-    slot.innerHTML = draw(width, context);
-    if (key === 'main') attachTooltip(width, context);
-  }
 }
 
-/* ----- Controls ----- */
-
-function renderControls() {
-  const today = fitnessData(store.data).today;
+/** Switches for the marks the charts show, with how often each was set in the range. */
+function toolbar({ counts }) {
   const labels = MARK_LABELS();
-  controls.innerHTML = html`<div class="wd-bar">
-      <div class="segmented" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(RANGES.map((days) => html`<button type="button" data-wd-range="${days}" aria-pressed="${range === days}">${rangeLabel(days)}</button>`).join(''))}</div>
-      <div class="wd-tools"><button type="button" class="button ghost small" data-action="fitness-weight-import">${raw(icon('upload'))}${t('Import', 'Importieren')}</button>
-        <button type="button" class="button ghost small" data-wd-export="csv" title="${t('A table for spreadsheets that Daymile can import again', 'Eine Tabelle für Tabellenkalkulationen, die Daymile wieder importieren kann')}">${raw(icon('download'))}CSV</button>
-        <button type="button" class="button ghost small" data-wd-export="json" title="${t('Everything of the fitness area, including plans', 'Alles aus dem Fitness-Bereich, auch die Pläne')}">${raw(icon('download'))}JSON</button></div>
-    </div>
-    <details class="wd-add"><summary class="button secondary small">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</summary>
-      <form autocomplete="off" class="wd-add-form" data-wd-form="add">
-        <label class="field">${t('Date', 'Datum')}<input name="date" type="date" max="${today}" value="${today}" required></label>
-        <label class="field">${t('Weight in kg', 'Gewicht in kg')} <span class="optional">${t('optional', 'optional')}</span><input name="weight" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" autocomplete="off"></label>
+  return html`<div class="chart-toolbar" role="group" aria-label="${t('Show in the charts', 'In den Diagrammen zeigen')}">
+    <span class="chart-toolbar-title">${t('Show in the charts', 'In den Diagrammen zeigen')}</span>
+    ${raw(markOrder().map((mark) => html`<button type="button" class="overlay-toggle" data-wd-overlay="${mark}" data-mark="${mark}" aria-pressed="${overlay[mark]}"><span class="overlay-name">${raw(icon(MARK_ICONS[mark]))}${labels[mark]}</span><span class="mark-count">${counts[mark]}</span></button>`).join(''))}</div>`;
+}
+
+/* ----- Input ----- */
+
+/** The fields to add a day, with the note under them. */
+function addFields() {
+  return html`<label class="field">${t('Weight in kg', 'Gewicht in kg')} <span class="optional">${t('optional', 'optional')}</span><input name="weight" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" autocomplete="off"></label>
         <div class="wd-add-marks">${raw(markEditors({ trained: 0, alcohol: false, sick: false }))}</div>
         <button type="submit" class="button primary">${t('Save', 'Speichern')}</button>
-        <p class="hint">${t('A weight on a day that already has one replaces it. Marks you tick are added; to remove marks, correct the day in the table.', 'Ein Gewicht an einem Tag, der schon eins hat, ersetzt es. Angekreuzte Markierungen werden ergänzt; zum Entfernen korrigiere den Tag in der Tabelle.')}</p>
-      </form></details>`;
+        <p class="hint">${t('A weight on a day that already has one replaces it. Marks you tick are added; to remove marks, correct the day in the table.', 'Ein Gewicht an einem Tag, der schon eins hat, ersetzt es. Angekreuzte Markierungen werden ergänzt; zum Entfernen korrigiere den Tag in der Tabelle.')}</p>`;
 }
+
+const tools = () => html`<button type="button" class="button ghost small" data-action="fitness-weight-import">${raw(icon('upload'))}${t('Import', 'Importieren')}</button>
+        <button type="button" class="button ghost small" data-wd-export="csv" title="${t('A table for spreadsheets that Daymile can import again', 'Eine Tabelle für Tabellenkalkulationen, die Daymile wieder importieren kann')}">${raw(icon('download'))}CSV</button>`;
 
 /* ----- Tables ----- */
 
@@ -376,7 +328,7 @@ function markEditors(set, formId = '') {
 /** Decimal places of the figures in the day tables, the same in every month. */
 let digits = 1;
 
-function entryRow({ date, value, set, delta, average }) {
+function entryRow({ date, value, set, delta, average, editing }) {
   const isEditing = editing === date;
   const hasWeight = value !== undefined;
   const day = dayLabel(date);
@@ -390,41 +342,19 @@ function entryRow({ date, value, set, delta, average }) {
         <input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${hasWeight ? formatDecimal(value) : ''}"${raw(hasWeight ? ' required' : '')} placeholder="–" aria-label="${t('Weight in kg', 'Gewicht in kg')}"><span class="hint">kg</span>
         <span class="wd-edit-facts">${t('Change', 'Änderung')} <span data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta)}</span> · Ø 7 ${t('days', 'Tage')} ${average === undefined ? '–' : twoDecimals(average)}</span></div>
       <div class="wd-edit-line"><span class="wd-edit-marks">${raw(markEditors(set, 'wd-row-form'))}</span>
-        ${raw(editActions('wd'))}</div>
+        ${raw(editActions())}</div>
     </div></td></tr>`;
   }
 
   return html`<tr><td>${raw(day)}</td><td class="num">${raw(hasWeight ? html`<strong>${fixedDecimal(value, digits)}<span class="unit"> kg</span></strong>` : '–')}</td>
     <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta, digits, true)}</td><td class="num wd-optional">${average === undefined ? '–' : fixedDecimal(average, digits)}</td>
-    <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(dayActions('wd', date))}</td></tr>`;
+    <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(dayActions(date))}</td></tr>`;
 }
 
-/**
- * A month in two lines, folded or open: its name on the first; on the second one row of columns that is the same for every
- * month, so everything lines up: the average on the left, then range and count, the three marks in fixed slots
- * (alcohol, sick, trained) and the change to the month before at the far right.
- */
-function monthSection(month, rows, stats, change, counts, open) {
-  return html`<details class="wd-month" data-month="${month}"${flag('open', open)}>
-    <summary><span class="wd-month-name">${monthName(month)}</span>
-      <span class="wd-month-facts">
-        <span class="wd-avg">${raw(stats ? 'Ø <strong>' + escapeHtml(kg(stats.average)) + '</strong>' : '')}</span>
-        <span class="wd-range wd-optional">${stats ? kg(stats.min, false) + ' – ' + kg(stats.max, false) + ' kg' : ''}</span>
-        <span class="wd-count wd-optional">${stats ? stats.count + ' ' + (stats.count === 1 ? t('weight', 'Gewicht') : t('weights', 'Gewichte')) : ''}</span>
-        ${raw(markSlots(counts, true))}
-        <span class="wd-change-slot">${raw(change === null ? '' : html`<span class="figure-delta" data-direction="${trendOf(change)}">${signedDecimal(change)} kg</span>`)}</span>
-      </span></summary>
-    <table class="wd-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num wd-optional">Ø 7 ${t('days', 'Tage')}</th><th>${t('Marks', 'Markiert')}</th><th></th></tr></thead>
-      <tbody>${raw(rows.join(''))}</tbody></table></details>`;
-}
-
-function renderTables() {
-  const { fitness, all, average } = dataset();
+/** The months with their facts and rows, the oldest first. */
+function months({ fitness, all, average }, editing) {
   const dates = loggedDates(fitness).filter((date) => Object.hasOwn(fitness.weights, date) || markOrder().some((mark) => marksOf(fitness, date)[mark]));
-  if (!dates.length) {
-    tables.innerHTML = html`<p class="hint">${t('Nothing logged yet. Add the first day above.', 'Noch nichts eingetragen. Trage oben den ersten Tag ein.')}</p>`;
-    return;
-  }
+  if (!dates.length) return [];
   digits = columnDigits(Object.values(fitness.weights));
   // Change to the weight before, across days without one.
   const deltas = new Map();
@@ -436,13 +366,9 @@ function renderTables() {
     }
   }
   const monthStats = new Map(monthlySummary(all).map((stats) => [stats.month, stats]));
-  const months = [...new Set(dates.map((date) => date.slice(0, 7)))];
-  if (!latestMonthOpened) {
-    openMonths.add(months.at(-1));
-    latestMonthOpened = true;
-  }
+  const listed = [...new Set(dates.map((date) => date.slice(0, 7)))];
   let previousStats = null;
-  const sections = months.map((month) => {
+  return listed.map((month) => {
     const stats = monthStats.get(month) ?? null;
     // The first month has no month before it: its change then runs from its first to its last entry.
     const base = previousStats ? previousStats.last.value : stats && stats.count > 1 ? stats.first.value : null;
@@ -451,135 +377,64 @@ function renderTables() {
     const own = dates.filter((date) => date.startsWith(month));
     const sets = own.map((date) => marksOf(fitness, date));
     const counts = markCounts(sets);
-    const rows = own.map((date, index) => entryRow({ date, value: fitness.weights[date], set: sets[index], delta: deltas.get(date) ?? null, average: average.get(date) })).reverse();
-    return monthSection(month, rows, stats, change, counts, openMonths.has(month));
+    const rows = own.map((date, index) => entryRow({ date, value: fitness.weights[date], set: sets[index], delta: deltas.get(date) ?? null, average: average.get(date), editing })).reverse();
+    return {
+      month, rows,
+      average: stats ? kg(stats.average) : '',
+      range: stats ? kg(stats.min, false) + ' – ' + kg(stats.max, false) + ' kg' : '',
+      count: stats ? stats.count + ' ' + (stats.count === 1 ? t('weight', 'Gewicht') : t('weights', 'Gewichte')) : '',
+      marks: markSlots(counts, true),
+      change: change === null ? '' : html`<span class="figure-delta" data-direction="${trendOf(change)}">${signedDecimal(change)} kg</span>`
+    };
   });
-  tables.innerHTML = html`<h3>${t('Days by month', 'Tage nach Monat')}</h3><form autocomplete="off" id="wd-row-form" data-wd-form="row"></form>` + sections.reverse().join('');
 }
 
-function renderStatic() {
-  renderControls();
-  figures.innerHTML = figureGroup(dataset());
-  renderTables();
-}
+const columns = () => html`<th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num wd-optional">Ø 7 ${t('days', 'Tage')}</th><th>${t('Marks', 'Markiert')}</th><th></th>`;
 
-/** Renders everything; keeps the scroll position. */
-function renderAll() {
-  const scrollTop = body.scrollTop;
-  renderStatic();
-  renderCharts();
-  body.scrollTop = scrollTop;
-}
-
-export function openWeightDetails() {
-  if (!store.data) return;
-  editing = undefined;
-  if (!dialog.open) dialog.showModal();
-  renderAll();
-}
-
-/** Called after every change: refresh unless a value is being typed. */
-export function renderWeightDetails() {
-  if (!dialog.open || !store.data) return;
-  if (body.contains(document.activeElement) && document.activeElement.matches('input')) return;
-  renderAll();
-}
-
-/* ----- Input ----- */
-
-function exportFile(kind) {
+function exportCsv() {
   const { fitness, today } = fitnessData(store.data);
-  if (kind === 'csv') downloadTextFile('daymile-fitness-' + today + '.csv', fitnessCsv(fitness, language() === 'de' ? ',' : '.'), 'text/csv;charset=utf-8');
-  else downloadTextFile('daymile-fitness-' + today + '.json', fitnessJson(fitness, today), 'application/json');
+  downloadTextFile('daymile-fitness-' + today + '.csv', fitnessCsv(fitness, language() === 'de' ? ',' : '.'), 'text/csv;charset=utf-8');
   notify(t('Fitness data exported', 'Fitness-Daten exportiert'));
 }
 
-dialog.addEventListener('click', (event) => {
-  const target = event.target.closest('button');
-  if (!target) return;
-  const { wdRange, wdEdit, wdDelete, wdOverlay, wdExport } = target.dataset;
-  if (wdRange !== undefined) {
-    range = Number(wdRange);
-    remember('weightDetailsRange', range);
-    renderAll();
-  } else if (wdOverlay) {
-    overlay[wdOverlay] = !overlay[wdOverlay];
-    renderCharts();
-  } else if (wdExport) {
-    exportFile(wdExport);
-  } else if (wdEdit) {
-    editing = wdEdit;
-    renderTables();
-    body.querySelector('.wd-input')?.select();
-  } else if ('wdCancel' in target.dataset) {
-    editing = undefined;
-    renderTables();
-  } else if (wdDelete) {
-    const { fitness } = store.data;
-    const weight = fitness.weights[wdDelete];
-    const set = marksOf(fitness, wdDelete);
-    const parts = [weight === undefined ? '' : kg(weight), ...markOrder().filter((mark) => set[mark]).map((mark) => MARK_LABELS()[mark] + (mark === 'trained' && set.trained > 1 ? ' ×' + set.trained : ''))].filter(Boolean).join(', ');
-    confirmAction({
-      command: { action: 'deleteDay', date: wdDelete },
-      title: t('Delete this day?', 'Diesen Tag löschen?'),
-      text: t('Everything logged on ' + formatDate(wdDelete) + ' (' + parts + ') will be deleted. This cannot be undone.',
-        'Alles, was am ' + formatDate(wdDelete) + ' eingetragen ist (' + parts + '), wird gelöscht. Das lässt sich nicht rückgängig machen.'),
-      confirmLabel: t('Delete', 'Löschen'),
-      done: t('Day deleted', 'Tag gelöscht')
-    });
-  }
-});
-
-dialog.addEventListener('toggle', (event) => {
-  if (event.target.matches('[data-wd-stats]')) {
-    statsOpen = event.target.open;
-    remember('weightDetailsFigures', statsOpen);
-  }
-  const { month } = event.target.dataset ?? {};
-  if (month) {
-    openMonths[event.target.open ? 'add' : 'delete'](month);
-    remember('weightDetailsMonths', [...openMonths]);
-  }
-}, true);
-
 const checkedMarks = (form) => Object.fromEntries(markOrder().map((mark) => [mark, mark === 'trained' ? Number(form.elements.trained?.value || 0) : Boolean(form.elements[mark]?.checked)]));
 
-dialog.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const form = event.target;
-  const button = event.submitter;
-  if (button) button.disabled = true;
-  try {
-    const weightText = form.elements.weight?.value.trim() ?? '';
-    const weight = weightText ? parseDecimal(weightText) : undefined;
-    if (form.dataset.wdForm === 'add') {
-      const ticked = checkedMarks(form);
-      if (weight === undefined && !markOrder().some((mark) => ticked[mark])) throw new Error(t('Enter a weight or tick a mark.', 'Trage ein Gewicht ein oder kreuze eine Markierung an.'));
-      // Ticked marks are added to the marks the day already has.
-      const existing = marksOf(store.data.fitness, form.elements.date.value);
-      const marks = markOrder().some((mark) => ticked[mark]) ? Object.fromEntries(markOrder().map((mark) => [mark, ticked[mark] || existing[mark]])) : undefined;
-      if (await change({ action: 'saveDay', date: form.elements.date.value, weight, marks })) {
-        notify(t('Day saved', 'Tag gespeichert'));
-        form.elements.weight.value = '';
-      }
-    } else if (await change({ action: 'saveDay', date: editing, weight, marks: checkedMarks(form) })) {
-      editing = undefined;
-      notify(t('Day corrected', 'Tag korrigiert'));
-    }
-    renderAll();
-  } catch (error) {
-    notify(error.message, 'error');
-  } finally {
-    if (button) button.disabled = false;
-  }
-});
+/** The command that saves the form of a new day (`adding`) or of the day being corrected. */
+function save(form, date, adding) {
+  const weightText = form.elements.weight?.value.trim() ?? '';
+  const weight = weightText ? parseDecimal(weightText) : undefined;
+  if (!adding) return { action: 'saveDay', date, weight, marks: checkedMarks(form) };
+  const ticked = checkedMarks(form);
+  if (weight === undefined && !markOrder().some((mark) => ticked[mark])) throw new Error(t('Enter a weight or tick a mark.', 'Trage ein Gewicht ein oder kreuze eine Markierung an.'));
+  // Ticked marks are added to the marks the day already has.
+  const existing = marksOf(store.data.fitness, date);
+  const marks = markOrder().some((mark) => ticked[mark]) ? Object.fromEntries(markOrder().map((mark) => [mark, ticked[mark] || existing[mark]])) : undefined;
+  return { action: 'saveDay', date, weight, marks };
+}
 
-// Charts are drawn at the width that is available, so they are redrawn when it changes.
-let lastWidth = 0;
-new ResizeObserver(() => {
-  const width = Math.floor(charts.clientWidth);
-  if (dialog.open && Math.abs(width - lastWidth) > 8) {
-    lastWidth = width;
-    renderCharts();
-  }
-}).observe(body);
+/** The command and question to delete a day. */
+function deletion(date) {
+  const { fitness } = store.data;
+  const weight = fitness.weights[date];
+  const set = marksOf(fitness, date);
+  const parts = [weight === undefined ? '' : kg(weight), ...markOrder().filter((mark) => set[mark]).map((mark) => MARK_LABELS()[mark] + (mark === 'trained' && set.trained > 1 ? ' ×' + set.trained : ''))].filter(Boolean).join(', ');
+  return {
+    command: { action: 'deleteDay', date },
+    text: t('Everything logged on ' + formatDate(date) + ' (' + parts + ') will be deleted. This cannot be undone.',
+      'Alles, was am ' + formatDate(date) + ' eingetragen ist (' + parts + '), wird gelöscht. Das lässt sich nicht rückgängig machen.')
+  };
+}
+
+export const weightView = {
+  key: 'weight', name: () => t('Weight', 'Gewicht'), title: () => t('Body weight in detail', 'Körpergewicht im Detail'),
+  dataset, figures, charts, toolbar, tools, addFields, columns, months, save, deletion, exportCsv,
+  /** A chart is drawn; the main one gets its tooltip. */
+  drawn(key, width, context, container) { if (key === 'main') attachTooltip(container, width, context); },
+  /** Returns whether the click changed the charts. */
+  click({ wdOverlay }) {
+    if (wdOverlay) overlay[wdOverlay] = !overlay[wdOverlay];
+    return Boolean(wdOverlay);
+  },
+  clearAdded(form) { form.elements.weight.value = ''; },
+  hasEntries: () => loggedDates(fitnessData(store.data).fitness).length > 0
+};

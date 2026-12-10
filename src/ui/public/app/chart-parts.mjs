@@ -1,6 +1,6 @@
 /** Pieces shared by the detail views of the body weight and the steps: formatting, ranges and the frame, axes and labels of a chart. */
 import { axisTicks, roundTo } from '../../../model/weight-stats.mjs';
-import { escapeHtml, formatDate, formatDecimal, html, raw, weekdayOf } from './format.mjs';
+import { escapeHtml, formatDate, formatDecimal, html, raw, signedDecimal, trendOf, weekdayOf } from './format.mjs';
 import { icon } from './icons.mjs';
 import { locale, t } from './i18n.mjs';
 
@@ -44,11 +44,29 @@ export const verticalScale = (frame, min, max) => (value) => clamp(MARGIN.top + 
 
 export const empty = (message) => html`<p class="hint chart-empty">${message}</p>`;
 
+/** Zero-centred bars (above and below) for a list of `{ label, value, title }`; `tone` colours a value, `format` writes it. */
+export function deviationChart(width, items, { height = 220, valueLabels = false, minGap = 46, ariaLabel, format = signedDecimal, tone = trendOf }) {
+  const frame = chartFrame(width, height);
+  const limit = Math.max(...items.map(({ value }) => Math.abs(value)), 0.1);
+  const { ticks, min, max } = axisTicks(-limit * 1.25, limit * 1.25, 4);
+  const y = verticalScale(frame, min, max);
+  const slot = frame.innerWidth / items.length;
+  const barWidth = Math.min(36, Math.max(3, slot * 0.62));
+  const centre = (index) => MARGIN.left + slot * (index + 0.5);
+  const showValues = valueLabels || slot >= 36;
+  const bars = items.map((item, index) => `<g class="dev-bar" data-direction="${tone(item.value)}"><title>${escapeHtml(item.title)}</title>` +
+    `<rect x="${(centre(index) - barWidth / 2).toFixed(1)}" y="${Math.min(y(item.value), y(0)).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${Math.max(1.5, Math.abs(y(item.value) - y(0))).toFixed(1)}" rx="2"/>` +
+    (showValues ? `<text class="chart-value" x="${centre(index).toFixed(1)}" y="${clamp(item.value >= 0 ? y(item.value) - 5 : y(item.value) + 13, 13, frame.height - MARGIN.bottom - 3).toFixed(1)}" text-anchor="middle">${escapeHtml(format(item.value))}</text>` : '') + '</g>').join('');
+  return html`<svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${ariaLabel}">
+    ${raw(yAxis(frame, ticks, y))}<line class="chart-zero" x1="${MARGIN.left}" x2="${frame.width - MARGIN.right}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>
+    ${raw(xLabels(frame, items.map((item, index) => ({ x: centre(index), label: item.label })), minGap))}${raw(bars)}</svg>`;
+}
+
 /* ----- Parts of the day tables of the weight and steps details ----- */
 
 /** "Mo 5." in the first column of a day. */
 export const dayLabel = (date) => html`<span class="wd-weekday">${weekdayOf(date)}</span> ${Number(date.slice(8)) + '.'}`;
-/** Correct and delete for a day; `prefix` tells the two dialogs' buttons apart (wd, sd). */
-export const dayActions = (prefix, date) => html`<button type="button" class="icon-button" data-${prefix}-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-${prefix}-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
+/** Correct and delete for a day. */
+export const dayActions = (date) => html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
 /** Save and cancel of a day being corrected. */
-export const editActions = (prefix) => html`<span class="wd-actions"><button type="submit" form="${prefix}-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-${prefix}-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button></span>`;
+export const editActions = () => html`<span class="wd-actions"><button type="submit" form="wd-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-wd-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button></span>`;

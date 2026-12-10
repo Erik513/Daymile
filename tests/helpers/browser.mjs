@@ -49,6 +49,8 @@ export async function serve(directory) {
 export async function launch() {
   const profile = mkdtempSync(join(tmpdir(), 'daymile-ui-'));
   const browser = spawn(browserPath(), ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    // Without these the browser downloads hundreds of megabytes of its own components into every test profile.
+    '--disable-component-update', '--disable-background-networking',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
   let port;
   for (let attempt = 0; attempt < 300 && !port; attempt++) {
@@ -135,9 +137,12 @@ export async function launch() {
     metrics: (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 }),
     offline: (offline) => send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),
     async close() {
+      // Ask the browser to quit first: killing it alone leaves its helper processes running, which keep the profile.
+      await send('Browser.close').catch(() => {});
+      await Promise.race([new Promise((resolve) => browser.once('exit', resolve)), wait(5000)]);
       socket.close();
       browser.kill();
-      await Promise.race([new Promise((resolve) => browser.once('exit', resolve).once('error', resolve)), wait(5000)]);
+      if (browser.exitCode === null && browser.signalCode === null) await Promise.race([new Promise((resolve) => browser.once('exit', resolve).once('error', resolve)), wait(5000)]);
       if (browser.exitCode === null) browser.kill('SIGKILL');
       for (let attempt = 0; attempt < 10; attempt++) {
         try { rmSync(profile, { recursive: true, force: true }); break; } catch { await wait(200); }

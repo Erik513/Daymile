@@ -1,40 +1,25 @@
 /**
- * Steps in detail: figures, charts and every day as tables per month, where days can be added later,
- * corrected and deleted (with a confirmation). It works like the body weight view and shares its chart parts.
+ * Steps as shown in the detail view: figures, charts and every day per month. The view around them (range,
+ * folding, tables, input) is in fitness-details.mjs and the same as for the body weight.
  */
 import { addDays, daysBetween } from '../../../model/calendar.mjs';
-import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, summary, weeklySummary, weightSeries } from '../../../model/weight-stats.mjs';
-import { chartFrame, empty, MARGIN, monthName, rangeLabel, RANGES, shortDay, shortMonth, verticalScale, xLabels, yAxis, dayActions, dayLabel, editActions } from './chart-parts.mjs';
-import { confirmAction, notify } from './dialogs.mjs';
+import { axisTicks, lastDays, loggingStreak, monthlySummary, movingAverage, summary, weekdayDeviation, weeklySummary, weightSeries } from '../../../model/weight-stats.mjs';
+import { chartFrame, deviationChart, empty, MARGIN, monthName, shortDay, shortMonth, verticalScale, xLabels, yAxis, dayActions, dayLabel, editActions } from './chart-parts.mjs';
 import { fitnessData, stepsTargetOn } from './fitness.mjs';
-import { escapeHtml, flag, formatDate, formatDecimal, html, raw, signedDecimal, trendOf } from './format.mjs';
+import { escapeHtml, formatDate, formatDecimal, html, raw, signedDecimal, trendOf, weekdayName } from './format.mjs';
 import { t } from './i18n.mjs';
-import { icon } from './icons.mjs';
 import { preferences } from './preferences.mjs';
-import { change, store } from './store.mjs';
-import { remember, remembered } from './remember.mjs';
-
-const dialog = document.querySelector('#steps-details');
-const body = dialog.querySelector('#steps-details-body');
-const controls = body.querySelector('.wd-controls');
-const figures = body.querySelector('.wd-figures');
-const charts = body.querySelector('.wd-charts');
-const tables = body.querySelector('.wd-tables');
-
-let range = remembered('stepsDetailsRange', 90);
-let editing;
-const openMonths = new Set(remembered('stepsDetailsMonths', []));
-let latestMonthOpened = remembered('stepsDetailsMonths', null) !== null;
+import { store } from './store.mjs';
 
 const count = (value) => formatDecimal(Math.round(value));
 
 /* ----- Data for the chosen range ----- */
 
-function dataset() {
+function dataset(range) {
   const data = fitnessData(store.data);
   const all = weightSeries(data.fitness.steps);
   return {
-    data, all, points: lastDays(all, data.today, range),
+    range, data, all, points: lastDays(all, data.today, range),
     average: new Map(movingAverage(all, 7).map(({ date, value }) => [date, value])),
     // The target of a day is the milestone that was active then; `target` is today's.
     targetOn: (date) => stepsTargetOn(data, date),
@@ -47,7 +32,7 @@ function dataset() {
 const cell = (label, value, note = '') =>
   html`<div class="stat-cell"><span class="stat-label">${label}</span><strong>${value}</strong>${raw(note ? '<span class="stat-note">' + escapeHtml(note) + '</span>' : '')}</div>`;
 
-function figureGroup({ data, all, points, target, targetOn }) {
+function figures({ data, all, points, target, targetOn }) {
   const stats = summary(points);
   const cells = [];
   let headline = t('no steps in this range', 'keine Schritte in diesem Zeitraum');
@@ -64,9 +49,7 @@ function figureGroup({ data, all, points, target, targetOn }) {
     );
     if (target) cells.push(cell(t('Target reached', 'Ziel erreicht'), reached + ' / ' + stats.count, t('target now ', 'Ziel jetzt ') + count(target) + ' · ' + Math.round(reached / stats.count * 100) + ' % ' + t('(each day against its level then)', '(jeder Tag gegen seine damalige Stufe)')));
   }
-  return html`<details class="wd-stats" open>
-    <summary><span class="wd-stats-title">${raw(icon('gauge'))}${t('Figures', 'Kennzahlen')} · ${rangeLabel(range)}</span><span class="wd-stats-headline">${headline}</span></summary>
-    <div class="stat-grid">${raw(cells.join(''))}</div></details>`;
+  return { headline, cells };
 }
 
 /* ----- Charts ----- */
@@ -124,180 +107,81 @@ const monthChart = (width, { points, target }) => averageChart(width, monthlySum
   label: shortMonth(month.month), value: month.average, title: monthName(month.month) + ': Ø ' + count(month.average) + ' (' + month.count + ')'
 })), { target, minGap: 46, ariaLabel: t('Average steps per month', 'Durchschnittliche Schritte pro Monat') });
 
-function renderCharts() {
-  if (!store.data) return;
-  const context = dataset();
-  const cards = [
-    ['daily', t('Per day', 'Pro Tag'), t('One bar per day, the line is the average of the last 7 days. Bars below the target are paler.', 'Ein Balken pro Tag, die Linie ist der Durchschnitt der letzten 7 Tage. Balken unter dem Ziel sind heller.'), dailyChart],
-    ['weeks', t('Weeks', 'Wochen'), t('The average per day in each week.', 'Der Durchschnitt pro Tag in jeder Woche.'), weekChart],
-    ['months', t('Months', 'Monate'), t('The average per day in each month.', 'Der Durchschnitt pro Tag in jedem Monat.'), monthChart]
-  ];
-  charts.innerHTML = cards.map(([key, title, description]) => html`<section class="chart-card" data-card="${key}"><h3>${title}</h3><p class="hint">${description}</p><div class="chart-slot" data-slot="${key}"></div></section>`).join('');
-  for (const [key, , , draw] of cards) {
-    const slot = charts.querySelector('[data-slot="' + key + '"]');
-    slot.innerHTML = draw(Math.max(240, Math.floor(slot.clientWidth) || 600), context);
-  }
+function weekdayChart(width, { points }) {
+  const days = weekdayDeviation(points).filter((day) => day.count > 0);
+  if (days.length < 3 || points.length < 14) return empty(t('Needs at least two weeks of steps.', 'Braucht mindestens zwei Wochen Schritte.'));
+  // More steps are good: the colours are the other way round than for the weight.
+  return deviationChart(width, days.map((day) => ({ label: weekdayName(day.weekday), value: day.deviation,
+    title: weekdayName(day.weekday, 'long') + ': Ø ' + count(day.average) + ' (' + day.count + ')' })),
+    { height: 200, valueLabels: true, minGap: 30, ariaLabel: t('Steps by weekday', 'Schritte nach Wochentag'), format: (value) => signedDecimal(value, 0), tone: (value) => trendOf(-value) });
 }
 
-/* ----- Controls and tables ----- */
+const charts = () => [
+  ['daily', t('Development', 'Verlauf'), t('One bar per day, the line is the average of the last 7 days. Bars below the target are paler.', 'Ein Balken pro Tag, die Linie ist der Durchschnitt der letzten 7 Tage. Balken unter dem Ziel sind heller.'), dailyChart],
+  ['months', t('Months', 'Monate'), t('The average per day in each month.', 'Der Durchschnitt pro Tag in jedem Monat.'), monthChart],
+  ['weeks', t('Weeks', 'Wochen'), t('The average per day in each week.', 'Der Durchschnitt pro Tag in jeder Woche.'), weekChart],
+  ['weekdays', t('By weekday', 'Nach Wochentag'), t('How far the average of each weekday lies from your overall average.', 'Wie weit der Durchschnitt jedes Wochentags von deinem Gesamtdurchschnitt abweicht.'), weekdayChart]
+];
 
-function renderControls() {
-  const today = fitnessData(store.data).today;
-  controls.innerHTML = html`<div class="wd-bar">
-      <div class="segmented" role="group" aria-label="${t('Range', 'Zeitraum')}">${raw(RANGES.map((days) => html`<button type="button" data-sd-range="${days}" aria-pressed="${range === days}">${rangeLabel(days)}</button>`).join(''))}</div>
-    </div>
-    <details class="wd-add"${raw(Object.keys(store.data.fitness.steps).length ? '' : ' open')}><summary class="button secondary small">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</summary>
-      <form autocomplete="off" class="wd-add-form" data-sd-form="add">
-        <label class="field">${t('Date', 'Datum')}<input name="date" type="date" max="${today}" value="${today}" required></label>
-        <label class="field">${t('Steps', 'Schritte')}<input name="steps" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" required></label>
+/* ----- Input ----- */
+
+const addFields = () => html`<label class="field">${t('Steps', 'Schritte')}<input name="steps" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" required></label>
         <button type="submit" class="button primary">${t('Save', 'Speichern')}</button>
-        <p class="hint">${t('Steps on a day that already has some replace them.', 'Schritte an einem Tag, der schon welche hat, ersetzen sie.')}</p>
-      </form></details>`;
-}
+        <p class="hint">${t('Steps on a day that already has some replace them.', 'Schritte an einem Tag, der schon welche hat, ersetzen sie.')}</p>`;
 
-function entryRow({ date, value, delta, average, target }) {
+/* ----- Tables ----- */
+
+function entryRow({ date, value, delta, average, target, editing }) {
   const day = dayLabel(date);
   // More steps are good: the colours of an increase and a decrease are the other way round than for the weight.
   const deltaTone = delta === null ? 'same' : trendOf(-delta);
   if (editing === date) {
     return html`<tr class="is-editing"><td colspan="5"><div class="wd-edit">
       <div class="wd-edit-line"><strong class="wd-edit-day">${raw(day)}</strong>
-        <input class="wd-input" name="steps" form="sd-row-form" type="text" inputmode="numeric" pattern="[0-9]{1,6}" value="${value}" required aria-label="${t('Steps on ', 'Schritte am ') + formatDate(date)}">
-        ${raw(editActions('sd'))}</div>
+        <input class="wd-input" name="steps" form="wd-row-form" type="text" inputmode="numeric" pattern="[0-9]{1,6}" value="${value}" required aria-label="${t('Steps on ', 'Schritte am ') + formatDate(date)}">
+        ${raw(editActions())}</div>
     </div></td></tr>`;
   }
   return html`<tr><td>${raw(day)}</td><td class="num"><strong>${count(value)}</strong>${raw(target && value >= target ? ' <span class="steps-reached" title="' + t('Target reached', 'Ziel erreicht') + '">✓</span>' : '')}</td>
-    <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta, 0)}</td><td class="num wd-optional">${average === undefined ? '–' : count(average)}</td><td class="wd-actions">${raw(dayActions('sd', date))}</td></tr>`;
+    <td class="num" data-direction="${deltaTone}">${delta === null ? '–' : signedDecimal(delta, 0)}</td><td class="num wd-optional">${average === undefined ? '–' : count(average)}</td><td class="wd-actions">${raw(dayActions(date))}</td></tr>`;
 }
 
-function monthSection(month, rows, stats, changeToBefore, open) {
-  return html`<details class="wd-month" data-month="${month}"${flag('open', open)}>
-    <summary><span class="wd-month-name">${monthName(month)}</span>
-      <span class="wd-month-facts steps-month-facts">
-        <span class="wd-avg">Ø <strong>${count(stats.average)}</strong></span>
-        <span class="wd-range wd-optional">${t('total ', 'Summe ')}${count(stats.average * stats.count)}</span>
-        <span class="wd-count wd-optional">${stats.count + ' ' + t('days', 'Tage')}</span>
-        <span class="wd-change-slot">${raw(changeToBefore === null ? '' : html`<span class="figure-delta" data-direction="${trendOf(-changeToBefore)}">${signedDecimal(changeToBefore, 0)}</span>`)}</span>
-      </span></summary>
-    <table class="wd-table steps-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Steps', 'Schritte')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num wd-optional">Ø 7 ${t('days', 'Tage')}</th><th></th></tr></thead>
-      <tbody>${raw(rows.join(''))}</tbody></table></details>`;
-}
-
-function renderTables() {
-  const { all, average, targetOn } = dataset();
-  if (!all.length) {
-    tables.innerHTML = html`<p class="hint">${t('Nothing logged yet. Add the first day above.', 'Noch nichts eingetragen. Trage oben den ersten Tag ein.')}</p>`;
-    return;
-  }
+/** The months with their facts and rows, the oldest first. */
+function months({ all, average, targetOn }, editing) {
   const deltas = new Map(all.map(({ date, value }, index) => [date, index ? value - all[index - 1].value : null]));
-  const stats = new Map(monthlySummary(all).map((month) => [month.month, month]));
-  const months = [...stats.keys()];
-  if (!latestMonthOpened) {
-    openMonths.add(months.at(-1));
-    latestMonthOpened = true;
-  }
   let before = null;
-  const sections = months.map((month) => {
-    const own = stats.get(month);
+  return monthlySummary(all).map((own) => {
     const changeToBefore = before ? own.average - before.average : null;
     before = own;
-    const rows = all.filter(({ date }) => date.startsWith(month)).map(({ date, value }) => entryRow({ date, value, delta: deltas.get(date), average: average.get(date), target: targetOn(date) })).reverse();
-    return monthSection(month, rows, own, changeToBefore, openMonths.has(month));
+    return {
+      month: own.month,
+      rows: all.filter(({ date }) => date.startsWith(own.month)).map(({ date, value }) => entryRow({ date, value, delta: deltas.get(date), average: average.get(date), target: targetOn(date), editing })).reverse(),
+      average: count(own.average),
+      range: t('total ', 'Summe ') + count(own.average * own.count),
+      count: own.count + ' ' + t('days', 'Tage'),
+      marks: '',
+      change: changeToBefore === null ? '' : html`<span class="figure-delta" data-direction="${trendOf(-changeToBefore)}">${signedDecimal(changeToBefore, 0)}</span>`
+    };
   });
-  tables.innerHTML = html`<h3>${t('Days by month', 'Tage nach Monat')}</h3><form autocomplete="off" id="sd-row-form" data-sd-form="row"></form>` + sections.reverse().join('');
 }
 
-function renderAll() {
-  const scrollTop = body.scrollTop;
-  renderControls();
-  figures.innerHTML = figureGroup(dataset());
-  renderTables();
-  renderCharts();
-  body.scrollTop = scrollTop;
-}
+const columns = () => html`<th>${t('Day', 'Tag')}</th><th class="num">${t('Steps', 'Schritte')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num wd-optional">Ø 7 ${t('days', 'Tage')}</th><th></th>`;
 
-export function openStepsDetails() {
-  if (!store.data) return;
-  editing = undefined;
-  if (!dialog.open) dialog.showModal();
-  renderAll();
-}
+/** The command that saves the form of a new day or of the day being corrected. */
+const save = (form, date) => ({ action: 'logSteps', date, steps: form.elements.steps.value.trim() });
 
-/** Called after every change: refresh unless a value is being typed. */
-export function renderStepsDetails() {
-  if (!dialog.open || !store.data) return;
-  if (body.contains(document.activeElement) && document.activeElement.matches('input')) return;
-  renderAll();
-}
-
-/* ----- Input ----- */
-
-dialog.addEventListener('click', (event) => {
-  const target = event.target.closest('button');
-  if (!target) return;
-  const { sdRange, sdEdit, sdDelete } = target.dataset;
-  if (sdRange !== undefined) {
-    range = Number(sdRange);
-    remember('stepsDetailsRange', range);
-    renderAll();
-  } else if (sdEdit) {
-    editing = sdEdit;
-    renderTables();
-    body.querySelector('.wd-input')?.select();
-  } else if ('sdCancel' in target.dataset) {
-    editing = undefined;
-    renderTables();
-  } else if (sdDelete) {
-    confirmAction({
-      command: { action: 'logSteps', date: sdDelete, steps: 0 },
-      title: t('Delete this day?', 'Diesen Tag löschen?'),
-      text: t('The steps of ' + formatDate(sdDelete) + ' (' + count(store.data.fitness.steps[sdDelete]) + ') will be deleted. This cannot be undone.',
-        'Die Schritte vom ' + formatDate(sdDelete) + ' (' + count(store.data.fitness.steps[sdDelete]) + ') werden gelöscht. Das lässt sich nicht rückgängig machen.'),
-      confirmLabel: t('Delete', 'Löschen'),
-      done: t('Day deleted', 'Tag gelöscht')
-    });
-  }
+/** The command and question to delete a day. */
+const deletion = (date) => ({
+  command: { action: 'logSteps', date, steps: 0 },
+  text: t('The steps of ' + formatDate(date) + ' (' + count(store.data.fitness.steps[date]) + ') will be deleted. This cannot be undone.',
+    'Die Schritte vom ' + formatDate(date) + ' (' + count(store.data.fitness.steps[date]) + ') werden gelöscht. Das lässt sich nicht rückgängig machen.')
 });
 
-dialog.addEventListener('toggle', (event) => {
-  const { month } = event.target.dataset ?? {};
-  if (month) {
-    openMonths[event.target.open ? 'add' : 'delete'](month);
-    remember('stepsDetailsMonths', [...openMonths]);
-  }
-}, true);
-
-dialog.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const form = event.target;
-  const button = event.submitter;
-  if (button) button.disabled = true;
-  try {
-    const date = form.dataset.sdForm === 'add' ? form.elements.date.value : editing;
-    const steps = form.elements.steps?.value.trim() ?? body.querySelector('[name="steps"][form="sd-row-form"]').value.trim();
-    if (await change({ action: 'logSteps', date, steps })) {
-      if (form.dataset.sdForm === 'add') {
-        form.elements.steps.value = '';
-        notify(t('Day saved', 'Tag gespeichert'));
-      } else {
-        editing = undefined;
-        notify(t('Day corrected', 'Tag korrigiert'));
-      }
-    }
-    renderAll();
-  } catch (error) {
-    notify(error.message, 'error');
-  } finally {
-    if (button) button.disabled = false;
-  }
-});
-
-// Charts are drawn at the width that is available, so they are redrawn when it changes.
-let lastWidth = 0;
-new ResizeObserver(() => {
-  const width = Math.floor(charts.clientWidth);
-  if (dialog.open && Math.abs(width - lastWidth) > 8) {
-    lastWidth = width;
-    renderCharts();
-  }
-}).observe(body);
+export const stepsView = {
+  key: 'steps', name: () => t('Steps', 'Schritte'), title: () => t('Steps in detail', 'Schritte im Detail'),
+  tableClass: 'steps-table', factsClass: 'steps-month-facts',
+  dataset, figures, charts, addFields, columns, months, save, deletion,
+  toolbar: () => '', tools: () => '', drawn() {}, click: () => false,
+  clearAdded(form) { form.elements.steps.value = ''; },
+  hasEntries: () => Object.keys(store.data.fitness.steps).length > 0
+};

@@ -172,8 +172,7 @@ function goalsCard(data) {
   const rows = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight').map((goal) => goalPanel(goal, kilograms)).join('');
   return html`<section class="card fitness-card" id="fitness-goals">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Weight goals', 'Gewichtsziele')}</h2></div>
-      <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight"${raw(hasOpen ? ' disabled title="' + t('There is already an open weight goal', 'Es gibt schon ein offenes Gewichtsziel') + '"' : '')}>${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button>
-      <input type="file" id="weight-import-file" accept=".csv,.txt,text/csv,text/plain" hidden></header>
+      <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight"${raw(hasOpen ? ' disabled title="' + t('There is already an open weight goal', 'Es gibt schon ein offenes Gewichtsziel') + '"' : '')}>${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button></header>
     ${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${t('A goal that follows your body weight updates itself with every weight you log.', 'Ein Ziel, das deinem Körpergewicht folgt, aktualisiert sich mit jedem eingetragenen Gewicht.')}</p>`)}
   </section>`;
 }
@@ -381,8 +380,7 @@ function lastDaysCard(data) {
   const sick = sets.filter((set) => set.sick).length;
   return html`<section class="card fitness-card last-days">
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('clock'))}</span><h2>${t('Last 7 days', 'Letzte 7 Tage')}</h2></div>
-      <div class="button-row"><button type="button" class="button secondary small" data-action="fitness-steps-details">${raw(icon('gauge'))}${t('Steps & statistics', 'Schritte & Statistik')}</button>
-      <button type="button" class="button secondary small" data-action="fitness-weight-details">${raw(icon('gauge'))}${t('Weight & statistics', 'Gewicht & Statistik')}</button></div></header>
+      <button type="button" class="button secondary small" data-action="fitness-details">${raw(icon('gauge'))}${t('Statistics', 'Statistik')}</button></header>
     <div class="stat-chips">
       ${raw(average === null ? '' : statChip('Ø ' + t('weight', 'Gewicht'), kilograms(Math.round(average * 10) / 10)))}
       ${raw(change === null ? '' : statChip(t('Change', 'Änderung'), signedDecimal(change, 1) + ' kg'))}

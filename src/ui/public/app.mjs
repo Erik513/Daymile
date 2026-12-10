@@ -14,8 +14,7 @@ import { openPlanEditor } from './app/plan-editor.mjs';
 import { openPlansView, renderPlansView } from './app/plans-view.mjs';
 import { openSearch } from './app/search.mjs';
 import { onHoldRelease } from './app/hold.mjs';
-import { openStepsDetails, renderStepsDetails } from './app/steps-details.mjs';
-import { openWeightDetails, renderWeightDetails } from './app/weight-details.mjs';
+import { openFitnessDetails, renderFitnessDetails } from './app/fitness-details.mjs';
 import { setupPullToRefresh } from './app/refresh.mjs';
 import { formatDate, formatPercent, html, parseDecimal, raw } from './app/format.mjs';
 import { openWeightGoal } from '../../model/goals.mjs';
@@ -288,10 +287,9 @@ const actions = {
     // Trainings count up to two (xx) and then start over; alcohol and sick are on or off.
     return change({ action: 'setMark', mark, value: mark === 'trained' ? (current + 1) % 3 : !current }, true);
   },
-  'fitness-weight-import': () => main.querySelector('#weight-import-file')?.click(),
+  'fitness-weight-import': () => document.querySelector('#weight-import-file').click(),
   'fitness-tab': ({ tab }) => { view.fitnessTab = tab; render(); },
-  'fitness-weight-details': () => openWeightDetails(),
-  'fitness-steps-details': () => openStepsDetails(),
+  'fitness-details': () => openFitnessDetails(),
   restore: () => openSettings('data'),
   'open-settings': ({ section }) => openSettings(section),
   'remove-examples': () => removeExamples(),
@@ -417,6 +415,9 @@ async function importWeightFile(input) {
   }
 }
 
+// Outside the page, as the button for it is in the statistics dialog.
+document.querySelector('#weight-import-file').addEventListener('change', (event) => importWeightFile(event.target));
+
 // The save button of a field in the Today card is on only while the typed value differs from the saved one.
 main.addEventListener('input', (event) => {
   const input = event.target;
@@ -436,10 +437,6 @@ main.addEventListener('change', (event) => {
   }
   if (event.target.matches('.steps-form [name="steps"]')) {
     saveTodaySteps(event.target);
-    return;
-  }
-  if (event.target.id === 'weight-import-file') {
-    importWeightFile(event.target);
     return;
   }
   if (event.target.matches('.sort-mode')) {
@@ -671,8 +668,7 @@ onTripsChange(() => {
 
 onChange(() => {
   scheduleAutoBackup(store.data);
-  renderWeightDetails();
-  renderStepsDetails();
+  renderFitnessDetails();
   renderPlansView();
   celebrateFinishedDay();
   updateAppBadge(store.data);
@@ -687,7 +683,7 @@ onPreferenceChange((_preferences, key) => {
   applyAppearance();
   if (key === null || key === 'language') applyLanguage();
   else render();
-  if (key === 'fitnessAlcohol' || key === null) renderWeightDetails();
+  if (key === 'fitnessAlcohol' || key === null) renderFitnessDetails();
   renderSettings();
 });
 

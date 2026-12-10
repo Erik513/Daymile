@@ -1212,6 +1212,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 }
 .chart-slot { min-width: 0; }
 .wd-controls .segmented { max-width: 100%; overflow-x: auto; }
+.wd-controls .wd-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(24rem, 100%); }
 .wd-controls .segmented button { white-space: nowrap; padding-inline: .6rem; }
 
 /* ----- Marks: trained, alcohol, sick ----- */
@@ -1960,3 +1961,6 @@ textarea.auto-grow { display: block; width: 100%; min-height: 3rem; resize: none
   .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 6.85rem; }
   .last-days .wd-table th, .last-days .wd-table td { padding-inline: .2rem; }
 }
+
+/* The average of a month stays on one line, also on narrow phones. */
+.wd-avg { white-space: nowrap; }
