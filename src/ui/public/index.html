@@ -13,7 +13,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Daymile">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/base.css">
+  <link rel="stylesheet" href="./styles/controls.css">
+  <link rel="stylesheet" href="./styles/components.css">
+  <link rel="stylesheet" href="./styles/dialogs.css">
+  <link rel="stylesheet" href="./styles/planner.css">
+  <link rel="stylesheet" href="./styles/fitness.css">
+  <link rel="stylesheet" href="./styles/household.css">
+  <link rel="stylesheet" href="./styles/notes.css">
+  <link rel="stylesheet" href="./styles/trips.css">
+  <link rel="stylesheet" href="./styles/motion.css">
+  <link rel="stylesheet" href="./styles/adaptive.css">
   <script src="./boot.js"></script>
   <script src="./app.mjs" type="module"></script>
 </head>
@@ -114,7 +125,7 @@
       </header>
       <div class="dialog-body">
         <label class="search-field wide"><span class="sr-only" data-de="Suchen">Search</span>
-          <input id="global-search" type="search" placeholder="Search tasks, routines, goals …" data-de-placeholder="Aufgaben, Routinen, Ziele … suchen" autocomplete="off"></label>
+          <input id="global-search" type="search" placeholder="Search everything …" data-de-placeholder="Alles durchsuchen …" autocomplete="off"></label>
         <div id="search-results" class="search-results" aria-live="polite"></div>
       </div>
     </div>
@@ -164,6 +175,39 @@
     <div class="sheet-frame">
       <header class="dialog-head">
         <h2 id="household-menu-title" data-de="Haushalt verwalten">Manage household</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body"></div>
+    </div>
+  </dialog>
+
+  <dialog id="note-editor" class="sheet note-sheet" aria-labelledby="note-editor-title">
+    <form autocomplete="off">
+      <header class="dialog-head">
+        <h2 id="note-editor-title"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body">
+        <label class="field"><span data-de="Titel">Title</span><input name="title" maxlength="120" autocomplete="off"></label>
+        <label class="field"><span data-de="Text">Text</span><textarea name="text" rows="7" maxlength="20000"></textarea></label>
+        <div class="field note-checklist"><span class="label" data-de="Häkchenliste">Checklist</span><ul id="note-editor-items"></ul>
+          <button type="button" class="button ghost small" data-note-add-item data-de="+ Punkt">+ Point</button></div>
+        <label class="field"><span data-de="Ordner">Folder</span><select name="folderId"></select></label>
+        <div id="note-editor-pinned"></div>
+      </div>
+      <footer class="dialog-foot">
+        <p class="form-error" id="note-editor-error" role="alert" hidden></p>
+        <button type="button" id="note-delete" class="button danger" data-de="Löschen" hidden>Delete</button>
+        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
+        <button type="submit" class="button primary" data-de="Speichern">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="note-folders" class="sheet household-menu" aria-labelledby="note-folders-title">
+    <div class="sheet-frame">
+      <header class="dialog-head">
+        <h2 id="note-folders-title" data-de="Ordner">Folders</h2>
         <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
       </header>
       <div class="dialog-body"></div>
@@ -251,6 +295,6 @@
     </div>
   </dialog>
 
-  <div class="toast" id="toast" role="status" hidden></div>
+  <div class="toast" id="toast" role="status" popover="manual" hidden></div>
 </body>
 </html>

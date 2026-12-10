@@ -1,0 +1,138 @@
+/* Buttons, inputs, switches and chips. */
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+
+/* ----- Buttons & controls ----- */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: var(--control-height); padding: .4rem .9rem; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; font-size: var(--size-l); font-weight: 650; transition: background .12s, border-color .12s, color .12s; white-space: normal; text-align: center; }
+.button .icon { width: 1rem; height: 1rem; }
+.button.small { min-height: 2rem; padding: .25rem .65rem; font-size: var(--size-m); }
+.button.primary { background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-sm); }
+.button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.button.secondary { background: var(--surface); border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.button.secondary:hover:not(:disabled) { background: var(--surface-hover); }
+
+/* Every button shows its frame, also the quiet ones: an outline without fill, so it never looks like plain text. */
+.button.ghost { border-color: var(--border-strong); color: var(--text); }
+.button.ghost:hover:not(:disabled) { background: var(--surface-hover); }
+.button.danger { border-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--red); }
+.button.danger:hover { background: var(--red-soft); }
+.button.danger-fill { background: var(--red); color: var(--on-solid); }
+.button.danger-fill:hover { filter: brightness(.92); }
+.icon-button {
+  display: inline-grid; place-items: center; flex: none;
+  width: 2rem; height: 2rem; padding: 0;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-subtle);
+}
+.icon-button:hover { background: var(--surface-hover); color: var(--text); }
+.icon-button.danger:hover { background: var(--red-soft); color: var(--red); }
+.link { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2rem; padding: .2rem .7rem;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: none; color: var(--accent-text); font-size: var(--size-m); font-weight: 650; white-space: nowrap; }
+.link:hover { background: var(--accent-soft); }
+.link.small { min-height: 1.75rem; padding: .1rem .55rem; font-size: var(--size-s); margin-top: .35rem; }
+.button-row { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; }
+input, select, textarea {
+  display: block; width: 100%; min-height: var(--control-height);
+  padding: .4rem .65rem;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface); font-size: var(--size-l);
+  transition: border-color .12s, box-shadow .12s;
+}
+input:hover, select:hover, textarea:hover { border-color: var(--text-subtle); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+input:disabled, select:disabled { opacity: .55; }
+
+/* Should the browser still fill in a field, it keeps the look of every other field (no blue tint until reload). */
+input:-webkit-autofill, input:-webkit-autofill:hover { -webkit-text-fill-color: var(--text); box-shadow: inset 0 0 0 100vmax var(--surface); transition: background-color 9999s; }
+input:-webkit-autofill:focus { -webkit-text-fill-color: var(--text); box-shadow: inset 0 0 0 100vmax var(--surface), 0 0 0 3px var(--accent-soft); }
+textarea { resize: vertical; min-height: 5rem; }
+select { appearance: none; padding-right: 2rem; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23858b97' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") right .5rem center / 1rem no-repeat; max-width: 100%; }
+input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent); }
+.segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius); background: var(--surface-hover); }
+
+/* Wherever a switch is wider than its words, every choice gets the same share of it. */
+.segmented > button { flex: 1 1 0; justify-content: center; text-align: center; }
+.segmented button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  min-height: calc(var(--control-height) - 6px); padding: .25rem .8rem;
+  border: 0; border-radius: calc(var(--radius) - 3px); background: none;
+  color: var(--text-muted); font-size: var(--size-m); font-weight: 650;
+}
+.segmented button:hover { color: var(--text); }
+.segmented [aria-pressed="true"], .segmented [aria-checked="true"], .segmented [aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.count { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: var(--surface-sunken);
+  color: var(--text-subtle); font-size: var(--size-xs); font-weight: 700; line-height: 1.3rem; text-align: center; }
+.switch { position: relative; display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; font-weight: 650; }
+.switch input { appearance: none; width: 2.3rem; height: 1.35rem; margin: 0; border: 0; border-radius: 999px;
+  background: var(--border-strong); transition: background .15s; cursor: pointer; flex: none; }
+.switch input::after { content: ''; position: absolute; top: 50%; left: .2rem; width: 1rem; height: 1rem; border-radius: 50%;
+  background: #fff; box-shadow: var(--shadow-sm); transform: translateY(-50%); transition: left .15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { left: 1.1rem; }
+.switch input:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Levels: the current one, and one tap to the level below or above (two buttons of equal size, always in place) */
+.level-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .6rem; margin-top: .35rem; padding: .35rem .4rem .35rem .6rem;
+  border-radius: var(--radius-sm); background: var(--violet-soft); color: var(--violet); font-size: var(--size-s); }
+.level-text { flex: 1 1 10rem; display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .45rem; min-width: 0; }
+.level-text strong { white-space: nowrap; }
+.level-text span { color: var(--text-muted); overflow-wrap: anywhere; }
+.level-buttons { flex: 1 0 auto; max-width: 13rem; margin-left: auto; display: grid; grid-template-columns: repeat(2, minmax(4.6rem, 1fr)); gap: .3rem; }
+.level-button.button.small { justify-content: center; gap: .2rem; padding-inline: .45rem; font-variant-numeric: tabular-nums; }
+.add-row { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.25rem; margin-top: .2rem; padding: .25rem .7rem;
+  border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: none; color: var(--text-muted); font-size: var(--size-m); font-weight: 650; }
+.add-row:hover { background: var(--surface-hover); color: var(--accent-text); }
+.empty { display: grid; justify-items: center; gap: .5rem; padding: 1.6rem 1rem; color: var(--text-subtle); text-align: center; font-size: var(--size-l); }
+.upcoming { margin-top: .4rem; padding-top: .5rem; border-top: 1px dashed var(--border); }
+.upcoming .row { opacity: .8; }
+.field { display: block; min-width: 0; font-size: var(--size-m); font-weight: 650; color: var(--text); }
+.field > input, .field > select, .field > textarea, .field > .hint, .field > .chips { margin-top: .35rem; font-weight: 400; }
+.field > .hint { display: block; }
+.field > label { display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+.chip { position: relative; }
+.chip span { display: grid; place-items: center; min-width: 3rem; min-height: 2.3rem; padding: 0 .5rem; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--text-muted); font-weight: 650; font-size: var(--size-m); }
+.chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip input:disabled + span { opacity: .5; }
+.choice-cards { display: grid; gap: .5rem; margin-top: .35rem; }
+.choice { position: relative; display: flex; gap: .65rem; align-items: flex-start; padding: .7rem .8rem; border: 1px solid var(--border-strong);
+  border-radius: var(--radius); background: var(--surface); cursor: pointer; font-weight: 400; }
+.choice small { display: block; color: var(--text-muted); font-size: var(--size-s); }
+.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choice:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.choice-cards.compact .choice { padding: .55rem .7rem; }
+.field .input-unit { margin-top: .35rem; }
+.field .input-unit input { margin-top: 0; }
+.icon-button.solid:hover { background: var(--accent-hover); color: var(--on-accent); }
+.choice-switch { display: flex; width: 100%; margin-top: .35rem; }
+.choice-switch label { position: relative; flex: 1; }
+.choice-switch input:focus-visible + span { outline: 2px solid var(--accent); }
+.choice-switch input:disabled + span { opacity: .55; }
+.chip-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.1rem; padding: 0 .65rem; border: 1px dashed var(--border-strong);
+  border-radius: 999px; background: none; color: var(--text-muted); font-size: var(--size-s); font-weight: 650; }
+.chip-button:hover { color: var(--accent-text); border-color: var(--accent); }
+.chip:hover input:not(:checked):not(:disabled) + span { background: var(--surface-hover); color: var(--text); border-color: var(--text-subtle); }
+.chip:not(.category-chip):hover input:checked + span { background: var(--accent-hover); border-color: var(--accent-hover); }
+.choice-switch label:hover input:not(:checked):not(:disabled) + span { color: var(--text); background: var(--surface-hover); }
+.choice:hover:not(:has(input:disabled)) { border-color: var(--text-subtle); }
+.choice:has(input:checked):hover { border-color: var(--accent); filter: brightness(.97); }
+.switch:hover input:not(:checked) { background: var(--text-subtle); }
+.switch:hover input:checked { background: var(--accent-hover); }
+
+/* =====================================================================
+   Layout rules for everything: nothing may be wider than its box.
+   Controls shrink to their box, text wraps instead of running out,
+   rows of controls wrap onto a further line instead of being cut off.
+   ===================================================================== */
+input, select, textarea, button, .button { max-width: 100%; min-width: 0; }
+.select-field.compact.is-active > .icon { color: var(--accent-text); }
+.group-actions { display: flex; align-items: center; gap: .15rem; margin-left: auto; }
+
+@media (max-width: 30rem) {
+  .group-list .count { margin-right: .25rem; }
+}
+
+/* App feel: no text selection or callout on controls, except where text is entered. */
+button, a, summary, nav, .row, .card, label { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

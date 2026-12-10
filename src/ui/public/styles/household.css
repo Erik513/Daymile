@@ -1,0 +1,168 @@
+/* Shopping list and stock. */
+.trip-choices .household-choice strong, .trip-choices .household-choice small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-choices .household-choice small { color: var(--text-muted); font-size: var(--size-s); font-weight: 550; }
+.trip-welcome .shopping-add { width: 100%; padding: 0; margin-top: .4rem; }
+
+/* ----- Household: shopping list ----- */
+.tile-icon.household { background: var(--green-soft); color: var(--green); }
+.shopping-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; padding: .75rem; }
+.shopping-add input { min-height: var(--control-height, 2.5rem); }
+.shopping-list .card-title .count { margin-left: .1rem; }
+
+/* Category headings inside the list: the same small caps as the groups on Fitness */
+.shopping-group { display: flex; align-items: center; gap: .4rem; margin: .9rem 0 .1rem; color: var(--text-subtle); font-size: var(--size-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.shopping-list .shopping-group:first-of-type { margin-top: .4rem; }
+.shopping-group .count { letter-spacing: 0; }
+
+/* One line per entry, all the same height: name (with a "low" or "empty" badge) on the left, the amount right-aligned before the menu */
+.row.shopping-row { grid-template-columns: auto minmax(0, 1fr) auto auto; min-height: 3rem; padding-inline: .55rem .2rem; border: 1px solid var(--border); border-radius: var(--radius); }
+
+/* Every entry is a tile of the same size; its colour says why it is on the list:
+   red = empty, yellow = running low, light blue = not kept in stock. In the cart the colour goes. */
+.shopping-list .rows, .shopping-cart .rows { gap: .3rem; }
+.rows .row.shopping-row:first-child { border-top: 1px solid var(--border); }
+.row.shopping-row[data-stock="empty"]:not(.is-done) { background: var(--red-soft); border-color: transparent; }
+.row.shopping-row[data-stock="low"]:not(.is-done) { background: var(--amber-soft); border-color: transparent; }
+.row.shopping-row[data-stock="extra"]:not(.is-done) { background: var(--blue-soft); border-color: transparent; }
+.row.shopping-row[data-stock]:not([data-stock=""]):not(.is-done) .badge { background: var(--surface); }
+.shopping-title { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.shopping-title .entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shopping-amount { justify-self: end; color: var(--text-muted); font-size: var(--size-m); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shopping-finish { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; padding: .75rem 0 .35rem; border-top: 1px solid var(--border); }
+
+@media (max-width: 30rem) {
+  .shopping-add { padding: .6rem; }
+  .shopping-add .button span { display: none; }
+}
+
+/* ----- Household: stock ----- */
+/* "Set targets" and "+ New" sit in the head of the stock card, so nothing fixed takes room above the list. */
+.card-actions { display: flex; align-items: center; gap: .4rem; margin-left: auto; }
+.select-field.compact.is-active select { border-color: var(--accent); color: var(--accent-text); }
+
+/* Search and the three filters in one row of fixed slots, so none of them wraps on its own. */
+.stock-toolbar { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+.stock-toolbar .search-field { max-width: none; }
+.stock-toolbar .select-field.compact select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
+
+@media (max-width: 52rem) {
+  /* Phones and tablets: search on its own line, then the three filters side by side in equal columns. */
+  .stock-toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stock-toolbar .search-field { grid-column: 1 / -1; max-width: none; }
+  .stock-toolbar .select-field.compact { width: 100%; min-width: 0; }
+  .stock-toolbar .select-field.compact select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
+}
+
+@media (max-width: 22rem) {
+  /* The smallest phones: tighter filters, so "Kategorie" still fits; the head buttons keep only their icons. */
+  .stock-toolbar { gap: .4rem; }
+  .stock-toolbar .select-field.compact select { padding: .4rem 1.45rem .4rem .5rem; background-position: right .3rem center; font-size: var(--size-m); }
+  .stock-list .card-actions .button span { display: none; }
+}
+.stock-list .stock-group:first-of-type > .shopping-group { margin-top: .4rem; }
+
+/* Every location folds: its heading is the switch, with the arrow at the right like the other folded sections. */
+.stock-group > summary { cursor: pointer; min-height: 2rem; border-radius: var(--radius-sm); }
+.stock-group > summary:hover { color: var(--accent-text); }
+.stock-group > summary::after { content: ''; margin-right: .5rem; width: .45rem; height: .45rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s; margin-left: .2rem; }
+.stock-group[open] > summary::after { transform: rotate(-135deg); }
+.stock-group:not([open]) > summary { margin-bottom: 0; }
+
+/* Name | control (always the same width) | menu: every row has the same columns and height. */
+.stock-list { --stock-control: 10.5rem; }
+.row.stock-row { grid-template-columns: minmax(0, 1fr) var(--stock-control) auto; min-height: 3rem; padding-inline: .55rem .2rem; border: 1px solid var(--border); border-radius: var(--radius); }
+
+/* Tiles like on the shopping list, coloured the same way: red = empty, yellow = half of what it should be or less,
+   light blue = not kept in stock (only bought); more than half and full stay plain (the line below the name says how full). */
+.stock-list .rows { gap: .3rem; }
+
+/* In the article editor: what is there and what should be, side by side at every width. */
+.article-amounts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: .6rem; }
+.rows .row.stock-row:first-child { border-top: 1px solid var(--border); }
+.row.stock-row[data-stock="empty"] { background: var(--red-soft); border-color: transparent; }
+.row.stock-row[data-stock="low"] { background: var(--amber-soft); border-color: transparent; }
+.row.stock-row[data-stock="extra"] { background: var(--blue-soft); border-color: transparent; }
+.row.stock-row:is([data-stock="empty"], [data-stock="low"]) .stock-state,
+.row.stock-row:is([data-stock="empty"], [data-stock="low"]) div.stock-control:not(.segmented),
+.row.stock-row:is([data-stock="empty"], [data-stock="low"]) .stock-levels { background: var(--surface); }
+.stock-control { justify-self: end; width: var(--stock-control); }
+
+/* Same frame as the level choice (a segmented control), so both kinds of rows look alike. */
+div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(var(--control-height) - 6px) minmax(0, 1fr) calc(var(--control-height) - 6px); align-items: center;
+  gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--surface-hover); }
+.stock-step:hover:not(:disabled) { background: var(--surface); box-shadow: var(--shadow-sm); }
+.stock-value { text-align: center; font-size: var(--size-m); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stock-levels button { justify-content: center; min-width: 0; padding-inline: .3rem; font-size: var(--size-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* How full, below the name: red empty, orange half or less (on the list), yellow more than half, green full; without a target nothing. */
+.stock-state { justify-self: start; display: inline-flex; padding: 0 .45rem; border-radius: 999px;
+  font-size: var(--size-xs); font-weight: 700; line-height: 1.2rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stock-state[data-state="empty"] { background: var(--red-soft); color: var(--red); }
+.stock-state[data-state="low"] { background: var(--orange-soft); color: var(--orange); }
+.stock-state[data-state="mid"] { background: var(--amber-soft); color: var(--amber); }
+.stock-state[data-state="full"] { background: var(--green-soft); color: var(--green); }
+.stock-state.is-empty { visibility: hidden; }
+.stock-levels [data-level="ok"][aria-pressed="true"] { background: var(--green-soft); color: var(--green); }
+.stock-levels [data-level="low"][aria-pressed="true"] { background: var(--orange-soft); color: var(--orange); }
+.stock-levels [data-level="empty"][aria-pressed="true"] { background: var(--red-soft); color: var(--red); }
+.row.stock-row.list-only { grid-template-columns: minmax(0, 1fr) auto; }
+.list-only-hint { margin: 0 0 .4rem; }
+
+@media (max-width: 30rem) {
+  .stock-list { --stock-control: 8.75rem; }
+  .stock-levels button { font-size: var(--size-xs); padding-inline: .15rem; }
+}
+
+@media (max-width: 22.5rem) {
+  /* Very narrow: the control moves below the name, full width, on every row alike. */
+  .row.stock-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: .45rem; }
+  .row.stock-row > .stock-control { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+}
+
+/* "Set targets": the same − / + frame; articles kept by level have no target, a quiet note takes the place. */
+.target-control .stock-value { color: var(--accent-text); }
+.stock-no-target { display: grid; place-items: center; min-height: var(--control-height); color: var(--text-subtle); font-size: var(--size-s); }
+.stock-count-hint { margin: 0; }
+.stock-tidy { display: flex; flex-wrap: wrap; gap: .5rem; }
+.group-lock { display: inline-flex; color: var(--text-muted); }
+
+/* The household bar: which page (shopping list or stock) and which household is open. */
+.household-bar { display: grid; gap: .3rem; }
+.household-bar > .plan-switch { display: flex; width: 100%; }
+.household-bar > .plan-switch button { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Which household / trip is open: a quiet line under the switch (a tap opens the list), not a button of its own. */
+.household-picker { justify-self: start; display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; min-height: 1.9rem; padding: .1rem .4rem; border: 0; background: none; box-shadow: none; color: var(--text-muted); cursor: pointer; }
+.household-picker:hover { color: var(--text); background: var(--surface-hover); }
+.household-picker svg:first-child { width: .95rem; height: .95rem; }
+.household-picker span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.household-picker svg:last-child { width: 1rem; height: 1rem; color: var(--text-muted); }
+.household-choices { display: grid; gap: 2px; margin-bottom: .6rem; }
+.household-choices li { display: flex; align-items: center; gap: .4rem; }
+.household-choices .household-choice { flex: 1; min-width: 0; }
+.household-choice { display: flex; align-items: center; gap: .7rem; min-height: 2.8rem; padding: .5rem .75rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-weight: 550; text-align: left; cursor: pointer; }
+.household-choice span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Household menu: categories and locations with up to five buttons each. Where a whole name and the buttons do not fit
+   on one line, every row puts its buttons on a second line, so names keep whole words and all rows look alike. */
+.group-list li { flex-wrap: wrap; row-gap: .15rem; }
+
+@media (max-width: 30rem) {
+  .group-list li { gap: .15rem; }
+}
+
+/* Stock: have / should have as a switch in the fixed bar; "+" per storage location sits before the fold arrow. */
+.household-line { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+.household-line .household-picker { min-width: 0; flex: 0 1 auto; }
+.stock-mode { flex: none; }
+.stock-mode button { min-height: 2rem; padding-inline: .7rem; font-size: var(--size-s); }
+.stock-group > summary > .group-add { margin-left: auto; width: 1.8rem; height: 1.8rem; color: var(--accent-text); text-transform: none; }
+
+@media (max-width: 30rem) {
+  .shopping-finish .button { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 22rem) {
+  .stock-list .card-actions .button { width: var(--control-height, 2.5rem); padding-inline: 0; justify-content: center; }
+}

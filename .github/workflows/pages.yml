@@ -23,20 +23,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Run model tests
+      - name: Run model and build tests
         timeout-minutes: 3
         shell: bash
         run: |
           set -o pipefail
-          files=$(ls tests/*.test.mjs | grep -v -e ui.test -e browser.test -e layout.test)
-          timeout 150 node --test --test-timeout=60000 --test-reporter=spec $files 2>&1 | tee test-output.txt
+          timeout 150 node --test --test-timeout=60000 --test-reporter=spec tests/model/*.test.mjs tests/build/*.test.mjs 2>&1 | tee test-output.txt
       - name: Run browser tests
         timeout-minutes: 8
         shell: bash
         run: |
           set -o pipefail
           # Each file runs on its own and prints as it goes, so a hang still shows which test it was in.
-          for file in tests/browser.test.mjs tests/ui.test.mjs; do
+          for file in $(ls tests/browser/*.test.mjs | grep -v layout.test); do
             timeout 420 node --test-timeout=60000 --test-reporter=spec "$file" 2>&1 | tee -a test-output.txt
           done
       - name: Show failing tests as a message on the run
@@ -74,7 +73,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          timeout 360 node --test-force-exit --test-timeout=300000 --test-reporter=spec tests/layout.test.mjs 2>&1 | tee test-output.txt
+          timeout 360 node --test-force-exit --test-timeout=300000 --test-reporter=spec tests/browser/layout.test.mjs 2>&1 | tee test-output.txt
       - name: Show failing tests as a message on the run
         if: failure()
         shell: bash

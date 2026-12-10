@@ -124,6 +124,13 @@ const isFitness = (value) => value === undefined || (value && typeof value === '
 const isTemplate = (value) => hasId(value) && typeof value.name === 'string' && ['task', 'routine', 'goal'].includes(value.kind) &&
   isEntryOfKind(value.kind, value.entry);
 
+const isNote = (value) => hasId(value) && typeof value.title === 'string' && typeof value.text === 'string' &&
+  Array.isArray(value.items) && value.items.every((item) => hasId(item) && typeof item.title === 'string' && typeof item.done === 'boolean') &&
+  (value.folderId === undefined || typeof value.folderId === 'string') && (value.pinned === undefined || value.pinned === true) &&
+  typeof value.changedAt === 'string';
+
+const isNoteFolder = (value) => hasId(value) && typeof value.name === 'string';
+
 /** Validates a single stored entry of `kind` ('task', 'routine', 'goal' or 'event'). */
 export function isEntryOfKind(kind, entry) {
   return ({ task: isTask, routine: isRoutine, goal: isGoal, event: isEvent })[kind]?.(entry) ?? false;
@@ -139,6 +146,8 @@ export function isWorkspaceContent(content) {
     Array.isArray(content.goals) && content.goals.every(isGoal) &&
     (content.events === undefined || (Array.isArray(content.events) && content.events.every(isEvent))) &&
     isFitness(content.fitness) &&
+    (content.notes === undefined || (Array.isArray(content.notes) && content.notes.every(isNote))) &&
+    (content.noteFolders === undefined || (Array.isArray(content.noteFolders) && content.noteFolders.every(isNoteFolder))) &&
     (content.templates === undefined || (Array.isArray(content.templates) && content.templates.every(isTemplate)));
 }
 

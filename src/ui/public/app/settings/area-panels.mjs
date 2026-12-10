@@ -1,0 +1,74 @@
+/** The sections General, Today, Fitness, Household and Trips. */
+import { flag, html, raw } from '../core/format.mjs';
+import { t } from '../core/i18n.mjs';
+import { icon } from '../core/icons.mjs';
+import { PREFERENCE_OPTIONS, preferences } from '../core/preferences.mjs';
+import { store } from '../core/store.mjs';
+import { pageInfo, visiblePages } from '../planner/areas.mjs';
+import { appBadgeSupported } from '../planner/reminders.mjs';
+import { navigationGroup, preferenceSegments, preferenceSelect, preferenceSwitch, settingRow, settingsGroup } from './parts.mjs';
+
+export function generalPanel() {
+  const pages = Object.fromEntries(visiblePages().map((key) => [key, pageInfo(key).title]));
+  const accents = PREFERENCE_OPTIONS.accent.map((accent) => html`<button type="button" class="swatch" role="radio" data-preference="accent" data-value="${accent}" data-accent="${accent}" aria-checked="${preferences().accent === accent}" aria-label="${accent}" title="${accent}"></button>`).join('');
+  return settingsGroup('basics', t('Language and start', 'Sprache und Start'),
+    settingRow(t('Language', 'Sprache'), '', preferenceSelect('language', { en: 'English', de: 'Deutsch' }), 'pref-language') +
+    settingRow(t('Start page', 'Startseite'), t('The page Daymile opens with.', 'Die Seite, mit der Daymile startet.'),
+      preferenceSelect('startPage', pages), 'pref-startPage') +
+    settingRow(t('First day of the week', 'Erster Wochentag'), '',
+      preferenceSegments('weekStart', { 1: t('Monday', 'Montag'), 7: t('Sunday', 'Sonntag') })), { first: true }) +
+    navigationGroup() +
+    settingsGroup('appearance', t('Appearance', 'Darstellung'),
+      settingRow(t('Theme', 'Farbschema'), '', preferenceSegments('theme', { system: t('System', 'System'), light: t('Light', 'Hell'), dark: t('Dark', 'Dunkel') })) +
+      settingRow(t('Accent color', 'Akzentfarbe'), '', html`<div class="swatches" role="radiogroup">${raw(accents)}</div>`) +
+      settingRow(t('Density', 'Dichte'), t('Compact shows more entries at once.', 'Kompakt zeigt mehr Einträge auf einmal.'),
+        preferenceSegments('density', { comfortable: t('Comfortable', 'Bequem'), compact: t('Compact', 'Kompakt') })));
+}
+
+/** The switch that shows or hides an area (its pages and its link in the navigation). */
+const areaSwitch = (key, preference) => settingRow(t('Show this area', 'Bereich anzeigen'), pageInfo(key).description, preferenceSwitch(preference));
+
+export function todayPanel() {
+  return settingsGroup('page', t('Today page', 'Seite „Heute“'),
+      settingRow(t('Goals on Today', 'Ziele auf „Heute“'), t('How many goals to show below your tasks.', 'Wie viele Ziele unter den Aufgaben erscheinen.'),
+        preferenceSelect('todayGoals', { 0: t('None', 'Keine'), 1: '1', 2: '2', 3: '3', 4: '4', 6: '6' }), 'pref-todayGoals') +
+      settingRow(t('Show “Up next”', '„Als Nächstes“ anzeigen'), t('Preview the next upcoming routine.', 'Zeigt die nächste anstehende Routine.'),
+        preferenceSwitch('showUpcoming')) +
+      settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Finished entries stay at the bottom of “Do today”.', 'Erledigtes bleibt unten in „Heute erledigen“.'),
+        preferenceSwitch('showCompletedToday')) +
+      settingRow(t('Celebrate a finished day', 'Erledigten Tag feiern'), t('Confetti when everything for today is done.', 'Konfetti, wenn alles für heute erledigt ist.'),
+        preferenceSwitch('celebrate')), { first: true }) +
+    settingsGroup('reminders', t('Reminders', 'Erinnerungen'),
+      settingRow(t('Daily summary', 'Tagesübersicht'), t('A short overview the first time you open Daymile each day.', 'Eine kurze Übersicht, wenn du Daymile am Tag zum ersten Mal öffnest.'),
+        preferenceSwitch('dailySummary')) +
+      settingRow(t('Counter on the app icon', 'Zähler auf dem App-Symbol'), appBadgeSupported() ?
+        t('Shows how many entries are left for today on the installed app.', 'Zeigt auf der installierten App, wie viel heute noch offen ist.') :
+        t('Not supported by this browser.', 'Wird von diesem Browser nicht unterstützt.'), preferenceSwitch('appBadge')) +
+      html`<p class="hint reminder-note">${t('Notifications at a set time need a server and will follow later.', 'Benachrichtigungen zu einer festen Uhrzeit brauchen einen Server und kommen später.')}</p>`);
+}
+
+export function fitnessPanel() {
+  const dayEnd = store.data ? html`<form autocomplete="off" id="fitness-settings" class="stack">
+    ${raw(settingRow(t('Fitness day ends', 'Fitness-Tag endet'), t('When weight, steps and marks count for the next day. Step counters start again at midnight.', 'Ab wann Körpergewicht, Schritte und Markierungen zum nächsten Tag zählen. Schrittzähler beginnen um Mitternacht neu.'),
+      html`<select id="setting-fitnessDayEnd" name="fitnessDayEnd"><option value="midnight"${flag('selected', store.data.fitnessDayEnd !== 'planner')}>${t('At midnight', 'Um Mitternacht')}</option><option value="planner"${flag('selected', store.data.fitnessDayEnd === 'planner')}>${t('With the planner day', 'Mit dem Planertag')} (${store.data.dayStart})</option></select>`, 'setting-fitnessDayEnd'))}
+    <p class="form-status" role="status" hidden></p></form>` : '';
+  return areaSwitch('fitness', 'pageFitness') +
+    settingsGroup('daily', t('Every day', 'Jeden Tag'),
+      html`<p class="hint">${t('What you want to enter every day. A missing one shows as a number on Fitness in the navigation.', 'Was du jeden Tag eintragen willst. Fehlt etwas, zeigt Fitness in der Navigation eine Zahl.')}</p>` +
+      settingRow(t('Steps required', 'Schritte sind Pflicht'), '', preferenceSwitch('fitnessNeedSteps')) +
+      settingRow(t('Weight required', 'Körpergewicht ist Pflicht'), '', preferenceSwitch('fitnessNeedWeight')) +
+      dayEnd, { first: true }) +
+    settingsGroup('marks', t('Marks', 'Markierungen'),
+      settingRow(t('Track alcohol', 'Alkohol erfassen'), t('Mark days with alcohol and see them in the statistics. Off: the mark and its figures are hidden; marks already set are kept.', 'Tage mit Alkohol markieren und in der Statistik sehen. Aus: Die Markierung und ihre Zahlen sind ausgeblendet; bereits gesetzte bleiben gespeichert.'),
+        preferenceSwitch('fitnessAlcohol')));
+}
+
+export function householdPanel() {
+  return areaSwitch('household', 'pageHousehold') +
+    settingRow(t('Manage household', 'Haushalt verwalten'), t('Households, categories and storage locations.', 'Haushalte, Kategorien und Lagerorte.'),
+      html`<button type="button" class="button secondary" data-open-household>${raw(icon('home'))}${t('Open', 'Öffnen')}</button>`);
+}
+
+export const tripsPanel = () => areaSwitch('trips', 'pageTrips') +
+  settingRow(t('Your trips', 'Deine Reisen'), t('Open another trip, plan a new one or delete one.', 'Eine andere Reise öffnen, eine neue anlegen oder eine löschen.'),
+    html`<button type="button" class="button secondary" data-open-trips>${raw(icon('trip'))}${t('Open', 'Öffnen')}</button>`);

@@ -1,0 +1,129 @@
+/* Last word for every screen: narrow phones, touch, hover and reduced motion. */
+
+@media (max-width: 70rem) {
+  /* ----- Responsive ----- */
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 52rem) {
+  body { grid-template: "top" auto "main" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
+  .sidebar { display: contents; }
+  .brand { pointer-events: none; grid-area: top; padding: calc(.7rem + env(safe-area-inset-top, 0px)) var(--gutter) .2rem; background: var(--surface-sunken); }
+  .sidebar-actions { grid-area: top; justify-self: end; align-self: end; display: flex; align-items: center; gap: .35rem; margin: 0 var(--gutter) 0 0; }
+  #navigation { grid-area: nav; padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); background: var(--surface); grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  #navigation a { position: relative; flex-direction: column; gap: .15rem; min-height: 3.1rem; padding: .3rem; font-size: var(--size-xs); justify-content: center; }
+  #navigation a[aria-current="page"] { background: none; }
+  .nav-count { position: absolute; top: .1rem; left: calc(50% + .35rem); min-width: 1.1rem; line-height: 1.1rem; font-size: var(--size-2xs); background: var(--accent); color: var(--on-accent); }
+  [aria-current="page"] .nav-count { background: var(--accent); color: var(--on-accent); }
+  .page-header { padding-block: .6rem .9rem; flex-wrap: wrap; gap: .75rem; }
+  .page-header h1 { font-size: var(--size-3xl); }
+  .header-description { display: none; }
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .stats { gap: .6rem; }
+  .setting-row { grid-template-columns: minmax(0, 1fr); }
+  .setting-control { justify-items: start; }
+  .entry-details { grid-column: 1 / -1; }
+}
+
+@media (max-width: 30rem) {
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .header-progress { padding: .35rem; }
+  .header-progress-text { display: none; }
+  .header-progress.is-text { display: none; }
+  .header-status { display: block; }
+  .amount-form { margin-left: 0; }
+}
+
+@media (pointer: coarse) {
+  .check, .icon-button { width: 2.6rem; height: 2.6rem; }
+  .row .icon-button { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, details::details-content { animation: none !important; transition: none !important; }
+}
+
+.pull-refresh {
+  position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 50%; z-index: 60;
+  display: flex; align-items: center; gap: 8px; padding: 7px 14px 7px 10px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-muted);
+  box-shadow: var(--shadow-md); font-size: var(--size-s); font-weight: 650; white-space: nowrap;
+  opacity: 0; pointer-events: none; transform: translate(-50%, calc(var(--pull, 0px) - 60px));
+}
+.pull-refresh.visible { opacity: 1; }
+.pull-refresh:not(.visible) { transition: opacity .2s, transform .2s; }
+.pull-refresh svg { width: 18px; height: 18px; transform: rotate(calc(var(--pull, 0px) * 3deg)); }
+.pull-refresh.ready { color: var(--accent-text); border-color: var(--accent); }
+.pull-refresh.loading svg { animation: pull-spin .8s linear infinite; }
+@keyframes pull-spin { to { transform: rotate(360deg); } }
+.sub-section { padding-top: .6rem; border-top: 1px dashed var(--border); }
+.template-picker { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .35rem .5rem; padding: .55rem .75rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-sunken); }
+.search-row { display: block; padding: 0; }
+.wd-edit-facts [data-direction="down"] { color: var(--green); }
+.wd-edit-facts [data-direction="up"] { color: var(--amber); }
+.view-content > * { min-width: 0; }
+
+/* Long amounts (e.g. 35/10.000.000 Schritte pro Tag) wrap instead of running out of the card */
+.goal-card, .goal-grid > * { min-width: 0; }
+
+/* 320 px phones: nothing may be cut off or overlap */
+.today-entry-grid > *, .today-entry .weight-form, .today-entry .weight-form .field { min-width: 0; }
+
+@media (max-width: 24rem) {
+  .mark-chip { padding: 0 .35rem; gap: .2rem; font-size: var(--size-xs); }
+  .mark-chip .icon { display: none; }
+  .mark-chip .mark-count { min-width: 0; padding: 0 .25rem; }
+  .overlay-toggle { padding: .35rem .4rem; font-size: var(--size-s); }
+  .overlay-name { gap: .25rem; }
+  .overlay-toggle .icon { display: none; }
+}
+.fitness-card > *, .today-plans, .today-plans .button-row { min-width: 0; }
+
+/* A long category name wraps inside its badge instead of running out of the row (wider fonts on other systems) */
+.row-meta > .badge, .goal-title .badge { flex: 0 1 auto; min-width: 0; }
+
+/* ----- Hover for every control in every state; pressed and filled ones get a darker fill instead of a grey one ----- */
+.mark-chip[aria-pressed="true"]:hover:not(:disabled), .overlay-toggle[aria-pressed="true"]:hover, .mark-toggle:has(input:checked):hover { filter: brightness(.92); }
+.mark-toggle:hover:not(:has(input:checked)), .mark-select:hover { background: var(--surface-hover); color: var(--text); }
+.mark-select:hover { border-color: var(--text-subtle); }
+.category-chip:hover input:checked + span { filter: brightness(.96); }
+.flag-toggle:hover input:not(:checked) + span { background: var(--surface-hover); color: var(--text); }
+.flag-toggle:hover input:checked + span { filter: brightness(.96); }
+.nav-more:hover { background: var(--surface-hover); color: var(--text); }
+.filter-chip[aria-pressed="true"]:hover { border-color: var(--accent-hover); filter: brightness(.96); }
+.skip-link:hover { opacity: .85; }
+
+.field, .option-body, .row-body, .setting-control, .setting-row > *, .dialog-body > *, .card > *, .grid-auto > *, .grid-every > * { min-width: 0; }
+.shopping-title .badge { flex: none; }
+.stock-step { width: auto; height: calc(var(--control-height) - 6px); border-radius: calc(var(--radius) - 3px); }
+.group-lock svg { width: .85rem; height: .85rem; }
+.household-choice:hover, .household-choice[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.lock-toggle[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
+
+@media (max-width: 30rem) {
+  .group-list .icon-button { width: 1.9rem; }
+}
+
+/* Only logo and name link to Today (the bar around them is just space on phones). */
+.brand > * { pointer-events: auto; }
+img, svg, a { -webkit-user-drag: none; }
+.packing-tools .icon-button { width: 2rem; height: 2rem; }
+.packing-row { padding-block: .45rem; }
+.qr-box svg { display: block; width: 100%; max-width: 18rem; height: auto; background: #fff; border-radius: var(--radius-sm); }
+.days-chip[data-late="true"] { background: var(--red-soft); color: var(--red); }
+
+@media (max-width: 30rem) {
+  /* Category and order show their choice in full: no icons beside them, "Important" is its flag alone. */
+  .toolbar:not(.stock-toolbar) > .select-field.compact { flex: 1 1 8.5rem; }
+  .toolbar:not(.stock-toolbar) > .select-field.compact > .icon { display: none; }
+  .toolbar:not(.stock-toolbar) > .select-field.compact select { padding-left: .6rem; padding-right: 1.6rem; }
+  .grid-auto.tight select { padding-left: .6rem; padding-right: 1.7rem; }
+  .toolbar > .filter-chip { padding-inline: .7rem; }
+  .toolbar > .filter-chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* A switch keeps its words on one line; where there is no room beside its neighbour it takes a line of its own. */
+.household-line { flex-wrap: wrap; }
+.stock-mode { margin-left: auto; }
+.stock-mode button, .segmented.small button { white-space: nowrap; }
+.amount-head { flex-wrap: wrap; }

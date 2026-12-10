@@ -51,6 +51,8 @@ export async function launch() {
   const browser = spawn(browserPath(), ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     // Without these the browser downloads hundreds of megabytes of its own components into every test profile.
     '--disable-component-update', '--disable-background-networking',
+    // Nothing is measured while it is still moving; `motion()` switches the movement on for the test of it.
+    '--force-prefers-reduced-motion',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,900', 'about:blank'], { stdio: 'ignore' });
   let port;
   for (let attempt = 0; attempt < 300 && !port; attempt++) {
@@ -135,6 +137,7 @@ export async function launch() {
     },
     /** Emulates a window size (e.g. a phone). */
     metrics: (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 }),
+    motion: (on) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: on ? 'no-preference' : 'reduce' }] }),
     offline: (offline) => send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),
     async close() {
       // Ask the browser to quit first: killing it alone leaves its helper processes running, which keep the profile.

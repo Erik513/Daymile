@@ -1,0 +1,294 @@
+/**
+ * The notes area: the page with its note cards, the editor of a note and the folders.
+ * A note has a title, free text and points to tick off; pinned notes stand first.
+ */
+import { flag, formatDate, html, raw } from '../core/format.mjs';
+import { t } from '../core/i18n.mjs';
+import { icon } from '../core/icons.mjs';
+import { remember, remembered } from '../core/remember.mjs';
+import { change, store } from '../core/store.mjs';
+import { emptyState, searchField, selectField, toggle } from '../ui/blocks.mjs';
+import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
+import { NOTE_LIMITS } from '../../../../model/notes.mjs';
+
+/** UI-only state: the folder shown ('' all, 'none' without one) and what is searched for. */
+export const noteView = { folder: remembered('noteFolder', ''), search: '' };
+
+const editor = document.querySelector('#note-editor');
+const form = editor.querySelector('form');
+const itemList = editor.querySelector('#note-editor-items');
+const errorText = editor.querySelector('#note-editor-error');
+const deleteButton = editor.querySelector('#note-delete');
+const folderDialog = document.querySelector('#note-folders');
+const folderBody = folderDialog.querySelector('.dialog-body');
+
+const folderName = (data, id) => data.noteFolders.find((folder) => folder.id === id)?.name ?? '';
+const noteName = (note) => note.title || note.text.split('\n')[0] || note.items[0]?.title || '';
+
+/** The notes the page shows: of the chosen folder, matching the search, newest first. */
+function shownNotes(data) {
+  const words = noteView.search.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return data.notes.filter((note) => {
+    if (noteView.folder && (note.folderId ?? 'none') !== noteView.folder) return false;
+    const haystack = [note.title, note.text, ...note.items.map((item) => item.title), folderName(data, note.folderId)].join(' ').toLocaleLowerCase();
+    return words.every((word) => haystack.includes(word));
+  }).sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+}
+
+const check = (note, item) => html`<li><button type="button" class="check small${raw(item.done ? ' is-done' : '')}" data-action="note-check" data-id="${note.id}" data-item="${item.id}" aria-pressed="${item.done}">
+    <span class="check-box">${raw(item.done ? icon('check') : '')}</span><span class="note-item-title">${item.title}</span></button></li>`;
+
+/** Every card has the same size: text and list share its lines, the rest is in the editor. */
+function noteCard(data, note) {
+  const name = noteName(note);
+  // Without a title the first line is the heading; do not show it twice.
+  const text = note.title ? note.text : note.text.split('\n').slice(1).join('\n');
+  const slots = text.trim() ? 2 : 3;
+  const open = [...note.items].sort((a, b) => a.done - b.done);
+  const more = open.length - slots;
+  const folder = folderName(data, note.folderId);
+  const changed = formatDate(note.changedAt.slice(0, 10));
+  return html`<article class="card note-card">
+    <header class="note-head">
+      <h3><button type="button" class="note-open" data-action="note-open" data-id="${note.id}">${name}</button></h3>
+      <button type="button" class="icon-button note-pin" data-action="note-pin" data-id="${note.id}" aria-pressed="${Boolean(note.pinned)}" aria-label="${(note.pinned ? t('Unpin: ', 'Lösen: ') : t('Pin: ', 'Anheften: ')) + name}" title="${note.pinned ? t('Unpin', 'Lösen') : t('Pin', 'Anheften')}">${raw(icon('pushpin'))}</button>
+    </header>
+    ${raw(text.trim() ? html`<p class="note-text${raw(open.length ? ' is-short' : '')}">${text.trim()}</p>` : '')}
+    ${raw(open.length ? '<ul class="note-items">' + open.slice(0, slots).map((item) => check(note, item)).join('') + '</ul>' : '')}
+    <footer class="note-meta"><span class="note-folder">${folder}</span><span>${(more > 0 ? t('+' + more + ' more · ', '+' + more + ' weitere · ') : '') + changed}</span></footer>
+  </article>`;
+}
+
+const grid = (data, notes) => '<div class="note-grid">' + notes.map((note) => noteCard(data, note)).join('') + '</div>';
+const section = (title, content) => html`<section class="section"><header class="section-head"><h2>${title}</h2></header>${raw(content)}</section>`;
+
+export function notesPage(data) {
+  if (noteView.folder && noteView.folder !== 'none' && !folderName(data, noteView.folder)) noteView.folder = '';
+  const folders = data.noteFolders;
+  const option = (value, label) => html`<option value="${value}"${flag('selected', value === noteView.folder)}>${label}</option>`;
+  const filter = folders.length ? selectField({ label: t('Folder', 'Ordner'), active: Boolean(noteView.folder), control:
+    html`<select id="note-folder">${raw(option('', t('All folders', 'Alle Ordner')) + folders.map(({ id, name }) => option(id, name)).join('') + option('none', t('Without folder', 'Ohne Ordner')))}</select>` }) : '';
+  const toolbar = html`<div class="toolbar note-toolbar">
+    ${raw(searchField({ id: 'note-search', label: t('Search notes', 'Notizen durchsuchen'), value: noteView.search }))}
+    ${raw(filter)}
+    <button type="button" class="button secondary" data-action="note-folders">${raw(icon('list'))}<span>${t('Folders', 'Ordner')}</span></button>
+    <button type="button" class="button primary" data-action="note-new">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button>
+  </div>`;
+  const notes = shownNotes(data);
+  if (!notes.length) {
+    const message = data.notes.length ? t('No notes match.', 'Keine passenden Notizen.') : t('No notes yet.', 'Noch keine Notizen.');
+    return toolbar + '<div class="card">' + emptyState('note', message) + '</div>';
+  }
+  const pinned = notes.filter((note) => note.pinned);
+  const others = notes.filter((note) => !note.pinned);
+  if (!pinned.length) return toolbar + grid(data, others);
+  return toolbar + section(t('Pinned', 'Angeheftet'), grid(data, pinned)) + (others.length ? section(t('Others', 'Weitere'), grid(data, others)) : '');
+}
+
+/* ----- The editor ----- */
+
+/** The note being edited (undefined: a new one) and what the editor showed when it opened. */
+let editing;
+let opened;
+
+const itemRow = (item = { id: '', title: '', done: false }) => html`<li class="note-editor-item" data-item="${item.id}">
+    <input type="checkbox" aria-label="${t('Done', 'Erledigt')}"${flag('checked', item.done)}>
+    <input type="text" maxlength="${NOTE_LIMITS.item}" autocomplete="off" aria-label="${t('Point', 'Punkt')}" value="${item.title}">
+    <button type="button" class="icon-button" data-note-remove-item aria-label="${t('Remove point', 'Punkt entfernen')}">${raw(icon('close'))}</button></li>`;
+
+const readNote = () => ({
+  title: form.elements.title.value,
+  text: form.elements.text.value,
+  items: [...itemList.children].map((row) => ({ id: row.dataset.item, title: row.querySelector('input[type="text"]').value, done: row.querySelector('input[type="checkbox"]').checked })),
+  folderId: form.elements.folderId.value,
+  pinned: form.elements.pinned.checked
+});
+const isDirty = () => opened !== undefined && JSON.stringify(readNote()) !== opened;
+
+export function openNote(id) {
+  const data = store.data;
+  if (!data) return;
+  editing = id ? data.notes.find((note) => note.id === id) : undefined;
+  const note = editing ?? { title: '', text: '', items: [], folderId: noteView.folder === 'none' ? '' : noteView.folder };
+  editor.querySelector('#note-editor-title').textContent = editing ? t('Edit note', 'Notiz bearbeiten') : t('New note', 'Neue Notiz');
+  const option = (value, label) => html`<option value="${value}"${flag('selected', value === (note.folderId ?? ''))}>${label}</option>`;
+  form.elements.folderId.innerHTML = option('', t('Without folder', 'Ohne Ordner')) + data.noteFolders.map(({ id: folder, name }) => option(folder, name)).join('');
+  form.elements.title.value = note.title;
+  form.elements.text.value = note.text;
+  itemList.innerHTML = note.items.map(itemRow).join('');
+  editor.querySelector('#note-editor-pinned').innerHTML = toggle({ attributes: 'name="pinned"', checked: Boolean(note.pinned), text: t('Pin to the top', 'Oben anheften') });
+  deleteButton.hidden = !editing;
+  errorText.hidden = true;
+  opened = JSON.stringify(readNote());
+  editor.showModal();
+  if (!editing) form.elements.title.focus();
+  else document.activeElement?.blur?.();
+}
+
+function close() {
+  opened = undefined;
+  editor.close();
+}
+
+/** Asked by every way of closing the window (setupDialogs): what was typed is not lost by accident. */
+editor.mayClose = () => {
+  if (!isDirty()) return true;
+  confirmAction({
+    apply: () => { close(); return true; },
+    title: t('Discard changes?', 'Änderungen verwerfen?'),
+    text: t('The note has changes that are not saved yet.', 'Die Notiz hat Änderungen, die noch nicht gespeichert sind.'),
+    confirmLabel: t('Discard', 'Verwerfen')
+  });
+  return false;
+};
+
+function addItem(after) {
+  if (itemList.children.length >= NOTE_LIMITS.items) return;
+  if (after) after.insertAdjacentHTML('afterend', itemRow());
+  else itemList.insertAdjacentHTML('beforeend', itemRow());
+  (after ? after.nextElementSibling : itemList.lastElementChild).querySelector('input[type="text"]').focus();
+}
+
+form.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  // Enter goes on to the next place instead of saving: title → text, point → next point.
+  if (event.target === form.elements.title) {
+    event.preventDefault();
+    form.elements.text.focus();
+  } else if (event.target.matches('.note-editor-item input[type="text"]')) {
+    event.preventDefault();
+    addItem(event.target.closest('li'));
+  }
+});
+
+form.addEventListener('click', (event) => {
+  if (event.target.closest('[data-note-add-item]')) addItem();
+  else if (event.target.closest('[data-note-remove-item]')) event.target.closest('li').remove();
+});
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = form.querySelector('[type="submit"]');
+  submit.disabled = true;
+  errorText.hidden = true;
+  try {
+    if (await change({ action: 'saveNote', ...(editing ? { id: editing.id } : {}), note: readNote() })) {
+      close();
+      notify(t('Note saved', 'Notiz gespeichert'));
+    }
+  } catch (error) {
+    showError(errorText, error);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+deleteButton.addEventListener('click', async () => {
+  if (!editing) return;
+  const index = store.data.notes.findIndex((note) => note.id === editing.id);
+  const backup = structuredClone(store.data.notes[index]);
+  try {
+    if (!await change({ action: 'deleteNote', id: backup.id })) return;
+    close();
+    notifyUndo(t('“' + noteName(backup) + '” deleted', '„' + noteName(backup) + '“ gelöscht'),
+      () => change({ action: 'restoreNote', note: backup, index }, true));
+  } catch (error) {
+    showError(errorText, error);
+  }
+});
+
+/* ----- Folders ----- */
+
+/** The folder whose name is being changed. */
+let renaming;
+
+function renderFolders() {
+  const data = store.data;
+  const current = data.noteFolders.find(({ id }) => id === renaming);
+  const rows = data.noteFolders.map((folder) => html`<li>
+      <span class="category-name">${folder.name}</span>
+      <span class="count">${data.notes.filter((note) => note.folderId === folder.id).length}</span>
+      <button type="button" class="icon-button" data-folder-edit="${folder.id}" aria-label="${t('Rename: ', 'Umbenennen: ') + folder.name}">${raw(icon('edit'))}</button>
+      <button type="button" class="icon-button danger" data-folder-delete="${folder.id}" aria-label="${t('Delete ', 'Löschen: ') + folder.name}">${raw(icon('remove'))}</button>
+    </li>`).join('');
+  folderBody.innerHTML = html`<form autocomplete="off" class="panel stack" data-folder-form>
+      <label class="field">${current ? t('Rename folder', 'Ordner umbenennen') : t('New folder', 'Neuer Ordner')}
+        <input name="name" required maxlength="${NOTE_LIMITS.folder}" autocomplete="off" value="${current?.name ?? ''}" placeholder="${t('e.g. Recipes', 'z. B. Rezepte')}"></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-footer">${raw(current ? html`<button type="button" class="button ghost" data-folder-cancel>${t('Cancel', 'Abbrechen')}</button>` : '')}
+        <button type="submit" class="button primary">${current ? t('Save', 'Speichern') : t('Add folder', 'Ordner anlegen')}</button></div>
+    </form>
+    ${raw(rows ? '<ul class="category-list">' + rows + '</ul>' : html`<p class="hint">${t('Folders keep your notes in order. A note is in one folder or in none.', 'Ordner halten deine Notizen geordnet. Eine Notiz liegt in einem Ordner oder in keinem.')}</p>`)}`;
+}
+
+function openFolders() {
+  if (!store.data) return;
+  renaming = undefined;
+  renderFolders();
+  folderDialog.showModal();
+}
+
+/** Keeps the folder window in step with the data (another tab, an undo), never while a name is being typed. */
+export function renderNoteDialogs() {
+  if (folderDialog.open && !folderBody.contains(document.activeElement?.closest('input'))) renderFolders();
+}
+
+folderBody.addEventListener('click', (event) => {
+  const target = event.target.closest('button');
+  if (!target) return;
+  const { folderEdit, folderDelete } = target.dataset;
+  if (folderEdit) {
+    renaming = folderEdit;
+    renderFolders();
+    folderBody.querySelector('input').select();
+  } else if ('folderCancel' in target.dataset) {
+    renaming = undefined;
+    renderFolders();
+  } else if (folderDelete) {
+    const name = folderName(store.data, folderDelete);
+    confirmAction({
+      apply: async () => {
+        if (!await change({ action: 'deleteNoteFolder', id: folderDelete }, true)) return false;
+        renaming = undefined;
+        renderFolders();
+        return true;
+      },
+      title: t('Delete folder?', 'Ordner löschen?'),
+      text: t('“' + name + '” will be deleted. Its notes stay, without a folder.', '„' + name + '“ wird gelöscht. Die Notizen bleiben ohne Ordner erhalten.'),
+      confirmLabel: t('Delete', 'Löschen'),
+      done: t('Folder deleted', 'Ordner gelöscht')
+    });
+  }
+});
+
+folderBody.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const message = form.querySelector('.form-error');
+  message.hidden = true;
+  const wasRenaming = renaming;
+  try {
+    if (!await change({ action: 'saveNoteFolder', ...(wasRenaming ? { id: wasRenaming } : {}), name: form.elements.name.value }, true)) return;
+    renaming = undefined;
+    renderFolders();
+    notify(wasRenaming ? t('Folder renamed', 'Ordner umbenannt') : t('Folder added', 'Ordner angelegt'));
+  } catch (error) {
+    showError(message, error);
+  }
+});
+
+/** Click actions of the notes page (wired up in app.mjs together with the planner's). */
+export const noteActions = {
+  'note-new': () => openNote(),
+  'note-open': ({ id }) => openNote(id),
+  'note-folders': openFolders,
+  'note-pin': ({ id }) => change({ action: 'pinNote', id, pinned: !store.data.notes.find((note) => note.id === id)?.pinned }, true),
+  'note-check': ({ id, item }) => change({ action: 'checkNoteItem', id, itemId: item,
+    done: !store.data.notes.find((note) => note.id === id)?.items.find((each) => each.id === item)?.done }, true)
+};
+
+/** Remembers the folder filter. */
+export function chooseNoteFolder(folder) {
+  noteView.folder = folder;
+  remember('noteFolder', folder);
+}

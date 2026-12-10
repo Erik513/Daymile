@@ -1,0 +1,55 @@
+/** Notes and their folders: saving, ticking, pinning, undo and what a backup keeps. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { applyChange } from '../../src/model/commands.mjs';
+import { contentFromSnapshot, buildSnapshot } from '../../src/model/snapshot.mjs';
+import { NOTE_LIMITS } from '../../src/model/notes.mjs';
+
+const now = new Date('2026-12-10T12:00:00Z');
+const empty = () => ({ tasks: [], routines: [], goals: [], categories: [] });
+const calendar = { today: () => '2026-12-10', timeZone: 'Europe/Berlin' };
+const run = (state, command) => applyChange(state, command, { today: '2026-12-10', calendar, now });
+
+test('a note keeps title, text and its list; empty points are dropped, an empty note is refused', () => {
+  const state = empty();
+  assert.throws(() => run(state, { action: 'saveNote', note: { title: ' ', text: '', items: [{ title: '' }] } }), /empty/);
+  run(state, { action: 'saveNote', note: { title: ' Ideas ', text: 'one\r\ntwo', items: [{ title: 'Milk' }, { title: '  ' }] } });
+  const [note] = state.notes;
+  assert.equal(note.title, 'Ideas');
+  assert.equal(note.text, 'one\ntwo');
+  assert.deepEqual(note.items.map(({ title, done }) => [title, done]), [['Milk', false]]);
+  assert.throws(() => run(state, { action: 'saveNote', note: { text: 'x'.repeat(NOTE_LIMITS.text + 1) } }), /text/i);
+});
+
+test('ticking and pinning do not change when a note was last edited; deleting can be undone', () => {
+  const state = empty();
+  run(state, { action: 'saveNote', note: { title: 'A', items: [{ title: 'x' }] } });
+  run(state, { action: 'saveNote', note: { title: 'B' } });
+  const [first] = state.notes;
+  const { changedAt } = first;
+  applyChange(state, { action: 'checkNoteItem', id: first.id, itemId: first.items[0].id, done: true }, { today: '2026-12-11', calendar, now: new Date('2026-12-11T12:00:00Z') });
+  run(state, { action: 'pinNote', id: first.id, pinned: true });
+  assert.equal(first.items[0].done, true);
+  assert.equal(first.pinned, true);
+  assert.equal(first.changedAt, changedAt);
+  const stored = structuredClone(first);
+  run(state, { action: 'deleteNote', id: first.id });
+  assert.deepEqual(state.notes.map((note) => note.title), ['B']);
+  run(state, { action: 'restoreNote', note: stored, index: 0 });
+  assert.deepEqual(state.notes.map((note) => note.title), ['A', 'B']);
+});
+
+test('folders have unique names and keep their notes when they are deleted; a backup carries both', () => {
+  const state = empty();
+  run(state, { action: 'saveNoteFolder', name: 'Home' });
+  assert.throws(() => run(state, { action: 'saveNoteFolder', name: 'home' }), /already exists/);
+  const [folder] = state.noteFolders;
+  run(state, { action: 'saveNote', note: { title: 'Plan', folderId: folder.id } });
+  assert.throws(() => run(state, { action: 'saveNote', note: { title: 'x', folderId: 'gone' } }), /folder/i);
+  const content = contentFromSnapshot(buildSnapshot({ revision: 0, content: state }, now));
+  assert.equal(content.notes[0].folderId, folder.id);
+  assert.equal(content.noteFolders[0].name, 'Home');
+  run(state, { action: 'deleteNoteFolder', id: folder.id });
+  assert.equal(state.noteFolders.length, 0);
+  assert.equal(state.notes[0].folderId, undefined);
+});

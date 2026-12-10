@@ -1,0 +1,40 @@
+# Haushalt
+
+Einkaufsliste und Vorrat als eigener Bereich in Daymile. Diese Datei beschreibt, wie er gebaut ist und was noch aussteht.
+
+## Funktionen
+
+- **Einkaufsliste:** Ein Feld erkennt Menge, Einheit und bekannte Artikel („2 Milch“, „500 g Hack“). Abgehaktes liegt „im Wagen“; erst **Einkauf abschließen** bucht es in den Vorrat, das lässt sich rückgängig machen.
+- **Vorrat:** nach Lagerort gruppiert, mit Suche und Filtern. Ein Artikel kann an einem zweiten Lagerort liegen.
+- **Führung je Artikel:** nach Füllstand (Da / Knapp / Leer), nach Menge mit Soll, oder gar nicht (nur für die Liste).
+- **Ist und Soll** werden in getrennten Ansichten mit − / + geändert.
+- **Mehrere Haushalte**, jeder mit eigenen Kategorien, Lagerorten und Artikeln. Ein neuer startet mit einer Grundausstattung üblicher Artikel.
+- **Private Lagerorte** sind vorbereitet und wirken erst beim Teilen.
+
+## Regeln
+
+- Ist nur noch die Hälfte des Solls oder weniger da, oder steht der Füllstand auf „Knapp“ oder „Leer“, kommt der Artikel einmal auf die Liste. Ohne Soll kommt ein Mengen-Artikel nie von selbst darauf.
+- Nimmt man diesen Eintrag von Hand herunter, bleibt er weg, bis sich der Bestand wieder ändert.
+- Einheiten: Stück, Packung, g, kg, ml, l. Umgerechnet werden nur g↔kg und ml↔l.
+- Mengen sind ganze Zahlen in Tausendsteln, wie im Planer.
+
+## Aufbau
+
+| Schicht | Dateien |
+| --- | --- |
+| Daten | `src/data/household-schema.mjs`, gespeichert über `src/data/browser-repository.mjs` |
+| Model | `src/model/household/` (Befehle, Einheiten, Grundausstattung, Snapshot, Service) |
+| UI | `src/ui/public/app/household/`, `src/ui/public/styles/household.css` |
+| Tests | `tests/model/household.test.mjs`, `tests/browser/household.test.mjs` |
+
+Gespeichert wird in `localStorage`: `daymile-household`, weitere unter `daymile-household-<id>`; welche es gibt und welcher offen ist, steht in `daymile-households`. Die Sicherung enthält alle.
+
+## Vorbereitet für das Teilen
+
+Der Haushalt ist ein eigenes Dokument mit eigener `id`, getrennt vom persönlichen Planer. Jeder Artikel und Eintrag hat `id` und `changedAt` und kann in einer Datenbank eine eigene Zeile werden. Alle Änderungen laufen über Befehle, die sich offline sammeln und nachsenden lassen. `members` mit Rolle ist angelegt; lokal gibt es nur eine Person.
+
+## Noch offen
+
+- **Datenbank:** eigenes Supabase (EU), Anmeldung per E-Mail-Link, Offline-Warteschlange, Mitglieder per Einladung, gemeinsam für Planer, Reisen und Haushalt. Lokal und offline bleibt der Standard; URL und Schlüssel kommen nie ins Repository.
+- Rechte der Mitglieder.
+- Später: mehrere Listen oder Läden, Vorschläge aus dem Verlauf, Ablaufdaten, Barcode, Haushaltsaufgaben.

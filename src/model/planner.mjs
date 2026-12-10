@@ -46,6 +46,8 @@ export function plannerService(repository, now = () => new Date()) {
       const saved = await saveWithRetry(repository, userId, () => load(userId, instant), (content) => {
         const calendar = calendarOf(content);
         applyChange(content, command, { today: calendar.today(instant), calendar, now: instant });
+        // Nothing is saved that could not be read again: a change that breaks the planner is refused as a whole.
+        buildSnapshot({ revision: 0, content }, instant);
       });
       if (saved) return buildSnapshot(saved, instant);
       throw conflict('Your workspace was updated at the same time. Please try again.',

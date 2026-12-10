@@ -1,0 +1,21 @@
+/* Movement that explains what changed: a new page or view, a switch, a tick, a section that folds (see app/ui/motion.mjs). */
+
+/* A page or view comes in from the side it lies on; the bars on top stay where they are. */
+.is-entering > :not(.area-bar, .toolbar, .segmented) { animation: enter .22s ease-out; }
+@keyframes enter { from { opacity: 0; translate: var(--enter-x, 0) .4rem; } }
+
+/* The chosen mark of a switch is drawn by itself while it slides over. */
+.segmented { isolation: isolate; }
+.segmented button.is-gliding { position: relative; overflow: visible; background: transparent; box-shadow: none; }
+.segmented button.is-gliding::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--glide-color); box-shadow: var(--shadow-sm);
+  transform-origin: top left; animation: glide .24s ease-out; }
+@keyframes glide { from { transform: translate(var(--glide-x), var(--glide-y)) scaleX(var(--glide-width)); } }
+
+.is-popping { animation: tick .28s ease-out; }
+@keyframes tick { 40% { transform: scale(1.14); } }
+
+/* Folding sections open and close smoothly, where the browser can animate to their own height. */
+html { interpolate-size: allow-keywords; }
+details::details-content { height: 0; overflow: clip; overflow-clip-margin: .4rem; opacity: 0; transition: height .2s ease, opacity .2s ease, content-visibility .2s allow-discrete; }
+/* Opening shows the content at once (a field in it can take the focus); only closing keeps it visible until it is shut. */
+details[open]::details-content { height: auto; opacity: 1; transition: height .2s ease, opacity .2s ease; }

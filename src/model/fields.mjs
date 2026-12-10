@@ -24,7 +24,8 @@ export function text(value, max, [english, german], required = false) {
 
 export function date(value, [english, german], required = false) {
   if (value === '' && !required) return '';
-  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) ||
+  // 1900 to 2999: a date field also lets through typos such as the year 20266.
+  if (typeof value !== 'string' || !/^(?:19|2\d)\d{2}-\d{2}-\d{2}$/.test(value) ||
       !Number.isFinite(dayNumber(value)) || addDays(value, 0) !== value) {
     throw new PlannerError(english + ' is invalid.', german + ' ist ungültig.');
   }

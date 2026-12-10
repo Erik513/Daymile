@@ -6,8 +6,8 @@ import { isDate, isWorkspaceContent } from '../data/workspace-schema.mjs';
 import { activeGoalMilestone, goalRatio, goalReached, goalTarget } from './goals.mjs';
 import { addDays } from './calendar.mjs';
 import { categoryIdsOf } from './categories.mjs';
-import { routineSchedule } from './routines.mjs';
-import { fitnessOf } from './fitness.mjs';
+import { routineSchedule } from './routines/schedule.mjs';
+import { fitnessOf } from './fitness/fitness.mjs';
 import { calendarOf, fitnessCalendar, settingsOf } from './settings.mjs';
 import { endCalendar, entryToday } from './day-window.mjs';
 import { eventOn, nextOccurrence } from './events.mjs';
@@ -82,6 +82,8 @@ export function buildSnapshot(workspace, now) {
     categories: content.categories ?? [],
     templates: content.templates ?? [],
     fitness: fitnessOf(content),
+    notes: content.notes ?? [],
+    noteFolders: content.noteFolders ?? [],
     tasks: content.tasks.map((task) => ({
       ...task, categoryIds: categoryIdsOf(task), today: entryToday(calendar, task, now, 'task'),
       status: datedStatus(task, task.completedOn, instant, endCalendar(calendar, task), settings.dueSoonDays)
@@ -124,11 +126,13 @@ export function contentFromSnapshot(snapshot) {
       !isDate(snapshot.today) || !isWorkspaceContent(snapshot)) {
     throw new Error('This file is not a Daymile workspace snapshot.');
   }
-  const { dayStart, timeZone, dueSoonDays, taskRetentionDays, fitnessDayEnd, categories, templates, fitness } = snapshot;
+  const { dayStart, timeZone, dueSoonDays, taskRetentionDays, fitnessDayEnd, categories, templates, fitness, notes, noteFolders } = snapshot;
   const content = {
     dayStart, timeZone, dueSoonDays, taskRetentionDays, fitnessDayEnd, categories: categories ?? [],
     ...(templates?.length ? { templates } : {}),
     ...(fitness ? { fitness } : {}),
+    ...(notes?.length ? { notes } : {}),
+    ...(noteFolders?.length ? { noteFolders } : {}),
     tasks: snapshot.tasks.map(({ status, today, ...task }) => withCategories(task)),
     routines: snapshot.routines.map(({ status, schedule, today, ...routine }) => withCategories(routine)),
     goals: snapshot.goals.map(({ status, ratio, activeMilestone, currentTarget, ...goal }) => withCategories(goal)),

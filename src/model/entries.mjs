@@ -4,7 +4,7 @@ import { PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { goalValues } from './goals.mjs';
 import { measurementConfig } from './measurement.mjs';
-import { routineFields } from './routines.mjs';
+import { routineFields } from './routines/editing.mjs';
 import { validSteps } from './steps.mjs';
 import { eventFields } from './events.mjs';
 

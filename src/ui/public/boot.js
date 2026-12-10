@@ -1,5 +1,5 @@
 // Applies device preferences before the first paint to avoid a flash of the wrong theme.
-// Classic script on purpose: it runs synchronously in <head>. Keep in sync with app/preferences.mjs.
+// Classic script on purpose: it runs synchronously in <head>. Keep in sync with app/core/preferences.mjs.
 (function () {
   var root = document.documentElement;
   var prefs = {};

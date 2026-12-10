@@ -11,13 +11,17 @@ export const DEFAULT_TIME_ZONE = 'Europe/Berlin';
 export const DEFAULT_DAY_START = '00:00';
 
 export const dayNumber = (date) => Math.floor(Date.parse(date + 'T00:00:00Z') / DAY_MS);
-export const addDays = (date, days) => new Date((dayNumber(date) + days) * DAY_MS).toISOString().slice(0, 10);
+/** The last date that can be written as YYYY-MM-DD; calculations stop there instead of leaving the format. */
+const LAST_DATE = '9999-12-31';
+const LAST_DAY = Math.floor(Date.parse(LAST_DATE + 'T00:00:00Z') / DAY_MS);
+export const addDays = (date, days) => new Date(Math.min(LAST_DAY, dayNumber(date) + days) * DAY_MS).toISOString().slice(0, 10);
 /** Adds calendar months, clamping to the last day of shorter months (Jan 31 + 1 month = Feb 28/29). */
 export function addMonths(date, months) {
   const [year, month, day] = date.split('-').map(Number);
   const total = year * 12 + month - 1 + months;
   const targetYear = Math.floor(total / 12);
   const targetMonth = total - targetYear * 12 + 1;
+  if (targetYear > 9999) return LAST_DATE;
   const lastDay = new Date(Date.UTC(2000, targetMonth, 0)).getUTCDate() +
     (targetMonth === 2 && isLeapYear(targetYear) ? 1 : 0) - (targetMonth === 2 ? 1 : 0);
   return String(targetYear).padStart(4, '0') + '-' + String(targetMonth).padStart(2, '0') + '-' +

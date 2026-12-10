@@ -1,0 +1,114 @@
+/**
+ * Device preferences: stored in this browser only (localStorage), applied instantly.
+ * Workspace settings that must match across devices live in the planner instead.
+ */
+const STORAGE_KEY = 'daymile-preferences';
+
+export const PREFERENCE_OPTIONS = Object.freeze({
+  language: ['en', 'de'],
+  theme: ['system', 'light', 'dark'],
+  accent: ['blue', 'indigo', 'violet', 'teal', 'green', 'orange', 'rose', 'slate'],
+  density: ['comfortable', 'compact'],
+  startPage: ['today', 'tasks', 'routines', 'goals', 'fitness', 'notes'],
+  weekStart: [1, 7],
+  todayGoals: [0, 1, 2, 3, 4, 6],
+  showUpcoming: [true, false],
+  showCompletedToday: [true, false],
+  fitnessNeedSteps: [true, false],
+  fitnessNeedWeight: [true, false],
+  fitnessAlcohol: [false, true],
+  celebrate: [true, false],
+  welcomeSeen: [false, true],
+  appBadge: [true, false],
+  dailySummary: [true, false],
+  backupReminder: [30, 14, 7, 0],
+  pageTasks: [true, false],
+  pageRoutines: [true, false],
+  pageGoals: [true, false],
+  pageEvents: [true, false],
+  pageFitness: [true, false],
+  pageHousehold: [true, false],
+  pageTrips: [true, false],
+  pageNotes: [true, false],
+  navThird: ['household', 'notes', 'fitness', 'trips'],
+  navFourth: ['notes', 'household', 'fitness', 'trips'],
+  sortTasks: ['due', 'manual'],
+  sortRoutines: ['due', 'manual'],
+  sortGoals: ['due', 'manual']
+});
+
+const systemLanguage = () => /^de\b/i.test(navigator.language ?? '') ? 'de' : 'en';
+
+function defaults() {
+  return {
+    language: systemLanguage(), theme: 'system', accent: 'blue', density: 'comfortable', startPage: 'today',
+    weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true, fitnessNeedSteps: true, fitnessNeedWeight: true, fitnessAlcohol: false, celebrate: true, welcomeSeen: false,
+    appBadge: true, dailySummary: true, backupReminder: 30,
+    pageTasks: true, pageRoutines: true, pageGoals: true, pageEvents: true, pageFitness: false, pageHousehold: true, pageTrips: false, pageNotes: true,
+    navThird: 'household', navFourth: 'notes',
+    sortTasks: 'due', sortRoutines: 'due', sortGoals: 'due'
+  };
+}
+
+function readStored() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (stored && typeof stored === 'object') return stored;
+    // Preferences from Daymile versions before 2.0 were stored in separate keys.
+    const legacy = {};
+    const language = localStorage.getItem('daymile-language');
+    const theme = localStorage.getItem('daymile-theme');
+    if (language) legacy.language = language;
+    if (theme) legacy.theme = theme;
+    return legacy;
+  } catch {
+    return {};
+  }
+}
+
+function sanitize(values) {
+  const result = defaults();
+  for (const [key, options] of Object.entries(PREFERENCE_OPTIONS)) {
+    if (options.includes(values[key])) result[key] = values[key];
+  }
+  // The Plan area is always there, so it needs at least one list.
+  if (!result.pageTasks && !result.pageRoutines && !result.pageGoals && !result.pageEvents) result.pageTasks = true;
+  return result;
+}
+
+const listeners = new Set();
+let current = sanitize(readStored());
+
+export const preferences = () => current;
+
+export function setPreference(key, value) {
+  if (!PREFERENCE_OPTIONS[key]?.includes(value)) return;
+  current = { ...current, [key]: value };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(current)); } catch { /* Continue without persistence. */ }
+  for (const listener of listeners) listener(current, key);
+}
+
+export function resetPreferences() {
+  current = defaults();
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* Continue without persistence. */ }
+  for (const listener of listeners) listener(current, null);
+}
+
+export const onPreferenceChange = (listener) => listeners.add(listener);
+
+const darkScheme = matchMedia('(prefers-color-scheme: dark)');
+
+/** Applies theme, accent and density to the document root. */
+export function applyAppearance() {
+  const root = document.documentElement;
+  const dark = current.theme === 'dark' || (current.theme === 'system' && darkScheme.matches);
+  root.dataset.theme = dark ? 'dark' : 'light';
+  root.dataset.accent = current.accent;
+  root.dataset.density = current.density;
+  // How many marks a day can carry (alcohol only when switched on); the mark columns are this many slots wide.
+  root.style.setProperty('--marks', current.fitnessAlcohol ? '3' : '2');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(root).getPropertyValue('--surface-sunken').trim();
+}
+
+darkScheme.addEventListener('change', () => { if (current.theme === 'system') applyAppearance(); });

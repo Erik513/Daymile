@@ -12,12 +12,15 @@ import { duplicateEntry, ENTRY_KINDS, entryFields, MAX_ENTRIES_PER_KIND, updateT
 import { conflict, entryGone, invalid, PlannerError } from './errors.mjs';
 import { adoptExample } from './examples.mjs';
 import * as field from './fields.mjs';
-import { feedStepGoals, fitnessCommands, validatedSource, writeSteps } from './fitness.mjs';
+import { feedStepGoals, fitnessCommands, validatedSource, writeSteps } from './fitness/fitness.mjs';
 import { writeLog } from './history.mjs';
 import { openWeightGoal, setGoalProgress, shiftGoalLevel, undoGoalMilestone } from './goals.mjs';
 import { adjustedAmount } from './measurement.mjs';
-import { currentOccurrence, markRoutineDone, markRoutineOpen, pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence,
-  completeAllTimes, recordRoutineLog, recountMilestones, routineSchedule, routineTargetOn, shiftRoutineLevel, toggleRoutineStep, toggleRoutineTime, undoRoutineMilestone, updateRoutineCompletion } from './routines.mjs';
+import { noteCommands } from './notes.mjs';
+import { currentOccurrence, routineSchedule } from './routines/schedule.mjs';
+import { markRoutineDone, markRoutineOpen, completeAllTimes, recountMilestones, toggleRoutineStep, toggleRoutineTime, updateRoutineCompletion } from './routines/completion.mjs';
+import { pauseRoutine, postponeOccurrence, resumeRoutine, skipOccurrence, shiftRoutineLevel, undoRoutineMilestone } from './routines/adjust.mjs';
+import { recordRoutineLog, routineTargetOn } from './routines/history.mjs';
 import { fitnessCalendar, saveSettings } from './settings.mjs';
 import { DAY_WINDOWS, endCalendar, entryToday } from './day-window.mjs';
 import { templateCommands } from './templates.mjs';
@@ -59,6 +62,7 @@ const workspaceCommands = {
     for (const date of Object.keys(command.steps ?? {}).sort()) syncStepRoutine(state, date, context.today);
   },
   ...templateCommands,
+  ...noteCommands,
   clearExamples(state) {
     for (const collection of Object.values(ENTRY_KINDS)) {
       state[collection] = (state[collection] ?? []).filter((entry) => !entry.sample);

@@ -1,0 +1,188 @@
+/** What belongs to the whole app: settings, language, pointer and offline use, clicked through in a real browser. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { click, describeApp, page, tab, text } from '../helpers/app.mjs';
+
+describeApp('The app in the browser', () => {
+  test('typing in settings survives an update from another tab', async () => {
+    await click('#settings-button');
+    await click('[data-section="planner"]');
+    await page.eval(`document.querySelector('[data-group="planner/categories"]').open = true;
+      const input = document.querySelector('#category-form [name="name"]'); input.focus(); input.value = 'Einkau';`);
+    // Another tab saves: bump the revision and fire the storage event.
+    await page.eval(`const workspace = JSON.parse(localStorage.getItem('daymile-workspace')); workspace.revision++;
+      localStorage.setItem('daymile-workspace', JSON.stringify(workspace)); dispatchEvent(new StorageEvent('storage', { key: 'daymile-workspace' }));`);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const state = await page.eval(`const input = document.querySelector('#category-form [name="name"]'); return { value: input.value, focused: document.activeElement === input };`);
+    assert.deepEqual(state, { value: 'Einkau', focused: true });
+    await page.eval(`document.querySelector('#settings').close();`);
+  });
+
+  test('a view that is opened comes in and its switch slides over, unless motion is reduced', async () => {
+    const moving = () => page.eval(`document.querySelector('[data-action="today-mode"][data-mode="tomorrow"]').click();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const names = document.getAnimations().map((animation) => animation.animationName);
+      document.querySelector('[data-action="today-mode"][data-mode="day"]').click();
+      return ['enter', 'glide'].filter((name) => names.includes(name));`);
+    await page.eval(`location.hash = '#today';`);
+    await page.waitFor(`document.querySelector('[data-action="today-mode"]')`);
+    assert.deepEqual(await moving(), [], 'nothing moves with reduced motion');
+    await page.motion(true);
+    assert.deepEqual(await moving(), ['enter', 'glide']);
+    await page.motion(false);
+  });
+
+  test('choices and switches show their words in full on a small phone', async () => {
+    await page.metrics(360, 780);
+    await page.eval(`location.hash = '#tasks';`);
+    await page.waitFor(`document.querySelector('.sort-mode')`);
+    const cut = await page.eval(`const canvas = document.createElement('canvas').getContext('2d');
+      return [...document.querySelectorAll('.toolbar select')].filter((select) => { const style = getComputedStyle(select);
+        canvas.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+        return canvas.measureText(select.selectedOptions[0].textContent).width > select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 2;
+      }).map((select) => select.selectedOptions[0].textContent);`);
+    assert.deepEqual(cut, []);
+    await page.eval(`location.hash = '#stock';`);
+    await page.waitFor(`document.querySelector('.stock-mode button')`);
+    const heights = await page.eval(`return [...document.querySelectorAll('.stock-mode button')].map((button) => Math.round(button.getBoundingClientRect().height));`);
+    assert.ok(heights.every((height) => height < 40), 'a switch label broke onto two lines: ' + heights);
+    await page.metrics(1280, 900);
+  });
+
+  test('a message lies in front of open windows and its button can be used there', async () => {
+    // True when the toast (and its button) is what a tap at its place would hit.
+    const reachable = () => page.eval(`const target = document.querySelector('#toast .toast-action'); const box = target.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === target;`);
+    await page.eval(`location.hash = '#tasks';`);
+    await page.waitFor(`document.querySelector('[data-action="menu"]')`);
+    await click('[data-action="menu"]');
+    await page.waitFor(`document.querySelector('#actions').open`);
+    await click('[data-quick="delete"]');
+    await page.waitFor(`!document.querySelector('#actions').open && document.querySelector('#toast .toast-action')`);
+    // A window opened after the message must not cover it.
+    await click('#settings-button');
+    await page.waitFor(`document.querySelector('#settings').contains(document.querySelector('#toast'))`);
+    assert.equal(await reachable(), true, 'hidden behind the window');
+    await click('#toast .toast-action');
+    await page.waitFor(`/Wiederhergestellt|Restored/.test(document.querySelector('#toast').textContent)`);
+    await page.eval(`document.querySelector('#settings').close();`);
+    // Closing the window keeps the message on the page.
+    await page.waitFor(`document.querySelector('#toast').parentElement === document.body && document.querySelector('#toast').getBoundingClientRect().height > 0`);
+  });
+
+  test('restoring a backup asks first and says in the window why a file does not work', async () => {
+    await click('#settings-button');
+    await click('[data-section="data"]');
+    await page.eval(`const files = new DataTransfer(); files.items.add(new File(['{'], 'kaputt.json', { type: 'application/json' }));
+      const input = document.querySelector('#restore-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await page.waitFor(`document.querySelector('#confirmation').open && document.querySelector('#confirm-text').textContent.includes('kaputt.json')`);
+    await click('#confirm-action');
+    await page.waitFor(`!document.querySelector('#confirm-error').hidden && document.querySelector('#confirm-error').textContent.length > 0`);
+    await page.eval(`document.querySelector('#confirmation').close(); document.querySelector('#settings').close();`);
+  });
+
+  test('a fresh device shows four areas; third and fourth place can be chosen in the settings', async () => {
+    const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
+    const areas = () => page.eval(`return [...document.querySelectorAll('#navigation > a')].map((link) => link.querySelector('span').textContent);`);
+    await page.eval(`localStorage.setItem('daymile-preferences', JSON.stringify({ language: 'de' }));`);
+    await page.reload();
+    assert.deepEqual(await areas(), ['Heute', 'Planen', 'Haushalt', 'Notizen']);
+    await click('#settings-button');
+    await click('[data-section="general"]');
+    await page.eval(`document.querySelector('[data-group="general/navigation"]').open = true;
+      const select = document.querySelector('#nav-place-0'); select.value = 'notes'; select.dispatchEvent(new Event('change', { bubbles: true }));`);
+    assert.deepEqual(await areas(), ['Heute', 'Planen', 'Notizen', 'Haushalt']);
+    await page.eval(`document.querySelector('#settings').close(); localStorage.setItem('daymile-preferences', ${JSON.stringify(kept)});`);
+    await page.reload();
+  });
+
+  test('a note is written, ticked on its card, found, and not lost by closing the window', async () => {
+    await page.eval(`location.hash = '#notes';`);
+    await click('[data-action="note-new"]');
+    const type = (name, value) => page.eval(`const field = document.querySelector('#note-editor [name="${name}"]'); field.value = ${JSON.stringify(value)};`);
+    await type('title', 'Urlaub');
+    await click('[data-note-add-item]');
+    await page.eval(`document.querySelector('#note-editor-items input[type="text"]').value = 'Pass';`);
+    // Closing by accident asks first.
+    await click('#note-editor [data-close]');
+    await page.waitFor(`document.querySelector('#confirmation').open`);
+    assert.equal(await page.eval(`return document.querySelector('#note-editor').open;`), true);
+    await page.eval(`document.querySelector('#confirmation').close();`);
+    await click('#note-editor [type="submit"]');
+    await page.waitFor(`!document.querySelector('#note-editor').open && document.querySelector('.note-card')`);
+    await click('.note-card [data-action="note-check"]');
+    await page.waitFor(`document.querySelector('.note-card [data-action="note-check"]').getAttribute('aria-pressed') === 'true'`);
+    await page.eval(`const search = document.querySelector('#note-search'); search.value = 'xyz'; search.dispatchEvent(new Event('input', { bubbles: true }));`);
+    await page.waitFor(`!document.querySelector('.note-card')`);
+    await page.eval(`const search = document.querySelector('#note-search'); search.value = 'pass'; search.dispatchEvent(new Event('input', { bubbles: true }));`);
+    await page.waitFor(`document.querySelector('.note-card')`);
+    // Delete and take it back.
+    await click('.note-card [data-action="note-open"]');
+    await click('#note-delete');
+    await page.waitFor(`!document.querySelector('.note-card') && document.querySelector('#toast .toast-action')`);
+    await click('#toast .toast-action');
+    await page.waitFor(`document.querySelector('.note-card')`);
+  });
+
+  test('switching the language translates the interface', async () => {
+    await click('#settings-button');
+    await click('[data-section="general"]');
+    await page.eval(`const select = document.querySelector('#pref-language'); select.value = 'en'; select.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await page.eval(`document.querySelector('#settings').close(); location.hash = '#today';`);
+    await page.waitFor(`document.querySelector('#page-title')?.textContent === 'Today'`);
+  });
+
+  test('every kind of control reacts to the mouse pointer, also when it is switched on', async () => {
+    // All three marks of a day: alcohol is one of them only when switched on in the settings.
+    await page.eval(`const preferences = JSON.parse(localStorage.getItem('daymile-preferences')); preferences.fitnessAlcohol = true;
+      localStorage.setItem('daymile-preferences', JSON.stringify(preferences));`);
+    await page.reload();
+    await page.eval(`location.hash = '#fitness';`);
+    await tab('today');
+    await page.waitFor(`document.querySelector('[data-action="fitness-mark"]')`);
+    const look = (selector) => page.eval(`const el = document.querySelector(${JSON.stringify(selector)}); const cs = getComputedStyle(el); return [cs.backgroundColor, cs.color, cs.borderColor, cs.filter, cs.opacity, cs.textDecorationLine, cs.boxShadow].join('|');`);
+    const failures = [];
+    const check = async (selector) => {
+      if (/fitness-/.test(selector)) await tab('today');
+      await page.hover('h1');
+      const resting = await look(selector);
+      await page.hover(selector);
+      if (resting === await look(selector)) failures.push(selector);
+    };
+    for (const selector of ['[data-action="fitness-mark"][data-mark="alcohol"]', '[data-action="fitness-details"]', '[data-action="fitness-plans"]', '#navigation a:not([aria-current])', '.settings-button']) await check(selector);
+    // Switched on: the three marks of today.
+    for (const mark of ['alcohol', 'sick', 'trained']) {
+      await tab('today');
+      await click(`[data-action="fitness-mark"][data-mark="${mark}"]`);
+      await page.waitFor(`document.querySelector('[data-action="fitness-mark"][data-mark="${mark}"][aria-pressed="true"]')`);
+      await check(`[data-action="fitness-mark"][data-mark="${mark}"]`);
+    }
+    // The chart toggles and the table marks inside the weight dialog.
+    await tab('today');
+    await click('[data-action="fitness-details"]');
+    // Wait until the dialog has finished opening: while it moves, the pointer can miss the control (slow CI machines).
+    await page.waitFor(`document.querySelector('#fitness-details').open && document.getAnimations().every((animation) => animation.playState !== 'running')`);
+    for (const selector of ['.overlay-toggle', '.overlay-toggle[aria-pressed="true"]', '.wd-add > summary', '.wd-month > summary', '.wd-stats > summary']) {
+      if (await page.eval(`return Boolean(document.querySelector(${JSON.stringify(selector)}));`)) await check(selector);
+    }
+    await page.eval(`document.querySelector('#fitness-details').close();`);
+    // Leave today's marks as they were for the next test.
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.fitness.days = {}; w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+    assert.deepEqual(failures, [], 'no visible reaction on hover');
+  });
+
+  test('the installed service worker opens the app offline', async () => {
+    await page.waitFor(`navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => true)`, 8000);
+    await page.reload();
+    await page.waitFor(`navigator.serviceWorker.controller`, 8000);
+    const title = await text('#page-title');
+    await page.offline(true);
+    try {
+      await page.reload();
+      assert.equal(await text('#page-title'), title);
+    } finally {
+      await page.offline(false);
+    }
+  });
+});

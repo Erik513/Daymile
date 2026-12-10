@@ -95,7 +95,11 @@ const replaceTag = (pattern, replacement) => {
   html = html.replace(pattern, () => replacement);
 };
 replaceTag(/<link rel="icon"[^>]*>/, `<link rel="icon" href="${mark}" type="image/svg+xml">`);
-replaceTag(/<link rel="stylesheet" href="\.\/styles\.css">/, `<style>\n${safe(await read('styles.css'))}\n</style>`);
+// The stylesheets are inlined as one, in the order index.html lists them (later files win ties).
+const STYLE_LINKS = /(?:<link rel="stylesheet" href="\.\/styles\/[\w-]+\.css">\s*)+/;
+const sheets = [...html.matchAll(/<link rel="stylesheet" href="\.\/(styles\/[\w-]+\.css)">/g)].map(([, name]) => name);
+const styles = (await Promise.all(sheets.map(read))).join('\n');
+replaceTag(STYLE_LINKS, `<style>\n${safe(styles)}\n</style>\n  `);
 replaceTag(/<script src="\.\/boot\.js"><\/script>/, `<script>\n${safe(await read('boot.js'))}\n</script>`);
 replaceTag(/\s*<script src="\.\/app\.mjs" type="module"><\/script>/, '');
 html = html.replaceAll('src="./mark.svg"', `src="${mark}"`);

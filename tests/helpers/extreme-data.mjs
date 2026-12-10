@@ -19,7 +19,11 @@ export const EXTREME_DATA = `(() => {
       const plans = [{ id: 'p1', name: 'Mein allerlängster Trainingsplan mit sehr vielen Wörtern im Namen', days: [{ id: 'd1', name: 'Oberkörper Tag mit sehr langem Namen', weekdays: [1, 2, 3, 4, 5, 6, 7], exercises: [exercise(0, 'X'.repeat(50)), exercise(1, 'Schrägbankdrücken mit der Langhantel eng')] }] }];
       const workspace = JSON.parse(localStorage.getItem('daymile-workspace'));
       const steps = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [plus(-i), i % 3 === 2 ? 200000 : 99999 - i * 7]));
-      workspace.content = { ...workspace.content, categories, tasks, routines, goals, templates: [], fitness: { weights, steps, sessions: { [today]: ['d1'] }, days, plans } };
+      const noteFolders = Array.from({ length: 12 }, (_, i) => ({ id: 'f' + i, name: i ? 'Ordner ' + i : 'W'.repeat(40) }));
+      const points = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, title: i % 2 ? 'C'.repeat(200) : long, done: i % 3 === 0 }));
+      const notes = Array.from({ length: 6 }, (_, i) => ({ id: 'n' + i, title: i % 3 === 2 ? '' : i % 2 ? 'N'.repeat(120) : long, text: i % 3 === 1 ? '' : 'T'.repeat(150) + '\\n' + long.repeat(40),
+        items: i % 2 ? points(30) : [], folderId: 'f0', ...(i < 2 ? { pinned: true } : {}), changedAt: new Date().toISOString() }));
+      workspace.content = { ...workspace.content, notes, noteFolders, categories, tasks, routines, goals, templates: [], fitness: { weights, steps, sessions: { [today]: ['d1'] }, days, plans } };
       workspace.revision += 5000;
       localStorage.setItem('daymile-workspace', JSON.stringify(workspace));
       const item = (i, title, quantity) => ({ id: 'i' + i + title.length, title, done: i % 2 === 0, ...(quantity ? { quantity } : {}) });
