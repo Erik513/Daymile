@@ -149,7 +149,7 @@ export function validatedSource(state, input) {
 }
 
 function weightValue(value) {
-  const weight = field.decimal(value, ['The weight', 'Das Gewicht'], 1);
+  const weight = field.decimal(value, ['The weight', 'Das Körpergewicht'], 1);
   if (weight < MIN_BODY_WEIGHT || weight > MAX_BODY_WEIGHT) {
     throw new PlannerError('The body weight must be between ' + MIN_BODY_WEIGHT + ' and ' + MAX_BODY_WEIGHT + ' kg.',
       'Das Körpergewicht muss zwischen ' + MIN_BODY_WEIGHT + ' und ' + MAX_BODY_WEIGHT + ' kg liegen.');
@@ -295,7 +295,7 @@ export const fitnessCommands = {
     const markEntries = marks && typeof marks === 'object' && !Array.isArray(marks) ? Object.entries(marks) : [];
     const stepEntries = steps && typeof steps === 'object' && !Array.isArray(steps) ? Object.entries(steps) : [];
     if ((!entries.length && !markEntries.length && !stepEntries.length) || [entries, markEntries, stepEntries].some((list) => list.length > WEIGHT_LIMIT)) {
-      throw new PlannerError('Import between 1 and ' + WEIGHT_LIMIT + ' weights at a time.', 'Importiere zwischen 1 und ' + WEIGHT_LIMIT + ' Gewichten auf einmal.');
+      throw new PlannerError('Import between 1 and ' + WEIGHT_LIMIT + ' weights at a time.', 'Importiere zwischen 1 und ' + WEIGHT_LIMIT + ' Körpergewichten auf einmal.');
     }
     const fitness = own(state);
     const next = { ...fitness.weights };

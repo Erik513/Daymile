@@ -20,7 +20,7 @@ let mainGeometry;
 
 /** The weight over time with the 7-day average, goal lines, extremes, and sick days / trainings / alcohol as overlays. */
 function mainChart(width, { data: state, points, average, marks }) {
-  if (points.length < 2) return empty(t('At least two weights are needed for a chart.', 'Für ein Diagramm braucht es mindestens zwei Gewichte.'));
+  if (points.length < 2) return empty(t('At least two weights are needed for a chart.', 'Für ein Diagramm braucht es mindestens zwei Körpergewichte.'));
   const allTargets = goalsOf(state);
   const frame = chartFrame(width, 300, laneHeight());
   const first = dayNumber(points[0].date);
@@ -72,7 +72,7 @@ function mainChart(width, { data: state, points, average, marks }) {
     ${raw(mark(lowest, false))}${raw(highest === lowest ? '' : mark(highest, true))}${raw(last.value === lowest.value || last.value === highest.value ? '' : mark(last, true))}${raw(laneTicks(frame, x, dayWidth, marks, points))}
     <line class="chart-cursor" y1="${MARGIN.top}" y2="${plotBottom}" style="display:none"/><circle class="chart-cursor-dot" r="5" style="display:none"/>
   </svg><div class="chart-tip" hidden></div></div>
-  <div class="chart-legend"><span><i class="swatch raw"></i>${t('Weight', 'Gewicht')}</span><span><i class="swatch average"></i>${t('7-day average', '7-Tage-Durchschnitt')}</span>${raw(targets.length ? '<span><i class="swatch target"></i>' + escapeHtml(t('Goal', 'Ziel')) + '</span>' : '')}${raw(sickLegend())}</div>`;
+  <div class="chart-legend"><span><i class="swatch raw"></i>${t('Weight', 'Körpergewicht')}</span><span><i class="swatch average"></i>${t('7-day average', '7-Tage-Durchschnitt')}</span>${raw(targets.length ? '<span><i class="swatch target"></i>' + escapeHtml(t('Goal', 'Ziel')) + '</span>' : '')}${raw(sickLegend())}</div>`;
 }
 
 /** Tooltip and cursor for the main chart; the data is looked up by the pointer position. */
@@ -118,16 +118,16 @@ function attachTooltip(charts, width, { points, average, marks }) {
 
 export const weightView = {
   key: 'weight', none: null, unit: ' kg',
-  name: () => t('Weight', 'Gewicht'), title: () => t('Body weight in detail', 'Körpergewicht im Detail'),
-  noun: (count) => count === 1 ? t('weight', 'Gewicht') : t('weights', 'Gewichte'),
+  name: () => t('Weight', 'Körper\u00adgewicht'), title: () => t('Body weight in detail', 'Körpergewicht im Detail'),
+  noun: (count) => count === 1 ? t('weight', 'Körpergewicht') : t('weights', 'Körpergewichte'),
   values: (fitness) => fitness.weights,
   number: (value) => formatDecimal(roundTo(value, 2)),
   signed: (value) => signedDecimal(value),
   tone: (change) => trendOf(change),
   parse: (text) => parseDecimal(text),
-  inputLabel: () => t('Weight in kg', 'Gewicht in kg'),
+  inputLabel: () => t('Weight in kg', 'Körpergewicht in kg'),
   addInput: () => html`<input name="weight" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" autocomplete="off">`,
-  editInput: (value) => html`<input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${value === undefined ? '' : formatDecimal(value)}"${raw(value === undefined ? '' : ' required')} placeholder="–" aria-label="${t('Weight in kg', 'Gewicht in kg')}"><span class="hint">kg</span>`,
+  editInput: (value) => html`<input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${value === undefined ? '' : formatDecimal(value)}"${raw(value === undefined ? '' : ' required')} placeholder="–" aria-label="${t('Weight in kg', 'Körpergewicht in kg')}"><span class="hint">kg</span>`,
   /** Decimal places of the figures in the day tables, the same in every month. */
   digits: (values) => columnDigits(Object.values(values)),
   valueCell: (value, digits) => html`<strong>${fixedDecimal(value, digits)}<span class="unit"> kg</span></strong>`,
@@ -140,8 +140,8 @@ export const weightView = {
     return [title, remaining === 0 ? t('Reached', 'Erreicht') : (remaining > 0 ? '+' : '−') + kg(Math.abs(remaining)),
       t('to ', 'bis ') + kg(target) + (date ? ' · ' + t('at this trend ', 'bei diesem Trend ') + shortDay(date) : ''), 'goal'];
   }),
-  mainHint: (alcohol) => alcohol ? t('Every weight, the average of the last 7 days, your goals, and trainings, alcohol and sick days. Point at the chart for exact values.', 'Jedes Gewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings, Alkohol- und Krankheitstage. Fahre über das Diagramm für genaue Werte.') :
-    t('Every weight, the average of the last 7 days, your goals, and trainings and sick days. Point at the chart for exact values.', 'Jedes Gewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings und Krankheitstage. Fahre über das Diagramm für genaue Werte.'),
+  mainHint: (alcohol) => alcohol ? t('Every weight, the average of the last 7 days, your goals, and trainings, alcohol and sick days. Point at the chart for exact values.', 'Jedes Körpergewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings, Alkohol- und Krankheitstage. Fahre über das Diagramm für genaue Werte.') :
+    t('Every weight, the average of the last 7 days, your goals, and trainings and sick days. Point at the chart for exact values.', 'Jedes Körpergewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings und Krankheitstage. Fahre über das Diagramm für genaue Werte.'),
   weekHint: () => t('Average of a week compared with the week before. Green: lighter, amber: heavier.', 'Durchschnitt einer Woche gegenüber der Woche davor. Grün: leichter, gelb: schwerer.'),
   drawMain: mainChart,
   /** The main chart gets its tooltip. */

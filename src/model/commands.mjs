@@ -97,7 +97,7 @@ function linkFitness(state, goal, input, entry) {
   }
   // A second open goal on the body weight would contradict the first; goals that already exist are left alone.
   if (source.type === 'bodyweight' && entry?.fitnessSource?.type !== 'bodyweight' && openWeightGoal(state.goals, entry?.id)) {
-    throw new PlannerError('There is already an open weight goal. Edit or finish it first.', 'Es gibt schon ein offenes Gewichtsziel. Bearbeite oder beende es zuerst.');
+    throw new PlannerError('There is already an open weight goal. Edit or finish it first.', 'Es gibt schon ein offenes Körpergewichtsziel. Bearbeite oder beende es zuerst.');
   }
   goal.fitnessSource = source;
 }

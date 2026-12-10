@@ -171,9 +171,9 @@ function goalsCard(data) {
   const hasOpen = Boolean(openWeightGoal(data.goals));
   const rows = data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight').map((goal) => goalPanel(goal, kilograms)).join('');
   return html`<section class="card fitness-card" id="fitness-goals">
-    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Weight goals', 'Gewichtsziele')}</h2></div>
-      <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight"${raw(hasOpen ? ' disabled title="' + t('There is already an open weight goal', 'Es gibt schon ein offenes Gewichtsziel') + '"' : '')}>${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button></header>
-    ${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${t('A goal that follows your body weight updates itself with every weight you log.', 'Ein Ziel, das deinem Körpergewicht folgt, aktualisiert sich mit jedem eingetragenen Gewicht.')}</p>`)}
+    <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('goal'))}</span><h2>${t('Weight goals', 'Körpergewichtsziele')}</h2></div>
+      <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight"${raw(hasOpen ? ' disabled title="' + t('There is already an open weight goal', 'Es gibt schon ein offenes Körpergewichtsziel') + '"' : '')}>${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button></header>
+    ${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${t('A goal that follows your body weight updates itself with every weight you log.', 'Ein Ziel, das deinem Körpergewicht folgt, aktualisiert sich mit jedem eingetragenen Wert.')}</p>`)}
   </section>`;
 }
 
@@ -303,7 +303,7 @@ function todayEntryCard(data, title = t('Today', 'Heute')) {
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('today'))}</span><h2>${title}</h2><span class="row-text">${formatDate(data.today)}</span></div></header>
     <div class="today-entry-grid">
       <form autocomplete="off" class="weight-form" data-fitness-form="weight">
-        <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" data-saved-value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
+        <label class="field">${t('Weight in kg', 'Körpergewicht in kg')}<input name="weight" data-saved-value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${todayValue === undefined ? '' : formatDecimal(todayValue)}" placeholder="${latest ? formatDecimal(latest.weight) : t('e.g. 80.5', 'z. B. 80,5')}" required autocomplete="off" enterkeyhint="done"></label>
         ${raw(saveControls())}
       </form>
       ${raw(stepsForm(data))}
@@ -382,13 +382,13 @@ function lastDaysCard(data) {
     <header class="card-head"><div class="card-title"><span class="tile-icon fitness">${raw(icon('clock'))}</span><h2>${t('Last 7 days', 'Letzte 7 Tage')}</h2></div>
       <button type="button" class="button secondary small" data-action="fitness-details">${raw(icon('gauge'))}${t('Statistics', 'Statistiken')}</button></header>
     <div class="stat-chips">
-      ${raw(average === null ? '' : statChip('Ø ' + t('weight', 'Gewicht'), kilograms(Math.round(average * 10) / 10)))}
+      ${raw(average === null ? '' : statChip('Ø ' + t('weight', 'Körpergewicht'), kilograms(Math.round(average * 10) / 10)))}
       ${raw(change === null ? '' : statChip(t('Change', 'Änderung'), signedDecimal(change, 1) + ' kg'))}
       ${raw(stepsAverage === null ? '' : statChip('Ø ' + t('steps', 'Schritte'), formatDecimal(Math.round(stepsAverage))))}
       ${raw(reached === null ? '' : statChip(t('Step target', 'Schrittziel'), reached + '/7'))}
       ${raw(statChip(MARK_LABELS().trained, String(trainings)))}${raw(preferences().fitnessAlcohol ? statChip(MARK_LABELS().alcohol, String(alcohol)) : '')}${raw(statChip(MARK_LABELS().sick, String(sick)))}
     </div>
-    <table class="wd-table last-days-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Gewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num">${t('Steps', 'Schritte')}</th><th>${t('Marks', 'Markiert')}</th></tr></thead><tbody>${raw(rows)}</tbody></table>
+    <table class="wd-table last-days-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Körper\u00adgewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num">${t('Steps', 'Schritte')}</th><th>${t('Marks', 'Markiert')}</th></tr></thead><tbody>${raw(rows)}</tbody></table>
   </section>`;
 }
 

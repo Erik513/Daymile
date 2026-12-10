@@ -80,8 +80,8 @@ function renderNavigation() {
 
 /** "Steps and weight missing", "Weight missing", or all entered: the header of Fitness. */
 const fitnessMessage = (missing) => !missing.length ? t('Everything entered today', 'Heute alles eingetragen') :
-  missing.length === 2 ? t('Steps and weight missing', 'Schritte und Gewicht fehlen') :
-  missing[0] === 'steps' ? t('Steps missing', 'Schritte fehlen') : t('Weight missing', 'Gewicht fehlt');
+  missing.length === 2 ? t('Steps and weight missing', 'Schritte und Körpergewicht fehlen') :
+  missing[0] === 'steps' ? t('Steps missing', 'Schritte fehlen') : t('Weight missing', 'Körpergewicht fehlt');
 
 function renderHeader(key) {
   // The heading names the area, like the navigation does ("Plan", "Household"); its switch shows the page.
@@ -258,7 +258,7 @@ const actions = {
   'fitness-steps-goal': () => store.data && openEditor('goal', undefined, stepsGoalPrefill(store.data)),
   'fitness-goal': () => {
     if (!store.data) return;
-    if (openWeightGoal(store.data.goals)) notify(t('There is already an open weight goal. Edit or finish it first.', 'Es gibt schon ein offenes Gewichtsziel. Bearbeite oder beende es zuerst.'), 'error');
+    if (openWeightGoal(store.data.goals)) notify(t('There is already an open weight goal. Edit or finish it first.', 'Es gibt schon ein offenes Körpergewichtsziel. Bearbeite oder beende es zuerst.'), 'error');
     else openEditor('goal', undefined, weightGoalPrefill(store.data));
   },
   'fitness-exercise-goal'(dataset) {
@@ -403,7 +403,7 @@ async function importWeightFile(input) {
     if (!dates.length) throw new Error(t('Nothing found to import. Use one line per day, e.g. 2026-12-01;82,4', 'Nichts zum Importieren gefunden. Nutze eine Zeile pro Tag, z. B. 2026-12-01;82,4'));
     const replaced = Object.keys(weights).filter((date) => Object.hasOwn(store.data.fitness.weights, date)).length +
       Object.keys(steps).filter((date) => Object.hasOwn(store.data.fitness.steps, date)).length;
-    const kinds = [[Object.keys(weights).length, t('weights', 'Gewichte')], [Object.keys(steps).length, t('days with steps', 'Tage mit Schritten')],
+    const kinds = [[Object.keys(weights).length, t('weights', 'Körpergewichte')], [Object.keys(steps).length, t('days with steps', 'Tage mit Schritten')],
       [Object.keys(marks).length, t('days with marks', 'Tage mit Markierungen')]].filter(([count]) => count).map(([count, label]) => count + ' ' + label).join(', ');
     const period = formatDate(dates[0]) + ' – ' + formatDate(dates.at(-1));
     const question = t('Import ' + kinds + ' (' + period + ')?', kinds + ' (' + period + ') importieren?') +
@@ -467,12 +467,12 @@ async function saveTodayWeight(input) {
   const weight = parseDecimal(text);
   input.removeAttribute('aria-invalid');
   if (!input.checkValidity()) {
-    rejectWeight(input, t('Enter the weight like 82.4', 'Gib das Gewicht so ein: 82,4'));
+    rejectWeight(input, t('Enter the weight like 82.4', 'Gib das Körpergewicht so ein: 82,4'));
     return;
   }
   if (weight === store.data.fitness.weights[store.data.fitnessToday ?? store.data.today]) return;
   try {
-    if (await change({ action: 'logWeight', weight })) notify(t('Weight saved', 'Gewicht gespeichert'));
+    if (await change({ action: 'logWeight', weight })) notify(t('Weight saved', 'Körpergewicht gespeichert'));
   } catch (error) {
     rejectWeight(input, error.message);
   }

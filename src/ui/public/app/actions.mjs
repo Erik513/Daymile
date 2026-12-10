@@ -26,12 +26,14 @@ function routineMode(routine) {
   return routine.repeat === 'afterCompletion' ? 'relative' : 'fixed';
 }
 
-/** The days to move by. With `instant`, nothing is chosen yet and a tap on a day moves at once (see the click handler). */
-function dayChoices(name = 'days', options = [1, 2, 3, 7], instant = false) {
-  return html`<div class="chips" role="radiogroup" aria-label="${t('Days', 'Tage')}">${raw(options.map((days, index) =>
-    html`<label class="chip"><input type="radio" name="${name}" value="${days}"${flag('checked', !instant && index === 0)}><span>${days === 7 ? t('1 week', '1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
-    <label class="chip custom"><input type="radio" name="${name}" value="custom"><span>${t('Date', 'Datum')}</span></label>
-    <input class="custom-date" type="date" name="${name}Date" aria-label="${t('New date', 'Neues Datum')}" hidden>
+/**
+ * The days to move by, or a date of your own: that chip is the date field itself, so one tap opens the calendar.
+ * With `instant`, nothing is chosen yet and a tap on a day (or picking a date) moves at once.
+ */
+function dayChoices(options = [1, 2, 3, 7], instant = false) {
+  return html`<div class="chips day-choices" role="radiogroup" aria-label="${t('Days', 'Tage')}">${raw(options.map((days, index) =>
+    html`<label class="chip"><input type="radio" name="days" value="${days}"${flag('checked', !instant && index === 0)}><span>${days === 7 ? t('1 week', '1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
+    <label class="chip date-chip"><input type="date" name="daysDate" aria-label="${t('Move to a date', 'Auf ein Datum verschieben')}"><span>${raw(icon('calendar'))}<b>${t('Choose a date', 'Datum wählen')}</b></span></label>
   </div>`;
 }
 
@@ -49,7 +51,7 @@ function postponeSection(kind, entry) {
     return html`<form autocomplete="off" class="action-section" data-form="postpone" data-from="${from}">
       <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
       <p class="hint">${hint}</p>
-      ${raw(dayChoices('days', undefined, true))}
+      ${raw(dayChoices(undefined, true))}
       <button type="submit" class="button secondary" hidden>${t('Postpone', 'Verschieben')}</button>
     </form>`;
   }
@@ -79,7 +81,7 @@ function postponeSection(kind, entry) {
   return html`<form autocomplete="off" class="action-section" data-form="postpone" data-occurrence="${occurrence}" data-from="${date}">
     <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
     <p class="hint">${hint}</p>
-    ${raw(dayChoices('days', mode === 'weekdays' || mode === 'monthly' ? [1, 2, 3] : [1, 2, 3, 7], !scope))}
+    ${raw(dayChoices(mode === 'weekdays' || mode === 'monthly' ? [1, 2, 3] : [1, 2, 3, 7], !scope))}
     ${raw(scope)}
     <button type="submit" class="button secondary"${flag('hidden', !scope)}>${t('Postpone', 'Verschieben')}</button>
   </form>`;
@@ -213,7 +215,7 @@ async function duplicate(entry) {
 /** Days from the current date to the chosen one (a chip, or any date from the calendar, also an earlier one). */
 function chosenDays(form) {
   const choice = form.querySelector('input[name="days"]:checked')?.value;
-  return choice === 'custom' ? daysBetween(form.dataset.from, form.elements.daysDate.value) : Number(choice);
+  return choice ? Number(choice) : daysBetween(form.dataset.from, form.elements.daysDate.value || form.dataset.from);
 }
 
 body.addEventListener('change', (event) => {
@@ -222,22 +224,29 @@ body.addEventListener('change', (event) => {
     send({ action: 'setImportant', important }, important ? t('Marked as important', 'Als wichtig markiert') : t('No longer important', 'Nicht mehr wichtig'));
     return;
   }
-  if (event.target.name !== 'days') return;
-  const custom = event.target.form.elements.daysDate;
-  custom.hidden = event.target.value !== 'custom';
-  custom.required = !custom.hidden;
-  // A date of your own needs the button; without a choice of what moves, the day chips move at once.
-  if (!event.target.form.elements.scope) event.target.form.querySelector('[type="submit"]').hidden = custom.hidden;
-  if (!custom.hidden) {
-    custom.value ||= event.target.form.dataset.from;
-    custom.focus();
-  }
+  const { form, name, value } = event.target;
+  if (name === 'days') showPickedDate(form, '');
+  // A picked date moves at once, unless there is still to choose what moves. A year that is still being typed does not count.
+  if (name !== 'daysDate' || value < '2000') return;
+  if (!form.elements.scope) return form.requestSubmit();
+  for (const choice of form.querySelectorAll('input[name="days"]')) choice.checked = false;
+  showPickedDate(form, value);
 });
 
-// One tap on "+1 day" etc. moves the entry, unless there is still something to choose (what moves, or a date).
+/** The date chip names the date that was picked. */
+function showPickedDate(form, date) {
+  const chip = form.querySelector('.date-chip');
+  chip.classList.toggle('is-picked', Boolean(date));
+  chip.querySelector('b').textContent = date ? formatDate(date) : t('Choose a date', 'Datum wählen');
+}
+
+// One tap on "+1 day" etc. moves the entry, unless there is still to choose what moves. The date chip opens the calendar.
 body.addEventListener('click', (event) => {
+  if (event.target.matches('input[name="daysDate"]')) {
+    try { event.target.showPicker(); } catch { /* The field opens its calendar itself. */ }
+  }
   const day = event.target.closest('input[name="days"]');
-  if (!day || day.value === 'custom' || day.form.elements.scope) return;
+  if (!day || day.form.elements.scope) return;
   day.form.requestSubmit();
 });
 

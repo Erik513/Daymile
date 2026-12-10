@@ -636,11 +636,22 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   /* Narrow phones: the icon above the word, so "Duplizieren" fits its column. */
   .action-more .button { flex-direction: column; gap: .15rem; padding: .35rem .25rem; font-size: .78rem; }
 }
-.chips .custom-date { width: 10rem; min-height: 2.3rem; }
+/* The days share one row equally, the date takes the whole width below them. */
+.day-choices .chip { flex: 1 1 4.3rem; }
+.day-choices .date-chip { flex-basis: 100%; }
+/* The date chip is the date field: it lies invisibly over the chip, so a tap opens the calendar. */
+.date-chip span { display: flex; align-items: center; justify-content: center; gap: .35rem; font-variant-numeric: tabular-nums; }
+.date-chip input { min-height: 0; }
+.date-chip .icon { width: .95rem; height: .95rem; }
+.date-chip b { font: inherit; }
+.date-chip input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; }
+.chip.date-chip.is-picked span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.date-chip:hover input + span { background: var(--surface-hover); color: var(--text); border-color: var(--text-subtle); }
+.chip.date-chip.is-picked:hover span { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 .choice-cards { display: grid; gap: .5rem; margin-top: .35rem; }
 .choice { position: relative; display: flex; gap: .65rem; align-items: flex-start; padding: .7rem .8rem; border: 1px solid var(--border-strong);
   border-radius: var(--radius); background: var(--surface); cursor: pointer; font-weight: 400; }
-.choice input { margin-top: .2rem; min-height: 0; width: auto; accent-color: var(--accent); }
+.choice input { flex: none; margin-top: .2rem; min-height: 0; width: auto; accent-color: var(--accent); }
 .choice strong { display: block; font-size: .9rem; }
 .choice small { display: block; color: var(--text-muted); font-size: .8rem; }
 .choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }

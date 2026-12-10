@@ -110,14 +110,14 @@ function todayPanel() {
 
 function fitnessPanel() {
   const dayEnd = store.data ? html`<form autocomplete="off" id="fitness-settings" class="stack">
-    ${raw(settingRow(t('Fitness day ends', 'Fitness-Tag endet'), t('When weight, steps and marks count for the next day. Step counters start again at midnight.', 'Ab wann Gewicht, Schritte und Markierungen zum nächsten Tag zählen. Schrittzähler beginnen um Mitternacht neu.'),
+    ${raw(settingRow(t('Fitness day ends', 'Fitness-Tag endet'), t('When weight, steps and marks count for the next day. Step counters start again at midnight.', 'Ab wann Körpergewicht, Schritte und Markierungen zum nächsten Tag zählen. Schrittzähler beginnen um Mitternacht neu.'),
       html`<select id="setting-fitnessDayEnd" name="fitnessDayEnd"><option value="midnight"${flag('selected', store.data.fitnessDayEnd !== 'planner')}>${t('At midnight', 'Um Mitternacht')}</option><option value="planner"${flag('selected', store.data.fitnessDayEnd === 'planner')}>${t('With the planner day', 'Mit dem Planertag')} (${store.data.dayStart})</option></select>`, 'setting-fitnessDayEnd'))}
     <p class="form-status" role="status" hidden></p></form>` : '';
   return areaSwitch('fitness', 'pageFitness') +
     settingsGroup('daily', t('Every day', 'Jeden Tag'),
       html`<p class="hint">${t('What you want to enter every day. A missing one shows as a number on Fitness in the navigation.', 'Was du jeden Tag eintragen willst. Fehlt etwas, zeigt Fitness in der Navigation eine Zahl.')}</p>` +
       settingRow(t('Steps required', 'Schritte sind Pflicht'), '', preferenceSwitch('fitnessNeedSteps')) +
-      settingRow(t('Weight required', 'Gewicht ist Pflicht'), '', preferenceSwitch('fitnessNeedWeight')) +
+      settingRow(t('Weight required', 'Körpergewicht ist Pflicht'), '', preferenceSwitch('fitnessNeedWeight')) +
       dayEnd, { first: true }) +
     settingsGroup('marks', t('Marks', 'Markierungen'),
       settingRow(t('Track alcohol', 'Alkohol erfassen'), t('Mark days with alcohol and see them in the statistics. Off: the mark and its figures are hidden; marks already set are kept.', 'Tage mit Alkohol markieren und in der Statistik sehen. Aus: Die Markierung und ihre Zahlen sind ausgeblendet; bereits gesetzte bleiben gespeichert.'),
