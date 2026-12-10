@@ -330,7 +330,7 @@ function renderCharts() {
   const labels = MARK_LABELS();
   const toolbar = html`<div class="chart-toolbar" role="group" aria-label="${t('Show in the charts', 'In den Diagrammen zeigen')}">
     <span class="chart-toolbar-title">${t('Show in the charts', 'In den Diagrammen zeigen')}</span>
-    ${raw(markOrder().map((mark) => html`<button type="button" class="overlay-toggle" data-wd-overlay="${mark}" data-mark="${mark}" aria-pressed="${overlay[mark]}">${raw(icon(MARK_ICONS[mark]))}<span>${labels[mark]}</span><span class="mark-count">${context.counts[mark]}</span></button>`).join(''))}</div>`;
+    ${raw(markOrder().map((mark) => html`<button type="button" class="overlay-toggle" data-wd-overlay="${mark}" data-mark="${mark}" aria-pressed="${overlay[mark]}"><span class="overlay-name">${raw(icon(MARK_ICONS[mark]))}${labels[mark]}</span><span class="mark-count">${context.counts[mark]}</span></button>`).join(''))}</div>`;
   charts.innerHTML = toolbar + cards.map(([key, title, description]) => html`<section class="chart-card" data-card="${key}"><h3>${title}</h3><p class="hint">${description}</p><div class="chart-slot" data-slot="${key}"></div></section>`).join('');
   for (const [key, , , draw] of cards) {
     const slot = charts.querySelector('[data-slot="' + key + '"]');

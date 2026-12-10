@@ -3,6 +3,7 @@
  * routines and goals that can be created from them. Pure rendering; the clicks
  * are handled in app.mjs (they need the editors, which this module must not import).
  */
+import { remember, remembered } from './remember.mjs';
 import { openWeightGoal } from '../../../model/goals.mjs';
 import { exerciseMetric, exerciseValue, latestWeight, marksOf, stepsProgress, trainedDates, weekStartOf } from '../../../model/fitness.mjs';
 import { addDays, isoWeekday } from '../../../model/calendar.mjs';
@@ -404,12 +405,29 @@ export function plansBody(snapshot) {
 export const FITNESS_TABS = ['today', 'goals'];
 
 /** Fitness in two parts, switched by a bar that stays at the top: today with the last 7 days, and the goals. */
+/**
+ * How many goals of the Goals tab moved on (another level, or reached) since the tab was last open on this
+ * device; with `looking` they all count as seen. A new goal counts only once it changes.
+ */
+function seeGoals(data, looking) {
+  const routine = stepsRoutine(data);
+  const shown = [...data.goals.filter((goal) => ['bodyweight', 'steps'].includes(goal.fitnessSource?.type)), ...(routine ? [routine] : [])];
+  const seen = remembered('goalsSeen', {});
+  const now = Object.fromEntries(shown.map((entry) => [entry.id, (entry.milestones ?? []).filter(({ reachedOn }) => reachedOn).length + (entry.status === 'done' && entry !== routine ? ':done' : '')]));
+  const changed = shown.filter(({ id }) => id in seen && seen[id] !== now[id]).length;
+  const next = looking ? now : { ...now, ...Object.fromEntries(Object.entries(seen).filter(([id]) => id in now)) };
+  if (JSON.stringify(next) !== JSON.stringify(seen)) remember('goalsSeen', next);
+  return looking ? 0 : changed;
+}
+
 export function fitnessPage(snapshot, tab = 'today') {
   const data = fitnessData(snapshot);
   const names = { today: t('Progress', 'Verlauf'), goals: t('Goals', 'Ziele') };
   const shown = FITNESS_TABS.includes(tab) ? tab : 'today';
+  const changed = seeGoals(data, shown === 'goals');
+  const badge = (key) => key === 'goals' && changed ? html`<span class="count" title="${t('Changed since you last looked', 'Geändert, seit du zuletzt nachgesehen hast')}">${changed}</span>` : '';
   const bar = html`<div class="area-bar"><div class="segmented plan-switch" role="group" aria-label="Fitness">${raw(FITNESS_TABS.map((key) =>
-    html`<button type="button" data-action="fitness-tab" data-tab="${key}" aria-pressed="${key === shown}">${names[key]}</button>`).join(''))}</div></div>`;
+    html`<button type="button" data-action="fitness-tab" data-tab="${key}" aria-pressed="${key === shown}">${names[key]}${raw(badge(key))}</button>`).join(''))}</div></div>`;
   const body = shown === 'today' ? todayEntryCard(data) + lastDaysCard(data) + plansLink(data) : goalsCard(data) + stepsGoalsCard(data);
   return bar + body;
 }

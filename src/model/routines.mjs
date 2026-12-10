@@ -308,11 +308,14 @@ export function markRoutineOpen(routine, schedule) {
 export function recountMilestones(routine, valueOn, today) {
   const singleDays = isDayBased(routine) || (!isRelative(routine) && routine.unit === 'days' && (routine.every ?? 1) === 1);
   if (!routine.milestones?.length || !singleDays) return;
-  // Levels switched by hand keep their state; only those reached by counting are counted again.
-  for (const milestone of routine.milestones) if (milestone.days) Object.assign(milestone, { streak: 0, lastQualifiedOn: null, reachedOn: null });
+  // A switch by hand stays: only days from then on are counted again (and levels reached by counting since).
+  const from = routine.milestones.map((milestone) => milestone.from ?? '').sort().at(-1);
+  for (const milestone of routine.milestones) {
+    if (milestone.days && !(from && milestone.reachedOn && milestone.reachedOn < from)) Object.assign(milestone, { streak: 0, lastQualifiedOn: null, reachedOn: null });
+  }
   const end = routineSchedule(routine, today).current ?? today;
   let previous = null;
-  for (let day = routine.start; day <= end; day = addDays(day, 1)) {
+  for (let day = from > routine.start ? from : routine.start; day <= end; day = addDays(day, 1)) {
     if ((isDayBased(routine) && !weekdayOccurrence(routine, day)) || isPaused(routine, day) || skipped(routine, day)) continue;
     const active = activeMilestone(routine.milestones, day, previous);
     if (!active) return;
@@ -796,6 +799,6 @@ export function undoRoutineMilestone(routine) {
 /** Switches a measured routine to its next or previous level; the current occurrence already uses the new amount. */
 export function shiftRoutineLevel(routine, direction, today) {
   const schedule = routineSchedule(routine, today);
-  shiftLevel(routine.milestones, direction, addDays(schedule.current ?? today, -1));
+  shiftLevel(routine.milestones, direction, addDays(schedule.current ?? today, -1), today);
   if (routine.measurement) updateRoutineCompletion(routine, routineSchedule(routine, today), today);
 }

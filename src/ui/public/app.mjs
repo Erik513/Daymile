@@ -1,5 +1,5 @@
 /** Daymile browser app: wires routing, rendering and user input together. */
-import { notify, setupDialogs } from './app/dialogs.mjs';
+import { notify, notifyUndo, setupDialogs } from './app/dialogs.mjs';
 import { openActions, renderActions } from './app/actions.mjs';
 import { backupNotice, downloadBackup, snoozeBackupReminder } from './app/backup.mjs';
 import { scheduleAutoBackup } from './app/autobackup.mjs';
@@ -349,7 +349,10 @@ const actions = {
   },
   'shift-level': async ({ kind, id, direction, value }, entry) => {
     if (entry && await change({ action: 'shiftLevel', kind, id, direction, occurrence: entry.schedule?.current })) {
-      notify(t('Now aiming for ', 'Jetzt gilt: ') + value);
+      // Taking it back on the same day also brings back the streak.
+      const back = direction === 'up' ? 'down' : 'up';
+      notifyUndo(t('Now aiming for ', 'Jetzt gilt: ') + value,
+        () => change({ action: 'shiftLevel', kind, id, direction: back, occurrence: entry.schedule?.current }, true), t('Level restored', 'Stufe wiederhergestellt'));
     }
   },
   'undo-milestone': async ({ kind, id }, entry) => {

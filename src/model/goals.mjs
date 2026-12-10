@@ -90,5 +90,5 @@ export function undoGoalMilestone(goal) {
 
 /** Switches a goal to its next or previous level, from today on. */
 export function shiftGoalLevel(goal, direction, today) {
-  shiftLevel(goal.milestones, direction, addDays(today, -1));
+  shiftLevel(goal.milestones, direction, addDays(today, -1), today);
 }

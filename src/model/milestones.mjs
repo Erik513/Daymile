@@ -3,6 +3,7 @@
  * is the current target. A level with `days` > 0 is reached by itself after that many consecutive planner
  * days (goals) or scheduled occurrences (routines); one with `days` 0 only by hand (`shiftLevel`).
  */
+import { addDays } from './calendar.mjs';
 import { MAX_MILESTONES } from '../data/workspace-schema.mjs';
 import { PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
@@ -63,6 +64,7 @@ export function setCurrentLevel(milestones, index, before) {
   milestones.forEach((milestone, position) => {
     if (position < index && !milestone.reachedOn) Object.assign(milestone, { streak: milestone.days, lastQualifiedOn: null, reachedOn: before });
     if (position >= index && milestone.reachedOn) Object.assign(milestone, { streak: 0, lastQualifiedOn: null, reachedOn: null });
+    delete milestone.undo;
   });
 }
 
@@ -100,24 +102,42 @@ export function configureMilestones(input, entry, goal, keepProgress) {
 }
 
 /**
- * Switches to the next level up (`direction` 'up') or back down ('down') by hand. From then on every level of the
- * entry is switched by hand only, so counting days does not move it again. `before` is the last day that still
- * counts for the old level (the day before the current occurrence), so today already uses the new one.
+ * Switches to the next level up (`direction` 'up') or back down ('down') by hand. Counting in a row starts again
+ * on the new level, so levels that move on by themselves keep doing so. `before` is the last day that still
+ * counts for the old level (the day before the current occurrence), so today already uses the new one. `from`
+ * remembers that day's successor: days before it are not counted again.
+ *
+ * Switching back to the level of this morning on the same day (`today`) was a slip: the streak and
+ * everything else is then as it was before.
  */
-export function shiftLevel(milestones, direction, before) {
+export function shiftLevel(milestones, direction, before, today) {
   if (!milestones?.length || !['up', 'down'].includes(direction)) {
     throw new PlannerError('This entry has no levels.', 'Dieser Eintrag hat keine Stufen.');
   }
-  for (const milestone of milestones) Object.assign(milestone, { days: 0, streak: 0, lastQualifiedOn: null });
+  const open = (list) => list.findIndex(({ reachedOn }) => !reachedOn);
+  if (direction === 'up' && open(milestones) < 0) throw new PlannerError('This is already the highest level.', 'Das ist schon die höchste Stufe.', 409);
+  if (direction === 'down' && open(milestones) === 0) throw new PlannerError('This is already the lowest level.', 'Das ist schon die niedrigste Stufe.', 409);
+  for (const milestone of milestones) {
+    if (milestone.undo?.on !== today) {
+      const { days, streak, lastQualifiedOn = null, reachedOn = null, from = null } = milestone;
+      milestone.undo = { on: today, days, streak, lastQualifiedOn, reachedOn, from };
+    }
+  }
+  const from = addDays(before, 1);
+  for (const milestone of milestones) Object.assign(milestone, { streak: 0, lastQualifiedOn: null, from });
   if (direction === 'up') {
-    const index = milestones.findIndex(({ reachedOn }) => !reachedOn);
-    if (index < 0) throw new PlannerError('This is already the highest level.', 'Das ist schon die höchste Stufe.', 409);
+    const index = open(milestones);
     for (const milestone of milestones.slice(0, index)) if (milestone.reachedOn > before) milestone.reachedOn = before;
     milestones[index].reachedOn = before;
   } else {
-    const index = milestones.findLastIndex(({ reachedOn }) => reachedOn);
-    if (index < 0) throw new PlannerError('This is already the lowest level.', 'Das ist schon die niedrigste Stufe.', 409);
-    milestones[index].reachedOn = null;
+    milestones[milestones.findLastIndex(({ reachedOn }) => reachedOn)].reachedOn = null;
+  }
+  if (open(milestones) !== open(milestones.map(({ undo }) => undo))) return;
+  for (const milestone of milestones) {
+    const { on, from: earlier, ...state } = milestone.undo;
+    Object.assign(milestone, state, { from: earlier });
+    if (!earlier) delete milestone.from;
+    delete milestone.undo;
   }
 }
 
@@ -134,7 +154,9 @@ export function undoLastMilestone(milestones, previousOf) {
   }
   for (const later of milestones.slice(index + 1)) Object.assign(later, { streak: 0, lastQualifiedOn: null, reachedOn: null });
   const milestone = milestones[index];
-  const streak = Math.max(0, milestone.days - 1);
+  // A level switched to by hand was not counted, so there is no streak to give back.
+  const byHand = milestone.from && milestone.reachedOn < milestone.from;
+  const streak = byHand ? 0 : Math.max(0, milestone.days - 1);
   milestone.streak = streak;
   milestone.lastQualifiedOn = streak ? previousOf(milestone.reachedOn) : null;
   milestone.reachedOn = null;

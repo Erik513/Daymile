@@ -483,19 +483,46 @@ test('levels: a daily amount is raised and lowered by hand, today already counts
   await assert.rejects(run('shiftLevel', { direction: 'down' }), { status: 409 }, 'no level below the first');
 });
 
-test('levels: switching by hand turns counted levels into levels switched by hand', async () => {
+test('levels: after switching by hand, levels that move on by themselves keep doing so', async () => {
   const { planner } = await setup('2026-11-01');
   const { goals: [goal] } = await planner.change('me', { action: 'save', kind: 'goal', fields: {
     title: 'Run', date: '', progress: 0, target: 10, milestones: [{ target: 5, days: 3 }, { target: 8, days: 2 }]
   } });
   const shift = async (direction) => (await planner.change('me', { action: 'shiftLevel', kind: 'goal', id: goal.id, direction })).goals[0];
   const raised = await shift('up');
-  assert.deepEqual(raised.milestones.map(({ days, reachedOn }) => [days, reachedOn]), [[0, '2026-10-31'], [0, null]]);
+  assert.deepEqual(raised.milestones.map(({ days, reachedOn }) => [days, reachedOn]), [[3, '2026-10-31'], [2, null]]);
   assert.equal(raised.activeMilestone.index, 1, 'the second level is current');
-  // Reaching the final value finishes the goal even if the last level was never switched to.
-  const done = (await planner.change('me', { action: 'setGoalProgress', kind: 'goal', id: goal.id, progress: 10 })).goals[0];
-  assert.equal(done.status, 'done');
+  // The level still moves on by itself, so the goal follows its levels in turn, as before the switch.
+  const counting = (await planner.change('me', { action: 'setGoalProgress', kind: 'goal', id: goal.id, progress: 10 })).goals[0];
+  assert.equal(counting.status, 'open');
+  assert.equal(counting.milestones[1].streak, 1);
   await assert.rejects(planner.change('me', { action: 'shiftLevel', kind: 'goal', id: goal.id, direction: 'sideways' }), { status: 400 });
+});
+
+test('levels: counting starts again on the level switched to by hand', async () => {
+  const { create, run, setDay, routine } = await setup('2026-11-02');
+  await create({ title: 'Walk', start: '2026-11-01', every: 1, unit: 'days',
+    measurement: { target: 10000, step: 500, unit: 'steps' }, milestones: [{ target: 6000, days: 2 }, { target: 8000, days: 2 }] });
+  await run('shiftLevel', { direction: 'up' });
+  await run('adjustRoutine', { amount: 8000, direction: 1 });
+  assert.equal((await routine()).milestones[1].reachedOn, null);
+  setDay('2026-11-03');
+  await run('adjustRoutine', { amount: 8000, direction: 1 });
+  assert.equal((await routine()).milestones[1].reachedOn, '2026-11-03', 'two days in a row move on by themselves');
+});
+
+test('levels: switching back on the same day keeps the streak', async () => {
+  const { create, run, setDay, routine } = await setup('2026-11-02');
+  await create({ title: 'Walk', start: '2026-11-01', every: 1, unit: 'days',
+    measurement: { target: 10000, step: 500, unit: 'steps' }, milestones: [{ target: 6000, days: 3 }, { target: 8000, days: 3 }] });
+  await run('adjustRoutine', { amount: 7000, direction: 1 });
+  setDay('2026-11-03');
+  await run('adjustRoutine', { amount: 7000, direction: 1 });
+  const before = (await routine()).milestones;
+  await run('shiftLevel', { direction: 'up' });
+  await run('shiftLevel', { direction: 'down' });
+  assert.deepEqual((await routine()).milestones, before);
+  assert.equal(before[0].streak, 2);
 });
 
 test('levels entered around the current target: easier and harder ones, sorted by themselves', async () => {

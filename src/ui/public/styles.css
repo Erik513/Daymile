@@ -267,7 +267,7 @@ input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent)
 
 .segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius); background: var(--surface-hover); }
 .segmented button {
-  display: inline-flex; align-items: center; gap: .4rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
   min-height: calc(var(--control-height) - 6px); padding: .25rem .8rem;
   border: 0; border-radius: calc(var(--radius) - 3px); background: none;
   color: var(--text-muted); font-size: .875rem; font-weight: 600;
@@ -1283,7 +1283,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .plans-view-body { align-content: start; gap: 1rem; }
 
 /* Compact figures and the chart toolbar */
-.wd-stats { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.wd-stats { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: clip; }
 .wd-stats > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: .55rem .85rem; }
 .wd-stats > summary::after { content: ''; margin-left: auto; width: .45rem; height: .45rem; border-right: 2px solid var(--text-subtle); border-bottom: 2px solid var(--text-subtle); transform: rotate(-45deg); transition: transform .15s; }
 .wd-stats[open] > summary::after { transform: rotate(45deg); }
@@ -1318,11 +1318,12 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .chart-toolbar-title { color: var(--text-subtle); font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin-right: .3rem; grid-column: 1 / -1; margin: 0; }
 .overlay-toggle {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: .45rem;
-  min-height: 2.5rem;
-  padding: 0 .8rem;
+  gap: .15rem;
+  min-height: 3.2rem;
+  padding: .35rem .8rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
@@ -1335,7 +1336,9 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .overlay-toggle .icon { width: 1rem; height: 1rem; }
 .overlay-toggle:hover:not([aria-pressed="true"]) { background: var(--surface-hover); color: var(--text); }
 .overlay-toggle[aria-pressed="true"] { color: #fff; border-color: transparent; background: var(--mark-color); }
-.overlay-toggle .mark-count { margin-left: .1rem; min-width: 2.3rem; text-align: center; }
+.overlay-name { display: inline-flex; align-items: center; gap: .45rem; }
+/* The figure sits below the name, so four digits have room. */
+.overlay-toggle .mark-count { margin: 0; min-width: 2.3rem; text-align: center; }
 .overlay-toggle[aria-pressed="false"] .mark-count { background: var(--surface-hover); color: var(--text-muted); }
 
 @media (max-width: 40rem) {
@@ -1484,7 +1487,8 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .mark-chip { padding: 0 .35rem; gap: .2rem; font-size: .76rem; }
   .mark-chip .icon { display: none; }
   .mark-chip .mark-count { min-width: 0; padding: 0 .25rem; }
-  .overlay-toggle { padding: 0 .4rem; gap: .25rem; font-size: .8rem; }
+  .overlay-toggle { padding: .35rem .4rem; font-size: .8rem; }
+  .overlay-name { gap: .25rem; }
   .overlay-toggle .icon { display: none; }
 }
 .fitness-card > *, .today-plans, .today-plans .button-row { min-width: 0; }
@@ -1613,7 +1617,7 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
   .last-days-table th:nth-child(1) { width: 3.3rem; }
   .last-days-table th:nth-child(2) { width: 4.2rem; }
   .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 7.2rem; }
-  .last-days-table .wd-weekday { min-width: 0; }
+  .last-days-table .wd-weekday { min-width: 1.6em; }
   .last-days-table .unit, .last-days-table .long { display: none; }
   .last-days-table .short { display: inline; }
 }
@@ -1946,3 +1950,13 @@ textarea.auto-grow { display: block; width: 100%; min-height: 3rem; resize: none
 .past-fields { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .6rem; }
 .past-check { display: flex; align-items: center; min-height: 2.6rem; }
 .past-check input { width: 1.4rem; height: 1.4rem; }
+
+/* The day of the last 7 days is never cut off: every weekday with a two-digit date fits its column. */
+.last-days-table td:first-child { overflow: visible; text-overflow: clip; white-space: nowrap; }
+@media (max-width: 40rem) { .last-days-table th:nth-child(1) { width: 4.2rem; } }
+@media (max-width: 24rem) {
+  .last-days-table th:nth-child(1) { width: 3.05rem; }
+  .last-days-table th:nth-child(2) { width: 3.8rem; }
+  .last-days-table th:nth-child(5), .last-days-table td.wd-marks { width: 6.85rem; }
+  .last-days .wd-table th, .last-days .wd-table td { padding-inline: .2rem; }
+}
