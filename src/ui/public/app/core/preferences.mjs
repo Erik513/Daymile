@@ -88,6 +88,13 @@ export function setPreference(key, value) {
   for (const listener of listeners) listener(current, key);
 }
 
+/** Takes over the settings of a backup; what it does not know or got wrong stays at the default. */
+export function restorePreferences(values) {
+  current = sanitize(values);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(current)); } catch { /* Continue without persistence. */ }
+  for (const listener of listeners) listener(current, null);
+}
+
 export function resetPreferences() {
   current = defaults();
   try { localStorage.removeItem(STORAGE_KEY); } catch { /* Continue without persistence. */ }

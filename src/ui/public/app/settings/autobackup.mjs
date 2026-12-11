@@ -4,9 +4,7 @@
  * They protect against mistakes (a wrong restore or delete); they cannot
  * replace a downloaded backup, because clearing the browser data removes both.
  */
-import { backupJson } from './backup.mjs';
-import { household } from '../household/household-store.mjs';
-import { trips } from '../trips/trips-store.mjs';
+import { backupJson, hasOwnData } from './backup.mjs';
 
 const DATABASE = 'daymile-auto-backups';
 const STORE = 'days';
@@ -41,10 +39,6 @@ async function transaction(mode, work) {
     database.close();
   }
 }
-
-const hasOwnData = (data) => ['tasks', 'routines', 'goals', 'events'].some((list) => data[list].some((entry) => !entry.sample)) ||
-  Object.keys(data.fitness?.weights ?? {}).length > 0 || (data.fitness?.plans.length ?? 0) > 0 ||
-  (household.data?.articles.some((article) => !article.sample) ?? false) || (trips.data?.trips.length ?? 0) > 0;
 
 /** Stores today's copy and drops the ones beyond the last seven days. */
 async function saveAutoBackup(data) {

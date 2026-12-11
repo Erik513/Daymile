@@ -13,6 +13,7 @@ import { tripsContentFromSnapshot } from '../../../../model/trips/snapshot.mjs';
 import { replaceTrips } from '../trips/trips-store.mjs';
 import { holdEntry } from './hold.mjs';
 import { t } from './i18n.mjs';
+import { restorePreferences } from './preferences.mjs';
 
 const OWNER = 'owner';
 const repository = browserRepository();
@@ -97,12 +98,13 @@ export async function change(command, queue = false) {
 
 /**
  * Replaces all data in this browser with a downloaded backup. The households and trips come along when the
- * backup has them; older backups without them leave them as they are.
+ * backup has them, and so do the device settings; older backups without them leave them as they are.
  */
 export async function restoreBackup(file) {
   let content;
   let households = [];
   let trips = null;
+  let settings = null;
   try {
     // Far more than a browser can store; a long history makes a backup of several megabytes.
     if (file.size > 25_000_000) throw new Error();
@@ -111,12 +113,14 @@ export async function restoreBackup(file) {
     const stored = Array.isArray(snapshot.households) ? snapshot.households : snapshot.household ? [snapshot.household] : [];
     households = stored.map(householdContentFromSnapshot);
     if (snapshot.trips) trips = tripsContentFromSnapshot(snapshot.trips);
+    if (snapshot.preferences && typeof snapshot.preferences === 'object') settings = snapshot.preferences;
   } catch {
     throw new Error(t('This file is not a valid Daymile backup.', 'Diese Datei ist keine gültige Daymile-Sicherung.'));
   }
   await repository.replace(content);
   if (households.length) await replaceHouseholds(households);
   if (trips) await replaceTrips(trips);
+  if (settings) restorePreferences(settings);
   store.data = undefined;
   await refresh();
 }

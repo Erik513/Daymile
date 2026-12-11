@@ -36,7 +36,7 @@ export function dataPanel() {
     html`<button type="button" class="button secondary" data-restore>${raw(icon('upload'))}${t('Choose file', 'Datei wählen')}</button>
       <input type="file" id="restore-file" accept=".json,application/json" hidden>`);
   if (!store.data) return note + restore;
-  return note + settingsGroup('backup', t('Backup', 'Sicherung'), settingRow(t('Download backup', 'Sicherung herunterladen'), t('A JSON copy of your complete planner.', 'Eine JSON-Kopie deines kompletten Planers.') + ' ' + lastBackupLabel(),
+  return note + settingsGroup('backup', t('Backup', 'Sicherung'), settingRow(t('Download backup', 'Sicherung herunterladen'), t('Everything you entered, with your settings, as one file.', 'Alles, was du eingetragen hast, samt Einstellungen, als eine Datei.') + ' ' + lastBackupLabel(),
     html`<button type="button" class="button secondary" data-export>${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>`) +
     (canShareBackup() ? settingRow(t('Share backup', 'Sicherung teilen'), t('Send the backup to Files, a cloud drive or another app.', 'Schicke die Sicherung an Dateien, einen Cloud-Speicher oder eine andere App.'),
       html`<button type="button" class="button secondary" data-share-backup>${raw(icon('upload'))}${t('Share', 'Teilen')}</button>`) : '') +

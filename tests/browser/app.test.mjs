@@ -81,6 +81,24 @@ describeApp('The app in the browser', () => {
     await page.eval(`document.querySelector('#confirmation').close(); document.querySelector('#settings').close();`);
   });
 
+  test('a backup carries the notes and the settings, and restoring brings both back', async () => {
+    const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
+    await page.eval(`window.__make = URL.createObjectURL; window.__click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = () => {};
+      URL.createObjectURL = (blob) => { window.__backup = blob; return window.__make.call(URL, blob); };`);
+    await click('#settings-button');
+    await click('[data-section="data"]');
+    await click('[data-export]');
+    const backup = JSON.parse(await page.eval(`URL.createObjectURL = window.__make; HTMLAnchorElement.prototype.click = window.__click; return await window.__backup.text();`));
+    assert.ok(Array.isArray(backup.notes));
+    assert.equal(backup.preferences.language, JSON.parse(kept).language);
+    await page.eval(`const files = new DataTransfer(); files.items.add(new File([${JSON.stringify(JSON.stringify({ ...backup, preferences: { ...backup.preferences, accent: 'rose' } }))}], 'b.json'));
+      const input = document.querySelector('#restore-file'); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await click('#confirm-action');
+    await page.waitFor(`document.documentElement.dataset.accent === 'rose' && !document.querySelector('#confirmation').open`);
+    await page.eval(`document.querySelector('#settings').close(); localStorage.setItem('daymile-preferences', ${JSON.stringify(kept)});`);
+    await page.reload();
+  });
+
   test('a fresh device shows four areas; third and fourth place can be chosen in the settings', async () => {
     const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
     const areas = () => page.eval(`return [...document.querySelectorAll('#navigation > a')].map((link) => link.querySelector('span').textContent);`);

@@ -122,6 +122,7 @@ Everything you enter is saved in the browser’s local storage, immediately and 
 
 - Data is tied to the browser and the address. The installed app and the website in the same browser share it.
 - Clearing the browser’s site data deletes the planner. Download a backup now and then under **Settings → Data → Download backup**. Once you have your own entries, **Today** reminds you when your last backup is older than 30 days (choose 7, 14, 30 days or off under **Settings → Data**); **Later** hides the reminder for a week.
+- A backup holds everything you entered (planner, notes, fitness, households, trips) and your settings, such as language, appearance and which areas are shown.
 - To move to another device or browser, download a backup there, copy the file over and choose **Settings → Data → Restore backup**. Restoring replaces everything in that browser.
 - Daymile also keeps an **automatic copy** of the last seven days in this browser (updated a few seconds after each change). Under **Settings → Data** you can download or restore one, e.g. to undo a mistake. They live in the same browser, so clearing the browser data removes them too: they do not replace a downloaded backup. Where the device supports it (most phones), **Share** sends the backup to Files, a cloud drive or another app.
 - If the saved data is ever damaged, Daymile shows an error with a button to restore a backup.

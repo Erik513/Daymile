@@ -21,13 +21,13 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
 const lastBackup = () => read(LAST_BACKUP);
 
 /**
- * The backup file: the planner, and the households next to it once there are some
- * (`households`; `household` is the open one, as older versions read it), and the trips.
+ * The backup file: the planner (with notes and fitness), the households next to it once there are some
+ * (`households`; `household` is the open one, as older versions read it), the trips and the device settings.
  */
 export function backupJson(data = store.data) {
   const households = allHouseholds();
   const trips = tripsForBackup();
-  return JSON.stringify({ ...data, ...(households.length ? { household: households[0], households } : {}), ...(trips?.trips.length ? { trips } : {}) }, null, 2);
+  return JSON.stringify({ ...data, ...(households.length ? { household: households[0], households } : {}), ...(trips?.trips.length ? { trips } : {}), preferences: preferences() }, null, 2);
 }
 
 /** Downloads the whole planner as JSON and remembers the day. */
@@ -42,12 +42,17 @@ export function downloadBackup() {
 
 const daysSince = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
+/** Whether anything was entered that would be lost with the browser data (the examples do not count). */
+export const hasOwnData = (data) => ['tasks', 'routines', 'goals', 'events'].some((list) => data[list].some((entry) => !entry.sample)) ||
+  data.notes.length > 0 || data.fitness.plans.length > 0 ||
+  [data.fitness.weights, data.fitness.steps].some((days) => Object.keys(days).length > 0) ||
+  allHouseholds().some((household) => household.articles.some((article) => !article.sample)) || (tripsForBackup()?.trips.length ?? 0) > 0;
+
 /** Days since the last backup (or since Daymile was first used here), or null when no reminder is due. */
 function backupDue(data) {
   const interval = preferences().backupReminder;
   if (!data || !interval) return null;
-  const hasOwnEntries = ['tasks', 'routines', 'goals', 'events'].some((list) => data[list].some((entry) => !entry.sample));
-  if (!hasOwnEntries) return null;
+  if (!hasOwnData(data)) return null;
   if (!read(FIRST_SEEN)) write(FIRST_SEEN, data.today);
   const snoozed = read(SNOOZED_UNTIL);
   if (snoozed && snoozed > data.today) return null;
