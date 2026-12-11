@@ -62,7 +62,7 @@ async function saveTodayWeight(input) {
   const weight = parseDecimal(text);
   input.removeAttribute('aria-invalid');
   if (!input.checkValidity()) {
-    rejectWeight(input, t('Enter the weight like 82.4', 'Gib das Körpergewicht so ein: 82,4'));
+    rejectWeight(input, t('Enter the weight like 82.45', 'Gib das Körpergewicht so ein: 82,45'));
     return;
   }
   if (weight === store.data.fitness.weights[store.data.fitnessToday ?? store.data.today]) return;

@@ -14,7 +14,7 @@ export function fitnessCsv(fitness, decimal = ',') {
     const weight = fitness.weights?.[date];
     const steps = fitness.steps?.[date];
     if (weight === undefined && steps === undefined && !marks.trained && !marks.alcohol && !marks.sick) continue;
-    lines.push([date, weight === undefined ? '' : String(weight).replace('.', decimal), 'x'.repeat(marks.trained), marks.alcohol ? 'x' : '', marks.sick ? 'x' : '', steps ?? ''].join(';'));
+    lines.push([date, weight === undefined ? '' : weight.toFixed(2).replace('.', decimal), 'x'.repeat(marks.trained), marks.alcohol ? 'x' : '', marks.sick ? 'x' : '', steps ?? ''].join(';'));
   }
   return '﻿' + lines.join('\r\n') + '\r\n';
 }

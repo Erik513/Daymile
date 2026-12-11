@@ -5,13 +5,13 @@
  * Every chart keeps its data inside its axes: the axes are padded and each position is clamped to the plot.
  */
 import { dayNumber } from '../../../../model/calendar.mjs';
-import { projectedDate, roundTo } from '../../../../model/fitness/weight-stats.mjs';
+import { projectedDate } from '../../../../model/fitness/weight-stats.mjs';
 import { chartFrame, clamp, empty, MARGIN, paddedTicks, shortDay, shortMonth, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
 import { laneHeight, laneTicks, markedText, sickBands, sickLegend } from './details-marks.mjs';
-import { columnDigits, DECIMAL_PATTERN, escapeHtml, fixedDecimal, formatDate, formatDecimal, html, parseDecimal, raw, signedDecimal, trendOf } from '../core/format.mjs';
+import { escapeHtml, fixedDecimal, formatDate, html, parseDecimal, raw, signedDecimal, trendOf, formatWeight, WEIGHT_PATTERN } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 
-const kg = (value) => formatDecimal(roundTo(value, 2)) + ' kg';
+const kg = (value) => formatWeight(value) + ' kg';
 const goalsOf = (data) => data.goals.filter((goal) => goal.fitnessSource?.type === 'bodyweight')
   .map((goal) => ({ title: goal.title, target: goal.currentTarget ?? goal.target, start: goal.startValue }));
 
@@ -66,7 +66,7 @@ function mainChart(width, { data: state, points, average, marks }) {
   const plotBottom = MARGIN.top + frame.innerHeight;
 
   return html`<div class="chart-wrap" data-chart="main"><svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${t('Body weight over time', 'Körpergewicht im Verlauf')}">
-    ${raw(yAxis(frame, ticks, y))}${raw(sickBands(frame, x, dayWidth, marks, points))}${raw(xLabels(frame, labels, 56))}${raw(goalLines)}${raw(notes)}
+    ${raw(yAxis(frame, ticks, y, formatWeight))}${raw(sickBands(frame, x, dayWidth, marks, points))}${raw(xLabels(frame, labels, 56))}${raw(goalLines)}${raw(notes)}
     <polyline class="chart-raw${points.length > 150 ? ' faint' : ''}" points="${line(points)}"/>${raw(dots)}
     <polyline class="chart-average" points="${line(averageLine)}"/>
     ${raw(mark(lowest, false))}${raw(highest === lowest ? '' : mark(highest, true))}${raw(last.value === lowest.value || last.value === highest.value ? '' : mark(last, true))}${raw(laneTicks(frame, x, dayWidth, marks, points))}
@@ -105,7 +105,7 @@ function attachTooltip(charts, width, { points, average, marks }) {
     const previous = points[index - 1];
     const set = marks.get(point.date);
     const marked = set ? markedText(set) : '';
-    tip.innerHTML = html`<strong>${formatDate(point.date)}</strong><span>${kg(point.value)}</span><span class="hint">Ø 7 ${t('days', 'Tage')}: ${kg(average.get(point.date))}</span>${raw(previous ? html`<span class="hint">${signedDecimal(point.value - previous.value)} kg ${t('to the entry before', 'zum Eintrag davor')}</span>` : '')}${raw(marked ? html`<span class="hint">${marked}</span>` : '')}`;
+    tip.innerHTML = html`<strong>${formatDate(point.date)}</strong><span>${kg(point.value)}</span><span class="hint">Ø 7 ${t('days', 'Tage')}: ${kg(average.get(point.date))}</span>${raw(previous ? html`<span class="hint">${signedDecimal(point.value - previous.value, 2, true)} kg ${t('to the entry before', 'zum Eintrag davor')}</span>` : '')}${raw(marked ? html`<span class="hint">${marked}</span>` : '')}`;
     tip.hidden = false;
     const tipWidth = tip.offsetWidth;
     tip.style.left = Math.min(Math.max(4, x * (rect.width / width) - tipWidth / 2), rect.width - tipWidth - 4) + 'px';
@@ -121,15 +121,15 @@ export const weightView = {
   name: () => t('Weight', 'Körper\u00adgewicht'), title: () => t('Body weight in detail', 'Körpergewicht im Detail'),
   noun: (count) => count === 1 ? t('weight', 'Körpergewicht') : t('weights', 'Körpergewichte'),
   values: (fitness) => fitness.weights,
-  number: (value) => formatDecimal(roundTo(value, 2)),
-  signed: (value) => signedDecimal(value),
+  number: formatWeight,
+  signed: (value) => signedDecimal(value, 2, true),
   tone: (change) => trendOf(change),
   parse: (text) => parseDecimal(text),
   inputLabel: () => t('Weight in kg', 'Körpergewicht in kg'),
-  addInput: () => html`<input name="weight" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" autocomplete="off">`,
-  editInput: (value) => html`<input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${value === undefined ? '' : formatDecimal(value)}"${raw(value === undefined ? '' : ' required')} placeholder="–" aria-label="${t('Weight in kg', 'Körpergewicht in kg')}"><span class="hint">kg</span>`,
-  /** Decimal places of the figures in the day tables, the same in every month. */
-  digits: (values) => columnDigits(Object.values(values)),
+  addInput: () => html`<input name="weight" type="text" inputmode="decimal" pattern="${WEIGHT_PATTERN}" autocomplete="off">`,
+  editInput: (value) => html`<input class="wd-input" name="weight" form="wd-row-form" type="text" inputmode="decimal" pattern="${WEIGHT_PATTERN}" value="${value === undefined ? '' : formatWeight(value)}"${raw(value === undefined ? '' : ' required')} placeholder="–" aria-label="${t('Weight in kg', 'Körpergewicht in kg')}"><span class="hint">kg</span>`,
+  /** Decimal places of the figures in the day tables. */
+  digits: () => 2,
   valueCell: (value, digits) => html`<strong>${fixedDecimal(value, digits)}<span class="unit"> kg</span></strong>`,
   deltaCell: (delta, digits) => signedDecimal(delta, digits, true),
   averageCell: (average, digits) => fixedDecimal(average, digits),

@@ -1,6 +1,6 @@
 /** The card of a goal. */
 import { MAX_AMOUNT } from '../../../../model/fields.mjs';
-import { flag, formatDate, formatDecimal, html, raw } from '../core/format.mjs';
+import { flag, formatDate, formatDecimal, html, raw, formatWeight } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { actionAttributes, categoryBadge, statusBadge } from './entry-parts.mjs';
@@ -32,9 +32,10 @@ export function goalCard(data, entry) {
   const unit = goal.unit ? ' ' + goal.unit : '';
   const meter = goalMeter(goal);
   const milestone = goal.activeMilestone && goal.milestones[goal.activeMilestone.index];
+  const number = goal.fitnessSource?.type === 'bodyweight' ? formatWeight : formatDecimal;
   const values = milestone?.days > 1 ? goal.activeMilestone.streak + '/' + milestone.days + ' ' + t('days', 'Tage') :
-    goal.direction === 'decrease' ? formatDecimal(goal.progress) + ' → ' + formatDecimal(goal.currentTarget ?? goal.target) + unit :
-    formatDecimal(goal.progress) + '/' + formatDecimal(goal.currentTarget ?? goal.target) + unit;
+    goal.direction === 'decrease' ? number(goal.progress) + ' → ' + number(goal.currentTarget ?? goal.target) + unit :
+    number(goal.progress) + '/' + number(goal.currentTarget ?? goal.target) + unit;
   const step = formatDecimal(goal.step ?? 1);
   const stepButton = (direction, label, disabled) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', 'goal', goal.id)} data-direction="${direction}" aria-label="${label}"${flag('disabled', disabled)}>${(direction < 0 ? '−' : '+') + step}</button>`;
   const source = goal.linkedRoutineId && data.routines.find(({ id }) => id === goal.linkedRoutineId);

@@ -6,7 +6,7 @@
  * show their current value (e.g. "Off", "6000 steps") until opened.
  */
 import { exerciseValue, latestWeight, stepsProgress } from '../../../../../model/fitness/fitness.mjs';
-import { decimalInputValue } from '../../core/format.mjs';
+import { decimalInputValue, formatWeight } from '../../core/format.mjs';
 import { displayEntry, t } from '../../core/i18n.mjs';
 import { change, store } from '../../core/store.mjs';
 import { checklistRow, fieldsFor, templateValues, updateStepMoves } from './entry-fields.mjs';
@@ -53,7 +53,7 @@ const changeHandlers = {
     const { fitness } = store.data;
     const exercise = source.type === 'exercise' && fitness.plans.flatMap((plan) => plan.days.flatMap((day) => day.exercises)).find(({ id }) => id === source.id);
     const value = source.type === 'bodyweight' ? latestWeight(fitness.weights)?.weight : source.type === 'steps' ? stepsProgress(fitness.steps, source.metric) : exercise && exerciseValue(exercise);
-    if (value !== undefined) form.elements.progress.value = decimalInputValue(value);
+    if (value !== undefined) form.elements.progress.value = decimalInputValue(source.type === 'bodyweight' ? formatWeight(value) : value);
     if (!form.elements.unit.value) form.elements.unit.value = source.type === 'bodyweight' ? 'kg' : source.type === 'steps' ? t('steps', 'Schritte') : source.metric === 'weight' ? 'kg' : '';
   },
   linkedRoutineId(target) {

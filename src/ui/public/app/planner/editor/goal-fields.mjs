@@ -1,6 +1,6 @@
 /** What an entry measures: amounts, levels, the routine or fitness value a goal follows, and its period. */
 import { openWeightGoal } from '../../../../../model/goals.mjs';
-import { flag, html, raw } from '../../core/format.mjs';
+import { flag, formatWeight, html, raw } from '../../core/format.mjs';
 import { displayEntry, t } from '../../core/i18n.mjs';
 import { icon } from '../../core/icons.mjs';
 import { store } from '../../core/store.mjs';
@@ -53,13 +53,13 @@ export function milestoneRow(value) {
   </div>`;
 }
 
-export function milestoneBody(levels, routine) {
+export function milestoneBody(levels, routine, shown = (value) => value) {
   return html`<p class="hint">${routine ?
       t('More amounts to switch to later: higher ones to raise, lower ones to step back, e.g. 8000 and 12000 around a target of 10000. The target above applies now; on the entry, one tap switches to the next level or back.',
         'Weitere Mengen zum späteren Wechseln: höhere zum Steigern, niedrigere zum Zurückstellen, z. B. 8000 und 12000 bei einem Ziel von 10000. Das Ziel oben gilt jetzt; am Eintrag wechselst du mit einem Tipp zur nächsten Stufe oder zurück.') :
       t('More values to switch to later: harder ones to raise the goal, easier ones to step back (with “Decrease”, harder means lower, e.g. 1400 kcal after 1500). The target applies now; on the goal, one tap switches to the next level or back.',
         'Weitere Werte zum späteren Wechseln: schwerere zum Steigern, leichtere zum Zurückstellen (bei „Senken“ ist schwerer niedriger, z. B. 1400 kcal nach 1500). Der Zielwert gilt jetzt; am Ziel wechselst du mit einem Tipp zur nächsten Stufe oder zurück.')}</p>
-    <div class="milestone-rows">${raw(levels.others.map(milestoneRow).join(''))}</div>
+    <div class="milestone-rows">${raw(levels.others.map((value) => milestoneRow(shown(value))).join(''))}</div>
     <button type="button" class="add-row" data-add-milestone>${raw(icon('plus'))}${t('Add level', 'Stufe hinzufügen')}</button>
     <label class="field">${routine ? t('Raise by itself after … in a row', 'Selbst steigern nach … in Folge') : t('Raise by itself after … days in a row', 'Selbst steigern nach … Tagen in Folge')}${raw(optional())}
       <input name="levelDays" type="number" min="1" max="365" step="1" inputmode="numeric" value="${levels.days || ''}" placeholder="${t('only by hand', 'nur von Hand')}"></label>`;
@@ -103,11 +103,15 @@ export function fitnessOption(entry) {
     <p class="hint">${t('The goal follows every new value of your body weight or an exercise. Choosing one replaces the current value.', 'Das Ziel folgt jedem neuen Wert deines Körpergewichts oder einer Übung. Die Auswahl ersetzt den aktuellen Stand.')}</p>`, 'goal-fitness');
 }
 
+/** The values of a goal that follows the body weight are written like every body weight. */
+export const goalNumber = (entry) => (value) => entry?.fitnessSource?.type === 'bodyweight' && value != null ? formatWeight(value) : value;
+
 export function goalValueFields(entry) {
+  const shown = goalNumber(entry);
   const decreasing = entry?.direction === 'decrease';
   return html`<div class="grid-auto tight">
-      <label class="field">${t('Current value', 'Aktueller Stand')}${raw(decimalInput('progress', entry?.progress ?? 0, ' required'))}</label>
-      <label class="field">${t('Target', 'Zielwert')}${raw(decimalInput('target', entry ? levelsOf(entry, entry.target).current : 1, ' required'))}</label>
+      <label class="field">${t('Current value', 'Aktueller Stand')}${raw(decimalInput('progress', shown(entry?.progress ?? 0), ' required'))}</label>
+      <label class="field">${t('Target', 'Zielwert')}${raw(decimalInput('target', shown(entry ? levelsOf(entry, entry.target).current : 1), ' required'))}</label>
       <label class="field">${t('Unit', 'Einheit')}${raw(optional())}<input name="unit" maxlength="25" placeholder="${t('e.g. km', 'z. B. km')}" value="${entry?.unit ?? ''}"></label>
     </div>
     <div class="grid-auto tight">
@@ -116,7 +120,7 @@ export function goalValueFields(entry) {
           <option value="decrease"${flag('selected', decreasing)}>${t('Decrease', 'Senken')}</option></select></div>
       <label class="field">${t('Step for + / −', 'Schritt für + / −')}${raw(decimalInput('step', entry?.step ?? 1, ' required'))}</label>
       <label class="field" id="goal-baseline"${raw(decreasing ? '' : ' hidden')}>${t('Starting value', 'Startwert')}${raw(optional())}
-        ${raw(decimalInput('startValue', entry?.startValue, decreasing ? '' : ' disabled'))}</label>
+        ${raw(decimalInput('startValue', shown(entry?.startValue), decreasing ? '' : ' disabled'))}</label>
     </div>`;
 }
 

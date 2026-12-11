@@ -149,7 +149,8 @@ export function validatedSource(state, input) {
 }
 
 function weightValue(value) {
-  const weight = field.decimal(value, ['The weight', 'Das Körpergewicht'], 1);
+  // Body weights are kept with two decimal places.
+  const weight = Math.round(field.decimal(value, ['The weight', 'Das Körpergewicht'], 1) * 100) / 100;
   if (weight < MIN_BODY_WEIGHT || weight > MAX_BODY_WEIGHT) {
     throw new PlannerError('The body weight must be between ' + MIN_BODY_WEIGHT + ' and ' + MAX_BODY_WEIGHT + ' kg.',
       'Das Körpergewicht muss zwischen ' + MIN_BODY_WEIGHT + ' und ' + MAX_BODY_WEIGHT + ' kg liegen.');

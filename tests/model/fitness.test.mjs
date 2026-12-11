@@ -229,9 +229,9 @@ test('the import takes marks along and the export reads back the same', async ()
   const data = await change({ action: 'importWeights', weights, marks });
   assert.deepEqual(data.fitness.days, { '2026-11-27': { trained: 1 }, '2026-11-28': { alcohol: true }, '2026-11-29': { sick: true } });
   const csv = fitnessCsv(data.fitness, ',');
-  assert.equal(csv, '﻿Datum;Gewicht;Trainiert;Alkohol;Krank;Schritte\r\n2026-11-27;82,4;x;;;\r\n2026-11-28;;;x;;\r\n2026-11-29;81,9;;;x;\r\n');
+  assert.equal(csv, '﻿Datum;Gewicht;Trainiert;Alkohol;Krank;Schritte\r\n2026-11-27;82,40;x;;;\r\n2026-11-28;;;x;;\r\n2026-11-29;81,90;;;x;\r\n');
   assert.deepEqual(parseWeights(csv, '2026-12-01'), { weights, steps: {}, marks, skipped: 0 });
-  assert.match(fitnessCsv(data.fitness, '.'), /2026-11-27;82.4;x/);
+  assert.match(fitnessCsv(data.fitness, '.'), /2026-11-27;82.40;x/);
   const json = JSON.parse(fitnessJson(data.fitness, '2026-12-01'));
   assert.equal(json.type, 'fitness');
   assert.deepEqual(json.fitness.days, data.fitness.days);
@@ -263,7 +263,7 @@ test('two trainings on a day are written xx, counted twice and read back', async
   let data = await change({ action: 'importWeights', weights, marks });
   assert.equal(marksOf(data.fitness, '2026-11-27').trained, 2);
   assert.equal(trainingCount(data.fitness, ['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30']), 6);
-  assert.match(fitnessCsv(data.fitness), /2026-11-27;82,4;xx;;/);
+  assert.match(fitnessCsv(data.fitness), /2026-11-27;82,40;xx;;/);
   assert.deepEqual(parseWeights(fitnessCsv(data.fitness), '2026-12-01').marks, marks);
   data = await change({ action: 'setMark', mark: 'trained', value: 2 });
   assert.deepEqual(data.fitness.days['2026-12-01'], { trained: 2 });
@@ -280,11 +280,11 @@ test('two trainings on a day are written xx, counted twice and read back', async
   assert.equal(marksOf(data.fitness, '2026-12-01').trained, 2);
 });
 
-test('numbers that are too long are refused instead of being cut short', async () => {
+test('imported weights are rounded to two places; numbers that are too long are refused, not cut short', async () => {
   const { parseWeights } = await import('../../src/model/fitness/weight-import.mjs');
   const { weights, skipped } = parseWeights(['2026-11-02;5000', '2026-11-03;82,4567', '2026-11-04;83.456', '2026-11-05;1.234,5', '2026-11-06;82,'].join('\n'), '2026-12-01');
-  assert.deepEqual(weights, { '2026-11-04': 83.456, '2026-11-06': 82 });
-  assert.equal(skipped, 3);
+  assert.deepEqual(weights, { '2026-11-03': 82.46, '2026-11-04': 83.46, '2026-11-06': 82 });
+  assert.equal(skipped, 2);
 });
 
 test('only one open goal can follow the body weight', async () => {

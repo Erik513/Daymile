@@ -2,7 +2,7 @@
 import { followsFitness, loggedDates, marksOf, trainingCount, weekStartOf } from '../../../../model/fitness/fitness.mjs';
 import { routineHistory } from '../../../../model/routines/history.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
-import { flag, formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, statChip } from '../core/format.mjs';
+import { flag, formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, statChip, formatWeight } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
@@ -168,6 +168,7 @@ export function goalHistorySection(goal) {
   const targetY = y(target).toFixed(1);
   const change = values.at(-1) - values[0];
   const unit = goal.unit ? ' ' + goal.unit : '';
+  const number = goal.fitnessSource?.type === 'bodyweight' ? formatWeight : formatDecimal;
   return html`<section class="action-section">
     <h3>${raw(icon('clock'))}${t('History', 'Verlauf')}</h3>
     <svg class="goal-chart" viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="${t('Progress over time', 'Fortschritt über die Zeit')}">
@@ -175,8 +176,8 @@ export function goalHistorySection(goal) {
       <polyline points="${line}" class="goal-chart-line"></polyline>
     </svg>
     <div class="stat-chips">
-      <span class="stat-chip">${t('Since ', 'Seit ') + formatDate(points[0][0])}: <strong>${(change > 0 ? '+' : '') + formatDecimal(change) + unit}</strong></span>
-      <span class="stat-chip">${t('Target', 'Ziel')}: <strong>${formatDecimal(target) + unit}</strong></span>
+      <span class="stat-chip">${t('Since ', 'Seit ') + formatDate(points[0][0])}: <strong>${(change > 0 ? '+' : '') + number(change) + unit}</strong></span>
+      <span class="stat-chip">${t('Target', 'Ziel')}: <strong>${number(target) + unit}</strong></span>
     </div>
   </section>`;
 }
@@ -240,7 +241,7 @@ export function weekReview(data, offset = 0) {
       ${raw(chip(kept + '/' + total, t('routine dates kept', 'Routinen-Termine eingehalten') + ' (' + rate + ')'))}
       ${raw(trainings ? chip(String(trainings), trainings === 1 ? t('training', 'Training') : t('trainings', 'Trainings')) : '')}
       ${raw(sickDays ? chip(String(sickDays), sickDays === 1 ? t('sick day', 'Krankheitstag') : t('sick days', 'Krankheitstage')) : '')}
-      ${raw(weightChange === null ? '' : chip(signedDecimal(weightChange, 1) + ' kg', t('body weight', 'Körpergewicht')))}
+      ${raw(weightChange === null ? '' : chip(signedDecimal(weightChange, 2, true) + ' kg', t('body weight', 'Körpergewicht')))}
     </div>
     ${raw(empty ? html`<p class="hint">${t('Nothing was recorded in this week.', 'In dieser Woche wurde nichts erfasst.')}</p>` : '')}
     ${raw(highlights ? '<div class="review-highlights">' + highlights + '</div>' : '')}

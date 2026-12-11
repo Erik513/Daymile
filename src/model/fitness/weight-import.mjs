@@ -31,9 +31,9 @@ function validDate(text) {
   return new Date(iso + 'T00:00:00Z').getUTCDate() === date.day ? { iso, end: date.end } : null;
 }
 
-/** A whole number token: at most three digits and three decimals; longer numbers (5000, 82,4567) are refused, not cut short. */
-const weightIn = (text) => [...text.matchAll(/(?<![\d.,])\d{1,3}(?:[.,]\d{1,3})?(?!\d|[.,]\d)/g)]
-  .map(([number]) => Number(number.replace(',', '.'))).find((number) => number >= MIN_BODY_WEIGHT && number <= MAX_BODY_WEIGHT);
+/** A weight in a line: a number of at most three digits, rounded to two decimal places. Longer numbers (5000) are refused, not cut short. */
+const weightIn = (text) => [...text.matchAll(/(?<![\d.,])\d{1,3}(?:[.,]\d+)?(?!\d|[.,]\d)/g)]
+  .map(([number]) => Math.round(Number(number.replace(',', '.')) * 100) / 100).find((number) => number >= MIN_BODY_WEIGHT && number <= MAX_BODY_WEIGHT);
 
 const COLUMNS = {
   date: /^(datum|date|tag|day)$/i,

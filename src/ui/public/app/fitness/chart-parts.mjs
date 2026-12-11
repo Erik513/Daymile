@@ -28,9 +28,9 @@ export function chartFrame(width, height, extra = 0) {
 }
 
 /** Horizontal grid lines and value labels on the left. */
-export function yAxis(frame, ticks, scale) {
+export function yAxis(frame, ticks, scale, number = formatDecimal) {
   return ticks.map((tick) => `<line class="chart-grid" x1="${MARGIN.left}" x2="${frame.width - MARGIN.right}" y1="${scale(tick).toFixed(1)}" y2="${scale(tick).toFixed(1)}"/>` +
-    `<text class="chart-label" x="${MARGIN.left - 7}" y="${(scale(tick) + 3.5).toFixed(1)}" text-anchor="end">${escapeHtml(formatDecimal(roundTo(tick, 2)))}</text>`).join('');
+    `<text class="chart-label" x="${MARGIN.left - 7}" y="${(scale(tick) + 3.5).toFixed(1)}" text-anchor="end">${escapeHtml(number(roundTo(tick, 2)))}</text>`).join('');
 }
 
 /** Labels along the bottom, thinned so they never touch. */
@@ -84,7 +84,7 @@ export function monthChart(width, points, { number, unit }) {
     `<line x1="${(centre(index) - barWidth / 2 - 2).toFixed(1)}" x2="${(centre(index) + barWidth / 2 + 2).toFixed(1)}" y1="${y(month.average).toFixed(1)}" y2="${y(month.average).toFixed(1)}"/>` +
     (showValues ? `<text class="chart-value" x="${centre(index).toFixed(1)}" y="${Math.max(13, y(month.max) - 6).toFixed(1)}" text-anchor="middle">${escapeHtml(number(month.average))}</text>` : '') + '</g>').join('');
   return html`<svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${t('Range per month', 'Spanne pro Monat')}">
-    ${raw(yAxis(frame, ticks, y))}${raw(xLabels(frame, months.map((month, index) => ({ x: centre(index), label: shortMonth(month.month) })), 46))}${raw(bars)}</svg>`;
+    ${raw(yAxis(frame, ticks, y, number))}${raw(xLabels(frame, months.map((month, index) => ({ x: centre(index), label: shortMonth(month.month) })), 46))}${raw(bars)}</svg>`;
 }
 
 /** The average of each week compared with the week before. */

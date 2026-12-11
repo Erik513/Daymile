@@ -43,8 +43,10 @@ export const formatPercent = (ratio) => new Intl.NumberFormat(locale(), { style:
 export const formatDecimal = (value) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 3 }).format(value);
 /** Always `digits` decimal places, so the commas of a column of figures stand below each other. */
 export const fixedDecimal = (value, digits) => new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
-/** The decimal places for a column of weights: one, or two if any of them has a second one. */
-export const columnDigits = (values) => values.some((value) => Math.round(value * 100) % 10) ? 2 : 1;
+/** A body weight, everywhere with two decimal places: what was typed as 82,50 stays 82,50. */
+export const formatWeight = (value) => fixedDecimal(value, 2);
+/** What a field for a body weight accepts. */
+export const WEIGHT_PATTERN = '[0-9]+([.,][0-9]{1,2})?';
 /** Amounts of tasks and routines are stored in thousandths. */
 export const formatAmount = (scaled, unit = '') => formatDecimal(scaled / 1000) + (unit ? ' ' + unit : '');
 

@@ -3,7 +3,7 @@ import { flag, html, raw } from '../../core/format.mjs';
 import { t } from '../../core/i18n.mjs';
 import { icon } from '../../core/icons.mjs';
 import { store } from '../../core/store.mjs';
-import { fitnessOption, goalPeriodFields, goalTimesOption, goalValueFields, levelsOf, linkedRoutineOption, measurementOption, milestoneBody, routineMeasurement } from './goal-fields.mjs';
+import { fitnessOption, goalNumber, goalPeriodFields, goalTimesOption, goalValueFields, levelsOf, linkedRoutineOption, measurementOption, milestoneBody, routineMeasurement } from './goal-fields.mjs';
 import { dialog, optional, optionList, optionRow, state } from './parts.mjs';
 import { cadenceFields, dayWindowOption, dueFields, eventDateFields, pauseOption, routineDateFields, startOption, timesOption } from './schedule-fields.mjs';
 import { sortedCategories } from '../entry-parts.mjs';
@@ -96,5 +96,5 @@ export function fieldsFor(kind, entry) {
       optionList([startOption(entry), measurementOption(entry?.measurement), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
   }
   return head + goalPeriodFields(entry) + goalValueFields(entry) + category +
-    optionList([fitnessOption(entry), linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Levels', 'Stufen'), milestoneBody(levelsOf(entry, entry?.target ?? 1), false)), goalTimesOption(entry), notesOption(entry)]);
+    optionList([fitnessOption(entry), linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Levels', 'Stufen'), milestoneBody(levelsOf(entry, entry?.target ?? 1), false, goalNumber(entry))), goalTimesOption(entry), notesOption(entry)]);
 }
