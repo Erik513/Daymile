@@ -163,12 +163,14 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
 .today-section[data-tone="event"], .today-section[data-tone="past-events"] { --tone: var(--blue); }
 .segmented.small button { min-height: 1.7rem; padding: 0 .55rem; font-size: var(--size-s); }
 .week-review { display: grid; gap: .7rem; padding: .85rem 1rem 1rem; }
-.review-row:has(.history-days) { grid-template-columns: minmax(0, 1fr) 7.5rem auto; }
+/* The rows with dots share their columns, so dots and figures stand below each other whatever the figures say. */
+.review-list:has(.history-days) { grid-template-columns: minmax(0, 1fr) 7.5rem auto; column-gap: .8rem; }
+.review-row:has(.history-days) { grid-column: 1 / -1; grid-template-columns: subgrid; }
 .history-days.compact { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .history-days.compact .history-day { min-width: .5rem; border-radius: var(--radius-xs); }
 
 @media (max-width: 30rem) {
-  .review-row:has(.history-days) { grid-template-columns: minmax(0, 1fr) auto; }
+  .review-list:has(.history-days) { grid-template-columns: minmax(0, 1fr) auto; }
   .review-row .history-days { grid-column: 1 / -1; grid-row: 2; }
 }
 

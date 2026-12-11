@@ -42,7 +42,7 @@ export function webLink(value) {
 export function input({ kind, name, journey = '', leg = '', type = 'text', value = '', label, placeholder = '', extra = '' }) {
   const id = ['trip', kind, journey, leg, name].filter(Boolean).join('-');
   const attributes = html`id="${id}" data-trip-input="${kind}" data-name="${name}" data-journey="${journey}" data-leg="${leg}" aria-label="${label}"`;
-  // A box of fixed width that grows with its text (fitTextareas).
+  // A box of fixed width that grows with its text (ui/autogrow.mjs).
   if (type === 'textarea') return html`<textarea ${raw(attributes)} class="auto-grow" rows="2" maxlength="4000">${value}</textarea>`;
   if (type === 'duration') {
     return html`<input ${raw(attributes)} inputmode="decimal" autocomplete="off" maxlength="8" placeholder="0:00" value="${value == null ? '' : formatDuration(value)}" title="${t('Hours:minutes, e.g. 1:30', 'Stunden:Minuten, z. B. 1:30')}">`;
@@ -51,15 +51,6 @@ export function input({ kind, name, journey = '', leg = '', type = 'text', value
   // Dates and times show their symbol, so they are recognisable as such before anything is tapped.
   return type === 'date' || type === 'time' ? html`<span class="picker-input">${raw(icon(type === 'date' ? 'calendar' : 'clock'))}${raw(control)}</span>` : control;
 }
-
-/** Lets every notes box grow with what is in it (no scrollbar, no fixed size). */
-export function fitTextareas(root = document) {
-  for (const area of root.querySelectorAll('textarea.auto-grow')) {
-    area.style.height = 'auto';
-    area.style.height = area.scrollHeight + 2 + 'px';
-  }
-}
-document.addEventListener('input', (event) => { if (event.target.matches?.('textarea.auto-grow')) fitTextareas(event.target.parentElement); });
 
 /* ----- Folding cards ----- */
 
@@ -71,7 +62,6 @@ document.querySelector('#view-content')?.addEventListener('toggle', (event) => {
   if (key === undefined) return;
   folds[key] = event.target.open;
   remember('tripFolds', folds);
-  if (event.target.open) fitTextareas(event.target);
 }, true);
 
 /** A card whose parts fold in and out: the head is the button. */

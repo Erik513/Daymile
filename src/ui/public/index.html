@@ -189,7 +189,10 @@
       </header>
       <div class="dialog-body">
         <label class="field"><span data-de="Titel">Title</span><input name="title" maxlength="120" autocomplete="off"></label>
-        <label class="field"><span data-de="Text">Text</span><textarea name="text" rows="7" maxlength="20000"></textarea></label>
+        <div class="field"><span class="note-text-head"><label for="note-editor-text" data-de="Text">Text</label>
+          <button type="button" class="button ghost small" data-note-list="bullets" data-de="• Aufzählung">• Bullets</button>
+          <button type="button" class="button ghost small" data-note-list="numbers" data-de="1. Nummern">1. Numbers</button></span>
+          <textarea id="note-editor-text" name="text" rows="5" maxlength="20000"></textarea></div>
         <div class="field note-checklist"><span class="label" data-de="Häkchenliste">Checklist</span><ul id="note-editor-items"></ul>
           <button type="button" class="button ghost small" data-note-add-item data-de="+ Punkt">+ Point</button></div>
         <label class="field"><span data-de="Ordner">Folder</span><select name="folderId"></select></label>

@@ -70,6 +70,16 @@ describeApp('The app in the browser', () => {
     await page.waitFor(`document.querySelector('#toast').parentElement === document.body && document.querySelector('#toast').getBoundingClientRect().height > 0`);
   });
 
+  test('a window closes by a click beside it, not when marking text ends there', async () => {
+    await click('#settings-button');
+    const press = (from, to) => page.eval(`const dialog = document.querySelector('#settings'); const inside = dialog.querySelector('h2'); const at = { dialog, inside };
+      at.${from}.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); at.${to}.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      dialog.click(); return dialog.open;`);
+    assert.equal(await press('inside', 'dialog'), true);
+    assert.equal(await press('dialog', 'inside'), true);
+    assert.equal(await press('dialog', 'dialog'), false);
+  });
+
   test('restoring a backup asks first and says in the window why a file does not work', async () => {
     await click('#settings-button');
     await click('[data-section="data"]');
@@ -79,6 +89,25 @@ describeApp('The app in the browser', () => {
     await click('#confirm-action');
     await page.waitFor(`!document.querySelector('#confirm-error').hidden && document.querySelector('#confirm-error').textContent.length > 0`);
     await page.eval(`document.querySelector('#confirmation').close(); document.querySelector('#settings').close();`);
+  });
+
+  test('lists in a note continue with Enter, grow the box and unfold on the card', async () => {
+    await page.eval(`location.hash = '#notes';`);
+    await click('[data-action="note-new"]');
+    const height = () => page.eval(`return document.querySelector('#note-editor-text').offsetHeight;`);
+    const before = await height();
+    await page.eval(`const area = document.querySelector('#note-editor-text'); area.value = Array.from({ length: 12 }, (_, i) => 'Punkt ' + i).join('\\n');
+      area.focus(); area.setSelectionRange(0, area.value.length); document.querySelector('[data-note-list="bullets"]').click();
+      area.setSelectionRange(area.value.length, area.value.length); area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));`);
+    assert.ok((await page.eval(`return document.querySelector('#note-editor-text').value;`)).endsWith('• Punkt 11\n• '));
+    assert.ok(await height() > before);
+    await page.eval(`document.querySelector('#note-editor [name="title"]').value = 'Lange Liste';`);
+    await click('#note-editor [type="submit"]');
+    const card = `[...document.querySelectorAll('.note-card')].find((each) => each.textContent.includes('Lange Liste'))`;
+    await page.waitFor(`!document.querySelector('#note-editor').open && ${card}?.classList.contains('is-clipped')`);
+    assert.equal(await page.eval(`return ${card}.querySelectorAll('.note-text li').length;`), 12);
+    await page.eval(`${card}.querySelector('.note-more').click();`);
+    await page.waitFor(`${card}.classList.contains('is-open') && ${card}.querySelector('.note-body').scrollHeight <= ${card}.querySelector('.note-body').clientHeight + 1`);
   });
 
   test('a backup carries the notes and the settings, and restoring brings both back', async () => {

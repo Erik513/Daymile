@@ -69,7 +69,7 @@ An event takes place on its date: all day or with a time, over several days if n
 
 ## Notes
 
-A note has a title, free text and a list of points to tick off, also right on its card. Notes can be pinned to the top and sorted into folders (deleting a folder keeps its notes). The page has its own search and a folder filter, and the search over everything finds notes too. Closing the editor with unsaved changes asks first, and deleting can be undone. Notes are part of the planner data and its backup.
+A note has a title, free text and a list of points to tick off, also right on its card. Lines of the text that start with `•`, `-` or `1.` are shown as lists, Enter continues them, and two buttons turn the marked lines into one. A card that cannot show everything unfolds with **Show more**. Notes can be pinned to the top and sorted into folders (deleting a folder keeps its notes). The page has its own search and a folder filter, and the search over everything finds notes too. Closing the editor with unsaved changes asks first, and deleting can be undone. Notes are part of the planner data and its backup.
 
 ## Household
 

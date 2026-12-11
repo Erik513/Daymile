@@ -8,9 +8,10 @@ import { icon } from '../core/icons.mjs';
 import { PREFERENCE_OPTIONS, resetPreferences, setPreference } from '../core/preferences.mjs';
 import { change, restoreBackup, store } from '../core/store.mjs';
 import { openHouseholdMenu } from '../household/household-manage.mjs';
+import { noteActions } from '../notes/notes.mjs';
 import { pageInfo } from '../planner/areas.mjs';
 import { removeExamples } from '../planner/examples.mjs';
-import { fitnessPanel, generalPanel, householdPanel, todayPanel, tripsPanel } from './area-panels.mjs';
+import { fitnessPanel, generalPanel, householdPanel, notesPanel, todayPanel, tripsPanel } from './area-panels.mjs';
 import { readAutoBackup } from './autobackup.mjs';
 import { downloadBackup, shareBackup } from './backup.mjs';
 import { aboutPanel, dataPanel, fillAutoBackups } from './data-panels.mjs';
@@ -27,15 +28,16 @@ import { reloadApp } from '../ui/refresh.mjs';
 const sections = () => [
   { key: 'general', icon: 'globe', title: t('General', 'Allgemein') },
   { key: 'today', icon: 'today', title: t('Today', 'Heute') },
-  { key: 'planner', icon: 'clock', title: t('Plan', 'Planen') },
+  { key: 'planner', icon: pageInfo('plan').icon, title: pageInfo('plan').title },
   { key: 'household', icon: pageInfo('household').icon, title: pageInfo('household').title },
+  { key: 'notes', icon: pageInfo('notes').icon, title: pageInfo('notes').title },
   { key: 'fitness', icon: pageInfo('fitness').icon, title: pageInfo('fitness').title },
   { key: 'trips', icon: pageInfo('trips').icon, title: pageInfo('trips').title },
   { key: 'data', icon: 'download', title: t('Data', 'Daten') },
   { key: 'about', icon: 'info', title: t('About', 'Über') }
 ];
 
-const panelRenderers = { general: generalPanel, today: todayPanel, planner: plannerPanel, fitness: fitnessPanel, household: householdPanel, trips: tripsPanel, data: dataPanel, about: aboutPanel };
+const panelRenderers = { general: generalPanel, today: todayPanel, planner: plannerPanel, fitness: fitnessPanel, household: householdPanel, notes: notesPanel, trips: tripsPanel, data: dataPanel, about: aboutPanel };
 
 function renderNav() {
   nav.innerHTML = sections().map(({ key, icon: name, title }) => html`<button type="button" role="tab" data-section="${key}" aria-selected="${key === shown.section}"${raw(key === shown.section ? '' : ' tabindex="-1"')}>${raw(icon(name))}<span>${title}</span></button>`).join('');
@@ -83,6 +85,9 @@ function selectSection(key) {
   shown.categoryId = undefined;
   renderNav();
   renderPanel();
+  // Another section starts at its top.
+  panels.scrollTop = 0;
+  panels.closest('.dialog-body')?.scrollTo(0, 0);
   if (direction) enter(panels, direction);
 }
 
@@ -134,6 +139,12 @@ panels.addEventListener('click', (event) => {
     dialog.close();
     if (!location.hash.match(/^#(shopping|stock)$/)) location.hash = '#stock';
     openHouseholdMenu();
+    return;
+  }
+  if ('openNoteFolders' in target.dataset) {
+    dialog.close();
+    if (location.hash !== '#notes') location.hash = '#notes';
+    noteActions['note-folders']();
     return;
   }
   if ('openTrips' in target.dataset) {

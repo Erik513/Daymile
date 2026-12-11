@@ -27,10 +27,12 @@ import { offerSharedTrip } from './app/trips/trips-menu.mjs';
 import { activeTrip, onTripsChange, refreshTrips } from './app/trips/trips-store.mjs';
 import { renderTripsDialogs } from './app/trips/trips.mjs';
 import { celebrate } from './app/ui/celebrate.mjs';
+import { setupAutogrow } from './app/ui/autogrow.mjs';
 import { setupDialogs } from './app/ui/dialogs.mjs';
 import { setupMotion } from './app/ui/motion.mjs';
 import { setupPullToRefresh } from './app/ui/refresh.mjs';
 
+setupAutogrow();
 setupActions();
 setupInputs();
 
@@ -72,7 +74,7 @@ document.addEventListener('keydown', (event) => {
 document.querySelector('#settings-button').addEventListener('click', () => {
   // The settings open at the section of the current area (Fitness → Fitness settings).
   const area = areaOf(currentPage());
-  openSettings({ plan: 'planner', fitness: 'fitness', household: 'household', trips: 'trips', today: 'today' }[area]);
+  openSettings({ plan: 'planner', fitness: 'fitness', household: 'household', notes: 'notes', trips: 'trips', today: 'today' }[area]);
 });
 document.querySelector('#search-button').addEventListener('click', () => store.data && openSearch());
 const installButton = document.querySelector('#install-button');

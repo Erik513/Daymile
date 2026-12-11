@@ -123,9 +123,13 @@ export function setupDialogs() {
   }
   for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('cancel', (event) => { if (!mayClose(dialog)) event.preventDefault(); });
-    // Close when clicking the backdrop.
+    // Close when clicking the backdrop: pressed and let go there. Marking text and letting go outside is not that.
+    let outside = false;
+    dialog.addEventListener('pointerdown', (event) => { outside = event.target === dialog; });
+    dialog.addEventListener('pointerup', (event) => { outside &&= event.target === dialog; });
     dialog.addEventListener('click', (event) => {
-      if (event.target === dialog && mayClose(dialog)) dialog.close();
+      if (event.target === dialog && outside && mayClose(dialog)) dialog.close();
+      outside = false;
     });
   }
 }

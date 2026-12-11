@@ -10,9 +10,12 @@ import { change, store } from '../core/store.mjs';
 import { emptyState, searchField, selectField, toggle } from '../ui/blocks.mjs';
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { NOTE_LIMITS } from '../../../../model/notes.mjs';
+import { continueList, noteTextHtml, toggleList, withoutSign } from './note-text.mjs';
 
 /** UI-only state: the folder shown ('' all, 'none' without one) and what is searched for. */
 export const noteView = { folder: remembered('noteFolder', ''), search: '' };
+/** The notes unfolded on the page. */
+const unfolded = new Set(remembered('noteOpen', []));
 
 const editor = document.querySelector('#note-editor');
 const form = editor.querySelector('form');
@@ -23,7 +26,7 @@ const folderDialog = document.querySelector('#note-folders');
 const folderBody = folderDialog.querySelector('.dialog-body');
 
 const folderName = (data, id) => data.noteFolders.find((folder) => folder.id === id)?.name ?? '';
-const noteName = (note) => note.title || note.text.split('\n')[0] || note.items[0]?.title || '';
+const noteName = (note) => note.title || withoutSign(note.text.split('\n')[0]) || note.items[0]?.title || '';
 
 /** The notes the page shows: of the chosen folder, matching the search, newest first. */
 function shownNotes(data) {
@@ -38,24 +41,28 @@ function shownNotes(data) {
 const check = (note, item) => html`<li><button type="button" class="check small${raw(item.done ? ' is-done' : '')}" data-action="note-check" data-id="${note.id}" data-item="${item.id}" aria-pressed="${item.done}">
     <span class="check-box">${raw(item.done ? icon('check') : '')}</span><span class="note-item-title">${item.title}</span></button></li>`;
 
-/** Every card has the same size: text and list share its lines, the rest is in the editor. */
+/** Folded, every card has the same size; "Show more" unfolds the whole note (the button shows only where something is hidden). */
 function noteCard(data, note) {
   const name = noteName(note);
   // Without a title the first line is the heading; do not show it twice.
   const text = note.title ? note.text : note.text.split('\n').slice(1).join('\n');
-  const slots = text.trim() ? 2 : 3;
-  const open = [...note.items].sort((a, b) => a.done - b.done);
-  const more = open.length - slots;
+  const items = [...note.items].sort((a, b) => a.done - b.done);
+  const open = unfolded.has(note.id);
   const folder = folderName(data, note.folderId);
   const changed = formatDate(note.changedAt.slice(0, 10));
-  return html`<article class="card note-card">
+  return html`<article class="card note-card${raw(open ? ' is-open' : '')}">
     <header class="note-head">
       <h3><button type="button" class="note-open" data-action="note-open" data-id="${note.id}">${name}</button></h3>
       <button type="button" class="icon-button note-pin" data-action="note-pin" data-id="${note.id}" aria-pressed="${Boolean(note.pinned)}" aria-label="${(note.pinned ? t('Unpin: ', 'Lösen: ') : t('Pin: ', 'Anheften: ')) + name}" title="${note.pinned ? t('Unpin', 'Lösen') : t('Pin', 'Anheften')}">${raw(icon('pushpin'))}</button>
     </header>
-    ${raw(text.trim() ? html`<p class="note-text${raw(open.length ? ' is-short' : '')}">${text.trim()}</p>` : '')}
-    ${raw(open.length ? '<ul class="note-items">' + open.slice(0, slots).map((item) => check(note, item)).join('') + '</ul>' : '')}
-    <footer class="note-meta"><span class="note-folder">${folder}</span><span>${(more > 0 ? t('+' + more + ' more · ', '+' + more + ' weitere · ') : '') + changed}</span></footer>
+    <div class="note-body">
+      ${raw(text.trim() ? '<div class="note-text">' + noteTextHtml(text.trim()) + '</div>' : '')}
+      ${raw(items.length ? '<ul class="note-items">' + items.map((item) => check(note, item)).join('') + '</ul>' : '')}
+    </div>
+    <footer class="note-meta">
+      <button type="button" class="button ghost small note-more" data-action="note-expand" data-id="${note.id}" aria-expanded="${open}">${open ? t('Show less', 'Weniger anzeigen') : t('Show more', 'Mehr anzeigen')}</button>
+      <span class="note-about"><span class="note-folder">${folder}</span><span>${(folder ? '· ' : '') + changed}</span></span>
+    </footer>
   </article>`;
 }
 
@@ -83,6 +90,22 @@ export function notesPage(data) {
   const others = notes.filter((note) => !note.pinned);
   if (!pinned.length) return toolbar + grid(data, others);
   return toolbar + section(t('Pinned', 'Angeheftet'), grid(data, pinned)) + (others.length ? section(t('Others', 'Weitere'), grid(data, others)) : '');
+}
+
+/** Marks the cards that hide something, so only they offer to show more. */
+export function fitNotes(root = document) {
+  for (const card of root.querySelectorAll('.note-card')) {
+    const body = card.querySelector('.note-body');
+    card.classList.toggle('is-clipped', !card.classList.contains('is-open') && body.scrollHeight > body.clientHeight + 1);
+  }
+}
+window.addEventListener('resize', () => fitNotes());
+
+/** Unfolds a card, or folds it again. */
+export function unfoldNote(id) {
+  if (!unfolded.delete(id)) unfolded.add(id);
+  // Only notes that still exist are remembered.
+  remember('noteOpen', [...unfolded].filter((each) => store.data.notes.some((note) => note.id === each)));
 }
 
 /* ----- The editor ----- */
@@ -155,6 +178,9 @@ form.addEventListener('keydown', (event) => {
   if (event.target === form.elements.title) {
     event.preventDefault();
     form.elements.text.focus();
+  } else if (event.target === form.elements.text && !event.shiftKey && continueList(form.elements.text)) {
+    event.preventDefault();
+    form.elements.text.dispatchEvent(new Event('input', { bubbles: true }));
   } else if (event.target.matches('.note-editor-item input[type="text"]')) {
     event.preventDefault();
     addItem(event.target.closest('li'));
@@ -162,6 +188,14 @@ form.addEventListener('keydown', (event) => {
 });
 
 form.addEventListener('click', (event) => {
+  const list = event.target.closest('[data-note-list]');
+  if (list) {
+    const area = form.elements.text;
+    area.focus();
+    toggleList(area, list.dataset.noteList === 'numbers');
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
   if (event.target.closest('[data-note-add-item]')) addItem();
   else if (event.target.closest('[data-note-remove-item]')) event.target.closest('li').remove();
 });

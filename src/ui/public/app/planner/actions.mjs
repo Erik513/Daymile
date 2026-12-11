@@ -31,10 +31,10 @@ function routineMode(routine) {
  * The days to move by, or a date of your own: that chip is the date field itself, so one tap opens the calendar.
  * With `instant`, nothing is chosen yet and a tap on a day (or picking a date) moves at once.
  */
-function dayChoices(options = [1, 2, 3, 7], instant = false) {
+function dayChoices(from, options = [1, 2, 3, 7], instant = false) {
   return html`<div class="chips day-choices" role="radiogroup" aria-label="${t('Days', 'Tage')}">${raw(options.map((days, index) =>
     html`<label class="chip"><input type="radio" name="days" value="${days}"${flag('checked', !instant && index === 0)}><span>${days === 7 ? t('1 week', '1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
-    <label class="chip date-chip"><input type="date" name="daysDate" aria-label="${t('Move to a date', 'Auf ein Datum verschieben')}"><span>${raw(icon('calendar'))}<b>${t('Choose a date', 'Datum wählen')}</b></span></label>
+    <label class="chip date-chip"><input type="date" name="daysDate" value="${from}" aria-label="${t('Move to a date', 'Auf ein Datum verschieben')}"><span>${raw(icon('calendar'))}<b>${t('Choose a date', 'Datum wählen')}</b></span></label>
   </div>`;
 }
 
@@ -52,7 +52,7 @@ function postponeSection(kind, entry) {
     return html`<form autocomplete="off" class="action-section" data-form="postpone" data-from="${from}">
       <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
       <p class="hint">${hint}</p>
-      ${raw(dayChoices(undefined, true))}
+      ${raw(dayChoices(from, undefined, true))}
       <button type="submit" class="button secondary" hidden>${t('Postpone', 'Verschieben')}</button>
     </form>`;
   }
@@ -82,7 +82,7 @@ function postponeSection(kind, entry) {
   return html`<form autocomplete="off" class="action-section" data-form="postpone" data-occurrence="${occurrence}" data-from="${date}">
     <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
     <p class="hint">${hint}</p>
-    ${raw(dayChoices(mode === 'weekdays' || mode === 'monthly' ? [1, 2, 3] : [1, 2, 3, 7], !scope))}
+    ${raw(dayChoices(date, mode === 'weekdays' || mode === 'monthly' ? [1, 2, 3] : [1, 2, 3, 7], !scope))}
     ${raw(scope)}
     <button type="submit" class="button secondary"${flag('hidden', !scope)}>${t('Postpone', 'Verschieben')}</button>
   </form>`;
@@ -224,7 +224,11 @@ body.addEventListener('change', (event) => {
     return;
   }
   const { form, name, value } = event.target;
-  if (name === 'days') showPickedDate(form, '');
+  if (name === 'days') {
+    // The calendar opens on the date the entry has now, again.
+    form.elements.daysDate.value = form.dataset.from;
+    showPickedDate(form, '');
+  }
   // A picked date moves at once, unless there is still to choose what moves. A year that is still being typed does not count.
   if (name !== 'daysDate' || value < '2000') return;
   if (!form.elements.scope) return form.requestSubmit();

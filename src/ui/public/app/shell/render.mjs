@@ -10,7 +10,8 @@ import { areaOf, areaTarget, BOTTOM_BAR_SLOTS, navigationAreas, pageInfo, PLAN_P
 import { eventsSoon, pageProgress, renderPage } from '../planner/views.mjs';
 import { backupNotice } from '../settings/backup.mjs';
 import { isQuietTripRender } from '../trips/forms.mjs';
-import { fitTextareas } from '../trips/parts.mjs';
+import { fitTextareas } from '../ui/autogrow.mjs';
+import { fitNotes } from '../notes/notes.mjs';
 import { TRIP_PAGES } from '../trips/trips.mjs';
 import { enter, keepBars, settle } from '../ui/motion.mjs';
 
@@ -178,9 +179,12 @@ export function render() {
   preserveInteraction(() => { viewContent.innerHTML = (key === 'today' ? backupNotice(data) : '') + renderPage(key, data); });
   // Bars that stay at the top stack: the search and filters sit right below the switch.
   fitTextareas(viewContent);
+  fitNotes(viewContent);
   viewContent.style.setProperty('--area-bar-h', (viewContent.querySelector('.area-bar')?.offsetHeight ?? 0) + 'px');
   // A view that was just opened comes in and fills its bars; the same view drawn again only moves what changed.
   bars(Boolean(direction));
+  // Another tab or view starts at its top.
+  if (direction) viewScroll.scrollTop = 0;
   if (direction) enter(viewContent, direction);
   else settle(viewContent);
   shownPlace = place;

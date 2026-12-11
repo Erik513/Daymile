@@ -69,6 +69,10 @@ export function householdPanel() {
       html`<button type="button" class="button secondary" data-open-household>${raw(icon('home'))}${t('Open', 'Öffnen')}</button>`);
 }
 
+export const notesPanel = () => areaSwitch('notes', 'pageNotes') +
+  settingRow(t('Folders', 'Ordner'), t('Add, rename or delete the folders of your notes.', 'Ordner deiner Notizen anlegen, umbenennen oder löschen.'),
+    html`<button type="button" class="button secondary" data-open-note-folders>${raw(icon('list'))}${t('Open', 'Öffnen')}</button>`);
+
 export const tripsPanel = () => areaSwitch('trips', 'pageTrips') +
   settingRow(t('Your trips', 'Deine Reisen'), t('Open another trip, plan a new one or delete one.', 'Eine andere Reise öffnen, eine neue anlegen oder eine löschen.'),
     html`<button type="button" class="button secondary" data-open-trips>${raw(icon('trip'))}${t('Open', 'Öffnen')}</button>`);

@@ -130,7 +130,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 
   /* The eight sections as two rows of four equal tiles: icon above the name, nothing scrolls sideways. */
-  .settings-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; padding: .5rem; border-right: 0; border-bottom: 1px solid var(--border); }
+  .settings-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; padding: .5rem; border-right: 0; border-bottom: 1px solid var(--border); }
   .settings-nav button { flex-direction: column; justify-content: center; gap: .15rem; min-height: 3.1rem; padding: .3rem .15rem; font-size: var(--size-xs); text-align: center; }
   .settings-nav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .settings-panels { padding-inline: 1rem; }
@@ -261,9 +261,10 @@ label, p, h1, h2, h3, h4, .hint, .row-text, .entry-title, .option-title, .option
 .cadence-summary { margin-top: -.3rem; color: var(--accent-text); font-weight: 650; }
 #routine-count .input-unit input { width: 4.2rem; flex: none; }
 
-.action-notes textarea { resize: vertical; }
 input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
-textarea.auto-grow { display: block; width: 100%; min-height: 3rem; resize: none; overflow: hidden; }
+textarea.auto-grow { display: block; width: 100%; min-height: 3rem; }
+/* A pasted trip can be very long: this box alone scrolls. */
+#trip-import-text { max-height: 12rem; overflow: auto; }
 .settings-nav [aria-selected="true"] .icon { color: var(--accent); }
 .settings-panels > .button-row { margin-top: .9rem; }
 .reminder-note { margin-top: .6rem; }

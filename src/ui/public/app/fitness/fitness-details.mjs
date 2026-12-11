@@ -309,6 +309,8 @@ dialog.addEventListener('click', (event) => {
     editing = undefined;
     remember('detailsView', wdView);
     renderAll();
+    // The other statistics start at their top.
+    if (VIEWS.indexOf(view) !== before) body.scrollTop = 0;
     if (VIEWS.indexOf(view) !== before) enter(body, Math.sign(VIEWS.indexOf(view) - before));
   } else if (wdRange !== undefined) {
     range = Number(wdRange);

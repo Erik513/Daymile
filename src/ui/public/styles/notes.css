@@ -3,8 +3,10 @@
 .note-toolbar > .search-field { flex: 1 1 12rem; }
 .note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: .75rem; }
 
-/* All cards are equally high; what does not fit is in the editor. The title button covers the whole card. */
-.note-card { position: relative; display: flex; flex-direction: column; gap: .35rem; height: 12.5rem; margin: 0; padding: .7rem .8rem; overflow: hidden; }
+/* Folded cards are equally high; "Show more" unfolds one. The title button covers the whole card. */
+.note-grid { align-items: start; }
+.note-card { position: relative; display: flex; flex-direction: column; gap: .35rem; height: 13.5rem; margin: 0; padding: .7rem .8rem .45rem; overflow: hidden; }
+.note-card.is-open { height: auto; min-height: 13.5rem; }
 .note-card:hover { border-color: var(--accent); }
 .note-head { display: flex; align-items: center; gap: .4rem; }
 .note-head h3 { flex: 1; min-width: 0; margin: 0; font-size: var(--size-l); }
@@ -12,16 +14,23 @@
 .note-open::after { content: ''; position: absolute; inset: 0; }
 .note-open:focus-visible { outline: none; }
 .note-card:has(.note-open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.note-pin, .note-items { position: relative; z-index: 1; }
+.note-pin, .note-items, .note-more { position: relative; z-index: 1; }
 .note-pin[aria-pressed="false"] { color: var(--text-subtle); opacity: .55; }
 .note-pin[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
 .note-pin[aria-pressed="false"]:hover { opacity: 1; }
-.note-text { display: -webkit-box; margin: 0; overflow: hidden; color: var(--text-muted); font-size: var(--size-m); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; }
-.note-text.is-short { -webkit-line-clamp: 2; line-clamp: 2; }
+.note-body { display: grid; flex: 1; min-height: 0; align-content: start; gap: .35rem; overflow: hidden; }
+.note-card.is-clipped .note-body { mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent); }
+.note-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; color: var(--text-muted); font-size: var(--size-m); line-height: 1.45; overflow-wrap: anywhere; }
+.note-text p { margin: 0; white-space: pre-line; }
+.note-text ul, .note-text ol { margin: 0; padding-left: 1.3rem; }
+.note-text ul { list-style: disc; }
+.note-text ol { list-style: decimal; }
 .note-items { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
 .note-item-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-items .is-done .note-item-title { color: var(--text-subtle); text-decoration: line-through; }
-.note-meta { flex: none; display: flex; justify-content: space-between; gap: .6rem; margin-top: auto; color: var(--text-subtle); font-size: var(--size-s); white-space: nowrap; }
+.note-meta { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 2rem; margin-top: auto; color: var(--text-subtle); font-size: var(--size-s); white-space: nowrap; }
+.note-card:not(.is-open):not(.is-clipped) .note-more { visibility: hidden; }
+.note-about { display: flex; justify-content: flex-end; gap: .3rem; min-width: 0; }
 .note-folder { overflow: hidden; text-overflow: ellipsis; }
 
 /* On a phone: the search on its own line, then folder, folders and new. */
@@ -33,7 +42,9 @@
 }
 
 /* ----- The editor ----- */
-.note-sheet textarea { resize: vertical; }
+.note-text-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.note-text-head label { margin-right: auto; }
+.field > .note-text-head + textarea { margin-top: .35rem; font-weight: 400; }
 #note-editor-items { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .note-editor-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem; }
 .note-checklist > .button { justify-self: start; }
