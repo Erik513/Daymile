@@ -7,7 +7,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { remember, remembered } from '../core/remember.mjs';
 import { change, store } from '../core/store.mjs';
-import { emptyState, searchField, selectField, toggle } from '../ui/blocks.mjs';
+import { cardHead, emptyState, searchField, selectField, toggle } from '../ui/blocks.mjs';
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
 import { NOTE_COLORS, NOTE_LIMITS, NOTE_LINK_KINDS } from '../../../../model/notes.mjs';
@@ -83,7 +83,7 @@ function noteCard(data, note) {
       ${raw(text.trim() ? '<div class="note-text">' + noteTextHtml(text.trim()) + '</div>' : '')}
       ${raw(items.length ? '<ul class="note-items">' + items.map((item) => check(note, item)).join('') + (folded ? html`<li class="note-done-count">${raw(icon('check'))}${t(all.length - left.length + ' done', all.length - left.length + ' erledigt')}</li>` : '') + '</ul>' : '')}
     </div>
-    ${raw(reminder)}${raw(link)}
+    ${raw(reminder || link ? '<div class="note-extras">' + reminder + link + '</div>' : '')}
     <footer class="note-meta">
       <button type="button" class="button ghost small note-more" data-action="note-expand" data-id="${note.id}" aria-expanded="${open}">${open ? t('Show less', 'Weniger anzeigen') : t('Show more', 'Mehr anzeigen')}</button>
       ${raw(note.template && !note.archived ? html`<button type="button" class="button secondary small" data-action="note-use" data-id="${note.id}">${t('Use', 'Verwenden')}</button>` : '')}
@@ -154,14 +154,13 @@ export function noteReminders(data) {
   const due = dueNotes(data);
   if (!due.length) return '';
   const rows = due.map((note) => html`<li class="note-reminder">
-      <span class="tile-icon note">${raw(icon('note'))}</span>
       <div class="note-reminder-text"><strong>${noteName(note)}</strong><p class="hint">${(note.remindOn < data.today ? t('Since ', 'Seit ') + formatDate(note.remindOn) : t('Today', 'Heute')) + (note.remindAt ? ' · ' + note.remindAt : '')}</p></div>
       <span class="button-row">
         <button type="button" class="button secondary small" data-action="note-open" data-id="${note.id}">${t('Open', 'Öffnen')}</button>
         <button type="button" class="button secondary small" data-action="note-remind-tomorrow" data-id="${note.id}">${t('Tomorrow', 'Morgen')}</button>
         <button type="button" class="button primary small" data-action="note-remind-done" data-id="${note.id}">${raw(icon('check'))}${t('Done', 'Erledigt')}</button></span>
     </li>`).join('');
-  return html`<section class="card note-reminders" aria-label="${t('Note reminders', 'Notiz-Erinnerungen')}"><h2 class="note-reminders-title">${raw(icon('clock'))}${t('Note reminders', 'Notiz-Erinnerungen')}</h2><ul>${raw(rows)}</ul></section>`;
+  return html`<section class="card note-reminders">${raw(cardHead({ tone: 'note', iconName: 'note', title: t('Note reminders', 'Notiz-Erinnerungen') }))}<ul>${raw(rows)}</ul></section>`;
 }
 
 /** Marks the cards that hide something, so only they offer to show more. */
@@ -229,7 +228,7 @@ export function openNote(id) {
   itemList.innerHTML = note.items.map(itemRow).join('');
   syncClearButton();
   editor.querySelector('#note-editor-pinned').innerHTML = toggle({ attributes: 'name="pinned"', checked: Boolean(note.pinned), text: t('Pin to the top', 'Oben anheften') });
-  editor.querySelector('#note-editor-template').innerHTML = toggle({ attributes: 'name="template"', checked: Boolean(note.template), text: t('Keep as a template (copy it to use again)', 'Als Vorlage behalten (zum Wiederverwenden kopieren)') });
+  editor.querySelector('#note-editor-template').innerHTML = toggle({ attributes: 'name="template"', checked: Boolean(note.template), text: t('Keep as a template', 'Als Vorlage behalten') });
   deleteButton.hidden = !editing;
   copyButton.hidden = !editing;
   errorText.hidden = true;
