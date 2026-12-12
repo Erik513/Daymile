@@ -12,6 +12,7 @@ import { byEventTime, byImportance, editButton, eventRow, importantFlag, routine
 import { hasExamples } from './examples.mjs';
 import { goalCard } from './goal-card.mjs';
 import { weekReview } from './history.mjs';
+import { noteReminders } from '../notes/notes.mjs';
 import { tripReminder } from '../trips/trip-reminder.mjs';
 import { areaBar, segmented } from '../ui/blocks.mjs';
 
@@ -210,7 +211,8 @@ export function todayPage(data) {
   // Weight and steps are entered in Fitness only; a missing one shows as the number on Fitness in the navigation.
   const training = prefs.pageFitness ? trainingTodayCard(data) : '';
   const events = data.agenda[0].events.map((id) => data.events.find((event) => event.id === id)).filter(Boolean).sort(byEventTime);
-  return todaySwitch() + welcomeCard() + trip + todayHero(entries) + training +
+  const reminders = prefs.pageNotes ? noteReminders(data) : '';
+  return todaySwitch() + welcomeCard() + trip + reminders + todayHero(entries) + training +
     todaySection('event', t('Events', 'Termine'), t('What takes place today', 'Was heute stattfindet'), events.map((event) => eventRow(data, event, data.today))) +
     // Entries finished today stay in "Do today", below the open ones, so they can still be adjusted.
     todaySection('now', t('Do today', 'Heute erledigen'),

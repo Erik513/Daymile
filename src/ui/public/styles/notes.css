@@ -59,3 +59,32 @@
   .note-sheet .dialog-foot .form-error { grid-column: 1 / -1; }
   .note-sheet .dialog-foot .danger { margin-right: 0; }
 }
+
+/* ----- Colour and reminder ----- */
+.note-card[data-color] { border-left: 4px solid var(--note-color); }
+.note-card[data-color="red"], .swatch[data-color="red"] { --note-color: var(--red); }
+.note-card[data-color="orange"], .swatch[data-color="orange"] { --note-color: var(--orange); }
+.note-card[data-color="amber"], .swatch[data-color="amber"] { --note-color: var(--amber); }
+.note-card[data-color="green"], .swatch[data-color="green"] { --note-color: var(--green); }
+.note-card[data-color="teal"], .swatch[data-color="teal"] { --note-color: var(--teal); }
+.note-card[data-color="blue"], .swatch[data-color="blue"] { --note-color: var(--blue); }
+.note-card[data-color="violet"], .swatch[data-color="violet"] { --note-color: var(--violet); }
+.color-choices { display: flex; flex-wrap: wrap; gap: var(--space-5); }
+.color-choice { position: relative; display: inline-flex; cursor: pointer; }
+.color-choice input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.color-choice .swatch { width: 1.9rem; height: 1.9rem; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--note-color, var(--surface)); }
+.color-choice .swatch[data-color=""] { background: linear-gradient(135deg, var(--surface) 45%, var(--red) 45% 55%, var(--surface) 55%); }
+.color-choice input:checked + .swatch { outline: 2px solid var(--text); outline-offset: 2px; }
+.color-choice input:focus-visible + .swatch { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note-remind { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--size-m); }
+.note-remind .icon { width: .85rem; height: .85rem; }
+.note-remind.is-due { color: var(--red); font-weight: 650; }
+.note-reminders { display: grid; gap: var(--space-4); }
+.note-reminders { border-left: 4px solid var(--orange); }
+.note-reminders-title { display: flex; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-4); font-size: var(--size-xl); }
+.note-reminders ul { display: grid; gap: var(--space-4); margin: 0; }
+.note-reminder { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); }
+.note-reminder-text strong { overflow-wrap: anywhere; }
+.note-reminder .hint { margin: 0; }
+@media (max-width: 40rem) { .note-reminder { grid-template-columns: auto minmax(0, 1fr); } .note-reminder .button-row { grid-column: 1 / -1; } }
+.tile-icon.note { background: var(--orange-soft); color: var(--orange); }

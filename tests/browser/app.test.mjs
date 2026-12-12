@@ -154,6 +154,24 @@ describeApp('The app in the browser', () => {
     await page.reload();
   });
 
+  test('a note with a reminder shows on Today until it is done', async () => {
+    await page.eval(`location.hash = '#notes';`);
+    await click('[data-action="note-new"]');
+    await page.eval(`const form = document.querySelector('#note-editor form'); form.elements.title.value = 'Anrufen';
+      form.querySelector('input[name="color"][value="green"]').click();
+      form.elements.remindOn.value = new Date(Date.now() - 86400000).toISOString().slice(0, 10);`);
+    await click('#note-editor [type="submit"]');
+    await page.waitFor(`document.querySelector('.note-card[data-color="green"] .note-remind.is-due')`);
+    await page.eval(`location.hash = '#today';`);
+    await page.waitFor(`document.querySelector('.note-reminders')?.textContent.includes('Anrufen')`);
+    await click('[data-action="note-remind-done"]');
+    await page.waitFor(`!document.querySelector('.note-reminders')`);
+    await page.eval(`location.hash = '#notes';`);
+    await page.waitFor(`!document.querySelector('.note-remind')`);
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.notes = w.content.notes.filter((note) => note.title !== 'Anrufen'); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+  });
+
   test('a backup carries the notes and the settings, and restoring brings both back', async () => {
     const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
     await page.eval(`window.__make = URL.createObjectURL; window.__click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = () => {};

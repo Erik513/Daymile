@@ -9,12 +9,13 @@ import { remember, remembered } from '../core/remember.mjs';
 import { change, store } from '../core/store.mjs';
 import { emptyState, searchField, selectField, toggle } from '../ui/blocks.mjs';
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
-import { NOTE_LIMITS } from '../../../../model/notes.mjs';
+import { addDays } from '../../../../model/calendar.mjs';
+import { NOTE_COLORS, NOTE_LIMITS } from '../../../../model/notes.mjs';
 import { continueList, noteTextHtml, toggleList, withoutSign } from './note-text.mjs';
 
-/** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open', 'templates' or 'archive'), their order and what is searched for. */
+/** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open', 'reminders', 'templates' or 'archive'), their order and what is searched for. */
 export const noteView = { folder: remembered('noteFolder', ''), show: remembered('noteShow', 'all'), sort: remembered('noteSort', 'changed'), search: '' };
-const SHOW = ['all', 'lists', 'open', 'templates', 'archive'];
+const SHOW = ['all', 'lists', 'open', 'reminders', 'templates', 'archive'];
 const SORT = ['changed', 'created', 'title'];
 /** The notes unfolded on the page. */
 const unfolded = new Set(remembered('noteOpen', []));
@@ -46,6 +47,7 @@ function shownNotes(data) {
     if (!note.archived && Boolean(note.template) !== (show === 'templates')) return false;
     if (show === 'lists' && !note.items.length) return false;
     if (show === 'open' && !note.items.some((item) => !item.done)) return false;
+    if (show === 'reminders' && !note.remindOn) return false;
     if (noteView.folder && (note.folderId ?? 'none') !== noteView.folder) return false;
     const haystack = [note.title, note.text, ...note.items.map((item) => item.title), folderName(data, note.folderId)].join(' ').toLocaleLowerCase();
     return words.every((word) => haystack.includes(word));
@@ -68,7 +70,8 @@ function noteCard(data, note) {
   const items = folded ? left : all;
   const folder = folderName(data, note.folderId);
   const changed = formatDate(note.changedAt.slice(0, 10));
-  return html`<article class="card note-card${raw(open ? ' is-open' : '')}">
+  const reminder = note.remindOn ? html`<span class="note-remind${raw(note.remindOn <= data.today ? ' is-due' : '')}" title="${t('Reminder', 'Erinnerung')}">${raw(icon('clock'))}${formatDate(note.remindOn) + (note.remindAt ? ' ' + note.remindAt : '')}</span>` : '';
+  return html`<article class="card note-card${raw(open ? ' is-open' : '')}"${raw(note.color ? html` data-color="${note.color}"` : '')}>
     <header class="note-head">
       <h3><button type="button" class="note-open" data-action="note-open" data-id="${note.id}">${name}</button></h3>
       ${raw(note.archived ? '' : html`<button type="button" class="icon-button note-pin" data-action="note-pin" data-id="${note.id}" aria-pressed="${Boolean(note.pinned)}" aria-label="${(note.pinned ? t('Unpin: ', 'Lösen: ') : t('Pin: ', 'Anheften: ')) + name}" title="${note.pinned ? t('Unpin', 'Lösen') : t('Pin', 'Anheften')}">${raw(icon('pushpin'))}</button>`)}
@@ -76,8 +79,9 @@ function noteCard(data, note) {
     </header>
     <div class="note-body">
       ${raw(text.trim() ? '<div class="note-text">' + noteTextHtml(text.trim()) + '</div>' : '')}
-      ${raw(items.length ? '<ul class="note-items">' + items.map((item) => check(note, item)).join('') + (folded ? html`<li class="note-done-count">${icon('check')}${t(all.length - left.length + ' done', all.length - left.length + ' erledigt')}</li>` : '') + '</ul>' : '')}
+      ${raw(items.length ? '<ul class="note-items">' + items.map((item) => check(note, item)).join('') + (folded ? html`<li class="note-done-count">${raw(icon('check'))}${t(all.length - left.length + ' done', all.length - left.length + ' erledigt')}</li>` : '') + '</ul>' : '')}
     </div>
+    ${raw(reminder)}
     <footer class="note-meta">
       <button type="button" class="button ghost small note-more" data-action="note-expand" data-id="${note.id}" aria-expanded="${open}">${open ? t('Show less', 'Weniger anzeigen') : t('Show more', 'Mehr anzeigen')}</button>
       ${raw(note.template && !note.archived ? html`<button type="button" class="button secondary small" data-action="note-use" data-id="${note.id}">${t('Use', 'Verwenden')}</button>` : '')}
@@ -98,7 +102,7 @@ export function notesPage(data) {
   const choice = (id, label, list, labels, active) => selectField({ label, active, control: html`<select id="${id}">${raw(list.map((value) =>
     html`<option value="${value}"${flag('selected', value === noteView[id.slice(5)])}>${labels[value]}</option>`).join(''))}</select>` });
   const shows = choice('note-show', t('Which notes', 'Welche Notizen'), SHOW, { all: t('All notes', 'Alle Notizen'), lists: t('Only lists', 'Nur Listen'),
-    open: t('With open points', 'Mit offenen Punkten'), templates: t('Templates', 'Vorlagen'), archive: t('Archive', 'Archiv') }, noteView.show !== 'all');
+    open: t('With open points', 'Mit offenen Punkten'), reminders: t('With reminder', 'Mit Erinnerung'), templates: t('Templates', 'Vorlagen'), archive: t('Archive', 'Archiv') }, noteView.show !== 'all');
   const sorts = choice('note-sort', t('Order', 'Reihenfolge'), SORT, { changed: t('Last changed', 'Zuletzt geändert'), created: t('Newest first', 'Neueste zuerst'),
     title: t('Title A–Z', 'Titel A–Z') }, noteView.sort !== 'changed');
   const toolbar = html`<div class="toolbar note-toolbar">
@@ -118,6 +122,25 @@ export function notesPage(data) {
   const others = notes.filter((note) => !note.pinned);
   if (!pinned.length) return toolbar + grid(data, others);
   return toolbar + section(t('Pinned', 'Angeheftet'), grid(data, pinned)) + (others.length ? section(t('Others', 'Weitere'), grid(data, others)) : '');
+}
+
+/** The notes whose reminder day has come (today or earlier), oldest first; archived notes and templates do not remind. */
+export const dueNotes = (data) => data.notes.filter((note) => note.remindOn && note.remindOn <= data.today && !note.archived && !note.template)
+  .sort((a, b) => a.remindOn.localeCompare(b.remindOn) || a.title.localeCompare(b.title));
+
+/** The reminders on Today: each due note with buttons to open it, to remind again tomorrow or to finish the reminder. */
+export function noteReminders(data) {
+  const due = dueNotes(data);
+  if (!due.length) return '';
+  const rows = due.map((note) => html`<li class="note-reminder">
+      <span class="tile-icon note">${raw(icon('note'))}</span>
+      <div class="note-reminder-text"><strong>${noteName(note)}</strong><p class="hint">${(note.remindOn < data.today ? t('Since ', 'Seit ') + formatDate(note.remindOn) : t('Today', 'Heute')) + (note.remindAt ? ' · ' + note.remindAt : '')}</p></div>
+      <span class="button-row">
+        <button type="button" class="button secondary small" data-action="note-open" data-id="${note.id}">${t('Open', 'Öffnen')}</button>
+        <button type="button" class="button secondary small" data-action="note-remind-tomorrow" data-id="${note.id}">${t('Tomorrow', 'Morgen')}</button>
+        <button type="button" class="button primary small" data-action="note-remind-done" data-id="${note.id}">${raw(icon('check'))}${t('Done', 'Erledigt')}</button></span>
+    </li>`).join('');
+  return html`<section class="card note-reminders" aria-label="${t('Note reminders', 'Notiz-Erinnerungen')}"><h2 class="note-reminders-title">${raw(icon('clock'))}${t('Note reminders', 'Notiz-Erinnerungen')}</h2><ul>${raw(rows)}</ul></section>`;
 }
 
 /** Marks the cards that hide something, so only they offer to show more. */
@@ -147,7 +170,17 @@ const itemRow = (item = { id: '', title: '', done: false }) => html`<li class="n
     <input type="text" maxlength="${NOTE_LIMITS.item}" autocomplete="off" aria-label="${t('Point', 'Punkt')}" value="${item.title}">
     <button type="button" class="icon-button" data-note-remove-item aria-label="${t('Remove point', 'Punkt entfernen')}">${raw(icon('close'))}</button></li>`;
 
+const COLOR_NAMES = { red: ['Red', 'Rot'], orange: ['Orange', 'Orange'], amber: ['Yellow', 'Gelb'], green: ['Green', 'Grün'], teal: ['Teal', 'Türkis'], blue: ['Blue', 'Blau'], violet: ['Violet', 'Violett'] };
+/** The colours to choose from: none and the seven of the notes. */
+const colorChoices = (current) => ['', ...NOTE_COLORS].map((color) => {
+  const name = color ? t(...COLOR_NAMES[color]) : t('No colour', 'Keine Farbe');
+  return html`<label class="color-choice" title="${name}"><input type="radio" name="color" value="${color}"${flag('checked', color === current)}><span class="swatch" data-color="${color}"></span><span class="sr-only">${name}</span></label>`;
+}).join('');
+
 const readNote = () => ({
+  color: form.elements.color.value,
+  remindOn: form.elements.remindOn.value,
+  remindAt: form.elements.remindAt.value,
   title: form.elements.title.value,
   text: form.elements.text.value,
   items: [...itemList.children].map((row) => ({ id: row.dataset.item, title: row.querySelector('input[type="text"]').value, done: row.querySelector('input[type="checkbox"]').checked })),
@@ -165,6 +198,9 @@ export function openNote(id) {
   editor.querySelector('#note-editor-title').textContent = editing ? t('Edit note', 'Notiz bearbeiten') : t('New note', 'Neue Notiz');
   const option = (value, label) => html`<option value="${value}"${flag('selected', value === (note.folderId ?? ''))}>${label}</option>`;
   form.elements.folderId.innerHTML = option('', t('Without folder', 'Ohne Ordner')) + data.noteFolders.map(({ id: folder, name }) => option(folder, name)).join('');
+  editor.querySelector('#note-editor-color').innerHTML = colorChoices(note.color ?? '');
+  form.elements.remindOn.value = note.remindOn ?? '';
+  form.elements.remindAt.value = note.remindAt ?? '';
   form.elements.title.value = note.title;
   form.elements.text.value = note.text;
   itemList.innerHTML = note.items.map(itemRow).join('');
@@ -383,6 +419,8 @@ export const noteActions = {
         () => change({ action: 'archiveNote', id, archived: !archived }, true));
     });
   },
+  'note-remind-done': ({ id }) => change({ action: 'remindNote', id, remindOn: '' }, true),
+  'note-remind-tomorrow': ({ id }) => change({ action: 'remindNote', id, remindOn: addDays(store.data.today, 1) }, true),
   'note-check': ({ id, item }) => change({ action: 'checkNoteItem', id, itemId: item,
     done: !store.data.notes.find((note) => note.id === id)?.items.find((each) => each.id === item)?.done }, true)
 };

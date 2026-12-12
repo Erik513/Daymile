@@ -78,6 +78,23 @@ test('a copy of a note has every point unticked and is neither pinned nor archiv
   assert.throws(() => run(state, { action: 'duplicateNote', id: 'missing' }), /no longer exists|gibt es nicht/);
 });
 
+test('a note can have a colour and a reminder day; only known colours and real dates are accepted', () => {
+  const state = empty();
+  run(state, { action: 'saveNote', note: { title: 'A', color: 'teal', remindOn: '2026-12-14', remindAt: '09:30' } });
+  const [note] = state.notes;
+  assert.deepEqual([note.color, note.remindOn, note.remindAt], ['teal', '2026-12-14', '09:30']);
+  const { changedAt } = note;
+  run(state, { action: 'remindNote', id: note.id, remindOn: '2026-12-15' });
+  assert.equal(note.remindOn, '2026-12-15');
+  assert.equal(note.changedAt, changedAt);
+  run(state, { action: 'remindNote', id: note.id, remindOn: '' });
+  assert.deepEqual([note.remindOn, note.remindAt], [undefined, undefined]);
+  assert.throws(() => run(state, { action: 'saveNote', note: { title: 'B', color: 'pink' } }));
+  assert.throws(() => run(state, { action: 'saveNote', note: { title: 'B', remindOn: '2026-02-30' } }), /ungültig|invalid/);
+  run(state, { action: 'saveNote', note: { title: 'C', remindAt: '10:00' } });
+  assert.equal(state.notes[1].remindAt, undefined);
+});
+
 test('folders have unique names and keep their notes when they are deleted; a backup carries both', () => {
   const state = empty();
   run(state, { action: 'saveNoteFolder', name: 'Home' });

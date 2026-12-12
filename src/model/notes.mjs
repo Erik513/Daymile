@@ -2,10 +2,12 @@
  * Notes: a title, free text and a list of points to tick off, sorted into folders of their own; finished ones go to the archive.
  * They are personal, so they live in the planner workspace and are part of its backup.
  */
-import { notFound, PlannerError } from './errors.mjs';
+import { NOTE_COLORS } from '../data/workspace-schema.mjs';
+import { invalid, notFound, PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { newId } from './ids.mjs';
 
+export { NOTE_COLORS };
 export const NOTE_LIMITS = Object.freeze({ notes: 1000, title: 120, text: 20_000, items: 100, item: 200, folders: 50, folder: 40 });
 
 const noteGone = () => notFound('This note no longer exists.', 'Diese Notiz gibt es nicht mehr.');
@@ -47,7 +49,13 @@ function noteFields(state, input = {}) {
   if (!title && !text && !items.length) throw new PlannerError('The note is still empty.', 'Die Notiz ist noch leer.');
   const folderId = input.folderId || '';
   if (folderId && !foldersOf(state).some(({ id }) => id === folderId)) throw folderGone();
-  return { title, text, items, ...(folderId ? { folderId } : {}), ...(input.pinned ? { pinned: true } : {}), ...(input.template ? { template: true } : {}) };
+  const color = input.color || '';
+  if (color && !NOTE_COLORS.includes(color)) throw invalid();
+  // A reminder is a day, with a time of day only if wanted.
+  const remindOn = field.date(input.remindOn ?? '', ['The reminder date', 'Das Erinnerungsdatum']);
+  const remindAt = remindOn ? field.time(input.remindAt ?? '', ['The reminder time', 'Die Erinnerungszeit']) : '';
+  return { title, text, items, ...(folderId ? { folderId } : {}), ...(color ? { color } : {}), ...(input.pinned ? { pinned: true } : {}), ...(input.template ? { template: true } : {}),
+    ...(remindOn ? { remindOn } : {}), ...(remindAt ? { remindAt } : {}) };
 }
 
 export const noteCommands = {
@@ -77,7 +85,7 @@ export const noteCommands = {
     const changedAt = now.toISOString();
     const title = command.title === undefined ? source.title : field.text(command.title, NOTE_LIMITS.title, ['The title', 'Der Titel']);
     notes.push({ id: newId(), ...noteFields(state, { ...source, title, pinned: false, template: false,
-      items: source.items.map((item) => ({ title: item.title, done: false })) }), createdAt: changedAt, changedAt });
+      remindOn: '', items: source.items.map((item) => ({ title: item.title, done: false })) }), createdAt: changedAt, changedAt });
   },
   deleteNote(state, command) {
     state.notes = notesOf(state).filter((note) => note !== findNote(state, command.id));
@@ -105,6 +113,16 @@ export const noteCommands = {
       note.archived = true;
       delete note.pinned;
     } else delete note.archived;
+  },
+  /** Sets or (with '') clears the reminder day of a note; the note is not counted as edited. */
+  remindNote(state, command) {
+    const note = findNote(state, command.id);
+    const remindOn = field.date(command.remindOn ?? '', ['The reminder date', 'Das Erinnerungsdatum']);
+    if (remindOn) note.remindOn = remindOn;
+    else {
+      delete note.remindOn;
+      delete note.remindAt;
+    }
   },
   checkNoteItem(state, command) {
     const item = findNote(state, command.id).items.find(({ id }) => id === command.itemId);

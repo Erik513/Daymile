@@ -7,6 +7,7 @@
 import { notify } from '../ui/dialogs.mjs';
 import { t } from '../core/i18n.mjs';
 import { preferences } from '../core/preferences.mjs';
+import { dueNotes } from '../notes/notes.mjs';
 import { todayEntries } from './today-page.mjs';
 
 const SUMMARY_KEY = 'daymile-last-summary';
@@ -45,5 +46,7 @@ export function showDailySummary(data, show = true) {
   try { localStorage.setItem(SUMMARY_KEY, data.today); } catch { /* Show it anyway. */ }
   if (!show) return;
   const entries = todayEntries(data);
-  notify(summaryText(entries), entries.overdue ? 'warning' : 'info', 7000);
+  const notes = preferences().pageNotes ? dueNotes(data).length : 0;
+  const reminded = notes ? ' ' + (notes === 1 ? t('1 note reminder.', '1 Notiz-Erinnerung.') : t(notes + ' note reminders.', notes + ' Notiz-Erinnerungen.')) : '';
+  notify(summaryText(entries) + reminded, entries.overdue ? 'warning' : 'info', 7000);
 }
