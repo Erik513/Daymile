@@ -11,7 +11,7 @@ import { emptyState, searchField, selectField, toggle } from '../ui/blocks.mjs';
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
 import { NOTE_COLORS, NOTE_LIMITS } from '../../../../model/notes.mjs';
-import { continueList, noteTextHtml, toggleList, withoutSign } from './note-text.mjs';
+import { continueList, indentList, noteTextHtml, plainLine, toggleBold, toggleHeading, toggleList } from './note-text.mjs';
 
 /** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open', 'reminders', 'templates' or 'archive'), their order and what is searched for. */
 export const noteView = { folder: remembered('noteFolder', ''), show: remembered('noteShow', 'all'), sort: remembered('noteSort', 'changed'), search: '' };
@@ -30,7 +30,7 @@ const folderDialog = document.querySelector('#note-folders');
 const folderBody = folderDialog.querySelector('.dialog-body');
 
 const folderName = (data, id) => data.noteFolders.find((folder) => folder.id === id)?.name ?? '';
-const noteName = (note) => note.title || withoutSign(note.text.split('\n')[0]) || note.items[0]?.title || '';
+const noteName = (note) => note.title || plainLine(note.text.split('\n')[0]) || note.items[0]?.title || '';
 
 const sorters = {
   changed: (a, b) => b.changedAt.localeCompare(a.changedAt),
@@ -246,6 +246,12 @@ function addItem(after) {
 }
 
 form.addEventListener('keydown', (event) => {
+  // Tab in a list moves the point in or out; elsewhere it moves on as usual.
+  if (event.key === 'Tab' && event.target === form.elements.text && !event.ctrlKey && !event.altKey && !event.metaKey && indentList(event.target, event.shiftKey)) {
+    event.preventDefault();
+    event.target.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
   if (event.key !== 'Enter' || event.isComposing) return;
   // Enter goes on to the next place instead of saving: title → text, point → next point.
   if (event.target === form.elements.title) {
@@ -261,11 +267,15 @@ form.addEventListener('keydown', (event) => {
 });
 
 form.addEventListener('click', (event) => {
-  const list = event.target.closest('[data-note-list]');
-  if (list) {
+  const tool = event.target.closest('[data-note-list], [data-note-format]');
+  if (tool) {
     const area = form.elements.text;
     area.focus();
-    toggleList(area, list.dataset.noteList === 'numbers');
+    const { noteList, noteFormat } = tool.dataset;
+    if (noteList) toggleList(area, noteList === 'numbers');
+    else if (noteFormat === 'bold') toggleBold(area);
+    else if (noteFormat === 'heading') toggleHeading(area);
+    else indentList(area, noteFormat === 'outdent');
     area.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }

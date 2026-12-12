@@ -172,6 +172,20 @@ describeApp('The app in the browser', () => {
     await page.reload();
   });
 
+  test('a note shows headings, bold text and lists inside lists, and Tab moves a point in', async () => {
+    await page.eval(`location.hash = '#notes';`);
+    await click('[data-action="note-new"]');
+    await page.eval(`const area = document.querySelector('#note-editor-text'); area.value = '# Plan\\n• A\\n• B'; area.focus(); area.setSelectionRange(area.value.length, area.value.length);
+      area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      area.value += '\\nein **dicker** Satz'; document.querySelector('#note-editor [name="title"]').value = 'Formatiert';`);
+    assert.ok((await page.eval(`return document.querySelector('#note-editor-text').value;`)).includes('• A\n  • B'));
+    await click('#note-editor [type="submit"]');
+    const card = `[...document.querySelectorAll('.note-card')].find((each) => each.textContent.includes('Formatiert'))`;
+    await page.waitFor(`${card}?.querySelector('.note-text h4') && ${card}.querySelector('.note-text li > ul li') && ${card}.querySelector('.note-text strong')`);
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.notes = w.content.notes.filter((note) => note.title !== 'Formatiert'); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+  });
+
   test('a backup carries the notes and the settings, and restoring brings both back', async () => {
     const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
     await page.eval(`window.__make = URL.createObjectURL; window.__click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = () => {};
