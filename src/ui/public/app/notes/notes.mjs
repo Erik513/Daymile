@@ -268,21 +268,19 @@ function cursorElement() {
 }
 const inListPoint = () => Boolean(cursorElement()?.closest('li'));
 
-/** Bold, heading, lists and moving a list point in or out, applied to what is marked (or where the cursor is). */
+/** Bold, italic, underline, lists and moving a list point in or out, applied to what is marked (or where the cursor is). */
 function formatText(kind) {
   textBox.focus();
-  if (kind === 'heading') document.execCommand('formatBlock', false, cursorElement()?.closest('h1, h2, h3, h4') ? '<div>' : '<h4>');
-  else if ((kind === 'indent' || kind === 'outdent') && !inListPoint()) return;
+  if ((kind === 'indent' || kind === 'outdent') && !inListPoint()) return;
   else document.execCommand(COMMANDS[kind]);
   syncFormatButtons();
 }
 
-/** The buttons for bold, heading and lists look pressed where the cursor already has them. */
+/** The buttons for bold, italic, underline and lists look pressed where the cursor already has them. */
 function syncFormatButtons() {
   // Only while the cursor is in the text box; anywhere else no button looks pressed.
   const inside = document.activeElement === textBox ? cursorElement() : null;
   const states = { bold: inside && document.queryCommandState('bold'), italic: inside && document.queryCommandState('italic'), underline: inside && document.queryCommandState('underline'),
-    heading: Boolean(inside?.closest('h1, h2, h3, h4')),
     bullets: Boolean(inside?.closest('ul')), numbers: Boolean(inside?.closest('ol')) };
   for (const button of editor.querySelectorAll('.note-tools [aria-pressed]')) button.setAttribute('aria-pressed', String(Boolean(states[button.dataset.noteFormat])));
 }
@@ -291,9 +289,9 @@ textBox.addEventListener('focus', syncFormatButtons);
 textBox.addEventListener('blur', syncFormatButtons);
 textBox.addEventListener('input', syncFormatButtons);
 
-/** The tools in the order of a word processor: bold, italic, underline, heading, lists, moving a point. `|` is a small gap. */
+/** The tools in the order of a word processor: bold, italic, underline, lists, moving a point. `|` is a small gap. */
 const TOOLS = [['bold', ['Bold', 'Fett'], 'B'], ['italic', ['Italic', 'Kursiv'], 'I'], ['underline', ['Underline', 'Unterstrichen'], 'U'], '|',
-  ['heading', ['Heading', 'Überschrift'], 'H'], '|', ['bullets', ['Bullet list', 'Aufzählung'], 'icon'], ['numbers', ['Numbered list', 'Nummerierung'], 'icon'], '|',
+  ['bullets', ['Bullet list', 'Aufzählung'], 'icon'], ['numbers', ['Numbered list', 'Nummerierung'], 'icon'], '|',
   ['outdent', ['Move out', 'Ausrücken'], 'icon'], ['indent', ['Move in', 'Einrücken'], 'icon']];
 const renderTools = () => {
   editor.querySelector('.note-tools').innerHTML = TOOLS.map((tool) => {
