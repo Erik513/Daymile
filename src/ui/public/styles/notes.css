@@ -49,3 +49,13 @@
 #note-editor-items { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .note-editor-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); }
 .note-checklist > .button { justify-self: start; }
+.note-checklist-tools { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.note-done-count { display: flex; align-items: center; gap: var(--space-3); padding-left: .2rem; color: var(--text-subtle); font-size: var(--size-m); }
+.note-done-count .icon { width: .95rem; height: .95rem; }
+
+/* On a phone the four buttons of the editor stand in two equal rows: delete and copy, cancel and save. */
+@media (max-width: 40rem) {
+  .note-sheet .dialog-foot { display: grid; grid-template-columns: 1fr 1fr; }
+  .note-sheet .dialog-foot .form-error { grid-column: 1 / -1; }
+  .note-sheet .dialog-foot .danger { margin-right: 0; }
+}

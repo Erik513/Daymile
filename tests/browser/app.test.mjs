@@ -127,6 +127,33 @@ describeApp('The app in the browser', () => {
     await page.eval(`const sort = document.querySelector('#note-sort'); sort.value = 'changed'; sort.dispatchEvent(new Event('change', { bubbles: true }));`);
   });
 
+  test('a note can be copied, ticked points fold on the card and can be removed in the editor', async () => {
+    await page.eval(`location.hash = '#notes';`);
+    await click('[data-action="note-new"]');
+    await page.eval(`const form = document.querySelector('#note-editor form'); form.elements.title.value = 'Packen';
+      document.querySelector('[data-note-add-item]').click(); document.querySelector('[data-note-add-item]').click();
+      const rows = document.querySelectorAll('.note-editor-item'); rows[0].querySelector('input[type="text"]').value = 'Pass'; rows[1].querySelector('input[type="text"]').value = 'Hut';`);
+    assert.equal(await page.eval(`return document.querySelector('[data-note-clear-done]').hidden;`), true);
+    await page.eval(`const box = document.querySelector('.note-editor-item input[type="checkbox"]'); box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true }));`);
+    assert.equal(await page.eval(`return document.querySelector('[data-note-clear-done]').hidden;`), false);
+    await click('#note-editor [type="submit"]');
+    const card = `[...document.querySelectorAll('.note-card')].find((each) => each.textContent.includes('Packen'))`;
+    await page.waitFor(`${card} && ${card}.querySelectorAll('.note-items li').length === 2 && ${card}.querySelector('.note-done-count')`);
+    assert.equal(await page.eval(`return ${card}.querySelectorAll('.note-items .check').length;`), 1);
+    await click(`${'[data-action="note-open"][data-id="'}${await page.eval(`return ${card}.querySelector('.note-open').dataset.id;`)}"]`);
+    await click('[data-note-clear-done]');
+    assert.equal(await page.eval(`return document.querySelectorAll('.note-editor-item').length;`), 1);
+    await click('#note-editor [type="submit"]');
+    await page.waitFor(`!document.querySelector('#note-editor').open`);
+    await click(`[data-action="note-open"][data-id="${await page.eval(`return ${card}.querySelector('.note-open').dataset.id;`)}"]`);
+    await click('#note-copy');
+    await page.waitFor(`document.querySelector('#note-editor').open && document.querySelector('#note-editor [name="title"]').value.includes('Kopie')`);
+    await page.eval(`document.querySelector('#note-editor').close();`);
+    await page.waitFor(`[...document.querySelectorAll('.note-card')].filter((each) => each.textContent.includes('Packen')).length === 2`);
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.notes = w.content.notes.filter((note) => !note.title.startsWith('Packen')); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+  });
+
   test('a backup carries the notes and the settings, and restoring brings both back', async () => {
     const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
     await page.eval(`window.__make = URL.createObjectURL; window.__click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = () => {};

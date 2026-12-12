@@ -62,6 +62,22 @@ test('archiving takes a note off the page, unpins it, keeps it through edits and
   assert.equal(state.notes[0].archived, true);
 });
 
+test('a copy of a note has every point unticked and is neither pinned nor archived; templates are copied the same way', () => {
+  const state = empty();
+  run(state, { action: 'saveNote', note: { title: 'Packliste', text: 'Sommer', pinned: true, template: true, items: [{ title: 'Pass', done: true }, { title: 'Hut' }] } });
+  const [source] = state.notes;
+  run(state, { action: 'duplicateNote', id: source.id, title: 'Packliste' });
+  const copy = state.notes[1];
+  assert.notEqual(copy.id, source.id);
+  assert.deepEqual(copy.items.map(({ title, done }) => [title, done]), [['Pass', false], ['Hut', false]]);
+  assert.notEqual(copy.items[0].id, source.items[0].id);
+  assert.equal(copy.pinned, undefined);
+  assert.equal(copy.template, undefined);
+  assert.equal(copy.text, 'Sommer');
+  assert.equal(source.template, true);
+  assert.throws(() => run(state, { action: 'duplicateNote', id: 'missing' }), /no longer exists|gibt es nicht/);
+});
+
 test('folders have unique names and keep their notes when they are deleted; a backup carries both', () => {
   const state = empty();
   run(state, { action: 'saveNoteFolder', name: 'Home' });

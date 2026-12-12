@@ -47,7 +47,7 @@ function noteFields(state, input = {}) {
   if (!title && !text && !items.length) throw new PlannerError('The note is still empty.', 'Die Notiz ist noch leer.');
   const folderId = input.folderId || '';
   if (folderId && !foldersOf(state).some(({ id }) => id === folderId)) throw folderGone();
-  return { title, text, items, ...(folderId ? { folderId } : {}), ...(input.pinned ? { pinned: true } : {}) };
+  return { title, text, items, ...(folderId ? { folderId } : {}), ...(input.pinned ? { pinned: true } : {}), ...(input.template ? { template: true } : {}) };
 }
 
 export const noteCommands = {
@@ -65,6 +65,19 @@ export const noteCommands = {
       checkRoom(notes);
       notes.push({ id: newId(), ...fields, createdAt: changedAt, changedAt });
     }
+  },
+  /**
+   * A copy of a note with every point unticked, in the same folder; neither pinned, archived nor a template.
+   * `title` is the title of the copy (the language of the app is known to the UI only). A template makes a note to use again.
+   */
+  duplicateNote(state, command, { now }) {
+    const source = findNote(state, command.id);
+    const notes = notesOf(state);
+    checkRoom(notes);
+    const changedAt = now.toISOString();
+    const title = command.title === undefined ? source.title : field.text(command.title, NOTE_LIMITS.title, ['The title', 'Der Titel']);
+    notes.push({ id: newId(), ...noteFields(state, { ...source, title, pinned: false, template: false,
+      items: source.items.map((item) => ({ title: item.title, done: false })) }), createdAt: changedAt, changedAt });
   },
   deleteNote(state, command) {
     state.notes = notesOf(state).filter((note) => note !== findNote(state, command.id));

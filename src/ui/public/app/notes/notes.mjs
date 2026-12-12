@@ -12,9 +12,9 @@ import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs'
 import { NOTE_LIMITS } from '../../../../model/notes.mjs';
 import { continueList, noteTextHtml, toggleList, withoutSign } from './note-text.mjs';
 
-/** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open' or 'archive'), their order and what is searched for. */
+/** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open', 'templates' or 'archive'), their order and what is searched for. */
 export const noteView = { folder: remembered('noteFolder', ''), show: remembered('noteShow', 'all'), sort: remembered('noteSort', 'changed'), search: '' };
-const SHOW = ['all', 'lists', 'open', 'archive'];
+const SHOW = ['all', 'lists', 'open', 'templates', 'archive'];
 const SORT = ['changed', 'created', 'title'];
 /** The notes unfolded on the page. */
 const unfolded = new Set(remembered('noteOpen', []));
@@ -24,6 +24,7 @@ const form = editor.querySelector('form');
 const itemList = editor.querySelector('#note-editor-items');
 const errorText = editor.querySelector('#note-editor-error');
 const deleteButton = editor.querySelector('#note-delete');
+const copyButton = editor.querySelector('#note-copy');
 const folderDialog = document.querySelector('#note-folders');
 const folderBody = folderDialog.querySelector('.dialog-body');
 
@@ -42,6 +43,7 @@ function shownNotes(data) {
   const { show } = noteView;
   return data.notes.filter((note) => {
     if (Boolean(note.archived) !== (show === 'archive')) return false;
+    if (!note.archived && Boolean(note.template) !== (show === 'templates')) return false;
     if (show === 'lists' && !note.items.length) return false;
     if (show === 'open' && !note.items.some((item) => !item.done)) return false;
     if (noteView.folder && (note.folderId ?? 'none') !== noteView.folder) return false;
@@ -58,8 +60,12 @@ function noteCard(data, note) {
   const name = noteName(note);
   // Without a title the first line is the heading; do not show it twice.
   const text = note.title ? note.text : note.text.split('\n').slice(1).join('\n');
-  const items = [...note.items].sort((a, b) => a.done - b.done);
   const open = unfolded.has(note.id);
+  // Folded, only the open points show; the ticked ones are counted ("Show more" has them all).
+  const all = [...note.items].sort((a, b) => a.done - b.done);
+  const left = all.filter((item) => !item.done);
+  const folded = !open && left.length > 0 && left.length < all.length;
+  const items = folded ? left : all;
   const folder = folderName(data, note.folderId);
   const changed = formatDate(note.changedAt.slice(0, 10));
   return html`<article class="card note-card${raw(open ? ' is-open' : '')}">
@@ -70,10 +76,11 @@ function noteCard(data, note) {
     </header>
     <div class="note-body">
       ${raw(text.trim() ? '<div class="note-text">' + noteTextHtml(text.trim()) + '</div>' : '')}
-      ${raw(items.length ? '<ul class="note-items">' + items.map((item) => check(note, item)).join('') + '</ul>' : '')}
+      ${raw(items.length ? '<ul class="note-items">' + items.map((item) => check(note, item)).join('') + (folded ? html`<li class="note-done-count">${icon('check')}${t(all.length - left.length + ' done', all.length - left.length + ' erledigt')}</li>` : '') + '</ul>' : '')}
     </div>
     <footer class="note-meta">
       <button type="button" class="button ghost small note-more" data-action="note-expand" data-id="${note.id}" aria-expanded="${open}">${open ? t('Show less', 'Weniger anzeigen') : t('Show more', 'Mehr anzeigen')}</button>
+      ${raw(note.template && !note.archived ? html`<button type="button" class="button secondary small" data-action="note-use" data-id="${note.id}">${t('Use', 'Verwenden')}</button>` : '')}
       <span class="note-about"><span class="note-folder">${folder}</span><span>${(folder ? '· ' : '') + changed}</span></span>
     </footer>
   </article>`;
@@ -91,7 +98,7 @@ export function notesPage(data) {
   const choice = (id, label, list, labels, active) => selectField({ label, active, control: html`<select id="${id}">${raw(list.map((value) =>
     html`<option value="${value}"${flag('selected', value === noteView[id.slice(5)])}>${labels[value]}</option>`).join(''))}</select>` });
   const shows = choice('note-show', t('Which notes', 'Welche Notizen'), SHOW, { all: t('All notes', 'Alle Notizen'), lists: t('Only lists', 'Nur Listen'),
-    open: t('With open points', 'Mit offenen Punkten'), archive: t('Archive', 'Archiv') }, noteView.show !== 'all');
+    open: t('With open points', 'Mit offenen Punkten'), templates: t('Templates', 'Vorlagen'), archive: t('Archive', 'Archiv') }, noteView.show !== 'all');
   const sorts = choice('note-sort', t('Order', 'Reihenfolge'), SORT, { changed: t('Last changed', 'Zuletzt geändert'), created: t('Newest first', 'Neueste zuerst'),
     title: t('Title A–Z', 'Titel A–Z') }, noteView.sort !== 'changed');
   const toolbar = html`<div class="toolbar note-toolbar">
@@ -145,7 +152,8 @@ const readNote = () => ({
   text: form.elements.text.value,
   items: [...itemList.children].map((row) => ({ id: row.dataset.item, title: row.querySelector('input[type="text"]').value, done: row.querySelector('input[type="checkbox"]').checked })),
   folderId: form.elements.folderId.value,
-  pinned: form.elements.pinned.checked
+  pinned: form.elements.pinned.checked,
+  template: form.elements.template.checked
 });
 const isDirty = () => opened !== undefined && JSON.stringify(readNote()) !== opened;
 
@@ -153,15 +161,18 @@ export function openNote(id) {
   const data = store.data;
   if (!data) return;
   editing = id ? data.notes.find((note) => note.id === id) : undefined;
-  const note = editing ?? { title: '', text: '', items: [], folderId: noteView.folder === 'none' ? '' : noteView.folder };
+  const note = editing ?? { title: '', text: '', items: [], folderId: noteView.folder === 'none' ? '' : noteView.folder, template: noteView.show === 'templates' };
   editor.querySelector('#note-editor-title').textContent = editing ? t('Edit note', 'Notiz bearbeiten') : t('New note', 'Neue Notiz');
   const option = (value, label) => html`<option value="${value}"${flag('selected', value === (note.folderId ?? ''))}>${label}</option>`;
   form.elements.folderId.innerHTML = option('', t('Without folder', 'Ohne Ordner')) + data.noteFolders.map(({ id: folder, name }) => option(folder, name)).join('');
   form.elements.title.value = note.title;
   form.elements.text.value = note.text;
   itemList.innerHTML = note.items.map(itemRow).join('');
+  syncClearButton();
   editor.querySelector('#note-editor-pinned').innerHTML = toggle({ attributes: 'name="pinned"', checked: Boolean(note.pinned), text: t('Pin to the top', 'Oben anheften') });
+  editor.querySelector('#note-editor-template').innerHTML = toggle({ attributes: 'name="template"', checked: Boolean(note.template), text: t('Keep as a template (copy it to use again)', 'Als Vorlage behalten (zum Wiederverwenden kopieren)') });
   deleteButton.hidden = !editing;
+  copyButton.hidden = !editing;
   errorText.hidden = true;
   opened = JSON.stringify(readNote());
   editor.showModal();
@@ -185,6 +196,11 @@ editor.mayClose = () => {
   });
   return false;
 };
+
+const clearButton = editor.querySelector('[data-note-clear-done]');
+/** "Remove ticked" shows only while a point is ticked. */
+const syncClearButton = () => { clearButton.hidden = !itemList.querySelector('input[type="checkbox"]:checked'); };
+itemList.addEventListener('change', syncClearButton);
 
 function addItem(after) {
   if (itemList.children.length >= NOTE_LIMITS.items) return;
@@ -217,7 +233,10 @@ form.addEventListener('click', (event) => {
     area.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
-  if (event.target.closest('[data-note-add-item]')) addItem();
+  if (event.target.closest('[data-note-clear-done]')) {
+    for (const row of [...itemList.children]) if (row.querySelector('input[type="checkbox"]').checked) row.remove();
+    syncClearButton();
+  } else if (event.target.closest('[data-note-add-item]')) addItem();
   else if (event.target.closest('[data-note-remove-item]')) event.target.closest('li').remove();
 });
 
@@ -236,6 +255,22 @@ form.addEventListener('submit', async (event) => {
   } finally {
     submit.disabled = false;
   }
+});
+
+/** Duplicates the note; the copy opens in the editor right away. A template keeps its title, a note becomes "… (copy)". */
+async function copyNote(source, asTemplate) {
+  const title = asTemplate ? source.title : (noteName(source) + ' ' + t('(copy)', '(Kopie)')).slice(0, NOTE_LIMITS.title);
+  if (!await change({ action: 'duplicateNote', id: source.id, ...(source.title || !asTemplate ? { title } : {}) }, true)) return;
+  openNote(store.data.notes.at(-1)?.id);
+}
+
+copyButton.addEventListener('click', () => {
+  if (!editing) return;
+  const source = editing;
+  const copy = () => { close(); copyNote(source, false); };
+  if (isDirty()) confirmAction({ apply: () => { copy(); return true; }, title: t('Copy without your changes?', 'Ohne deine Änderungen kopieren?'),
+    text: t('The copy is made from the saved note.', 'Die Kopie entsteht aus der gespeicherten Notiz.'), confirmLabel: t('Copy', 'Kopieren') });
+  else copy();
 });
 
 deleteButton.addEventListener('click', async () => {
@@ -337,6 +372,7 @@ export const noteActions = {
   'note-new': () => openNote(),
   'note-open': ({ id }) => openNote(id),
   'note-folders': openFolders,
+  'note-use': ({ id }) => { const source = store.data.notes.find((note) => note.id === id); if (source) return copyNote(source, true); },
   'note-pin': ({ id }) => change({ action: 'pinNote', id, pinned: !store.data.notes.find((note) => note.id === id)?.pinned }, true),
   'note-archive': ({ id }) => {
     const note = store.data.notes.find((each) => each.id === id);

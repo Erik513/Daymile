@@ -194,13 +194,16 @@
           <button type="button" class="button ghost small" data-note-list="numbers" data-de="1. Nummern">1. Numbers</button></span>
           <textarea id="note-editor-text" name="text" rows="5" maxlength="20000"></textarea></div>
         <div class="field note-checklist"><span class="label" data-de="Häkchenliste">Checklist</span><ul id="note-editor-items"></ul>
-          <button type="button" class="button ghost small" data-note-add-item data-de="+ Punkt">+ Point</button></div>
+          <div class="note-checklist-tools"><button type="button" class="button ghost small" data-note-add-item data-de="+ Punkt">+ Point</button>
+            <button type="button" class="button ghost small" data-note-clear-done data-de="Erledigte entfernen" hidden>Remove ticked</button></div></div>
         <label class="field"><span data-de="Ordner">Folder</span><select name="folderId"></select></label>
         <div id="note-editor-pinned"></div>
+        <div id="note-editor-template"></div>
       </div>
       <footer class="dialog-foot">
         <p class="form-error" id="note-editor-error" role="alert" hidden></p>
         <button type="button" id="note-delete" class="button danger" data-de="Löschen" hidden>Delete</button>
+        <button type="button" id="note-copy" class="button secondary" data-de="Duplizieren" hidden>Duplicate</button>
         <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
         <button type="submit" class="button primary" data-de="Speichern">Save</button>
       </footer>
