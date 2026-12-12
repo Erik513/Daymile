@@ -6,6 +6,7 @@ import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { actionAttributes, categoryBadge, expandedAttributes, isExpanded, moveButtons, statusBadge, todayOf } from './entry-parts.mjs';
 import { amountBar } from './history.mjs';
+import { noteBadges } from '../notes/notes.mjs';
 import { levelSwitch } from '../ui/levels.mjs';
 
 /* ----- Entry rows ----- */
@@ -136,7 +137,7 @@ function listRow(data, entry, kind, { due = '', meta, notes = '', done, checkabl
     ${raw(check)}
     <div class="row-body">
       ${raw(entryTitle(entry, kind, expandable))}
-      <div class="row-meta">${raw(sampleBadge(entry))}${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(entryBadge(data, entry, kind, { done, dueToday, dueTime }))}${raw(done ? '' : daysChip(data, entry, due))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}</div>
+      <div class="row-meta">${raw(sampleBadge(entry))}${raw(importantFlag(entry))}${raw(showKind ? kindIcon(kind) : '')}${raw(entryBadge(data, entry, kind, { done, dueToday, dueTime }))}${raw(done ? '' : daysChip(data, entry, due))}${raw(meta ? html`<span class="row-text">${meta}</span>` : '')}${raw(categoryBadge(data, entry))}${raw(noteBadges(data, kind, entry.id))}</div>
       ${raw(notes ? html`<p class="row-notes">${notes}</p>` : '')}
       ${raw(checklist ? checklistProgress(checklist, entry.title) :
         measured ? miniProgress(recordedAmount(entry), measuredTarget(entry), amountFraction(entry), t('Progress for ', 'Fortschritt für ') + entry.title) : '')}

@@ -186,6 +186,21 @@ describeApp('The app in the browser', () => {
     await page.reload();
   });
 
+  test('a note linked to a task opens it, and the task shows the note', async () => {
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.tasks.push({ id: 'verkn-1', title: 'Verknüpfte Aufgabe', status: 'open', createdAt: '2026-01-01T00:00:00Z' }); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+    await page.eval(`location.hash = '#notes';`);
+    await click('[data-action="note-new"]');
+    assert.ok(await page.eval(`return [...document.querySelectorAll('#note-editor [name="link"] option')].some((option) => option.value === 'task:verkn-1');`));
+    await page.eval(`const form = document.querySelector('#note-editor form'); form.elements.title.value = 'Zur Aufgabe'; form.elements.link.value = 'task:verkn-1';`);
+    await click('#note-editor [type="submit"]');
+    await page.waitFor(`document.querySelector('.note-link')?.textContent.includes('Verknüpfte Aufgabe')`);
+    await page.eval(`location.hash = '#tasks';`);
+    await page.waitFor(`[...document.querySelectorAll('.note-badge')].some((badge) => badge.textContent.includes('Zur Aufgabe'))`);
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.notes = w.content.notes.filter((note) => note.title !== 'Zur Aufgabe'); w.content.tasks = w.content.tasks.filter((task) => task.id !== 'verkn-1'); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.reload();
+  });
+
   test('a backup carries the notes and the settings, and restoring brings both back', async () => {
     const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
     await page.eval(`window.__make = URL.createObjectURL; window.__click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = () => {};

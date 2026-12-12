@@ -2,12 +2,12 @@
  * Notes: a title, free text and a list of points to tick off, sorted into folders of their own; finished ones go to the archive.
  * They are personal, so they live in the planner workspace and are part of its backup.
  */
-import { NOTE_COLORS } from '../data/workspace-schema.mjs';
-import { invalid, notFound, PlannerError } from './errors.mjs';
+import { NOTE_COLORS, NOTE_LINK_KINDS } from '../data/workspace-schema.mjs';
+import { entryGone, invalid, notFound, PlannerError } from './errors.mjs';
 import * as field from './fields.mjs';
 import { newId } from './ids.mjs';
 
-export { NOTE_COLORS };
+export { NOTE_COLORS, NOTE_LINK_KINDS };
 export const NOTE_LIMITS = Object.freeze({ notes: 1000, title: 120, text: 20_000, items: 100, item: 200, folders: 50, folder: 40 });
 
 const noteGone = () => notFound('This note no longer exists.', 'Diese Notiz gibt es nicht mehr.');
@@ -41,6 +41,17 @@ function validItems(value = []) {
   return items;
 }
 
+/** The task, routine, goal or event a note belongs to: `{ kind, id }`, or undefined for none. A link to something that is gone is refused. */
+function validLink(state, link, drop = false) {
+  if (!link || !link.kind) return undefined;
+  if (!Object.hasOwn(NOTE_LINK_KINDS, link.kind) || typeof link.id !== 'string') throw invalid();
+  if (!(state[NOTE_LINK_KINDS[link.kind]] ?? []).some(({ id }) => id === link.id)) {
+    if (drop) return undefined;
+    throw entryGone();
+  }
+  return { kind: link.kind, id: link.id };
+}
+
 /** The fields of a note as the editor sends them. */
 function noteFields(state, input = {}) {
   const title = field.text(input.title ?? '', NOTE_LIMITS.title, ['The title', 'Der Titel']);
@@ -54,7 +65,8 @@ function noteFields(state, input = {}) {
   // A reminder is a day, with a time of day only if wanted.
   const remindOn = field.date(input.remindOn ?? '', ['The reminder date', 'Das Erinnerungsdatum']);
   const remindAt = remindOn ? field.time(input.remindAt ?? '', ['The reminder time', 'Die Erinnerungszeit']) : '';
-  return { title, text, items, ...(folderId ? { folderId } : {}), ...(color ? { color } : {}), ...(input.pinned ? { pinned: true } : {}), ...(input.template ? { template: true } : {}),
+  const link = validLink(state, input.link, input.dropMissingLink);
+  return { title, text, items, ...(folderId ? { folderId } : {}), ...(color ? { color } : {}), ...(link ? { link } : {}), ...(input.pinned ? { pinned: true } : {}), ...(input.template ? { template: true } : {}),
     ...(remindOn ? { remindOn } : {}), ...(remindAt ? { remindAt } : {}) };
 }
 
@@ -84,7 +96,7 @@ export const noteCommands = {
     checkRoom(notes);
     const changedAt = now.toISOString();
     const title = command.title === undefined ? source.title : field.text(command.title, NOTE_LIMITS.title, ['The title', 'Der Titel']);
-    notes.push({ id: newId(), ...noteFields(state, { ...source, title, pinned: false, template: false,
+    notes.push({ id: newId(), ...noteFields(state, { ...source, title, pinned: false, template: false, link: undefined,
       remindOn: '', items: source.items.map((item) => ({ title: item.title, done: false })) }), createdAt: changedAt, changedAt });
   },
   deleteNote(state, command) {
@@ -96,7 +108,7 @@ export const noteCommands = {
     if (!note || typeof note.id !== 'string' || notes.some(({ id }) => id === note.id)) return;
     checkRoom(notes);
     const folderId = foldersOf(state).some(({ id }) => id === note.folderId) ? note.folderId : '';
-    const restored = { id: note.id, ...noteFields(state, { ...note, folderId }), ...(typeof note.createdAt === 'string' ? { createdAt: note.createdAt } : {}),
+    const restored = { id: note.id, ...noteFields(state, { ...note, folderId, dropMissingLink: true }), ...(typeof note.createdAt === 'string' ? { createdAt: note.createdAt } : {}),
       ...(note.archived ? { archived: true } : {}), changedAt: note.changedAt };
     notes.splice(Math.min(Math.max(0, Number.isInteger(index) ? index : notes.length), notes.length), 0, restored);
   },

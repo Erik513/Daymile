@@ -95,6 +95,23 @@ test('a note can have a colour and a reminder day; only known colours and real d
   assert.equal(state.notes[1].remindAt, undefined);
 });
 
+test('a note can be linked to a task, routine, goal or event; a link to something gone is refused or dropped', () => {
+  const state = { ...empty(), events: [], tasks: [{ id: 'task-1', title: 'Steuer' }] };
+  run(state, { action: 'saveNote', note: { title: 'Belege', link: { kind: 'task', id: 'task-1' } } });
+  assert.deepEqual(state.notes[0].link, { kind: 'task', id: 'task-1' });
+  assert.throws(() => run(state, { action: 'saveNote', note: { title: 'X', link: { kind: 'task', id: 'weg' } } }), /removed|entfernt/);
+  assert.throws(() => run(state, { action: 'saveNote', note: { title: 'X', link: { kind: 'note', id: 'task-1' } } }));
+  run(state, { action: 'saveNote', id: state.notes[0].id, note: { title: 'Belege', link: { kind: '', id: '' } } });
+  assert.equal(state.notes[0].link, undefined);
+  run(state, { action: 'saveNote', note: { title: 'Zweite', link: { kind: 'task', id: 'task-1' } } });
+  const stored = structuredClone(state.notes[1]);
+  run(state, { action: 'deleteNote', id: stored.id });
+  state.tasks = [];
+  run(state, { action: 'restoreNote', note: stored, index: 1 });
+  assert.equal(state.notes[1].link, undefined);
+  run(state, { action: 'saveNote', note: { title: 'Dritte' } });
+});
+
 test('folders have unique names and keep their notes when they are deleted; a backup carries both', () => {
   const state = empty();
   run(state, { action: 'saveNoteFolder', name: 'Home' });

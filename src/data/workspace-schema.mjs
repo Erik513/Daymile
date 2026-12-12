@@ -126,10 +126,13 @@ const isTemplate = (value) => hasId(value) && typeof value.name === 'string' && 
 
 export const NOTE_COLORS = Object.freeze(['red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet']);
 
+export const NOTE_LINK_KINDS = Object.freeze({ task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' });
+const isNoteLink = (value) => Boolean(value) && Object.hasOwn(NOTE_LINK_KINDS, value.kind) && hasId(value);
+
 const isNote = (value) => hasId(value) && typeof value.title === 'string' && typeof value.text === 'string' &&
   Array.isArray(value.items) && value.items.every((item) => hasId(item) && typeof item.title === 'string' && typeof item.done === 'boolean') &&
   (value.folderId === undefined || typeof value.folderId === 'string') && (value.pinned === undefined || value.pinned === true) && (value.archived === undefined || value.archived === true) && (value.template === undefined || value.template === true) &&
-  (value.color === undefined || NOTE_COLORS.includes(value.color)) && (value.remindOn === undefined || isDate(value.remindOn)) && (value.remindAt === undefined || isTime(value.remindAt)) &&
+  (value.color === undefined || NOTE_COLORS.includes(value.color)) && (value.link === undefined || isNoteLink(value.link)) && (value.remindOn === undefined || isDate(value.remindOn)) && (value.remindAt === undefined || isTime(value.remindAt)) &&
   (value.createdAt === undefined || typeof value.createdAt === 'string') && typeof value.changedAt === 'string';
 
 const isNoteFolder = (value) => hasId(value) && typeof value.name === 'string';

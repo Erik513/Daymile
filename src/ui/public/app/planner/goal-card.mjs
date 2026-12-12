@@ -3,6 +3,7 @@ import { MAX_AMOUNT } from '../../../../model/fields.mjs';
 import { flag, formatDate, formatDecimal, html, raw, formatWeight } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
+import { noteBadges } from '../notes/notes.mjs';
 import { actionAttributes, categoryBadge, statusBadge } from './entry-parts.mjs';
 import { daysChip, editButton, entryDetails, entryTitle, importantFlag, milestoneSummary, miniProgress, sampleBadge } from './entry-rows.mjs';
 
@@ -45,7 +46,7 @@ export function goalCard(data, entry) {
   return html`<article class="card goal-card${raw(goal.status === 'done' ? ' is-done' : '')}">
     <header class="goal-head">
       <span class="tile-icon goal">${raw(icon('goal'))}</span>
-      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(sampleBadge(goal))}${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(linked)}${raw(fitnessSource)}${raw(categoryBadge(data, goal))}</div></div>
+      <div class="goal-title">${raw(entryTitle(goal, 'goal', true))}<div class="row-meta">${raw(sampleBadge(goal))}${raw(importantFlag(goal))}${raw(statusBadge(goal.status))}${raw(due)}${raw(linked)}${raw(fitnessSource)}${raw(categoryBadge(data, goal))}${raw(noteBadges(data, 'goal', goal.id))}</div></div>
       ${raw(editButton(goal, 'goal'))}
     </header>
     <div class="goal-progress">

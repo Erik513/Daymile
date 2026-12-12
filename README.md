@@ -69,7 +69,15 @@ An event takes place on its date: all day or with a time, over several days if n
 
 ## Notes
 
-A note has a title, free text and a list of points to tick off, also right on its card. Lines of the text that start with `•`, `-` or `1.` are shown as lists, Enter continues them, and two buttons turn the marked lines into one. A card that cannot show everything unfolds with **Show more**. Notes can be pinned to the top and sorted into folders (deleting a folder keeps its notes). The page has its own search and a folder filter, and the search over everything finds notes too. Closing the editor with unsaved changes asks first, and deleting can be undone. Notes are part of the planner data and its backup.
+A note has a title, free text and a list of points to tick off, also right on its card. Folded, a card shows the open points and counts the ticked ones; **Show more** unfolds everything, and *Remove ticked* in the editor clears the ticked points.
+
+**Text.** Plain text with a little marking: lines that start with `•`, `-` or `1.` are lists (Enter continues them, Tab moves a point in as a list inside a list, Shift+Tab out), `# ` makes a heading and `**words**` bold. The editor has buttons for all of it.
+
+**Order.** Pin notes to the top, give them a colour, sort them into folders (deleting a folder keeps its notes). The page has a search, a folder filter, a filter for the kind (all, only lists, with open points, with reminder, templates, archive) and the order (last changed, newest, title). Finished notes go to the **archive** and can be restored; a note can be copied (points unticked) or kept as a **template** that *Use* copies.
+
+**Links, all optional.** A note can have a reminder day (and time): from that day it shows on Today with *Open*, *Tomorrow* and *Done* (there is no server, so it appears when the app is open). A note can also be linked to a task, routine, goal or event: the note shows it, and the entry shows a small badge that opens the note.
+
+Closing the editor with unsaved changes asks first, and deleting can be undone. Notes are part of the planner data and its backup.
 
 ## Household
 

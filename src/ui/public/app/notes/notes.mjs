@@ -10,7 +10,7 @@ import { change, store } from '../core/store.mjs';
 import { emptyState, searchField, selectField, toggle } from '../ui/blocks.mjs';
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
-import { NOTE_COLORS, NOTE_LIMITS } from '../../../../model/notes.mjs';
+import { NOTE_COLORS, NOTE_LIMITS, NOTE_LINK_KINDS } from '../../../../model/notes.mjs';
 import { continueList, indentList, noteTextHtml, plainLine, toggleBold, toggleHeading, toggleList } from './note-text.mjs';
 
 /** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open', 'reminders', 'templates' or 'archive'), their order and what is searched for. */
@@ -70,6 +70,8 @@ function noteCard(data, note) {
   const items = folded ? left : all;
   const folder = folderName(data, note.folderId);
   const changed = formatDate(note.changedAt.slice(0, 10));
+  const target = linkedEntry(data, note.link);
+  const link = target ? html`<button type="button" class="note-link" data-action="edit" data-kind="${note.link.kind}" data-id="${target.id}" title="${t('Open ', 'Öffnen: ') + target.title}">${raw(icon(note.link.kind))}${target.title}</button>` : '';
   const reminder = note.remindOn ? html`<span class="note-remind${raw(note.remindOn <= data.today ? ' is-due' : '')}" title="${t('Reminder', 'Erinnerung')}">${raw(icon('clock'))}${formatDate(note.remindOn) + (note.remindAt ? ' ' + note.remindAt : '')}</span>` : '';
   return html`<article class="card note-card${raw(open ? ' is-open' : '')}"${raw(note.color ? html` data-color="${note.color}"` : '')}>
     <header class="note-head">
@@ -81,7 +83,7 @@ function noteCard(data, note) {
       ${raw(text.trim() ? '<div class="note-text">' + noteTextHtml(text.trim()) + '</div>' : '')}
       ${raw(items.length ? '<ul class="note-items">' + items.map((item) => check(note, item)).join('') + (folded ? html`<li class="note-done-count">${raw(icon('check'))}${t(all.length - left.length + ' done', all.length - left.length + ' erledigt')}</li>` : '') + '</ul>' : '')}
     </div>
-    ${raw(reminder)}
+    ${raw(reminder)}${raw(link)}
     <footer class="note-meta">
       <button type="button" class="button ghost small note-more" data-action="note-expand" data-id="${note.id}" aria-expanded="${open}">${open ? t('Show less', 'Weniger anzeigen') : t('Show more', 'Mehr anzeigen')}</button>
       ${raw(note.template && !note.archived ? html`<button type="button" class="button secondary small" data-action="note-use" data-id="${note.id}">${t('Use', 'Verwenden')}</button>` : '')}
@@ -122,6 +124,25 @@ export function notesPage(data) {
   const others = notes.filter((note) => !note.pinned);
   if (!pinned.length) return toolbar + grid(data, others);
   return toolbar + section(t('Pinned', 'Angeheftet'), grid(data, pinned)) + (others.length ? section(t('Others', 'Weitere'), grid(data, others)) : '');
+}
+
+const KIND_NAMES = { task: ['Tasks', 'Aufgaben'], routine: ['Routines', 'Routinen'], goal: ['Goals', 'Ziele'], event: ['Events', 'Termine'] };
+/** The entry a note is linked to, if it still exists. */
+const linkedEntry = (data, link) => link && Object.hasOwn(NOTE_LINK_KINDS, link.kind) ? data[NOTE_LINK_KINDS[link.kind]]?.find(({ id }) => id === link.id) : undefined;
+
+/** Small buttons on a task, routine, goal or event that open the notes linked to it. */
+export const noteBadges = (data, kind, id) => data.notes.filter((note) => note.link?.kind === kind && note.link.id === id && !note.archived)
+  .map((note) => html`<button type="button" class="badge note-badge" data-action="note-open" data-id="${note.id}" title="${t('Open note', 'Notiz öffnen')}">${raw(icon('note'))}${noteName(note)}</button>`).join('');
+
+/** The options of the link field: none, then every entry by kind (the entry the note links to stays even when it is done). */
+function linkOptions(data, current) {
+  const compare = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }).compare;
+  const option = (kind, id, title) => html`<option value="${kind + ':' + id}"${flag('selected', current?.kind === kind && current.id === id)}>${title}</option>`;
+  const groups = Object.entries(NOTE_LINK_KINDS).map(([kind, key]) => {
+    const entries = (data[key] ?? []).filter((entry) => entry.status !== 'done' || (current?.kind === kind && current.id === entry.id)).sort((a, b) => compare(a.title, b.title));
+    return entries.length ? html`<optgroup label="${t(...KIND_NAMES[kind])}">${raw(entries.map((entry) => option(kind, entry.id, entry.title)).join(''))}</optgroup>` : '';
+  });
+  return html`<option value="">${t('Nothing', 'Nichts')}</option>` + groups.join('');
 }
 
 /** The notes whose reminder day has come (today or earlier), oldest first; archived notes and templates do not remind. */
@@ -178,6 +199,7 @@ const colorChoices = (current) => ['', ...NOTE_COLORS].map((color) => {
 }).join('');
 
 const readNote = () => ({
+  link: (([kind, ...id]) => kind ? { kind, id: id.join(':') } : undefined)(form.elements.link.value.split(':')),
   color: form.elements.color.value,
   remindOn: form.elements.remindOn.value,
   remindAt: form.elements.remindAt.value,
@@ -197,6 +219,7 @@ export function openNote(id) {
   const note = editing ?? { title: '', text: '', items: [], folderId: noteView.folder === 'none' ? '' : noteView.folder, template: noteView.show === 'templates' };
   editor.querySelector('#note-editor-title').textContent = editing ? t('Edit note', 'Notiz bearbeiten') : t('New note', 'Neue Notiz');
   const option = (value, label) => html`<option value="${value}"${flag('selected', value === (note.folderId ?? ''))}>${label}</option>`;
+  form.elements.link.innerHTML = linkOptions(data, note.link);
   form.elements.folderId.innerHTML = option('', t('Without folder', 'Ohne Ordner')) + data.noteFolders.map(({ id: folder, name }) => option(folder, name)).join('');
   editor.querySelector('#note-editor-color').innerHTML = colorChoices(note.color ?? '');
   form.elements.remindOn.value = note.remindOn ?? '';

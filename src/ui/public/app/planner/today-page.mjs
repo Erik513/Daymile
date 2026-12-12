@@ -12,7 +12,7 @@ import { byEventTime, byImportance, editButton, eventRow, importantFlag, routine
 import { hasExamples } from './examples.mjs';
 import { goalCard } from './goal-card.mjs';
 import { weekReview } from './history.mjs';
-import { noteReminders } from '../notes/notes.mjs';
+import { noteBadges, noteReminders } from '../notes/notes.mjs';
 import { tripReminder } from '../trips/trip-reminder.mjs';
 import { areaBar, segmented } from '../ui/blocks.mjs';
 
@@ -133,7 +133,7 @@ function upcomingRoutineRow(data, entry) {
   return html`<li class="row agenda-row">
     <span class="check placeholder">${raw(icon('routine'))}</span>
     <div class="row-body"><span class="entry-title">${routine.title}</span>
-      <div class="row-meta">${raw(importantFlag(routine))}<span class="row-text">${meta}</span>${raw(categoryBadge(data, routine))}</div></div>
+      <div class="row-meta">${raw(importantFlag(routine))}<span class="row-text">${meta}</span>${raw(categoryBadge(data, routine))}${raw(noteBadges(data, 'routine', routine.id))}</div></div>
     ${raw(editButton(routine, 'routine'))}
   </li>`;
 }
