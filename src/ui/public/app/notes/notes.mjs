@@ -261,7 +261,7 @@ editor.mayClose = () => {
 const COMMANDS = { bold: 'bold', bullets: 'insertUnorderedList', numbers: 'insertOrderedList', indent: 'indent', outdent: 'outdent' };
 /** The element the cursor is in, when it is inside the text box. */
 function cursorElement() {
-  const node = getSelection()?.anchorNode;
+  const node = document.getSelection()?.anchorNode;
   const element = node?.nodeType === 3 ? node.parentElement : node;
   return element && textBox.contains(element) ? element : null;
 }
