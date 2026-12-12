@@ -13,9 +13,10 @@ const MAX_DEPTH = 4;
 /** The text without the list sign of its first line. */
 export const withoutSign = (line) => line.match(ITEM)?.[4] ?? line;
 /** A line as plain words: without the list sign, the heading sign and the bold marks (for the name of a note). */
-export const plainLine = (line) => withoutSign(line).replace(HEADING, '$1').replaceAll('**', '').trim();
+export const plainLine = (line) => withoutSign(line).replace(HEADING, '$1').replace(/\*\*|~~|__/g, '').trim();
 
-const inline = (text) => escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+/** **bold**, ~~italic~~ and __underlined__ words (these marks are never shown: the editor shows the formatting itself). */
+const inline = (text) => escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/~~(.+?)~~/g, '<em>$1</em>').replace(/__(.+?)__/g, '<u>$1</u>');
 const depthOf = (indent) => Math.min(MAX_DEPTH, Math.floor(indent.replaceAll('\t', INDENT).length / INDENT.length));
 
 /**
@@ -69,6 +70,17 @@ const BLOCKS = new Set(['DIV', 'P', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'H
 const isList = (node) => node.nodeType === 1 && (node.tagName === 'UL' || node.tagName === 'OL');
 const isHeading = (node) => /^H[1-6]$/.test(node.tagName);
 const isBold = (element) => /^(STRONG|B)$/.test(element.tagName) || /bold|^[6-9]00$/.test(element.style?.fontWeight ?? '');
+const isItalic = (element) => /^(EM|I)$/.test(element.tagName) || element.style?.fontStyle === 'italic';
+const isUnderlined = (element) => element.tagName === 'U' || /underline/.test(element.style?.textDecorationLine || element.style?.textDecoration || '');
+/** The words of an element with the marks of its own formatting around them. */
+const marked = (element, inner) => {
+  if (!inner.trim()) return inner;
+  let out = inner;
+  if (isUnderlined(element)) out = '__' + out + '__';
+  if (isItalic(element)) out = '~~' + out + '~~';
+  if (isBold(element)) out = '**' + out + '**';
+  return out;
+};
 const oneLine = (text) => text.replaceAll('\n', ' ').trim();
 
 /** The words of a node with **bold** marks, without the lists inside it. */
@@ -79,8 +91,7 @@ function inlineOf(node) {
     else if (child.nodeType === 1 && !isList(child)) {
       if (child.tagName === 'BR') out += '\n';
       else {
-        const inner = inlineOf(child);
-        out += isBold(child) && inner.trim() ? '**' + inner + '**' : inner;
+        out += marked(child, inlineOf(child));
       }
     }
   }
@@ -118,8 +129,7 @@ export function markupFromEditor(root) {
       else if (child.nodeType !== 1) continue;
       else if (child.tagName === 'BR') buffer += '\n';
       else if (!BLOCKS.has(child.tagName)) {
-        const inner = inlineOf(child);
-        buffer += isBold(child) && inner.trim() ? '**' + inner + '**' : inner;
+        buffer += marked(child, inlineOf(child));
       } else {
         flush();
         if (isList(child)) listLines(child, 0);
@@ -132,5 +142,5 @@ export function markupFromEditor(root) {
   };
   walk(root);
   while (lines.length && !lines.at(-1).trim()) lines.pop();
-  return lines.join('\n').replaceAll('\u00a0', ' ').replaceAll('****', '');
+  return lines.join('\n').replaceAll('\u00a0', ' ').replace(/\*\*\*\*|~~~~|____/g, '');
 }

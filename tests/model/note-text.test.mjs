@@ -9,7 +9,8 @@ const { noteTextHtml, plainLine } = await import('../../src/ui/public/app/notes/
 test('headings, bold and paragraphs are shown, and nothing typed can add markup', () => {
   assert.equal(noteTextHtml('# Titel\nein **starker** Text'), '<h4>Titel</h4><p>ein <strong>starker</strong> Text</p>');
   assert.equal(noteTextHtml('<b>x</b> **<i>**'), '<p>&lt;b&gt;x&lt;/b&gt; <strong>&lt;i&gt;</strong></p>');
-  assert.equal(plainLine('## **Wichtig**'), 'Wichtig');
+  assert.equal(noteTextHtml('~~schief~~ und __unterstrichen__ und **~~beides~~**'), '<p><em>schief</em> und <u>unterstrichen</u> und <strong><em>beides</em></strong></p>');
+  assert.equal(plainLine('## **Wichtig** ~~und~~ __so__'), 'Wichtig und so');
   assert.equal(plainLine('• Punkt'), 'Punkt');
 });
 

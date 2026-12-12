@@ -217,6 +217,7 @@ export function openNote(id) {
   if (!data) return;
   editing = id ? data.notes.find((note) => note.id === id) : undefined;
   const note = editing ?? { title: '', text: '', items: [], folderId: noteView.folder === 'none' ? '' : noteView.folder, template: noteView.show === 'templates' };
+  renderTools();
   editor.querySelector('#note-editor-title').textContent = editing ? t('Edit note', 'Notiz bearbeiten') : t('New note', 'Neue Notiz');
   const option = (value, label) => html`<option value="${value}"${flag('selected', value === (note.folderId ?? ''))}>${label}</option>`;
   form.elements.link.innerHTML = linkOptions(data, note.link);
@@ -258,7 +259,7 @@ editor.mayClose = () => {
 
 /* ----- The text box: what is typed shows as it will look ----- */
 
-const COMMANDS = { bold: 'bold', bullets: 'insertUnorderedList', numbers: 'insertOrderedList', indent: 'indent', outdent: 'outdent' };
+const COMMANDS = { bold: 'bold', italic: 'italic', underline: 'underline', bullets: 'insertUnorderedList', numbers: 'insertOrderedList', indent: 'indent', outdent: 'outdent' };
 /** The element the cursor is in, when it is inside the text box. */
 function cursorElement() {
   const node = document.getSelection()?.anchorNode;
@@ -278,12 +279,31 @@ function formatText(kind) {
 
 /** The buttons for bold, heading and lists look pressed where the cursor already has them. */
 function syncFormatButtons() {
-  const inside = cursorElement();
-  const states = { bold: inside && document.queryCommandState('bold'), heading: Boolean(inside?.closest('h1, h2, h3, h4')),
+  // Only while the cursor is in the text box; anywhere else no button looks pressed.
+  const inside = document.activeElement === textBox ? cursorElement() : null;
+  const states = { bold: inside && document.queryCommandState('bold'), italic: inside && document.queryCommandState('italic'), underline: inside && document.queryCommandState('underline'),
+    heading: Boolean(inside?.closest('h1, h2, h3, h4')),
     bullets: Boolean(inside?.closest('ul')), numbers: Boolean(inside?.closest('ol')) };
   for (const button of editor.querySelectorAll('.note-tools [aria-pressed]')) button.setAttribute('aria-pressed', String(Boolean(states[button.dataset.noteFormat])));
 }
 document.addEventListener('selectionchange', () => { if (editor.open) syncFormatButtons(); });
+textBox.addEventListener('focus', syncFormatButtons);
+textBox.addEventListener('blur', syncFormatButtons);
+textBox.addEventListener('input', syncFormatButtons);
+
+/** The tools in the order of a word processor: bold, italic, underline, heading, lists, moving a point. `|` is a small gap. */
+const TOOLS = [['bold', ['Bold', 'Fett'], 'B'], ['italic', ['Italic', 'Kursiv'], 'I'], ['underline', ['Underline', 'Unterstrichen'], 'U'], '|',
+  ['heading', ['Heading', 'Überschrift'], 'H'], '|', ['bullets', ['Bullet list', 'Aufzählung'], 'icon'], ['numbers', ['Numbered list', 'Nummerierung'], 'icon'], '|',
+  ['outdent', ['Move out', 'Ausrücken'], 'icon'], ['indent', ['Move in', 'Einrücken'], 'icon']];
+const renderTools = () => {
+  editor.querySelector('.note-tools').innerHTML = TOOLS.map((tool) => {
+    if (tool === '|') return '<span class="note-tools-gap" aria-hidden="true"></span>';
+    const [kind, names, face] = tool;
+    const name = t(...names);
+    const pressable = ['outdent', 'indent'].includes(kind) ? '' : ' aria-pressed="false"';
+    return html`<button type="button" class="note-tool" data-note-format="${kind}"${raw(pressable)} aria-label="${name}" title="${name}">${raw(face === 'icon' ? icon(kind) : '<span class="note-tool-' + kind + '">' + face + '</span>')}</button>`;
+  }).join('');
+};
 // A tap on a button must not take the cursor out of the text.
 editor.querySelector('.note-tools').addEventListener('mousedown', (event) => event.preventDefault());
 // Pasted text arrives as plain words; the formatting of other places stays out.

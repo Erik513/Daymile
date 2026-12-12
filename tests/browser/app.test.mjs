@@ -187,6 +187,7 @@ describeApp('The app in the browser', () => {
     await click('[data-action="note-open"][data-id="fmt-1"]');
     assert.equal(await page.eval(`const box = document.querySelector('#note-editor-text'); return [box.querySelectorAll('h4').length, box.querySelectorAll('li').length, box.querySelectorAll('b, strong').length].join();`), '1,2,1');
     // The cursor in the second point: Tab makes it a list inside the first.
+    assert.equal(await page.eval(`return document.querySelectorAll('.note-tool[aria-pressed="true"]').length;`), 0, 'no button looks pressed while the cursor is elsewhere');
     await page.eval(`document.querySelector('#note-editor-text').focus(); const li = document.querySelector('#note-editor-text li:last-child'); document.getSelection().collapse(li.firstChild, 1);
       document.querySelector('#note-editor-text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));`);
     assert.equal(await page.eval(`return document.querySelectorAll('#note-editor-text ul ul li').length;`), 1);
