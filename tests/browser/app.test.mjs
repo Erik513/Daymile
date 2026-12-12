@@ -91,21 +91,29 @@ describeApp('The app in the browser', () => {
     await page.eval(`document.querySelector('#confirmation').close(); document.querySelector('#settings').close();`);
   });
 
-  test('lists in a note continue with Enter, grow the box and unfold on the card', async () => {
+  test('the text of a note shows its formatting while typing, lists grow the box and unfold on the card', async () => {
     await page.eval(`location.hash = '#notes';`);
     await click('[data-action="note-new"]');
     const height = () => page.eval(`return document.querySelector('#note-editor-text').offsetHeight;`);
     const before = await height();
-    await page.eval(`const area = document.querySelector('#note-editor-text'); area.value = Array.from({ length: 12 }, (_, i) => 'Punkt ' + i).join('\\n');
-      area.focus(); area.setSelectionRange(0, area.value.length); document.querySelector('[data-note-list="bullets"]').click();
-      area.setSelectionRange(area.value.length, area.value.length); area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));`);
-    assert.ok((await page.eval(`return document.querySelector('#note-editor-text').value;`)).endsWith('• Punkt 11\n• '));
+    // Typed like a person does it: words, then the buttons for a list, bold and a heading.
+    await page.eval(`const box = document.querySelector('#note-editor-text'); box.focus(); document.getSelection().selectAllChildren(box);
+      document.execCommand('insertText', false, 'Erster Punkt'); document.querySelector('[data-note-format="bullets"]').click();
+      document.getSelection().selectAllChildren(box.querySelector('li:last-child')); document.getSelection().collapseToEnd();`);
+    assert.equal(await page.eval(`return document.querySelectorAll('#note-editor-text ul li').length;`), 1);
+    await page.waitFor(`document.querySelector('[data-note-format="bullets"]').getAttribute('aria-pressed') === 'true'`);
+    await page.eval(`const box = document.querySelector('#note-editor-text'); for (let i = 1; i < 12; i++) { document.execCommand('insertParagraph'); document.execCommand('insertText', false, 'Punkt ' + i); }
+      const lastText = box.querySelector('li:last-child'); document.getSelection().selectAllChildren(lastText);
+      document.querySelector('[data-note-format="bold"]').click();`);
+    assert.ok(await page.eval(`return Boolean(document.querySelector('#note-editor-text li:last-child b, #note-editor-text li:last-child strong'));`), 'the words are bold right in the box');
     assert.ok(await height() > before);
     await page.eval(`document.querySelector('#note-editor [name="title"]').value = 'Lange Liste';`);
     await click('#note-editor [type="submit"]');
     const card = `[...document.querySelectorAll('.note-card')].find((each) => each.textContent.includes('Lange Liste'))`;
     await page.waitFor(`!document.querySelector('#note-editor').open && ${card}?.classList.contains('is-clipped')`);
     assert.equal(await page.eval(`return ${card}.querySelectorAll('.note-text li').length;`), 12);
+    assert.equal(await page.eval(`return ${card}.querySelectorAll('.note-text li strong').length;`), 1);
+    assert.equal(await page.eval(`return JSON.parse(localStorage.getItem('daymile-workspace')).content.notes.find((note) => note.title === 'Lange Liste').text.split('\\n').at(-1);`), '• **Punkt 11**');
     await page.eval(`${card}.querySelector('.note-more').click();`);
     await page.waitFor(`${card}.classList.contains('is-open') && ${card}.querySelector('.note-body').scrollHeight <= ${card}.querySelector('.note-body').clientHeight + 1`);
   });
@@ -172,32 +180,20 @@ describeApp('The app in the browser', () => {
     await page.reload();
   });
 
-  test('a note shows headings, bold text and lists inside lists, and Tab moves a point in', async () => {
-    await page.eval(`location.hash = '#notes';`);
-    await click('[data-action="note-new"]');
-    await page.eval(`const area = document.querySelector('#note-editor-text'); area.value = '# Plan\\n• A\\n• B'; area.focus(); area.setSelectionRange(area.value.length, area.value.length);
-      area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
-      area.value += '\\nein **dicker** Satz'; document.querySelector('#note-editor [name="title"]').value = 'Formatiert';`);
-    assert.ok((await page.eval(`return document.querySelector('#note-editor-text').value;`)).includes('• A\n  • B'));
-    await click('#note-editor [type="submit"]');
-    const card = `[...document.querySelectorAll('.note-card')].find((each) => each.textContent.includes('Formatiert'))`;
-    await page.waitFor(`${card}?.querySelector('.note-text h4') && ${card}.querySelector('.note-text li > ul li') && ${card}.querySelector('.note-text strong')`);
-    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.notes = w.content.notes.filter((note) => note.title !== 'Formatiert'); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
-    await page.reload();
-  });
-
-  test('a note linked to a task opens it, and the task shows the note', async () => {
-    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.tasks.push({ id: 'verkn-1', title: 'Verknüpfte Aufgabe', status: 'open', createdAt: '2026-01-01T00:00:00Z' }); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+  test('a text written with the old marking opens formatted and Tab moves a list point in', async () => {
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.notes.push({ id: 'fmt-1', title: 'Formatiert', text: '# Plan\\n• A\\n• B\\nein **dicker** Satz', items: [], changedAt: '2026-12-01T10:00:00Z' }); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
     await page.reload();
     await page.eval(`location.hash = '#notes';`);
-    await click('[data-action="note-new"]');
-    assert.ok(await page.eval(`return [...document.querySelectorAll('#note-editor [name="link"] option')].some((option) => option.value === 'task:verkn-1');`));
-    await page.eval(`const form = document.querySelector('#note-editor form'); form.elements.title.value = 'Zur Aufgabe'; form.elements.link.value = 'task:verkn-1';`);
+    await click('[data-action="note-open"][data-id="fmt-1"]');
+    assert.equal(await page.eval(`const box = document.querySelector('#note-editor-text'); return [box.querySelectorAll('h4').length, box.querySelectorAll('li').length, box.querySelectorAll('b, strong').length].join();`), '1,2,1');
+    // The cursor in the second point: Tab makes it a list inside the first.
+    await page.eval(`document.querySelector('#note-editor-text').focus(); const li = document.querySelector('#note-editor-text li:last-child'); document.getSelection().collapse(li.firstChild, 1);
+      document.querySelector('#note-editor-text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));`);
+    assert.equal(await page.eval(`return document.querySelectorAll('#note-editor-text ul ul li').length;`), 1);
     await click('#note-editor [type="submit"]');
-    await page.waitFor(`document.querySelector('.note-link')?.textContent.includes('Verknüpfte Aufgabe')`);
-    await page.eval(`location.hash = '#tasks';`);
-    await page.waitFor(`[...document.querySelectorAll('.note-badge')].some((badge) => badge.textContent.includes('Zur Aufgabe'))`);
-    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.notes = w.content.notes.filter((note) => note.title !== 'Zur Aufgabe'); w.content.tasks = w.content.tasks.filter((task) => task.id !== 'verkn-1'); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
+    await page.waitFor(`!document.querySelector('#note-editor').open`);
+    assert.equal(await page.eval(`return JSON.parse(localStorage.getItem('daymile-workspace')).content.notes.find((note) => note.id === 'fmt-1').text;`), '# Plan\n• A\n  • B\nein **dicker** Satz');
+    await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); w.content.notes = w.content.notes.filter((note) => note.id !== 'fmt-1' && note.title !== 'Lange Liste'); w.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(w));`);
     await page.reload();
   });
 

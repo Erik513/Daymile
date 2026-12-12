@@ -189,15 +189,15 @@
       </header>
       <div class="dialog-body">
         <label class="field"><span data-de="Titel">Title</span><input name="title" maxlength="120" autocomplete="off"></label>
-        <div class="field"><span class="note-text-head"><label for="note-editor-text" data-de="Text">Text</label></span>
-          <span class="note-tools" role="toolbar" aria-label="Formatierung" data-de-aria="Formatierung">
-            <button type="button" class="button ghost small note-bold" data-note-format="bold" aria-label="Bold" data-de-aria="Fett" title="Bold (** around the words)" data-de-title="Fett (** um die Wörter)">B</button>
-            <button type="button" class="button ghost small" data-note-format="heading" data-de="Überschrift">Heading</button>
-            <button type="button" class="button ghost small" data-note-list="bullets" data-de="• Aufzählung">• Bullets</button>
-            <button type="button" class="button ghost small" data-note-list="numbers" data-de="1. Nummern">1. Numbers</button>
-            <button type="button" class="button ghost small" data-note-format="outdent" aria-label="Move out" data-de-aria="Ausrücken" title="Move out of the list point (Shift+Tab)" data-de-title="Punkt ausrücken (Umschalt+Tab)">←</button>
-            <button type="button" class="button ghost small" data-note-format="indent" aria-label="Move in" data-de-aria="Einrücken" title="Move in below the point above (Tab)" data-de-title="Punkt einrücken (Tab)">→</button></span>
-          <textarea id="note-editor-text" name="text" rows="5" maxlength="20000"></textarea></div>
+        <div class="field"><span class="note-text-head"><span id="note-editor-text-label" data-de="Text">Text</span></span>
+          <span class="note-tools" role="toolbar" aria-label="Formatting" data-de-aria="Formatierung" aria-controls="note-editor-text">
+            <button type="button" class="button ghost small" data-note-format="bold" aria-pressed="false" data-de="Fett">Bold</button>
+            <button type="button" class="button ghost small" data-note-format="heading" aria-pressed="false" data-de="Überschrift">Heading</button>
+            <button type="button" class="button ghost small" data-note-format="bullets" aria-pressed="false" data-de="Aufzählung">Bullets</button>
+            <button type="button" class="button ghost small" data-note-format="numbers" aria-pressed="false" data-de="Nummerierung">Numbering</button>
+            <button type="button" class="button ghost small" data-note-format="outdent" data-de="Ausrücken">Move out</button>
+            <button type="button" class="button ghost small" data-note-format="indent" data-de="Einrücken">Move in</button></span>
+          <div id="note-editor-text" class="note-rich" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="note-editor-text-label" spellcheck="true"></div></div>
         <div class="field note-checklist"><span class="label" data-de="Häkchenliste">Checklist</span><ul id="note-editor-items"></ul>
           <div class="note-checklist-tools"><button type="button" class="button ghost small" data-note-add-item data-de="+ Punkt">+ Point</button>
             <button type="button" class="button ghost small" data-note-clear-done data-de="Erledigte entfernen" hidden>Remove ticked</button></div></div>

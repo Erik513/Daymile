@@ -18,8 +18,11 @@ export const plainLine = (line) => withoutSign(line).replace(HEADING, '$1').repl
 const inline = (text) => escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 const depthOf = (indent) => Math.min(MAX_DEPTH, Math.floor(indent.replaceAll('\t', INDENT).length / INDENT.length));
 
-/** The text of a note as headings, paragraphs and (nested) lists. */
-export function noteTextHtml(text) {
+/**
+ * The text of a note as headings, paragraphs and (nested) lists. For the editor (`editor`) every line is a block of its own,
+ * the way a text box that can be edited holds it, and empty lines stay.
+ */
+export function noteTextHtml(text, editor = false) {
   const out = [];
   const stack = [];
   let paragraph = [];
@@ -37,7 +40,8 @@ export function noteTextHtml(text) {
       if (heading) {
         endParagraph();
         out.push('<h4>' + inline(heading[1]) + '</h4>');
-      } else paragraph.push(line);
+      } else if (editor) out.push('<div>' + (inline(line) || '<br>') + '</div>');
+      else paragraph.push(line);
       continue;
     }
     endParagraph();
@@ -59,72 +63,74 @@ export function noteTextHtml(text) {
   return out.join('');
 }
 
-const lineStart = (value, at) => value.lastIndexOf('\n', at - 1) + 1;
+/* ----- From the text box of the editor back to the text of a note ----- */
 
-/** Enter inside a list: the next sign; on an empty point the list ends. Returns false outside a list. */
-export function continueList(area) {
-  const { value, selectionStart: at, selectionEnd } = area;
-  const from = lineStart(value, at);
-  const line = value.slice(from, at);
-  if (EMPTY_ITEM.test(line)) {
-    area.setRangeText('', from, selectionEnd, 'end');
-    return true;
+const BLOCKS = new Set(['DIV', 'P', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE']);
+const isList = (node) => node.nodeType === 1 && (node.tagName === 'UL' || node.tagName === 'OL');
+const isHeading = (node) => /^H[1-6]$/.test(node.tagName);
+const isBold = (element) => /^(STRONG|B)$/.test(element.tagName) || /bold|^[6-9]00$/.test(element.style?.fontWeight ?? '');
+const oneLine = (text) => text.replaceAll('\n', ' ').trim();
+
+/** The words of a node with **bold** marks, without the lists inside it. */
+function inlineOf(node) {
+  let out = '';
+  for (const child of node.childNodes) {
+    if (child.nodeType === 3) out += child.nodeValue;
+    else if (child.nodeType === 1 && !isList(child)) {
+      if (child.tagName === 'BR') out += '\n';
+      else {
+        const inner = inlineOf(child);
+        out += isBold(child) && inner.trim() ? '**' + inner + '**' : inner;
+      }
+    }
   }
-  const item = ITEM.exec(line);
-  if (!item) return false;
-  area.setRangeText('\n' + item[1] + (item[2] ?? Number(item[3]) + 1 + '.') + ' ', at, selectionEnd, 'end');
-  return true;
+  return out;
 }
 
-/** Turns the marked lines into a list (bulleted or numbered), or back into plain lines when they already are one. */
-export function toggleList(area, numbered) {
-  const { value, selectionStart, selectionEnd } = area;
-  const from = lineStart(value, selectionStart);
-  const end = value.indexOf('\n', selectionEnd);
-  const to = end < 0 ? value.length : end;
-  const lines = value.slice(from, to).split('\n');
-  const isSame = (line) => { const item = ITEM.exec(line); return Boolean(item) && Boolean(item[3]) === numbered; };
-  const remove = lines.every(isSame);
-  const result = lines.map((line, index) => {
-    const plain = EMPTY_ITEM.test(line) ? '' : withoutSign(line);
-    return remove ? plain : (numbered ? index + 1 + '. ' : '• ') + plain;
-  }).join('\n');
-  area.setRangeText(result, from, to, 'end');
-}
-
-const selectedLines = (area) => {
-  const { value, selectionStart, selectionEnd } = area;
-  const from = lineStart(value, selectionStart);
-  const end = value.indexOf('\n', selectionEnd > selectionStart ? selectionEnd - 1 : selectionEnd);
-  const to = end < 0 ? value.length : end;
-  return { from, to, lines: value.slice(from, to).split('\n') };
+/** A line of a block: its words, without the empty line a browser keeps at the end of it. */
+const linesOf = (element) => {
+  const text = inlineOf(element);
+  return (text === '\n' ? '' : text.replace(/\n$/, '')).split('\n');
 };
 
-/** Tab in a list: the marked points move one level in (or out). Returns false when a line is not a list point, so Tab keeps its usual job. */
-export function indentList(area, outwards) {
-  const { from, to, lines } = selectedLines(area);
-  if (!lines.every((line) => ITEM.test(line))) return false;
-  if (outwards ? lines.every((line) => !/^(?: {1,2}|\t)/.test(line)) : lines.some((line) => depthOf(ITEM.exec(line)[1]) >= MAX_DEPTH)) return true;
-  area.setRangeText(lines.map((line) => outwards ? line.replace(/^(?: {1,2}|\t)/, '') : INDENT + line).join('\n'), from, to, 'end');
-  return true;
-}
-
-/** Bold: puts ** around the marked words, takes it off again when they already have it, or opens an empty pair. */
-export function toggleBold(area) {
-  const { value, selectionStart: start, selectionEnd: end } = area;
-  if (start === end) {
-    area.setRangeText('****', start, end, 'end');
-    area.setSelectionRange(start + 2, start + 2);
-  } else if (value.slice(start - 2, start) === '**' && value.slice(end, end + 2) === '**') {
-    area.setRangeText(value.slice(start, end), start - 2, end + 2, 'select');
-  } else if (/^\*\*[^]*\*\*$/.test(value.slice(start, end)) && end - start >= 4) {
-    area.setRangeText(value.slice(start + 2, end - 2), start, end, 'select');
-  } else area.setRangeText('**' + value.slice(start, end) + '**', start, end, 'select');
-}
-
-/** Heading: "# " in front of the marked lines, or taken off again when all of them have it. */
-export function toggleHeading(area) {
-  const { from, to, lines } = selectedLines(area);
-  const remove = lines.every((line) => HEADING.test(line));
-  area.setRangeText(lines.map((line) => remove ? line.replace(/^#{1,3}[ \t]+/, '') : '# ' + withoutSign(line).trimStart().replace(/^#{1,3}[ \t]+/, '')).join('\n'), from, to, 'end');
+/** The text of a note (the marking as the card reads it) from what the editor shows: headings, bold words and lists inside lists. */
+export function markupFromEditor(root) {
+  const lines = [];
+  const listLines = (list, depth) => {
+    let number = Number(list.getAttribute('start')) || 1;
+    for (const child of list.children) {
+      if (isList(child)) { listLines(child, depth + 1); continue; }
+      if (child.tagName !== 'LI') continue;
+      const own = oneLine(inlineOf(child));
+      const nested = [...child.children].filter(isList);
+      if (own || !nested.length) lines.push(INDENT.repeat(Math.min(depth, MAX_DEPTH)) + (list.tagName === 'UL' ? '• ' : number++ + '. ') + own);
+      for (const inner of nested) listLines(inner, depth + 1);
+    }
+  };
+  const walk = (parent) => {
+    let buffer = '';
+    const flush = () => {
+      if (buffer) lines.push(...buffer.replace(/\n$/, '').split('\n'));
+      buffer = '';
+    };
+    for (const child of parent.childNodes) {
+      if (child.nodeType === 3) buffer += child.nodeValue;
+      else if (child.nodeType !== 1) continue;
+      else if (child.tagName === 'BR') buffer += '\n';
+      else if (!BLOCKS.has(child.tagName)) {
+        const inner = inlineOf(child);
+        buffer += isBold(child) && inner.trim() ? '**' + inner + '**' : inner;
+      } else {
+        flush();
+        if (isList(child)) listLines(child, 0);
+        else if (isHeading(child)) lines.push('# ' + oneLine(inlineOf(child)));
+        else if ([...child.children].some((inner) => BLOCKS.has(inner.tagName))) walk(child);
+        else lines.push(...linesOf(child));
+      }
+    }
+    flush();
+  };
+  walk(root);
+  while (lines.length && !lines.at(-1).trim()) lines.pop();
+  return lines.join('\n').replaceAll('\u00a0', ' ').replaceAll('****', '');
 }

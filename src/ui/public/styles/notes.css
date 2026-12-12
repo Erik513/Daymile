@@ -34,12 +34,15 @@
 .note-about { display: flex; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
 .note-folder { overflow: hidden; text-overflow: ellipsis; }
 
-/* On a phone: the search on its own line, then folder, folders and new. */
+/* On a phone the toolbar is a grid of two equal columns: the search and "New" use the whole width, the rest sit in pairs. */
 @media (max-width: 52rem) {
-  .note-toolbar > .search-field { order: 0; flex: 1 1 100%; }
-  .note-toolbar > .select-field.compact { order: 1; flex: 1 1 8rem; }
-  .note-toolbar > .button.secondary { order: 2; }
-  .note-toolbar > .button.primary { order: 3; margin-left: auto; }
+  .note-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .note-toolbar > .search-field, .note-toolbar > .button.primary { grid-column: 1 / -1; max-width: none; }
+  .note-toolbar > .search-field { order: 0; }
+  .note-toolbar > .select-field.compact { order: 1; width: 100%; }
+  .note-toolbar > .select-field.compact select { width: 100%; max-width: none; }
+  .note-toolbar > .button.secondary { order: 2; width: 100%; }
+  .note-toolbar > .button.primary { order: 3; margin-left: 0; width: 100%; }
 }
 
 /* ----- The editor ----- */
@@ -97,12 +100,9 @@
 .note-text ul ul { list-style: circle; }
 .note-text ul ul ul { list-style: square; }
 .note-text strong { color: var(--text); font-weight: 650; }
-.note-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.note-tools .button { flex: 1 1 auto; white-space: nowrap; }
-@media (max-width: 40rem) { .note-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.note-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.note-tools .button { white-space: nowrap; }
 .note-tools .button { padding-inline: .3rem; }
-.note-tools .note-bold { font-weight: 700; }
-.field > .note-tools + textarea { margin-top: .35rem; font-weight: 400; }
 
 /* ----- Links between notes and entries ----- */
 .note-link { display: flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: 0; border: 0; background: none; color: var(--accent-text); font: 550 var(--size-m)/1.3 var(--font); text-align: left; cursor: pointer; }
@@ -111,3 +111,18 @@
 .note-link, .note-remind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-badge { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; cursor: pointer; background: var(--orange-soft); color: var(--orange); }
 .note-badge .icon { width: .8rem; height: .8rem; margin-right: .25rem; vertical-align: -.1em; }
+
+/* ----- The text box of the editor: formatting shows as it is typed ----- */
+.note-rich { min-height: 8rem; padding: .5rem .65rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface);
+  font-size: var(--size-l); font-weight: 400; line-height: 1.45; overflow-wrap: anywhere; outline: none; transition: border-color .12s, box-shadow .12s; }
+.note-rich:hover { border-color: var(--text-subtle); }
+.note-rich:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.note-rich ul, .note-rich ol { margin: 0; padding-left: 1.4rem; }
+.note-rich ul { list-style: disc; }
+.note-rich ol { list-style: decimal; }
+.note-rich ul ul { list-style: circle; }
+.note-rich ul ul ul { list-style: square; }
+.note-rich h4 { margin: 0; font: 650 var(--size-xl)/1.35 var(--font-display); }
+.note-rich b, .note-rich strong { font-weight: 700; }
+.field > .note-tools + .note-rich { margin-top: .35rem; }
+.note-tools .button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }

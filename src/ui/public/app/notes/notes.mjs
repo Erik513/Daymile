@@ -11,7 +11,7 @@ import { cardHead, emptyState, searchField, selectField, toggle } from '../ui/bl
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
 import { NOTE_COLORS, NOTE_LIMITS, NOTE_LINK_KINDS } from '../../../../model/notes.mjs';
-import { continueList, indentList, noteTextHtml, plainLine, toggleBold, toggleHeading, toggleList } from './note-text.mjs';
+import { markupFromEditor, noteTextHtml, plainLine } from './note-text.mjs';
 
 /** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open', 'reminders', 'templates' or 'archive'), their order and what is searched for. */
 export const noteView = { folder: remembered('noteFolder', ''), show: remembered('noteShow', 'all'), sort: remembered('noteSort', 'changed'), search: '' };
@@ -22,6 +22,7 @@ const unfolded = new Set(remembered('noteOpen', []));
 
 const editor = document.querySelector('#note-editor');
 const form = editor.querySelector('form');
+const textBox = editor.querySelector('#note-editor-text');
 const itemList = editor.querySelector('#note-editor-items');
 const errorText = editor.querySelector('#note-editor-error');
 const deleteButton = editor.querySelector('#note-delete');
@@ -203,7 +204,7 @@ const readNote = () => ({
   remindOn: form.elements.remindOn.value,
   remindAt: form.elements.remindAt.value,
   title: form.elements.title.value,
-  text: form.elements.text.value,
+  text: markupFromEditor(textBox),
   items: [...itemList.children].map((row) => ({ id: row.dataset.item, title: row.querySelector('input[type="text"]').value, done: row.querySelector('input[type="checkbox"]').checked })),
   folderId: form.elements.folderId.value,
   pinned: form.elements.pinned.checked,
@@ -224,7 +225,7 @@ export function openNote(id) {
   form.elements.remindOn.value = note.remindOn ?? '';
   form.elements.remindAt.value = note.remindAt ?? '';
   form.elements.title.value = note.title;
-  form.elements.text.value = note.text;
+  textBox.innerHTML = noteTextHtml(note.text, true) || '<div><br></div>';
   itemList.innerHTML = note.items.map(itemRow).join('');
   syncClearButton();
   editor.querySelector('#note-editor-pinned').innerHTML = toggle({ attributes: 'name="pinned"', checked: Boolean(note.pinned), text: t('Pin to the top', 'Oben anheften') });
@@ -255,6 +256,42 @@ editor.mayClose = () => {
   return false;
 };
 
+/* ----- The text box: what is typed shows as it will look ----- */
+
+const COMMANDS = { bold: 'bold', bullets: 'insertUnorderedList', numbers: 'insertOrderedList', indent: 'indent', outdent: 'outdent' };
+/** The element the cursor is in, when it is inside the text box. */
+function cursorElement() {
+  const node = getSelection()?.anchorNode;
+  const element = node?.nodeType === 3 ? node.parentElement : node;
+  return element && textBox.contains(element) ? element : null;
+}
+const inListPoint = () => Boolean(cursorElement()?.closest('li'));
+
+/** Bold, heading, lists and moving a list point in or out, applied to what is marked (or where the cursor is). */
+function formatText(kind) {
+  textBox.focus();
+  if (kind === 'heading') document.execCommand('formatBlock', false, cursorElement()?.closest('h1, h2, h3, h4') ? '<div>' : '<h4>');
+  else if ((kind === 'indent' || kind === 'outdent') && !inListPoint()) return;
+  else document.execCommand(COMMANDS[kind]);
+  syncFormatButtons();
+}
+
+/** The buttons for bold, heading and lists look pressed where the cursor already has them. */
+function syncFormatButtons() {
+  const inside = cursorElement();
+  const states = { bold: inside && document.queryCommandState('bold'), heading: Boolean(inside?.closest('h1, h2, h3, h4')),
+    bullets: Boolean(inside?.closest('ul')), numbers: Boolean(inside?.closest('ol')) };
+  for (const button of editor.querySelectorAll('.note-tools [aria-pressed]')) button.setAttribute('aria-pressed', String(Boolean(states[button.dataset.noteFormat])));
+}
+document.addEventListener('selectionchange', () => { if (editor.open) syncFormatButtons(); });
+// A tap on a button must not take the cursor out of the text.
+editor.querySelector('.note-tools').addEventListener('mousedown', (event) => event.preventDefault());
+// Pasted text arrives as plain words; the formatting of other places stays out.
+textBox.addEventListener('paste', (event) => {
+  event.preventDefault();
+  document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+});
+
 const clearButton = editor.querySelector('[data-note-clear-done]');
 /** "Remove ticked" shows only while a point is ticked. */
 const syncClearButton = () => { clearButton.hidden = !itemList.querySelector('input[type="checkbox"]:checked'); };
@@ -269,19 +306,17 @@ function addItem(after) {
 
 form.addEventListener('keydown', (event) => {
   // Tab in a list moves the point in or out; elsewhere it moves on as usual.
-  if (event.key === 'Tab' && event.target === form.elements.text && !event.ctrlKey && !event.altKey && !event.metaKey && indentList(event.target, event.shiftKey)) {
+  if (event.key === 'Tab' && event.target === textBox && !event.ctrlKey && !event.altKey && !event.metaKey && inListPoint()) {
     event.preventDefault();
-    event.target.dispatchEvent(new Event('input', { bubbles: true }));
+    document.execCommand(event.shiftKey ? 'outdent' : 'indent');
+    syncFormatButtons();
     return;
   }
   if (event.key !== 'Enter' || event.isComposing) return;
   // Enter goes on to the next place instead of saving: title → text, point → next point.
   if (event.target === form.elements.title) {
     event.preventDefault();
-    form.elements.text.focus();
-  } else if (event.target === form.elements.text && !event.shiftKey && continueList(form.elements.text)) {
-    event.preventDefault();
-    form.elements.text.dispatchEvent(new Event('input', { bubbles: true }));
+    textBox.focus();
   } else if (event.target.matches('.note-editor-item input[type="text"]')) {
     event.preventDefault();
     addItem(event.target.closest('li'));
@@ -289,16 +324,9 @@ form.addEventListener('keydown', (event) => {
 });
 
 form.addEventListener('click', (event) => {
-  const tool = event.target.closest('[data-note-list], [data-note-format]');
+  const tool = event.target.closest('[data-note-format]');
   if (tool) {
-    const area = form.elements.text;
-    area.focus();
-    const { noteList, noteFormat } = tool.dataset;
-    if (noteList) toggleList(area, noteList === 'numbers');
-    else if (noteFormat === 'bold') toggleBold(area);
-    else if (noteFormat === 'heading') toggleHeading(area);
-    else indentList(area, noteFormat === 'outdent');
-    area.dispatchEvent(new Event('input', { bubbles: true }));
+    formatText(tool.dataset.noteFormat);
     return;
   }
   if (event.target.closest('[data-note-clear-done]')) {

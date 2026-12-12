@@ -71,7 +71,7 @@ An event takes place on its date: all day or with a time, over several days if n
 
 A note has a title, free text and a list of points to tick off, also right on its card. Folded, a card shows the open points and counts the ticked ones; **Show more** unfolds everything, and *Remove ticked* in the editor clears the ticked points.
 
-**Text.** Plain text with a little marking: lines that start with `•`, `-` or `1.` are lists (Enter continues them, Tab moves a point in as a list inside a list, Shift+Tab out), `# ` makes a heading and `**words**` bold. The editor has buttons for all of it.
+**Text.** The text box shows the formatting while you type: bold words, headings, bullet and numbered lists, and lists inside lists (Tab or *Move in* / *Move out*). Pasting brings in plain words only. It is stored as plain text with a little marking (`• `, `# `, `**bold**`, indented points), so older notes, the search and the backup are unchanged.
 
 **Order.** Pin notes to the top, give them a colour, sort them into folders (deleting a folder keeps its notes). The page has a search, a folder filter, a filter for the kind (all, only lists, with open points, with reminder, templates, archive) and the order (last changed, newest, title). Finished notes go to the **archive** and can be restored; a note can be copied (points unticked) or kept as a **template** that *Use* copies.
 
