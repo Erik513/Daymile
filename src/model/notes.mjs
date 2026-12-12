@@ -1,5 +1,5 @@
 /**
- * Notes: a title, free text and a list of points to tick off, sorted into folders of their own.
+ * Notes: a title, free text and a list of points to tick off, sorted into folders of their own; finished ones go to the archive.
  * They are personal, so they live in the planner workspace and are part of its backup.
  */
 import { notFound, PlannerError } from './errors.mjs';
@@ -58,10 +58,12 @@ export const noteCommands = {
     if (command.id) {
       const index = notes.findIndex(({ id }) => id === command.id);
       if (index < 0) throw noteGone();
-      notes[index] = { id: command.id, ...fields, changedAt };
+      const { createdAt, archived } = notes[index];
+      notes[index] = { id: command.id, ...fields, ...(createdAt ? { createdAt } : {}), ...(archived ? { archived: true } : {}), changedAt };
+      if (archived) delete notes[index].pinned;
     } else {
       checkRoom(notes);
-      notes.push({ id: newId(), ...fields, changedAt });
+      notes.push({ id: newId(), ...fields, createdAt: changedAt, changedAt });
     }
   },
   deleteNote(state, command) {
@@ -73,7 +75,8 @@ export const noteCommands = {
     if (!note || typeof note.id !== 'string' || notes.some(({ id }) => id === note.id)) return;
     checkRoom(notes);
     const folderId = foldersOf(state).some(({ id }) => id === note.folderId) ? note.folderId : '';
-    const restored = { id: note.id, ...noteFields(state, { ...note, folderId }), changedAt: note.changedAt };
+    const restored = { id: note.id, ...noteFields(state, { ...note, folderId }), ...(typeof note.createdAt === 'string' ? { createdAt: note.createdAt } : {}),
+      ...(note.archived ? { archived: true } : {}), changedAt: note.changedAt };
     notes.splice(Math.min(Math.max(0, Number.isInteger(index) ? index : notes.length), notes.length), 0, restored);
   },
   /** Pinning and ticking leave `changedAt` alone, so a note does not jump around while it is used. */
@@ -81,6 +84,14 @@ export const noteCommands = {
     const note = findNote(state, command.id);
     if (command.pinned) note.pinned = true;
     else delete note.pinned;
+  },
+  /** Archived notes leave the page but are kept; they cannot stay pinned. Like pinning, this does not change when a note was edited. */
+  archiveNote(state, command) {
+    const note = findNote(state, command.id);
+    if (command.archived) {
+      note.archived = true;
+      delete note.pinned;
+    } else delete note.archived;
   },
   checkNoteItem(state, command) {
     const item = findNote(state, command.id).items.find(({ id }) => id === command.itemId);

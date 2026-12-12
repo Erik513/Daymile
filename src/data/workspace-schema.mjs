@@ -126,8 +126,8 @@ const isTemplate = (value) => hasId(value) && typeof value.name === 'string' && 
 
 const isNote = (value) => hasId(value) && typeof value.title === 'string' && typeof value.text === 'string' &&
   Array.isArray(value.items) && value.items.every((item) => hasId(item) && typeof item.title === 'string' && typeof item.done === 'boolean') &&
-  (value.folderId === undefined || typeof value.folderId === 'string') && (value.pinned === undefined || value.pinned === true) &&
-  typeof value.changedAt === 'string';
+  (value.folderId === undefined || typeof value.folderId === 'string') && (value.pinned === undefined || value.pinned === true) && (value.archived === undefined || value.archived === true) &&
+  (value.createdAt === undefined || typeof value.createdAt === 'string') && typeof value.changedAt === 'string';
 
 const isNoteFolder = (value) => hasId(value) && typeof value.name === 'string';
 

@@ -12,8 +12,10 @@ import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs'
 import { NOTE_LIMITS } from '../../../../model/notes.mjs';
 import { continueList, noteTextHtml, toggleList, withoutSign } from './note-text.mjs';
 
-/** UI-only state: the folder shown ('' all, 'none' without one) and what is searched for. */
-export const noteView = { folder: remembered('noteFolder', ''), search: '' };
+/** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open' or 'archive'), their order and what is searched for. */
+export const noteView = { folder: remembered('noteFolder', ''), show: remembered('noteShow', 'all'), sort: remembered('noteSort', 'changed'), search: '' };
+const SHOW = ['all', 'lists', 'open', 'archive'];
+const SORT = ['changed', 'created', 'title'];
 /** The notes unfolded on the page. */
 const unfolded = new Set(remembered('noteOpen', []));
 
@@ -28,14 +30,24 @@ const folderBody = folderDialog.querySelector('.dialog-body');
 const folderName = (data, id) => data.noteFolders.find((folder) => folder.id === id)?.name ?? '';
 const noteName = (note) => note.title || withoutSign(note.text.split('\n')[0]) || note.items[0]?.title || '';
 
-/** The notes the page shows: of the chosen folder, matching the search, newest first. */
+const sorters = {
+  changed: (a, b) => b.changedAt.localeCompare(a.changedAt),
+  created: (a, b) => (b.createdAt ?? b.changedAt).localeCompare(a.createdAt ?? a.changedAt),
+  title: (a, b) => noteName(a).localeCompare(noteName(b), undefined, { sensitivity: 'base', numeric: true })
+};
+
+/** The notes the page shows: of the chosen folder and kind, matching the search, in the chosen order. */
 function shownNotes(data) {
   const words = noteView.search.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const { show } = noteView;
   return data.notes.filter((note) => {
+    if (Boolean(note.archived) !== (show === 'archive')) return false;
+    if (show === 'lists' && !note.items.length) return false;
+    if (show === 'open' && !note.items.some((item) => !item.done)) return false;
     if (noteView.folder && (note.folderId ?? 'none') !== noteView.folder) return false;
     const haystack = [note.title, note.text, ...note.items.map((item) => item.title), folderName(data, note.folderId)].join(' ').toLocaleLowerCase();
     return words.every((word) => haystack.includes(word));
-  }).sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+  }).sort(sorters[noteView.sort] ?? sorters.changed);
 }
 
 const check = (note, item) => html`<li><button type="button" class="check small${raw(item.done ? ' is-done' : '')}" data-action="note-check" data-id="${note.id}" data-item="${item.id}" aria-pressed="${item.done}">
@@ -53,7 +65,8 @@ function noteCard(data, note) {
   return html`<article class="card note-card${raw(open ? ' is-open' : '')}">
     <header class="note-head">
       <h3><button type="button" class="note-open" data-action="note-open" data-id="${note.id}">${name}</button></h3>
-      <button type="button" class="icon-button note-pin" data-action="note-pin" data-id="${note.id}" aria-pressed="${Boolean(note.pinned)}" aria-label="${(note.pinned ? t('Unpin: ', 'Lösen: ') : t('Pin: ', 'Anheften: ')) + name}" title="${note.pinned ? t('Unpin', 'Lösen') : t('Pin', 'Anheften')}">${raw(icon('pushpin'))}</button>
+      ${raw(note.archived ? '' : html`<button type="button" class="icon-button note-pin" data-action="note-pin" data-id="${note.id}" aria-pressed="${Boolean(note.pinned)}" aria-label="${(note.pinned ? t('Unpin: ', 'Lösen: ') : t('Pin: ', 'Anheften: ')) + name}" title="${note.pinned ? t('Unpin', 'Lösen') : t('Pin', 'Anheften')}">${raw(icon('pushpin'))}</button>`)}
+      <button type="button" class="icon-button note-archive" data-action="note-archive" data-id="${note.id}" aria-pressed="${Boolean(note.archived)}" aria-label="${(note.archived ? t('Restore: ', 'Zurückholen: ') : t('Archive: ', 'Archivieren: ')) + name}" title="${note.archived ? t('Restore', 'Zurückholen') : t('Archive', 'Archivieren')}">${raw(icon('archive'))}</button>
     </header>
     <div class="note-body">
       ${raw(text.trim() ? '<div class="note-text">' + noteTextHtml(text.trim()) + '</div>' : '')}
@@ -75,17 +88,25 @@ export function notesPage(data) {
   const option = (value, label) => html`<option value="${value}"${flag('selected', value === noteView.folder)}>${label}</option>`;
   const filter = folders.length ? selectField({ label: t('Folder', 'Ordner'), active: Boolean(noteView.folder), control:
     html`<select id="note-folder">${raw(option('', t('All folders', 'Alle Ordner')) + folders.map(({ id, name }) => option(id, name)).join('') + option('none', t('Without folder', 'Ohne Ordner')))}</select>` }) : '';
+  const choice = (id, label, list, labels, active) => selectField({ label, active, control: html`<select id="${id}">${raw(list.map((value) =>
+    html`<option value="${value}"${flag('selected', value === noteView[id.slice(5)])}>${labels[value]}</option>`).join(''))}</select>` });
+  const shows = choice('note-show', t('Which notes', 'Welche Notizen'), SHOW, { all: t('All notes', 'Alle Notizen'), lists: t('Only lists', 'Nur Listen'),
+    open: t('With open points', 'Mit offenen Punkten'), archive: t('Archive', 'Archiv') }, noteView.show !== 'all');
+  const sorts = choice('note-sort', t('Order', 'Reihenfolge'), SORT, { changed: t('Last changed', 'Zuletzt geändert'), created: t('Newest first', 'Neueste zuerst'),
+    title: t('Title A–Z', 'Titel A–Z') }, noteView.sort !== 'changed');
   const toolbar = html`<div class="toolbar note-toolbar">
     ${raw(searchField({ id: 'note-search', label: t('Search notes', 'Notizen durchsuchen'), value: noteView.search }))}
-    ${raw(filter)}
+    ${raw(filter + shows + sorts)}
     <button type="button" class="button secondary" data-action="note-folders">${raw(icon('list'))}<span>${t('Folders', 'Ordner')}</span></button>
     <button type="button" class="button primary" data-action="note-new">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button>
   </div>`;
   const notes = shownNotes(data);
   if (!notes.length) {
-    const message = data.notes.length ? t('No notes match.', 'Keine passenden Notizen.') : t('No notes yet.', 'Noch keine Notizen.');
+    const message = noteView.show === 'archive' && !noteView.search && !noteView.folder ? t('The archive is empty.', 'Das Archiv ist leer.') :
+      data.notes.length ? t('No notes match.', 'Keine passenden Notizen.') : t('No notes yet.', 'Noch keine Notizen.');
     return toolbar + '<div class="card">' + emptyState('note', message) + '</div>';
   }
+  if (noteView.show === 'archive') return toolbar + grid(data, notes);
   const pinned = notes.filter((note) => note.pinned);
   const others = notes.filter((note) => !note.pinned);
   if (!pinned.length) return toolbar + grid(data, others);
@@ -317,6 +338,15 @@ export const noteActions = {
   'note-open': ({ id }) => openNote(id),
   'note-folders': openFolders,
   'note-pin': ({ id }) => change({ action: 'pinNote', id, pinned: !store.data.notes.find((note) => note.id === id)?.pinned }, true),
+  'note-archive': ({ id }) => {
+    const note = store.data.notes.find((each) => each.id === id);
+    if (!note) return;
+    const archived = !note.archived;
+    return change({ action: 'archiveNote', id, archived }, true).then((changed) => {
+      if (changed) notifyUndo(archived ? t('“' + noteName(note) + '” archived', '„' + noteName(note) + '“ archiviert') : t('“' + noteName(note) + '” restored', '„' + noteName(note) + '“ zurückgeholt'),
+        () => change({ action: 'archiveNote', id, archived: !archived }, true));
+    });
+  },
   'note-check': ({ id, item }) => change({ action: 'checkNoteItem', id, itemId: item,
     done: !store.data.notes.find((note) => note.id === id)?.items.find((each) => each.id === item)?.done }, true)
 };
@@ -325,4 +355,11 @@ export const noteActions = {
 export function chooseNoteFolder(folder) {
   noteView.folder = folder;
   remember('noteFolder', folder);
+}
+
+/** Remembers which notes are shown (`show`) and in which order (`sort`). */
+export function chooseNoteList(key, value) {
+  if (!(key === 'show' ? SHOW : SORT).includes(value)) return;
+  noteView[key] = value;
+  remember(key === 'show' ? 'noteShow' : 'noteSort', value);
 }

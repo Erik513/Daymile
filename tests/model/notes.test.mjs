@@ -39,6 +39,29 @@ test('ticking and pinning do not change when a note was last edited; deleting ca
   assert.deepEqual(state.notes.map((note) => note.title), ['A', 'B']);
 });
 
+test('archiving takes a note off the page, unpins it, keeps it through edits and can be undone', () => {
+  const state = empty();
+  run(state, { action: 'saveNote', note: { title: 'A', pinned: true } });
+  const [note] = state.notes;
+  assert.equal(note.createdAt, note.changedAt);
+  const { changedAt } = note;
+  run(state, { action: 'archiveNote', id: note.id, archived: true });
+  assert.equal(state.notes[0].archived, true);
+  assert.equal(state.notes[0].pinned, undefined);
+  assert.equal(state.notes[0].changedAt, changedAt);
+  applyChange(state, { action: 'saveNote', id: note.id, note: { title: 'A2', pinned: true } }, { today: '2026-12-11', calendar, now: new Date('2026-12-11T08:00:00Z') });
+  assert.equal(state.notes[0].archived, true);
+  assert.equal(state.notes[0].pinned, undefined);
+  assert.equal(state.notes[0].createdAt, changedAt);
+  assert.notEqual(state.notes[0].changedAt, changedAt);
+  run(state, { action: 'archiveNote', id: note.id, archived: false });
+  assert.equal(state.notes[0].archived, undefined);
+  const stored = structuredClone({ ...state.notes[0], archived: true });
+  run(state, { action: 'deleteNote', id: note.id });
+  run(state, { action: 'restoreNote', note: stored, index: 0 });
+  assert.equal(state.notes[0].archived, true);
+});
+
 test('folders have unique names and keep their notes when they are deleted; a backup carries both', () => {
   const state = empty();
   run(state, { action: 'saveNoteFolder', name: 'Home' });

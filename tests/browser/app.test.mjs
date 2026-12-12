@@ -110,6 +110,23 @@ describeApp('The app in the browser', () => {
     await page.waitFor(`${card}.classList.contains('is-open') && ${card}.querySelector('.note-body').scrollHeight <= ${card}.querySelector('.note-body').clientHeight + 1`);
   });
 
+  test('notes can be archived, found in the archive and put back; the order can be chosen', async () => {
+    const card = `[...document.querySelectorAll('.note-card')].find((each) => each.textContent.includes('Lange Liste'))`;
+    await click(`[data-action="note-archive"][data-id="${await page.eval(`return ${card}.querySelector('.note-open').dataset.id;`)}"]`);
+    await page.waitFor(`!${card}`);
+    await page.eval(`const select = document.querySelector('#note-show'); select.value = 'archive'; select.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await page.waitFor(`${card} && !${card}.querySelector('.note-pin')`);
+    await click('[data-action="note-archive"]');
+    await page.waitFor(`document.querySelector('.note-toolbar + .card .empty')?.textContent.includes('Archiv')`);
+    await page.eval(`const show = document.querySelector('#note-show'); show.value = 'all'; show.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await page.waitFor(`${card}`);
+    await page.eval(`const sort = document.querySelector('#note-sort'); sort.value = 'title'; sort.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await page.waitFor(`document.querySelector('#note-sort').value === 'title'`);
+    const titles = await page.eval(`return [...document.querySelectorAll('.note-card .note-open')].map((each) => each.textContent.trim());`);
+    assert.deepEqual(titles, [...titles].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })));
+    await page.eval(`const sort = document.querySelector('#note-sort'); sort.value = 'changed'; sort.dispatchEvent(new Event('change', { bubbles: true }));`);
+  });
+
   test('a backup carries the notes and the settings, and restoring brings both back', async () => {
     const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
     await page.eval(`window.__make = URL.createObjectURL; window.__click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = () => {};

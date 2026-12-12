@@ -1,6 +1,7 @@
 /* Notes: cards of one size, the editor's list and the toolbar. */
 .kind-icon.note { background: var(--orange-soft); color: var(--orange); }
-.note-toolbar > .search-field { flex: 1 1 12rem; }
+.note-toolbar > .search-field { flex: 1 1 9rem; }
+.note-toolbar .select-field.compact select { padding-left: .7rem; }
 .note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: var(--space-6); }
 
 /* Folded cards are equally high; "Show more" unfolds one. The title button covers the whole card. */
@@ -14,10 +15,10 @@
 .note-open::after { content: ''; position: absolute; inset: 0; }
 .note-open:focus-visible { outline: none; }
 .note-card:has(.note-open:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.note-pin, .note-items, .note-more { position: relative; z-index: 1; }
-.note-pin[aria-pressed="false"] { color: var(--text-subtle); opacity: .55; }
-.note-pin[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
-.note-pin[aria-pressed="false"]:hover { opacity: 1; }
+.note-pin, .note-archive, .note-items, .note-more { position: relative; z-index: 1; }
+.note-pin[aria-pressed="false"], .note-archive[aria-pressed="false"] { color: var(--text-subtle); opacity: .55; }
+.note-pin[aria-pressed="true"], .note-archive[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
+.note-pin[aria-pressed="false"]:hover, .note-archive[aria-pressed="false"]:hover { opacity: 1; }
 .note-body { display: grid; flex: 1; min-height: 0; align-content: start; gap: var(--space-3); overflow: hidden; }
 .note-card.is-clipped .note-body { mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent); }
 .note-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); color: var(--text-muted); font-size: var(--size-m); line-height: 1.45; overflow-wrap: anywhere; }
