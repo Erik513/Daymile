@@ -3,7 +3,7 @@
  * Rendering from the household snapshot, the quick input, ticking, the dialog of an entry
  * and "finish shopping" with undo.
  */
-import { targetStock } from '../../../../model/household/commands.mjs';
+import { targetStock } from '../../../../model/household/articles.mjs';
 import { notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { flag, formatDecimal, html, parseDecimal, raw } from '../core/format.mjs';
 import { holdEntry, placed } from '../core/hold.mjs';

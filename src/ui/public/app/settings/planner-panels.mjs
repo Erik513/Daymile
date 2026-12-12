@@ -4,7 +4,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
 import { store } from '../core/store.mjs';
-import { PAGE_PREFERENCE, pageInfo } from '../planner/areas.mjs';
+import { PAGE_PREFERENCE, pageInfo } from '../shell/areas.mjs';
 import { sortedCategories } from '../planner/entry-parts.mjs';
 import { CATEGORY_COLORS, preferenceSwitch, settingRow, settingsGroup, shown } from './parts.mjs';
 

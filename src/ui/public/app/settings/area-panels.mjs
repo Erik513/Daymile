@@ -4,7 +4,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { PREFERENCE_OPTIONS, preferences } from '../core/preferences.mjs';
 import { store } from '../core/store.mjs';
-import { pageInfo, visiblePages } from '../planner/areas.mjs';
+import { pageInfo, visiblePages } from '../shell/areas.mjs';
 import { appBadgeSupported } from '../planner/reminders.mjs';
 import { navigationGroup, preferenceSegments, preferenceSelect, preferenceSwitch, settingRow, settingsGroup } from './parts.mjs';
 

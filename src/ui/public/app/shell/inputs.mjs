@@ -8,7 +8,7 @@ import { fitnessView } from '../fitness/fitness.mjs';
 import { renderPlansView } from '../fitness/plans-view.mjs';
 import { submitHouseholdForm } from '../household/household.mjs';
 import { chooseNoteFolder, noteView } from '../notes/notes.mjs';
-import { view } from '../planner/areas.mjs';
+import { view } from './areas.mjs';
 import { adjustMeasurement } from './actions.mjs';
 import { main, render, viewContent } from './render.mjs';
 import { saveTripField, submitTripForm } from '../trips/forms.mjs';

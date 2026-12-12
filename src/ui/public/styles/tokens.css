@@ -57,6 +57,16 @@
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 14px;
+  /* Spacing between things (gaps); use these, no other values. */
+  --space-1: 0.15rem;
+  --space-2: 0.3rem;
+  --space-3: 0.4rem;
+  --space-4: 0.5rem;
+  --space-5: 0.6rem;
+  --space-6: 0.8rem;
+  --space-7: 1rem;
+  --space-8: 1.25rem;
+  --space-9: 1.5rem;
   --sidebar-width: 15rem;
   --gutter: clamp(1rem, 3vw, 2.25rem);
   --content-width: 76rem;

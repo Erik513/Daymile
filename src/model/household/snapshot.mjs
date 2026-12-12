@@ -3,7 +3,7 @@
  * (which articles are low, what is waiting on the list and in the cart).
  */
 import { isHouseholdContent } from '../../data/household-schema.mjs';
-import { isLow } from './commands.mjs';
+import { isLow } from './articles.mjs';
 
 export function buildHouseholdSnapshot({ revision, content }) {
   const { lastFinish, ...stored } = content;

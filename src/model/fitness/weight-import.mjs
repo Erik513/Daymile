@@ -10,7 +10,7 @@
  * The date is an ISO date or day.month.year (two-digit years count as 20xx); the weight is a number
  * between 10 and 700 with a comma or point.
  */
-import { MAX_BODY_WEIGHT, MAX_STEPS, MIN_BODY_WEIGHT } from './fitness.mjs';
+import { MAX_BODY_WEIGHT, MAX_STEPS, MIN_BODY_WEIGHT } from './limits.mjs';
 
 const pad = (value) => String(value).padStart(2, '0');
 

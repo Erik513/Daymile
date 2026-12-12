@@ -3,7 +3,7 @@ import { escapeHtml, flag, html, raw } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
-import { view } from './areas.mjs';
+import { view } from '../shell/areas.mjs';
 import { emptyState, searchField, selectField } from '../ui/blocks.mjs';
 
 /** "Today" for an entry: the snapshot gives every task and routine its own day (see day-window.mjs). */

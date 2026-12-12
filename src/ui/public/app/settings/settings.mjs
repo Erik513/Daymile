@@ -9,7 +9,7 @@ import { PREFERENCE_OPTIONS, resetPreferences, setPreference } from '../core/pre
 import { change, restoreBackup, store } from '../core/store.mjs';
 import { openHouseholdMenu } from '../household/household-manage.mjs';
 import { noteActions } from '../notes/notes.mjs';
-import { pageInfo } from '../planner/areas.mjs';
+import { pageInfo } from '../shell/areas.mjs';
 import { removeExamples } from '../planner/examples.mjs';
 import { fitnessPanel, generalPanel, householdPanel, notesPanel, todayPanel, tripsPanel } from './area-panels.mjs';
 import { readAutoBackup } from './autobackup.mjs';

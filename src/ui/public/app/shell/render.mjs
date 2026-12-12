@@ -6,7 +6,7 @@ import { preferences } from '../core/preferences.mjs';
 import { store } from '../core/store.mjs';
 import { FITNESS_TABS, fitnessToday } from '../fitness/fitness.mjs';
 import { HOUSEHOLD_PAGES } from '../household/household.mjs';
-import { areaOf, areaTarget, BOTTOM_BAR_SLOTS, navigationAreas, pageInfo, PLAN_PAGES, saveView, view, visiblePages } from '../planner/areas.mjs';
+import { areaOf, areaTarget, BOTTOM_BAR_SLOTS, navigationAreas, pageInfo, PLAN_PAGES, saveView, view, visiblePages } from './areas.mjs';
 import { eventsSoon, pageProgress, renderPage } from '../planner/views.mjs';
 import { backupNotice } from '../settings/backup.mjs';
 import { isQuietTripRender } from '../trips/forms.mjs';

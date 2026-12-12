@@ -6,7 +6,7 @@
 import { notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { DECIMAL_PATTERN, flag, formatDecimal, html, parseDecimal, raw } from '../core/format.mjs';
 import { BASICS, isUnusedBasic } from '../../../../model/household/basics.mjs';
-import { stockAt, targetStock } from '../../../../model/household/commands.mjs';
+import { stockAt, targetStock } from '../../../../model/household/articles.mjs';
 import { articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { articleById, changeHousehold, household, redrawHousehold } from './household-store.mjs';
 import { t } from '../core/i18n.mjs';

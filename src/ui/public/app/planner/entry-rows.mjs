@@ -6,7 +6,7 @@ import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { actionAttributes, categoryBadge, expandedAttributes, isExpanded, moveButtons, statusBadge, todayOf } from './entry-parts.mjs';
 import { amountBar } from './history.mjs';
-import { levelSwitch } from './levels.mjs';
+import { levelSwitch } from '../ui/levels.mjs';
 
 /* ----- Entry rows ----- */
 

@@ -5,7 +5,8 @@
  * essentials for that kind, categories, and then a list of folded options that
  * show their current value (e.g. "Off", "6000 steps") until opened.
  */
-import { exerciseValue, latestWeight, stepsProgress } from '../../../../../model/fitness/fitness.mjs';
+import { exerciseValue } from '../../../../../model/fitness/limits.mjs';
+import { latestWeight, stepsProgress } from '../../../../../model/fitness/fitness.mjs';
 import { decimalInputValue, formatWeight } from '../../core/format.mjs';
 import { displayEntry, t } from '../../core/i18n.mjs';
 import { change, store } from '../../core/store.mjs';

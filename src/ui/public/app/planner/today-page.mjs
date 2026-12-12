@@ -6,7 +6,7 @@ import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
 import { trainingTodayCard } from '../fitness/fitness.mjs';
-import { view } from './areas.mjs';
+import { view } from '../shell/areas.mjs';
 import { categoryBadge, newButton, nothingYet, statusBadge, todayOf } from './entry-parts.mjs';
 import { byEventTime, byImportance, editButton, eventRow, importantFlag, routineRow, taskRow } from './entry-rows.mjs';
 import { hasExamples } from './examples.mjs';

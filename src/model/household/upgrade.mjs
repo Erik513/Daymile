@@ -3,7 +3,7 @@
  * (the step reached is stored as `defaultsVersion`).
  */
 import { keepBasicsByLevel, moveBasicsToNewGroups } from './basics.mjs';
-import { isLow } from './commands.mjs';
+import { isLow } from './articles.mjs';
 import { addGroupsOf2, HOUSEHOLD_VERSION } from './defaults.mjs';
 
 /** Low now means half of the target or less: automatic entries of articles that are no longer low go. */

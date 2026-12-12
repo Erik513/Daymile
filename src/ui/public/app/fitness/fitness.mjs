@@ -5,13 +5,14 @@
  */
 import { remember, remembered } from '../core/remember.mjs';
 import { openWeightGoal } from '../../../../model/goals.mjs';
-import { exerciseMetric, exerciseValue, latestWeight, marksOf, stepsProgress, trainedDates, weekStartOf } from '../../../../model/fitness/fitness.mjs';
-import { addDays, isoWeekday } from '../../../../model/calendar.mjs';
+import { exerciseMetric, exerciseValue } from '../../../../model/fitness/limits.mjs';
+import { latestWeight, marksOf, stepsProgress, trainedDates, weekStartOf } from '../../../../model/fitness/fitness.mjs';
+import { addDays, dayNumber, isoWeekday } from '../../../../model/calendar.mjs';
 import { routineTargetOn } from '../../../../model/routines/history.mjs';
 import { DECIMAL_PATTERN, escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf, formatWeight, WEIGHT_PATTERN } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
-import { levelSwitch } from '../planner/levels.mjs';
+import { levelSwitch } from '../ui/levels.mjs';
 import { preferences } from '../core/preferences.mjs';
 import { areaBar, cardHead, segmented } from '../ui/blocks.mjs';
 
@@ -152,12 +153,12 @@ function goalTrack(goal, format, kind = 'goal', unit = '', number = formatDecima
 }
 
 /** A goal that follows a fitness value: title, values, buttons to edit it or open its menu, and its track. */
-function goalPanel(goal, format, kind = 'goal', shortFormat = format, unit = 'kg', number = formatDecimal) {
+function goalPanel(goal, format, kind = 'goal', shortFormat = format, unit = 'kg', number = formatDecimal, note = '') {
   return html`<li class="goal-panel">
       <div class="goal-panel-head"><span class="goal-panel-title">${raw(icon('goal'))}${goal.title}</span><span class="goal-panel-values">${shortFormat(goal.progress)} <span class="hint">→</span> ${shortFormat(goal.currentTarget ?? goal.target)}</span>
         <span class="row-tools"><button type="button" class="icon-button" data-action="edit" data-kind="${kind}" data-id="${goal.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + goal.title}" title="${t('Edit', 'Bearbeiten')}">${raw(icon('edit'))}</button>
         <button type="button" class="icon-button" data-action="menu" data-kind="${kind}" data-id="${goal.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + goal.title}" title="${t('Postpone, delete …', 'Verschieben, löschen …')}">${raw(icon('more'))}</button></span></div>
-      ${raw(goalTrack(goal, format, kind, unit, number))}</li>`;
+      ${raw(goalTrack(goal, format, kind, unit, number))}${raw(note ? html`<p class="hint goal-pace">${note}</p>` : '')}</li>`;
 }
 
 /** Goals that follow the body weight, with a button for a new one; the import file input lives here too. */
@@ -169,6 +170,19 @@ function goalsCard(data) {
       <button type="button" class="button secondary small" data-action="fitness-goal" data-source="bodyweight"${raw(hasOpen ? ' disabled title="' + t('There is already an open weight goal', 'Es gibt schon ein offenes Körpergewichtsziel') + '"' : '')}>${raw(icon('plus'))}${t('Set a goal', 'Ziel festlegen')}</button>` }))}
     ${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${t('A goal that follows your body weight updates itself with every weight you log.', 'Ein Ziel, das deinem Körpergewicht folgt, aktualisiert sich mit jedem eingetragenen Wert.')}</p>`)}
   </section>`;
+}
+
+/**
+ * How many steps a day (on average, from today to the target date) a one-time goal on the total needs; empty without a
+ * target date, when it is reached, when the date has passed or for a goal on the best day.
+ */
+function stepsPace(goal, today) {
+  if (goal.fitnessSource?.metric === 'best' || !goal.date || goal.date < today) return '';
+  const remaining = (goal.currentTarget ?? goal.target) - goal.progress;
+  if (remaining <= 0) return '';
+  const days = dayNumber(goal.date) - dayNumber(today) + 1;
+  return t('To reach it by ' + formatDate(goal.date) + ': about ' + formatDecimal(Math.ceil(remaining / days)) + ' steps a day (' + days + (days === 1 ? ' day' : ' days') + ' left).',
+    'Bis ' + formatDate(goal.date) + ' nötig: durchschnittlich ' + formatDecimal(Math.ceil(remaining / days)) + ' Schritte pro Tag (noch ' + days + (days === 1 ? ' Tag' : ' Tage') + ').');
 }
 
 /** The step goals in their own box: the daily target (a routine) and one-time goals, each in its own group. */
@@ -183,7 +197,7 @@ function stepsGoalsCard(data) {
     id: routine.id, title: routine.title, direction: 'increase', startValue: 0, target: dailyTarget, currentTarget, progress: today, ratio: Math.min(1, today / dailyTarget),
     milestones: routine.milestones ?? [], activeMilestone: routine.schedule.activeMilestone ?? undefined
   }, steps, 'routine', formatDecimal, t('steps', 'Schritte')) : '';
-  const goals = data.goals.filter((goal) => goal.fitnessSource?.type === 'steps').map((goal) => goalPanel(goal, steps, 'goal', formatDecimal, t('steps', 'Schritte'))).join('');
+  const goals = data.goals.filter((goal) => goal.fitnessSource?.type === 'steps').map((goal) => goalPanel(goal, steps, 'goal', formatDecimal, t('steps', 'Schritte'), formatDecimal, stepsPace(goal, data.today))).join('');
   const group = (title, hint, rows) => html`<h3 class="goal-group">${title}</h3>${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${hint}</p>`)}`;
   return html`<section class="card fitness-card" id="fitness-steps-goals">
     ${raw(cardHead({ tone: 'fitness', iconName: 'goal', title: t('Step goals', 'Schrittziele'), tools: html`

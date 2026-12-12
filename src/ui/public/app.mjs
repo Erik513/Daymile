@@ -11,7 +11,7 @@ import { onHouseholdChange, refreshHousehold } from './app/household/household-s
 import { HOUSEHOLD_PAGES, renderHouseholdDialog } from './app/household/household.mjs';
 import { noteView, openNote, renderNoteDialogs } from './app/notes/notes.mjs';
 import { renderActions } from './app/planner/actions.mjs';
-import { areaOf, areaTarget, navigationAreas, saveView, view } from './app/planner/areas.mjs';
+import { areaOf, areaTarget, navigationAreas, saveView, view } from './app/shell/areas.mjs';
 import { openEditor } from './app/planner/editor/editor.mjs';
 import { showDailySummary, updateAppBadge } from './app/planner/reminders.mjs';
 import { openSearch } from './app/planner/search.mjs';

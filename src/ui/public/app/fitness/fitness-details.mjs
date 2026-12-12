@@ -8,7 +8,7 @@ import { daysBetween, addDays } from '../../../../model/calendar.mjs';
 import { fitnessCsv, fitnessJson } from '../../../../model/fitness/export.mjs';
 import { loggedDates, marksOf } from '../../../../model/fitness/fitness.mjs';
 import { lastDays, loggingStreak, monthlySummary, movingAverage, summary, weeklyTrend, weightSeries } from '../../../../model/fitness/weight-stats.mjs';
-import { downloadTextFile } from '../settings/backup.mjs';
+import { downloadTextFile } from '../ui/download.mjs';
 import { changeChart, dayActions, dayLabel, editActions, monthChart, monthName, rangeLabel, RANGES, shortDay, weekdayChart } from './chart-parts.mjs';
 import { activityCard, checkedMarks, markCounts, markEditors, markedText, marksIn, markToolbar, toggleOverlay } from './details-marks.mjs';
 import { confirmAction, notify } from '../ui/dialogs.mjs';

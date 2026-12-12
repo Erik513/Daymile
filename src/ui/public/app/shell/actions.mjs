@@ -13,7 +13,7 @@ import { openPlansView, renderPlansView } from '../fitness/plans-view.mjs';
 import { householdActions } from '../household/household.mjs';
 import { noteActions, unfoldNote } from '../notes/notes.mjs';
 import { openActions } from '../planner/actions.mjs';
-import { pageInfo, PLAN_PAGES, view, visiblePages } from '../planner/areas.mjs';
+import { pageInfo, PLAN_PAGES, view, visiblePages } from './areas.mjs';
 import { openEditor } from '../planner/editor/editor.mjs';
 import { addLabel } from '../planner/entry-parts.mjs';
 import { removeExamples } from '../planner/examples.mjs';

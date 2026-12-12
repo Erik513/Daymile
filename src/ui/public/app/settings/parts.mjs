@@ -2,7 +2,7 @@
 import { escapeHtml, flag, foldingGroup, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { PREFERENCE_OPTIONS, preferences, setPreference } from '../core/preferences.mjs';
-import { AREA_PREFERENCE, OPTIONAL_AREAS, optionalAreas, pageInfo } from '../planner/areas.mjs';
+import { AREA_PREFERENCE, OPTIONAL_AREAS, optionalAreas, pageInfo } from '../shell/areas.mjs';
 import { toggle } from '../ui/blocks.mjs';
 
 export const dialog = document.querySelector('#settings');
