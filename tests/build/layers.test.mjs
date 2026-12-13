@@ -12,11 +12,8 @@ import { fileURLToPath } from 'node:url';
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../../src');
 /** Which layers a layer may import from. The user interface may use everything. */
 const ALLOWED = { data: ['data'], model: ['model', 'data'] };
-/**
- * Known violations that still exist, with the reason; the test below fails when one is gone, so the entry must then be removed.
- * data/browser-repository.mjs:20 reads `globalThis.localStorage` as the default of its parameter (tests and the UI pass the storage in).
- */
-const KNOWN = new Set(['data/browser-repository.mjs uses localStorage: data must not touch the browser']);
+/** Known violations that still exist, with the reason; the test below fails when one is gone, so the entry must then be removed. None at the moment. */
+const KNOWN = new Set([]);
 const BROWSER = ['document', 'window', 'localStorage', 'indexedDB', 'navigator'];
 
 /** The names are paths below src with "/" (e.g. "model/fitness/fitness.mjs"), so they read the same everywhere. */

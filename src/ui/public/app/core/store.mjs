@@ -16,7 +16,7 @@ import { t } from './i18n.mjs';
 import { restorePreferences } from './preferences.mjs';
 
 const OWNER = 'owner';
-const repository = browserRepository();
+const repository = browserRepository(globalThis.localStorage);
 const planner = plannerService(repository);
 
 /** The list of each kind of entry: `task` → `tasks`. */
