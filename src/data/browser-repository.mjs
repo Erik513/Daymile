@@ -1,5 +1,5 @@
 /**
- * Stores one document in the browser (localStorage): the planner workspace by
+ * Stores one document in the browser storage (localStorage, handed in by the caller): the planner workspace by
  * default, or another area such as the household. Every browser and device
  * keeps its own data; nothing is sent to a server.
  *
@@ -12,12 +12,12 @@ import { isWorkspaceContent } from './workspace-schema.mjs';
 export const STORAGE_KEY = 'daymile-workspace';
 
 /**
- * @param {Storage} storage  `localStorage`, or any object with getItem/setItem (tests).
+ * @param {Storage} storage  The browser's `localStorage` (the UI hands it in), or any object with getItem/setItem (tests).
  * @param {{ key?: string, isContent?: (content: object) => boolean }} [options]
  *   The storage key and the check of the stored content (the planner workspace by default).
  * @returns {import('./repository.mjs').WorkspaceRepository}
  */
-export function browserRepository(storage = globalThis.localStorage, { key = STORAGE_KEY, isContent = isWorkspaceContent } = {}) {
+export function browserRepository(storage, { key = STORAGE_KEY, isContent = isWorkspaceContent } = {}) {
   function read() {
     const text = storage.getItem(key);
     if (text === null) return null;

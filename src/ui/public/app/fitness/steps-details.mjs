@@ -6,7 +6,7 @@ import { addDays, daysBetween } from '../../../../model/calendar.mjs';
 import { axisTicks } from '../../../../model/fitness/weight-stats.mjs';
 import { chartFrame, empty, MARGIN, shortDay, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
 import { laneHeight, laneTicks, sickBands, sickLegend } from './details-marks.mjs';
-import { stepsTargetOn } from './fitness.mjs';
+import { stepsTargetOn } from '../../../../model/fitness/last-days.mjs';
 import { escapeHtml, formatDate, formatDecimal, html, raw, signedDecimal, trendOf } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 

@@ -5,33 +5,25 @@
  */
 import { browserRepository } from '../../../../data/browser-repository.mjs';
 import { isTripsContent } from '../../../../data/trips-schema.mjs';
+import { TRIPS_KEY, tripsStorage } from '../../../../data/trips-storage.mjs';
+import { tripToOpen } from '../../../../model/trips/active.mjs';
 import { tripsService } from '../../../../model/trips/service.mjs';
 import { t } from '../core/i18n.mjs';
 import { remember, remembered } from '../core/remember.mjs';
 
-export const TRIPS_KEY = 'daymile-trips';
-/** Where the former stand-alone trip planner kept its trip; taken over once. */
-const LEGACY_KEYS = ['trip-planner-v1', 'packliste-v2'];
 const OWNER = 'owner';
 
-function readLegacy() {
-  for (const key of LEGACY_KEYS) {
-    try {
-      const state = JSON.parse(localStorage.getItem(key));
-      if (state && typeof state === 'object') return state;
-    } catch { /* Try the next one. */ }
-  }
-  return null;
-}
-
+const storage = tripsStorage(globalThis.localStorage);
 const repository = browserRepository(globalThis.localStorage, { key: TRIPS_KEY, isContent: isTripsContent });
-const service = tripsService(repository, undefined, { legacy: readLegacy });
+const service = tripsService(repository, undefined, { legacy: storage.readLegacy });
 
 export const trips = {
   data: undefined,
   /** User-facing message when the stored trips cannot be read. */
   loadError: undefined,
-  pending: undefined
+  pending: undefined,
+  /** The planner day, see `setTripsDay`. */
+  today: undefined
 };
 
 const listeners = new Set();
@@ -40,15 +32,11 @@ const emit = () => { for (const listener of listeners) listener(trips); };
 /** Draws the trip pages again without a change. */
 export const redrawTrips = emit;
 
-/** The open trip: the one chosen last on this device, else the next one coming up, else the first. */
-export function activeTrip(data = trips.data) {
-  if (!data?.trips.length) return undefined;
-  const chosen = data.trips.find(({ id }) => id === remembered('activeTrip', ''));
-  if (chosen) return chosen;
-  const today = new Date().toISOString().slice(0, 10);
-  const coming = data.trips.filter(({ end }) => end && end >= today).sort((a, b) => a.start.localeCompare(b.start));
-  return coming[0] ?? data.trips.at(-1);
-}
+/** The planner day (from the loaded planner, so it follows the time zone and the day change); trips never read the clock. */
+export const setTripsDay = (day) => { trips.today = day; };
+
+/** The open trip: the one chosen last on this device, else the next one coming up, else the last one. */
+export const activeTrip = (data = trips.data) => tripToOpen(data?.trips, remembered('activeTrip', ''), trips.today);
 
 export function openTrip(id) {
   remember('activeTrip', id);
@@ -98,13 +86,7 @@ export async function changeTrips(command, queue = false) {
 }
 
 /** The stored trips for a backup (without what is derived), or null before they are read. */
-export function tripsForBackup() {
-  try {
-    return JSON.parse(localStorage.getItem(TRIPS_KEY))?.content ?? null;
-  } catch {
-    return null;
-  }
-}
+export const tripsForBackup = storage.contentForBackup;
 
 /** Replaces the trips in this browser with those of a backup (already checked). */
 export async function replaceTrips(content) {
