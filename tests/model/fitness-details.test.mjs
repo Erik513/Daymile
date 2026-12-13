@@ -1,0 +1,46 @@
+/** The figures behind the detail view of weight and steps (no browser needed). */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { detailsDataset, figureStats, listedDates, markCounts } from '../../src/model/fitness/details.mjs';
+
+const ORDER = ['sick', 'trained'];
+const fitness = {
+  weights: { '2026-12-01': 82, '2026-12-02': 81, '2026-12-04': 81.5 },
+  steps: {},
+  days: { '2026-12-03': { sick: true }, '2026-12-04': { trained: 2 } },
+  sessions: {}
+};
+const data = { today: '2026-12-04', fitness };
+
+test('the dataset covers the range, the 7-day average and the marks of the days in it', () => {
+  const set = detailsDataset({ data, values: fitness.weights, range: 3, order: ORDER });
+  assert.equal(set.first, '2026-12-02');
+  assert.equal(set.span, 3);
+  assert.deepEqual(set.points.map(({ date }) => date), ['2026-12-02', '2026-12-04']);
+  assert.equal(set.average.get('2026-12-02'), 81.5);
+  assert.deepEqual([...set.marks.keys()], ['2026-12-03', '2026-12-04']);
+  assert.deepEqual(set.counts, { sick: 1, trained: 2 });
+  assert.equal(set.trainedDays, 1);
+});
+
+test('without a range the dataset starts at the first listed day', () => {
+  const set = detailsDataset({ data, values: fitness.weights, range: 0, order: ORDER });
+  assert.equal(set.first, '2026-12-01');
+  assert.equal(set.span, 4);
+  assert.deepEqual(listedDates(fitness, fitness.weights, ORDER), ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']);
+});
+
+test('the figures give the statistics, the share of marked days and the trainings per week', () => {
+  const figures = figureStats(detailsDataset({ data, values: fitness.weights, range: 0, order: ORDER }));
+  assert.equal(figures.stats.last.value, 81.5);
+  assert.equal(figures.overallChange, figures.stats.change);
+  assert.deepEqual(figures.shares, { alcohol: 0, sick: 25 });
+  assert.equal(figures.trainedPerWeek, 3.5);
+});
+
+test('without entries there are no statistics', () => {
+  const figures = figureStats(detailsDataset({ data: { today: '2026-12-04', fitness: { weights: {}, steps: {}, days: {}, sessions: {} } }, values: {}, range: 7, order: ORDER }));
+  assert.equal(figures.stats, null);
+  assert.equal(figures.trend, null);
+  assert.equal(markCounts([], ORDER).trained, 0);
+});

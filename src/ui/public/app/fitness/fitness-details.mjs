@@ -4,10 +4,10 @@
  * confirmation), plus import and export. What differs (formats and the chart over time) is in weight-details.mjs
  * and steps-details.mjs.
  */
-import { daysBetween, addDays } from '../../../../model/calendar.mjs';
 import { fitnessCsv, fitnessJson } from '../../../../model/fitness/export.mjs';
-import { loggedDates, marksOf } from '../../../../model/fitness/fitness.mjs';
-import { lastDays, loggingStreak, monthlySummary, movingAverage, summary, weeklyTrend, weightSeries } from '../../../../model/fitness/weight-stats.mjs';
+import { marksOf } from '../../../../model/fitness/fitness.mjs';
+import { detailsDataset, figureStats, listedDates as modelListedDates } from '../../../../model/fitness/details.mjs';
+import { monthlySummary } from '../../../../model/fitness/weight-stats.mjs';
 import { downloadTextFile } from '../ui/download.mjs';
 import { changeChart, dayActions, dayLabel, editActions, monthChart, monthName, rangeLabel, RANGES, shortDay, weekdayChart } from './chart-parts.mjs';
 import { activityCard, checkedMarks, markCounts, markEditors, markedText, marksIn, markToolbar, toggleOverlay } from './details-marks.mjs';
@@ -44,24 +44,12 @@ let editing;
 
 /* ----- Data for the chosen range ----- */
 
-/** The days of the shown view: those with a value, and those that only have marks. */
-function listedDates(fitness) {
-  const marked = loggedDates(fitness).filter((date) => markOrder().some((mark) => marksOf(fitness, date)[mark]));
-  return [...new Set([...Object.keys(view.values(fitness)), ...marked])].sort();
-}
+const listedDates = (fitness) => modelListedDates(fitness, view.values(fitness), markOrder());
 
+/** The data of the shown view for the chosen range (see model/fitness/details.mjs). */
 function dataset() {
   const data = fitnessData(store.data);
-  const { fitness, today } = data;
-  const values = view.values(fitness);
-  const all = weightSeries(values);
-  const first = range ? addDays(today, -(range - 1)) : (listedDates(fitness)[0] ?? today);
-  return {
-    range, data, fitness, values, all, first, span: daysBetween(first, today) + 1,
-    points: lastDays(all, today, range),
-    average: new Map(movingAverage(all, 7).map(({ date, value }) => [date, value])),
-    ...marksIn(fitness, first, today)
-  };
+  return detailsDataset({ data, values: view.values(data.fitness), range, order: markOrder() });
 }
 
 /* ----- Figures ----- */
@@ -72,32 +60,31 @@ function cell(label, value, note = '', tone = '') {
 
 /** The figures as compact cells; the headline carries the essentials. */
 function figureCells(context) {
-  const { data, values, all, points, counts, trainedDays, span } = context;
+  const { points, counts, trainedDays, span } = context;
   const { number, signed, unit } = view;
-  const stats = summary(points);
+  const { stats, trend, overallChange, streak, shares, trainedPerWeek } = figureStats(context);
   const cells = [];
   let headline = t('no entries in this range', 'keine Einträge in diesem Zeitraum');
   if (stats) {
-    const trend = weeklyTrend(all);
     const days = range ? rangeLabel(range) : t('all entries', 'alle Einträge');
     const perWeek = trend === null ? '' : signed(trend) + unit + ' / ' + t('week', 'Woche');
     headline = [number(stats.last.value) + unit, signed(stats.change) + unit, perWeek].filter(Boolean).join(' · ');
     cells.push(
       cell(t('Current', 'Aktuell'), number(stats.last.value) + unit, formatDate(stats.last.date)),
-      cell(t('Change', 'Veränderung'), signed(stats.change) + unit, t('since ', 'seit ') + shortDay(stats.first.date) + ' (' + days + ') · ' + t('overall ', 'gesamt ') + signed(summary(all).change) + unit, view.tone(stats.change)),
+      cell(t('Change', 'Veränderung'), signed(stats.change) + unit, t('since ', 'seit ') + shortDay(stats.first.date) + ' (' + days + ') · ' + t('overall ', 'gesamt ') + signed(overallChange) + unit, view.tone(stats.change)),
       cell(t('Average', 'Durchschnitt'), number(stats.average) + unit, t('median ', 'Median ') + number(stats.median) + ' · ± ' + number(stats.deviation)),
       cell(t('Range', 'Spanne'), number(stats.min.value) + ' – ' + number(stats.max.value) + unit, t('low ', 'tief ') + shortDay(stats.min.date) + ' · ' + t('high ', 'hoch ') + shortDay(stats.max.date)),
       cell(t('Trend', 'Trend'), perWeek || '–', trend === null ? t('needs 5 entries in 4 weeks', 'braucht 5 Einträge in 4 Wochen') : t('last 4 weeks', 'letzte 4 Wochen'), trend === null ? '' : view.tone(trend)),
-      cell(t('Logged', 'Eingetragen'), String(stats.count), Math.round(stats.coverage * 100) + ' % ' + t('of ', 'von ') + stats.span + ' ' + t('days', 'Tagen') + ' · ' + t('streak ', 'Serie ') + loggingStreak(values, data.today))
+      cell(t('Logged', 'Eingetragen'), String(stats.count), Math.round(stats.coverage * 100) + ' % ' + t('of ', 'von ') + stats.span + ' ' + t('days', 'Tagen') + ' · ' + t('streak ', 'Serie ') + streak)
     );
     for (const [label, value, note, tone] of view.goalCells(context, stats, trend)) cells.push(cell(label, value, note, tone));
   }
   const labels = MARK_LABELS();
-  const share = (count) => Math.round(count / span * 100) + ' % ' + t('of ', 'von ') + span + ' ' + t('days', 'Tagen');
-  if (preferences().fitnessAlcohol) cells.push(cell(labels.alcohol, String(counts.alcohol), share(counts.alcohol), 'mark-alcohol'));
+  const share = (kind) => shares[kind] + ' % ' + t('of ', 'von ') + span + ' ' + t('days', 'Tagen');
+  if (preferences().fitnessAlcohol) cells.push(cell(labels.alcohol, String(counts.alcohol), share('alcohol'), 'mark-alcohol'));
   cells.push(
-    cell(labels.sick, String(counts.sick), share(counts.sick), 'mark-sick'),
-    cell(labels.trained, String(counts.trained), trainedDays + ' ' + t('days', 'Tage') + ' · ' + formatDecimal(Math.round(counts.trained / span * 70) / 10) + ' ' + t('per week', 'pro Woche'), 'mark-trained')
+    cell(labels.sick, String(counts.sick), share('sick'), 'mark-sick'),
+    cell(labels.trained, String(counts.trained), trainedDays + ' ' + t('days', 'Tage') + ' · ' + formatDecimal(trainedPerWeek) + ' ' + t('per week', 'pro Woche'), 'mark-trained')
   );
   return { headline, cells };
 }

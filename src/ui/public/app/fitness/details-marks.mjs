@@ -1,6 +1,7 @@
 /** The marks of a day (training, alcohol, sick) in the detail view; the same for body weight and steps. */
 import { addDays } from '../../../../model/calendar.mjs';
-import { loggedDates, marksOf, weekStartOf } from '../../../../model/fitness/fitness.mjs';
+import { weekStartOf } from '../../../../model/fitness/fitness.mjs';
+import { markCounts as modelMarkCounts, marksIn as modelMarksIn } from '../../../../model/fitness/details.mjs';
 import { axisTicks } from '../../../../model/fitness/weight-stats.mjs';
 import { chartFrame, clamp, empty, MARGIN, shortDay, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
 import { MARK_ICONS, MARK_LABELS, markOrder } from './fitness.mjs';
@@ -18,15 +19,10 @@ export function toggleOverlay(mark) {
 }
 
 /** How often each mark was set in these days; training counts every session. */
-export const markCounts = (sets) => Object.fromEntries(markOrder().map((mark) => [mark, mark === 'trained' ? sets.reduce((sum, set) => sum + set.trained, 0) : sets.filter((set) => set[mark]).length]));
+export const markCounts = (sets) => modelMarkCounts(sets, markOrder());
 
 /** The marked days from `first` to `today`, with how often each mark was set. */
-export function marksIn(fitness, first, today) {
-  const marks = new Map(loggedDates(fitness).filter((date) => date >= first && date <= today).map((date) => [date, marksOf(fitness, date)])
-    .filter(([, set]) => markOrder().some((mark) => set[mark])));
-  // Trainings are counted per session (xx = 2); alcohol and sick days per day.
-  return { marks, counts: markCounts([...marks.values()]), trainedDays: [...marks.values()].filter((set) => set.trained).length };
-}
+export const marksIn = (fitness, first, today) => modelMarksIn(fitness, first, today, markOrder());
 
 /** "Sick · Trained ×2" for the marks of a day. */
 export const markedText = (set) => markOrder().filter((mark) => set[mark]).map((mark) => MARK_LABELS()[mark] + (mark === 'trained' && set.trained > 1 ? ' ×' + set.trained : '')).join(' · ');
