@@ -5,28 +5,17 @@
  */
 import { browserRepository } from '../../../../data/browser-repository.mjs';
 import { isTripsContent } from '../../../../data/trips-schema.mjs';
+import { TRIPS_KEY, tripsStorage } from '../../../../data/trips-storage.mjs';
 import { tripToOpen } from '../../../../model/trips/active.mjs';
 import { tripsService } from '../../../../model/trips/service.mjs';
 import { t } from '../core/i18n.mjs';
 import { remember, remembered } from '../core/remember.mjs';
 
-export const TRIPS_KEY = 'daymile-trips';
-/** Where the former stand-alone trip planner kept its trip; taken over once. */
-const LEGACY_KEYS = ['trip-planner-v1', 'packliste-v2'];
 const OWNER = 'owner';
 
-function readLegacy() {
-  for (const key of LEGACY_KEYS) {
-    try {
-      const state = JSON.parse(localStorage.getItem(key));
-      if (state && typeof state === 'object') return state;
-    } catch { /* Try the next one. */ }
-  }
-  return null;
-}
-
+const storage = tripsStorage(globalThis.localStorage);
 const repository = browserRepository(globalThis.localStorage, { key: TRIPS_KEY, isContent: isTripsContent });
-const service = tripsService(repository, undefined, { legacy: readLegacy });
+const service = tripsService(repository, undefined, { legacy: storage.readLegacy });
 
 export const trips = {
   data: undefined,
@@ -97,13 +86,7 @@ export async function changeTrips(command, queue = false) {
 }
 
 /** The stored trips for a backup (without what is derived), or null before they are read. */
-export function tripsForBackup() {
-  try {
-    return JSON.parse(localStorage.getItem(TRIPS_KEY))?.content ?? null;
-  } catch {
-    return null;
-  }
-}
+export const tripsForBackup = storage.contentForBackup;
 
 /** Replaces the trips in this browser with those of a backup (already checked). */
 export async function replaceTrips(content) {

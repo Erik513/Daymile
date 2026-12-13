@@ -5,31 +5,18 @@
  */
 import { browserRepository } from '../../../../data/browser-repository.mjs';
 import { isHouseholdContent } from '../../../../data/household-schema.mjs';
+import { HOUSEHOLD_KEY, householdIndex } from '../../../../data/household-index.mjs';
 import { newId } from '../../../../model/ids.mjs';
 import { householdService } from '../../../../model/household/service.mjs';
 import { t } from '../core/i18n.mjs';
 
-/** The first household; further ones are stored under `daymile-household-<id>`. */
-export const HOUSEHOLD_KEY = 'daymile-household';
-/** Which households exist in this browser and which one is open: `{ active, keys }`. */
-const HOUSEHOLDS_KEY = 'daymile-households';
 const OWNER = 'owner';
 
+const storedIndex = householdIndex(globalThis.localStorage);
 const repositoryOf = (key) => browserRepository(globalThis.localStorage, { key, isContent: isHouseholdContent });
+const writeIndex = () => storedIndex.write({ active: activeKey, keys });
 
-function readIndex() {
-  let index;
-  try { index = JSON.parse(localStorage.getItem(HOUSEHOLDS_KEY)); } catch { index = null; }
-  const keys = Array.isArray(index?.keys) && index.keys.every((key) => typeof key === 'string' && key.startsWith(HOUSEHOLD_KEY)) && index.keys.length ?
-    index.keys : [HOUSEHOLD_KEY];
-  return { keys, active: keys.includes(index?.active) ? index.active : keys[0] };
-}
-
-function writeIndex() {
-  try { localStorage.setItem(HOUSEHOLDS_KEY, JSON.stringify({ active: activeKey, keys })); } catch { /* The first household still works. */ }
-}
-
-let { keys, active: activeKey } = readIndex();
+let { keys, active: activeKey } = storedIndex.read();
 /** A new household starts with the basic stock; the first one (on first use) is called "Zuhause". */
 let service = householdService(repositoryOf(activeKey), undefined, { basics: true });
 
@@ -147,7 +134,7 @@ export async function deleteHousehold(key = activeKey) {
   if (keys.length < 2 || !keys.includes(key)) return false;
   await settle();
   keys = keys.filter((other) => other !== key);
-  try { localStorage.removeItem(key); } catch { /* Already gone. */ }
+  storedIndex.remove(key);
   if (key === activeKey) open(keys[0]);
   else writeIndex();
   await refreshHousehold();
@@ -156,12 +143,7 @@ export async function deleteHousehold(key = activeKey) {
 
 /** Every household for a backup, the open one first as shown, the others as stored (damaged ones are left out). */
 export function allHouseholds() {
-  const others = keys.filter((key) => key !== activeKey).map((key) => {
-    try {
-      const content = JSON.parse(localStorage.getItem(key))?.content;
-      return isHouseholdContent(content) ? content : null;
-    } catch { return null; }
-  });
+  const others = keys.filter((key) => key !== activeKey).map(storedIndex.content);
   return [household.data, ...others].filter(Boolean);
 }
 
@@ -173,7 +155,7 @@ export async function replaceHouseholds(contents) {
   if (!contents.length) return;
   await settle();
   const next = contents.map((_, index) => index === 0 ? HOUSEHOLD_KEY : HOUSEHOLD_KEY + '-' + newId());
-  for (const key of keys) if (!next.includes(key)) { try { localStorage.removeItem(key); } catch { /* Already gone. */ } }
+  for (const key of keys) if (!next.includes(key)) storedIndex.remove(key);
   for (const [index, content] of contents.entries()) await repositoryOf(next[index]).replace(content);
   keys = next;
   open(keys[0]);
@@ -182,10 +164,10 @@ export async function replaceHouseholds(contents) {
 
 /** Keep several open tabs of this browser in step. */
 window.addEventListener('storage', (event) => {
-  if (event.key === HOUSEHOLDS_KEY) {
-    const index = readIndex();
-    keys = index.keys;
-    if (index.active !== activeKey) open(index.active);
+  if (storedIndex.isIndexKey(event.key)) {
+    const stored = storedIndex.read();
+    keys = stored.keys;
+    if (stored.active !== activeKey) open(stored.active);
     refreshHousehold();
     return;
   }
