@@ -1,6 +1,6 @@
 /** History views: recent routine dates, amounts over time, goal progress and the weekly review. */
-import { followsFitness, loggedDates, marksOf, trainingCount, weekStartOf } from '../../../../model/fitness/fitness.mjs';
 import { routineHistory } from '../../../../model/routines/history.mjs';
+import { weekFigures } from '../../../../model/week-review.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
 import { flag, formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, statChip, formatWeight } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
@@ -184,39 +184,10 @@ export function goalHistorySection(goal) {
 
 /* ----- Weekly review ----- */
 
-const inRange = (date, from, to) => Boolean(date) && date >= from && date <= to;
-/** The last logged value on or before `date`. */
-const valueOn = (log, date) => {
-  const day = Object.keys(log ?? {}).filter((key) => key <= date).sort().at(-1);
-  return day === undefined ? undefined : log[day];
-};
-
 /** What happened in the week `offset` weeks before the current one: tasks, routines, goals, trainings and weight. */
 export function weekReview(data, offset = 0) {
-  const from = addDays(weekStartOf(data.today, preferences().weekStart), offset * 7);
-  const to = addDays(from, 6);
-  const upto = to > data.today ? data.today : to;
-  const tasks = data.tasks.filter(({ completedOn }) => inRange(completedOn, from, upto));
-  const routines = data.routines.filter((routine) => !followsFitness('routine', routine)).map((routine) => ({
-    routine,
-    dates: routineHistory(routine, data.today, 120).filter(({ date, state }) => inRange(date, from, upto) && state !== 'unknown' && state !== 'open').reverse()
-  })).filter(({ dates }) => dates.length)
-    .map((entry) => ({ ...entry, done: entry.dates.filter(({ state }) => state === 'done').length }))
-    .map((entry) => ({ ...entry, ratio: entry.done / entry.dates.length }));
-  const total = routines.reduce((sum, { dates }) => sum + dates.length, 0);
-  const kept = routines.reduce((sum, { done }) => sum + done, 0);
+  const { from, to, tasks, routines, total, kept, best, worst, goals, trainings, sickDays, weightChange } = weekFigures(data, offset, preferences().weekStart);
   const rate = total ? Math.round(kept / total * 100) + ' %' : '–';
-  const best = [...routines].sort((a, b) => b.ratio - a.ratio || b.dates.length - a.dates.length)[0];
-  const worst = [...routines].sort((a, b) => a.ratio - b.ratio || b.dates.length - a.dates.length)[0];
-  const goals = data.goals.filter((goal) => !followsFitness('goal', goal)).map((goal) => ({ goal, before: valueOn(goal.log, addDays(from, -1)), after: valueOn(goal.log, upto) }))
-    .filter(({ before, after }) => after !== undefined && before !== after);
-  const trainings = data.fitness ? trainingCount(data.fitness, loggedDates(data.fitness).filter((date) => inRange(date, from, upto))) : 0;
-  const sickDays = data.fitness ? loggedDates(data.fitness).filter((date) => inRange(date, from, upto) && marksOf(data.fitness, date).sick).length : 0;
-  const weights = data.fitness?.weights ?? {};
-  const loggedInWeek = Object.keys(weights).filter((date) => inRange(date, from, upto)).sort();
-  const weightBefore = valueOn(weights, addDays(from, -1)) ?? weights[loggedInWeek[0]];
-  const weightChange = loggedInWeek.length && weightBefore !== undefined ? weights[loggedInWeek.at(-1)] - weightBefore : null;
-
   const label = offset === 0 ? t('This week', 'Diese Woche') : offset === -1 ? t('Last week', 'Letzte Woche') : formatDate(from) + ' – ' + formatDate(to);
   const nav = (step, symbol, name, disabled) => html`<button type="button" class="icon-button" data-action="review-week" data-offset="${offset + step}" aria-label="${name}"${flag('disabled', disabled)}>${raw(icon(symbol))}</button>`;
   const chip = (strong, text) => html`<span class="stat-chip"><strong>${strong}</strong> ${text}</span>`;

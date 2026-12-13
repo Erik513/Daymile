@@ -1,5 +1,6 @@
 /** The page Today: what is due now, the week ahead and the welcome card. */
 import { followsFitness } from '../../../../model/fitness/fitness.mjs';
+import { groupToday } from '../../../../model/today.mjs';
 import { flag, formatDate, html, intervalLabel, raw, weekdayOf } from '../core/format.mjs';
 import { placed } from '../core/hold.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
@@ -7,8 +8,8 @@ import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
 import { trainingTodayCard } from '../fitness/fitness.mjs';
 import { view } from '../shell/areas.mjs';
-import { categoryBadge, newButton, nothingYet, statusBadge, todayOf } from './entry-parts.mjs';
-import { byEventTime, byImportance, editButton, eventRow, importantFlag, routineRow, taskRow } from './entry-rows.mjs';
+import { categoryBadge, newButton, nothingYet, statusBadge } from './entry-parts.mjs';
+import { byEventTime, editButton, eventRow, importantFlag, routineRow, taskRow } from './entry-rows.mjs';
 import { hasExamples } from './examples.mjs';
 import { goalCard } from './goal-card.mjs';
 import { weekReview } from './history.mjs';
@@ -18,55 +19,8 @@ import { areaBar, segmented } from '../ui/blocks.mjs';
 
 /* ----- Pages ----- */
 
-/**
- * Groups everything relevant for today by urgency:
- *  - now:   overdue, or due today (tasks dated today, routines due today)
- *  - soon:  "due soon" but not due today
- *  - later: everything else that is open, plus upcoming routines
- *  - done:  completed today
- *  - next:  between midnight and the planner day change, what already belongs to the new date (entries whose day
- *           starts at midnight, see day-window.mjs); kept apart and not counted for the planner day that still runs
- */
-export function todayEntries(data) {
-  const { today } = data;
-  const items = [];
-  // `at` is the entry as it counts for placing (the state before a held change); `entry` is shown.
-  for (const task of data.tasks) {
-    const at = placed('task', task);
-    const own = todayOf(data, task);
-    items.push({ kind: 'task', entry: task, at, done: Boolean(task.completedOn), doneToday: task.completedOn === own, placedDone: Boolean(at.completedOn),
-      due: at.date || '9999-12-31', time: at.dueTime || '99:99', dueToday: at.date === own, newDay: own > today });
-  }
-  for (const routine of data.routines) {
-    if (followsFitness('routine', routine)) continue;
-    const at = placed('routine', routine);
-    const { schedule } = at;
-    if (!schedule.current || schedule.paused || schedule.skipped || schedule.ended) continue;
-    const own = todayOf(data, routine);
-    items.push({ kind: 'routine', entry: routine, at, done: routine.schedule.done, doneToday: routine.schedule.done && routine.schedule.completedOn === own,
-      placedDone: schedule.done, due: schedule.dueOn ?? '9999-12-31', time: at.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= own, newDay: own > today });
-  }
-  const byDeadline = (a, b) => a.due.localeCompare(b.due) || a.time.localeCompare(b.time) || a.entry.title.localeCompare(b.entry.title);
-  const isOverdue = (item) => item.at.status === 'overdue';
-  // Due on the new date (and not overdue): belongs to the next day, not to the planner day that still runs.
-  const isNext = (item) => item.newDay && item.dueToday && !isOverdue(item);
-  const open = items.filter((item) => !item.placedDone);
-  const next = open.filter(isNext).sort((a, b) => byImportance(a.entry, b.entry) || byDeadline(a, b));
-  const now = open.filter((item) => !isNext(item) && (isOverdue(item) || item.dueToday))
-    .sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || byImportance(a.entry, b.entry) || byDeadline(a, b));
-  const soon = open.filter((item) => !now.includes(item) && !next.includes(item) && item.at.status === 'dueSoon')
-    .sort((a, b) => byImportance(a.entry, b.entry) || byDeadline(a, b));
-  const later = open.filter((item) => !now.includes(item) && !next.includes(item) && !soon.includes(item)).sort(byDeadline);
-  const upcoming = data.routines.filter((routine) => !followsFitness('routine', routine) && !routine.schedule.current && routine.schedule.next && !routine.schedule.paused)
-    .sort((a, b) => a.schedule.next.localeCompare(b.schedule.next)).slice(0, 3);
-  // Finished entries that are no longer held go below the open ones; the counts always use the real state.
-  const done = items.filter((item) => item.doneToday && item.placedDone && !item.newDay);
-  const nextDone = items.filter((item) => item.doneToday && item.placedDone && item.newDay);
-  const remaining = now.filter((item) => !item.done);
-  const doneCount = items.filter((item) => item.doneToday && !item.newDay).length;
-  const nextDate = items.find((item) => item.newDay)?.entry.today;
-  return { now, soon, later, upcoming, done, next, nextDone, nextDate, remaining: remaining.length, doneCount, overdue: remaining.filter(isOverdue).length, total: doneCount + remaining.length };
-}
+/** The groups of the page (see model/today.mjs); a just-changed entry keeps its place for a while (core/hold.mjs). */
+export const todayEntries = (data) => groupToday(data, placed);
 
 const todayRow = (data, { kind, entry }) => kind === 'task' ? taskRow(data, entry, true) : routineRow(data, entry, false, true);
 

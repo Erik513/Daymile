@@ -6,9 +6,6 @@ import { preferences } from '../core/preferences.mjs';
 import { view } from '../shell/areas.mjs';
 import { emptyState, searchField, selectField } from '../ui/blocks.mjs';
 
-/** "Today" for an entry: the snapshot gives every task and routine its own day (see day-window.mjs). */
-export const todayOf = (data, entry) => entry?.today ?? data.today;
-
 export const isExpanded = (kind, id) => view.expanded?.kind === kind && view.expanded.id === id;
 export const actionAttributes = (action, kind, id) => raw(html` data-action="${action}" data-kind="${kind}" data-id="${id}"`);
 export const expandedAttributes = (kind, id) => raw(' aria-expanded="' + isExpanded(kind, id) + '"' +

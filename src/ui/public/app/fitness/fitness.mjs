@@ -8,7 +8,7 @@ import { openWeightGoal } from '../../../../model/goals.mjs';
 import { exerciseMetric, exerciseValue } from '../../../../model/fitness/limits.mjs';
 import { latestWeight, marksOf, stepsProgress, trainedDates, weekStartOf } from '../../../../model/fitness/fitness.mjs';
 import { addDays, dayNumber, isoWeekday } from '../../../../model/calendar.mjs';
-import { routineTargetOn } from '../../../../model/routines/history.mjs';
+import { lastDays, stepsRoutine } from '../../../../model/fitness/last-days.mjs';
 import { DECIMAL_PATTERN, escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf, formatWeight, WEIGHT_PATTERN } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
@@ -333,15 +333,6 @@ function stepsForm(data) {
   </form>`;
 }
 
-/** The routine that follows the steps, if there is one. */
-const stepsRoutine = (data) => data.routines.find((routine) => routine.fitnessSource?.type === 'steps');
-
-/** The steps that count as the daily target on `date`: the milestone of the routine that was active then, else its final target (0 without a routine). */
-export const stepsTargetOn = (data, date) => {
-  const routine = stepsRoutine(data);
-  return routine ? Math.round(routineTargetOn(routine, date) / 1000) : 0;
-};
-
 /** 6400 → "6,4k", 850 → "850": short enough for the narrowest phones. */
 const compactSteps = (value) => value >= 1000 ? formatDecimal(Math.round(value / 100) / 10) + 'k' : String(value);
 
@@ -360,31 +351,13 @@ export function stepsGoalPrefill(data) {
 
 /** The last seven days at a glance (read-only; corrections happen in the detail view). */
 function lastDaysCard(data) {
-  const { fitness, today } = data;
-  const dates = Array.from({ length: 7 }, (_, index) => addDays(today, -index));
-  const before = Object.keys(fitness.weights).filter((date) => date < dates.at(-1)).sort().at(-1);
-  const rows = dates.map((date, index) => {
-    const value = fitness.weights[date];
-    const earlier = dates.slice(index + 1).find((day) => fitness.weights[day] !== undefined) ?? before;
-    const delta = value !== undefined && earlier ? value - fitness.weights[earlier] : null;
-    const set = marksOf(fitness, date);
+  const { rows: days, average, change, stepsAverage, reached, trainings, alcohol, sick } = lastDays(data);
+  const rows = days.map(({ date, value, delta, steps: walked, marks: set }, index) => {
     const badges = markSlots(set, false, true);
     const weekday = weekdayOf(date);
-    const walked = fitness.steps[date];
     return html`<tr${raw(index === 0 ? ' class="is-today"' : '')}><td><span class="wd-weekday">${weekday}</span> ${Number(date.slice(8)) + '.'}</td><td class="num">${raw(value === undefined ? '–' : '<strong>' + escapeHtml(formatWeight(value)) + '<span class="unit"> kg</span></strong>')}</td>
       <td class="num" data-direction="${delta === null ? 'same' : trendOf(delta)}">${delta === null ? '–' : signedDecimal(delta, 2, true)}</td><td class="num">${raw(walked === undefined ? '–' : '<span class="long">' + escapeHtml(formatDecimal(walked)) + '</span><span class="short">' + escapeHtml(compactSteps(walked)) + '</span>')}</td><td class="wd-marks">${raw(badges)}</td></tr>`;
   }).join('');
-  const weighed = dates.filter((date) => fitness.weights[date] !== undefined);
-  const average = weighed.length ? weighed.reduce((sum, date) => sum + fitness.weights[date], 0) / weighed.length : null;
-  const change = weighed.length > 1 ? fitness.weights[weighed[0]] - fitness.weights[weighed.at(-1)] : null;
-  const walkedDays = dates.filter((date) => fitness.steps[date] !== undefined);
-  const stepsAverage = walkedDays.length ? walkedDays.reduce((sum, date) => sum + fitness.steps[date], 0) / walkedDays.length : null;
-  const routine = stepsRoutine(data);
-  const reached = routine ? walkedDays.filter((date) => fitness.steps[date] >= stepsTargetOn(data, date)).length : null;
-  const sets = dates.map((date) => marksOf(fitness, date));
-  const trainings = sets.reduce((sum, set) => sum + set.trained, 0);
-  const alcohol = sets.filter((set) => set.alcohol).length;
-  const sick = sets.filter((set) => set.sick).length;
   return html`<section class="card fitness-card last-days">
     ${raw(cardHead({ tone: 'fitness', iconName: 'clock', title: t('Last 7 days', 'Letzte 7 Tage'), tools: html`
       <button type="button" class="button secondary small" data-action="fitness-details">${raw(icon('gauge'))}${t('Statistics', 'Statistiken')}</button>` }))}

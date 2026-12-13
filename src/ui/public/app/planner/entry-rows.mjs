@@ -1,10 +1,11 @@
 /** The rows of tasks, routines and events, with their progress and the details that fold out. */
 import { addDays, daysBetween } from '../../../../model/calendar.mjs';
 import { eventOccurrences } from '../../../../model/events.mjs';
+import { todayOf } from '../../../../model/today.mjs';
 import { DECIMAL_PATTERN, flag, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
-import { actionAttributes, categoryBadge, expandedAttributes, isExpanded, moveButtons, statusBadge, todayOf } from './entry-parts.mjs';
+import { actionAttributes, categoryBadge, expandedAttributes, isExpanded, moveButtons, statusBadge } from './entry-parts.mjs';
 import { amountBar } from './history.mjs';
 import { noteBadges } from '../notes/notes.mjs';
 import { levelSwitch } from '../ui/levels.mjs';
@@ -93,9 +94,6 @@ export function entryDetails(entry, kind, today) {
 export const sampleBadge = (entry) => entry.sample ? html`<span class="badge" data-status="sample">${t('Example', 'Beispiel')}</span>` : '';
 export const importantFlag = (entry) => entry.important ?
   html`<span class="important-flag" title="${t('Important', 'Wichtig')}">${raw(icon('flag'))}<span class="sr-only">${t('Important', 'Wichtig')}</span></span>` : '';
-/** Sorts important entries first. */
-export const byImportance = (a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important));
-
 const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${{ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), event: t('Event', 'Termin') }[kind]}">${raw(icon(kind))}</span>`;
 
 /** A filled badge for open entries due today, so they stand out from the rest. */
