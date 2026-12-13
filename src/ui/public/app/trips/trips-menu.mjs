@@ -1,4 +1,5 @@
 /** The list of trips: open, add, delete, export, import and share them. */
+import { newId } from '../../../../model/ids.mjs';
 import { tripFromLegacy } from '../../../../model/trips/legacy.mjs';
 import { flag, formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
@@ -96,7 +97,7 @@ async function importTripText(text) {
   const stamp = new Date().toISOString();
   const trip = data?.daymile === 'trip' && data.trip && typeof data.trip === 'object' ? structuredClone(data.trip) : tripFromLegacy(data, stamp);
   if (!trip) throw new Error(t('No trip found in this file.', 'In dieser Datei wurde keine Reise gefunden.'));
-  trip.id = crypto.randomUUID?.() ?? String(Date.now());
+  trip.id = newId();
   try {
     await changeTrips({ action: 'restoreTrip', trip }, true);
   } catch {
@@ -176,7 +177,7 @@ menu.addEventListener('submit', async (event) => {
   if (form.dataset.tripForm !== 'create') return;
   event.preventDefault();
   event.stopPropagation();
-  const id = crypto.randomUUID?.() ?? String(Date.now());
+  const id = newId();
   try {
     if (await changeTrips({ action: 'createTrip', id, destination: form.elements.destination.value }, true)) {
       openTrip(id);

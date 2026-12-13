@@ -1,4 +1,5 @@
 /** What is typed on the trip pages: fields save when left, quick inputs add to a list. */
+import { newId } from '../../../../model/ids.mjs';
 import { parseDuration } from '../../../../model/trips/journey.mjs';
 import { t } from '../core/i18n.mjs';
 import { packing } from './lists.mjs';
@@ -58,7 +59,7 @@ export async function submitTripForm(form, event) {
   event.preventDefault();
   try {
     if (form.dataset.tripForm === 'create') {
-      const id = crypto.randomUUID?.() ?? String(Date.now());
+      const id = newId();
       if (await changeTrips({ action: 'createTrip', id, destination: form.elements.destination.value }, true)) {
         openTrip(id);
         notify(t('Trip added', 'Reise angelegt'));

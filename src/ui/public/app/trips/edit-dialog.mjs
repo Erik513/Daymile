@@ -1,4 +1,5 @@
 /** The window of one list entry or packing category: rename, move, delete. */
+import { newId } from '../../../../model/ids.mjs';
 import { flag, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
@@ -88,7 +89,7 @@ editForm.addEventListener('submit', async (event) => {
       }
       command = { action: 'renameCategory', tripId: trip.id, categoryId: editing.id, name: elements.name.value };
     } else {
-      const id = crypto.randomUUID?.() ?? String(Date.now());
+      const id = newId();
       command = { action: 'addCategory', tripId: trip.id, id, name: elements.name.value };
       packing.categoryId = id;
     }

@@ -4,6 +4,7 @@
  * switch, like the household; the bar also shows which trip is open (a tap opens the list of trips).
  * Fields save when they are left; the times on the way are recalculated at once.
  */
+import { newId } from '../../../../model/ids.mjs';
 import { html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
@@ -121,7 +122,7 @@ export const tripsActions = {
   async 'trip-leg-add'({ journey }) {
     const trip = activeTrip();
     if (!trip) return;
-    const id = crypto.randomUUID?.() ?? String(Date.now());
+    const id = newId();
     const after = trip[journey].legs.at(-1)?.id;
     if (await changeTrips({ action: 'addLeg', tripId: trip.id, journey, id, ...(after ? { after } : {}) }, true)) {
       const leg = activeTrip()?.[journey].legs.find((candidate) => candidate.id === id);
