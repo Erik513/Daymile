@@ -5,6 +5,7 @@
  */
 import { browserRepository } from '../../../../data/browser-repository.mjs';
 import { isTripsContent } from '../../../../data/trips-schema.mjs';
+import { tripToOpen } from '../../../../model/trips/active.mjs';
 import { tripsService } from '../../../../model/trips/service.mjs';
 import { t } from '../core/i18n.mjs';
 import { remember, remembered } from '../core/remember.mjs';
@@ -31,7 +32,9 @@ export const trips = {
   data: undefined,
   /** User-facing message when the stored trips cannot be read. */
   loadError: undefined,
-  pending: undefined
+  pending: undefined,
+  /** The planner day, see `setTripsDay`. */
+  today: undefined
 };
 
 const listeners = new Set();
@@ -40,15 +43,11 @@ const emit = () => { for (const listener of listeners) listener(trips); };
 /** Draws the trip pages again without a change. */
 export const redrawTrips = emit;
 
-/** The open trip: the one chosen last on this device, else the next one coming up, else the first. */
-export function activeTrip(data = trips.data) {
-  if (!data?.trips.length) return undefined;
-  const chosen = data.trips.find(({ id }) => id === remembered('activeTrip', ''));
-  if (chosen) return chosen;
-  const today = new Date().toISOString().slice(0, 10);
-  const coming = data.trips.filter(({ end }) => end && end >= today).sort((a, b) => a.start.localeCompare(b.start));
-  return coming[0] ?? data.trips.at(-1);
-}
+/** The planner day (from the loaded planner, so it follows the time zone and the day change); trips never read the clock. */
+export const setTripsDay = (day) => { trips.today = day; };
+
+/** The open trip: the one chosen last on this device, else the next one coming up, else the last one. */
+export const activeTrip = (data = trips.data) => tripToOpen(data?.trips, remembered('activeTrip', ''), trips.today);
 
 export function openTrip(id) {
   remember('activeTrip', id);

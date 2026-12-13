@@ -24,7 +24,7 @@ import { setupActions } from './app/shell/actions.mjs';
 import { setupInputs } from './app/shell/inputs.mjs';
 import { currentPage, main, moreMenu, render, viewContent, viewScroll } from './app/shell/render.mjs';
 import { offerSharedTrip } from './app/trips/trips-menu.mjs';
-import { activeTrip, onTripsChange, refreshTrips } from './app/trips/trips-store.mjs';
+import { activeTrip, onTripsChange, refreshTrips, setTripsDay } from './app/trips/trips-store.mjs';
 import { renderTripsDialogs } from './app/trips/trips.mjs';
 import { celebrate } from './app/ui/celebrate.mjs';
 import { setupAutogrow } from './app/ui/autogrow.mjs';
@@ -152,6 +152,7 @@ onTripsChange(() => {
 });
 
 onChange(() => {
+  setTripsDay(store.data?.today);
   scheduleAutoBackup(store.data);
   renderFitnessDetails();
   renderPlansView();

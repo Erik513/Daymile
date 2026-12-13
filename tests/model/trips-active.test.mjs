@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { loadUi, storage } from '../helpers/ui-modules.mjs';
 
 // Both live in the UI layer, whose modules look at the browser when they load.
-const { module: { activeTrip, trips } } = await loadUi('trips/trips-store.mjs');
+const { module: { activeTrip, setTripsDay, trips } } = await loadUi('trips/trips-store.mjs');
 const { module: { tripReminder } } = await loadUi('trips/trip-reminder.mjs');
 const { module: { remember } } = await loadUi('core/remember.mjs');
 
@@ -12,8 +12,9 @@ const trip = (id, start, end, extra = {}) => ({ id, destination: id, start, end,
 const withTrips = (...list) => ({ trips: list });
 const text = (markup) => markup.replace(/<[^>]+>/g, '|').replace(/\s+/g, ' ').replace(/(\| ?)+/g, '|');
 
+/** The app tells the trips the planner day; they never read the clock. */
 function today(context, day) {
-  context.mock.timers.enable({ apis: ['Date'], now: new Date(day + 'T12:00:00Z') });
+  setTripsDay(day);
   storage.removeItem('daymile-view');
 }
 
@@ -56,12 +57,22 @@ test('a trip without an end date is never "coming"', (context) => {
   assert.equal(activeTrip(data).id, 'alt', 'falls back to the last trip of the list');
 });
 
-test('the day is taken from the clock in UTC: at 00:30 in Berlin on Dec 6 (23:30 UTC) it is still Dec 5', (context) => {
+test('the day is the planner day the app passes in, not the clock: when it changes, so does the coming trip', (context) => {
   context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-05T23:30:00Z') });
   storage.removeItem('daymile-view');
-  assert.equal(activeTrip(withTrips(trip('gestern', '2026-12-01', '2026-12-05'), trip('spaeter', '2027-01-01', '2027-01-02'))).id, 'gestern');
-  context.mock.timers.setTime(new Date('2026-12-06T00:00:00Z').getTime());
-  assert.equal(activeTrip(withTrips(trip('gestern', '2026-12-01', '2026-12-05'), trip('spaeter', '2027-01-01', '2027-01-02'))).id, 'spaeter');
+  const data = withTrips(trip('gestern', '2026-12-01', '2026-12-05'), trip('spaeter', '2027-01-01', '2027-01-02'));
+  setTripsDay('2026-12-05');
+  assert.equal(activeTrip(data).id, 'gestern');
+  setTripsDay('2026-12-06');
+  assert.equal(activeTrip(data).id, 'spaeter');
+  setTripsDay('2026-12-05');
+  context.mock.timers.setTime(new Date('2030-01-01T00:00:00Z').getTime());
+  assert.equal(activeTrip(data).id, 'gestern', 'the clock does not matter');
+});
+
+test('before the planner day is known no trip counts as coming: the last one of the list is open', () => {
+  setTripsDay(undefined);
+  assert.equal(activeTrip(withTrips(trip('a', '2026-12-01', '2026-12-05'), trip('b', '2027-01-01', '2027-01-02'))).id, 'b');
 });
 
 /* ----- The reminder on Today ----- */
