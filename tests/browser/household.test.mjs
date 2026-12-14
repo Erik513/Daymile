@@ -221,4 +221,48 @@ describeApp('Household in the browser', () => {
       await page.reload();
     }
   });
+  test('people: add one in the menu, put entries on the list for them, filter and change who it is for', async () => {
+    const original = await page.eval(`return localStorage.getItem('daymile-household');`);
+    try {
+      await emptyHousehold(page, '#shopping');
+      await page.waitFor(`document.querySelector('#shopping-input')`);
+      assert.equal(await page.eval(`return document.querySelector('.person-filter') === null && document.querySelector('.shopping-for') === null;`), true, 'with one person nothing about persons shows');
+      await page.eval(`document.querySelector('[data-action="household-menu"]').click();`);
+      await page.waitFor(`document.querySelector('[data-household-person-form]')`);
+      await page.eval(`const group = document.querySelector('[data-group="household/people"]'); group.open = true;
+        const form = document.querySelector('[data-household-person-form]'); form.elements.name.value = 'Anna'; form.requestSubmit();`);
+      await page.waitFor(`document.querySelectorAll('[data-person-delete]').length === 2`);
+      assert.equal(await page.eval(`return document.querySelector('[data-person-delete]').disabled;`), true, 'the owner cannot be removed');
+      await page.eval(`document.querySelector('#household-menu').close();`);
+      await page.waitFor(`document.querySelector('.shopping-for')`);
+      const add = (text, forName = '') => page.eval(`const input = document.querySelector('#shopping-input'); input.value = ${JSON.stringify(text)};
+        const select = input.form.elements.forId; select.value = [...select.options].find((option) => option.text === ${JSON.stringify(forName)})?.value ?? ''; input.form.requestSubmit();`);
+      await add('Brot');
+      await page.waitFor(`document.querySelectorAll('.shopping-row').length === 1`);
+      await add('Rasierer', 'Anna');
+      await page.waitFor(`document.querySelectorAll('.shopping-row').length === 2`);
+      await add('Gurke @ich');
+      await page.waitFor(`document.querySelectorAll('.shopping-row').length === 3`);
+      const titles = () => page.eval(`return [...document.querySelectorAll('.shopping-list .entry-title')].map((title) => title.textContent).sort().join(',');`);
+      assert.equal(await page.eval(`return [...document.querySelectorAll('.shopping-row')].filter((row) => row.querySelector('.person-tag')).length;`), 2, 'only entries for someone carry a tag');
+      // The filter shows what is for the person and what is for everyone.
+      await page.eval(`[...document.querySelectorAll('[data-action="household-person"]')].find((button) => button.textContent === 'Anna').click();`);
+      await page.waitFor(`document.querySelectorAll('.shopping-row').length === 2`);
+      assert.equal(await titles(), 'Brot,Rasierer');
+      await page.eval(`document.querySelector('[data-action="household-person"]').click();`);
+      await page.waitFor(`document.querySelectorAll('.shopping-row').length === 3`);
+      // The dialog of an entry: both people, then back to everyone, saved with one button.
+      await page.eval(`[...document.querySelectorAll('.row-main')].find((button) => button.textContent.includes('Brot')).click();`);
+      await page.waitFor(`document.querySelector('#household-item [data-persons]')`);
+      await page.eval(`const boxes = [...document.querySelectorAll('#household-item [data-persons] input')]; boxes[2].click();
+        document.querySelector('#household-item-form').requestSubmit();`);
+      await page.waitFor(`!document.querySelector('#household-item').open && [...document.querySelectorAll('.shopping-row')].filter((row) => row.querySelector('.person-tag')).length === 3`);
+      assert.equal(await page.eval(`return document.querySelector('#household-item .dialog-body').textContent.includes('Anna');`), true);
+    } finally {
+      await page.eval(`const original = ${JSON.stringify(original)};
+        if (original === null) localStorage.removeItem('daymile-household'); else localStorage.setItem('daymile-household', original);
+        localStorage.removeItem('daymile-view'); location.hash = '#today';`);
+      await page.reload();
+    }
+  });
 }, { language: 'en' });

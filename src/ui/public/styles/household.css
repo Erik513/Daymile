@@ -7,6 +7,8 @@
 .tile-icon.household { background: var(--green-soft); color: var(--green); }
 .shopping-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-5); padding: .75rem; }
 .shopping-add input { min-height: var(--control-height, 2.5rem); }
+.shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) auto; }
+.shopping-for select { width: 100%; min-height: var(--control-height, 2.5rem); text-overflow: ellipsis; }
 .shopping-list .card-title .count { margin-left: .1rem; }
 
 /* Category headings inside the list: the same small caps as the groups on Fitness */
@@ -30,8 +32,24 @@
 .shopping-amount { justify-self: end; color: var(--text-muted); font-size: var(--size-m); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .shopping-finish { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); padding: .75rem 0 .35rem; border-top: 1px solid var(--border); }
 
+/* The name of an entry opens it: a whole-row tap target that looks like plain text. */
+.row-main { display: block; width: 100%; min-height: 2.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.row-main .shopping-title { min-height: 2.5rem; }
+
+/* Who it is for: small name tags after the entry, and the filter at the top of the household pages. */
+.person-tags { display: inline-flex; flex: none; gap: 2px; }
+.person-tag { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 .3rem; border-radius: 999px; background: var(--accent-soft, var(--surface-hover)); color: var(--accent-text);
+  font-size: var(--size-xs); font-weight: 700; line-height: 1; }
+.row.shopping-row[data-stock]:not([data-stock=""]):not(.is-done) .person-tag, .row.stock-row:is([data-stock="empty"], [data-stock="low"], [data-stock="extra"]) .person-tag { background: var(--surface); }
+.person-filter { min-width: 0; overflow-x: auto; }
+.person-switch { display: flex; width: max-content; max-width: 100%; }
+.person-switch button { min-height: 2rem; padding-inline: .8rem; font-size: var(--size-s); white-space: nowrap; }
+.person-chips .chip span { min-width: 3.5rem; }
+
 @media (max-width: 30rem) {
   .shopping-add { padding: .6rem; }
+  .shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) auto; }
   .shopping-add .button span { display: none; }
 }
 

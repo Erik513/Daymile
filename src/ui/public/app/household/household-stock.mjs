@@ -9,6 +9,7 @@ import { BASICS, isUnusedBasic } from '../../../../model/household/basics.mjs';
 import { stockAt, targetStock } from '../../../../model/household/articles.mjs';
 import { articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { articleById, changeHousehold, household, redrawHousehold } from './household-store.mjs';
+import { chosenPeople, hasPeople, isShown, personChips, personTags } from './household-people.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
@@ -102,7 +103,7 @@ function targetControl(article) {
 
 function stockRow(article, location) {
   return html`<li class="row stock-row" data-low="${article.low}" data-stock="${stockState(article)}">
-    <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span>${raw(stateLine(article))}</div>
+    <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(household.data, article.forIds))}</span>${raw(stateLine(article))}</div>
     ${raw(targeting ? targetControl(article) : stockControl(article, location))}
     ${raw(editButton(article))}
   </li>`;
@@ -112,6 +113,7 @@ const byName = (a, b) => articleName(a).localeCompare(articleName(b), preference
 
 /** True if the article passes the filters of the page. */
 function matches(data, article) {
+  if (!isShown(article.forIds, data)) return false;
   if (filters.state === 'listed' ? !data.shopping.some((entry) => entry.articleId === article.id && !entry.checkedAt) :
     filters.state && stockState(article) !== filters.state) return false;
   if (filters.location && (article.locationId || 'none') !== filters.location && article.otherLocationId !== filters.location) return false;
@@ -178,7 +180,7 @@ export function stockPage(data) {
     ${raw(missing ? html`<button type="button" class="button ghost" data-action="stock-add-basics">${raw(icon('plus'))}<span>${t('Add basic stock', 'Grundausstattung ergänzen')}</span></button>` : '')}
   </div>` : '';
   // Articles only used on the shopping list: folded away, each can be taken into the stock in its editor.
-  const others = data.articles.filter((article) => !tracked(article)).sort(byName);
+  const others = data.articles.filter((article) => !tracked(article) && isShown(article.forIds, data)).sort(byName);
   const listOnly = others.length && !filtered ? html`<details class="card today-section disclosure-card" data-tone="later" data-fold="list-only"${flag('open', isOpen('list-only', false))}>
     <summary class="section-title"><span class="tone-dot"></span><h2>${t('Only on the shopping list', 'Nur für die Einkaufsliste')}</h2><span class="count">${others.length}</span></summary>
     <p class="hint list-only-hint">${t('Not kept in stock. Open one to keep it in stock.', 'Nicht im Vorrat geführt. Öffne einen Artikel, um ihn in den Vorrat aufzunehmen.')}</p>
@@ -226,6 +228,8 @@ function articleFields(article, presetLocation = '') {
       <label class="field">${t('2nd location', '2. Lagerort')} <span class="optional">${t('optional', 'optional')}</span><select name="otherLocationId">${raw(groupOptions(data.locations, article?.otherLocationId, t('None', 'Keiner')))}</select></label>
       <label class="field">${t('Category', 'Kategorie')} <span class="optional">${t('for the list', 'für die Liste')}</span><select name="categoryId">${raw(groupOptions(data.categories, article?.categoryId, t('No category', 'Ohne Kategorie')))}</select></label>
     </div>
+    ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, article?.forIds))}
+      <span class="hint">${t('Who usually needs it. New entries on the shopping list are for them; “Everyone” is the default.', 'Wer es normalerweise braucht. Neue Einträge auf der Einkaufsliste sind für sie; „Alle“ ist der Standard.')}</span></div>` : '')}
     <label class="field">${t('Note', 'Notiz')} <span class="optional">${t('optional', 'optional')}</span><textarea name="notes" maxlength="1000" rows="2" placeholder="${t('e.g. the brand you like', 'z. B. die Marke, die du magst')}">${article?.notes ?? ''}</textarea></label>`;
 }
 
@@ -288,6 +292,7 @@ form.addEventListener('submit', async (event) => {
     stockMode: mode, unit: elements.unit.value, notes: elements.notes.value
   };
   if (mode === 'level') fields.level = elements.level.value;
+  if (hasPeople(household.data)) fields.forIds = chosenPeople(form);
   // What you have and should have, only when typed (an unchanged value follows a change of the unit by itself).
   if (mode === 'amount') {
     for (const name of ['stock', 'otherStock', 'minStock']) {

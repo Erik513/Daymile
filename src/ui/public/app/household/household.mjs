@@ -12,6 +12,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { amountLabel, articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { openHouseholdMenu, renderHouseholdMenu } from './household-manage.mjs';
+import { chosenPeople, hasPeople, isShown, memberName, peopleActions, personChips, personFilterBar, personTags } from './household-people.mjs';
 import { openArticleEditor, stockActions, stockModeSwitch, stockPage } from './household-stock.mjs';
 import { areaBar, cardHead, countBadge, emptyState, restoreButton, segmented } from '../ui/blocks.mjs';
 export { stockProgress } from './household-stock.mjs';
@@ -67,9 +68,9 @@ function itemRow(data, entry) {
   const low = stateBadge(article, state);
   return html`<li class="row shopping-row${raw(checked ? ' is-done' : '')}" data-stock="${state}">
     <button type="button" class="check${raw(checked ? ' is-done' : '')}" data-action="shopping-check" data-id="${entry.id}" aria-pressed="${checked}" aria-label="${articleName(article)}"><span class="check-box">${raw(checked ? icon('check') : '')}</span></button>
-    <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(low)}</span></div>
+    <div class="row-body"><button type="button" class="row-main" data-action="shopping-menu" data-id="${entry.id}" aria-haspopup="dialog" title="${t('Amount, category, for whom, delete …', 'Menge, Kategorie, für wen, löschen …')}"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(data, entry.forIds))}${raw(low)}</span></button></div>
     <span class="shopping-amount">${amount}</span>
-    <button type="button" class="icon-button" data-action="shopping-menu" data-id="${entry.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + articleName(article)}" title="${t('Amount, category, delete …', 'Menge, Kategorie, löschen …')}">${raw(icon('more'))}</button>
+    <button type="button" class="icon-button" data-action="shopping-menu" data-id="${entry.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + articleName(article)}" title="${t('Amount, category, for whom, delete …', 'Menge, Kategorie, für wen, löschen …')}">${raw(icon('more'))}</button>
   </li>`;
 }
 
@@ -86,16 +87,18 @@ function groupedRows(data, entries) {
 function shoppingPage(data) {
   // A just ticked entry keeps its place for a while (as in the planner), so the next tap does not hit the entry that moved up.
   const inCart = (entry) => Boolean(placed('shopping', entry).checkedAt);
-  const waiting = data.shopping.filter((entry) => !inCart(entry));
-  const cart = data.shopping.filter(inCart).sort((a, b) => placed('shopping', a).checkedAt.localeCompare(placed('shopping', b).checkedAt));
+  const visible = data.shopping.filter((entry) => isShown(entry.forIds, data));
+  const waiting = visible.filter((entry) => !inCart(entry));
+  const cart = visible.filter(inCart).sort((a, b) => placed('shopping', a).checkedAt.localeCompare(placed('shopping', b).checkedAt));
   const add = html`<form autocomplete="off" class="card shopping-add" data-household-form="add">
     <label class="sr-only" for="shopping-input">${t('Add to the list', 'Zur Liste hinzufügen')}</label>
     <input id="shopping-input" name="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 2 milk, 500 g mince', 'z. B. 2 Milch, 500 g Hack')}">
+    ${raw(hasPeople(data) ? html`<label class="shopping-for"><span class="sr-only">${t('For', 'Für')}</span><select name="forId" title="${t('For whom', 'Für wen')}"><option value="">${t('For everyone', 'Für alle')}</option>${raw(data.members.map((member) => html`<option value="${member.id}">${memberName(member)}</option>`).join(''))}</select></label>` : '')}
     <button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add', 'Hinzufügen')}</span></button>
   </form>`;
   const list = html`<section class="card list-card shopping-list">
-    ${raw(cardHead({ tone: 'household', iconName: 'cart', title: t('To buy', 'Einkaufen'), note: countBadge(data.counts.open) }))}
-    ${raw(waiting.length ? groupedRows(data, waiting) : emptyState('cart', cart.length ? t('Everything is in the cart.', 'Alles ist im Wagen.') : t('The shopping list is empty. Add something above, e.g. “2 milk”.', 'Die Einkaufsliste ist leer. Füge oben etwas hinzu, z. B. „2 Milch“.')))}
+    ${raw(cardHead({ tone: 'household', iconName: 'cart', title: t('To buy', 'Einkaufen'), note: countBadge(waiting.length) }))}
+    ${raw(waiting.length ? groupedRows(data, waiting) : emptyState('cart', cart.length ? t('Everything is in the cart.', 'Alles ist im Wagen.') : data.shopping.length ? t('Nothing on the list for this person.', 'Für diese Person steht nichts auf der Liste.') : t('The shopping list is empty. Add something above, e.g. “2 milk”.', 'Die Einkaufsliste ist leer. Füge oben etwas hinzu, z. B. „2 Milch“.')))}
   </section>`;
   // The finish button counts everything ticked, also entries that still keep their place above.
   const cartSection = data.counts.inCart ? html`<section class="card today-section shopping-cart" data-tone="done">
@@ -115,7 +118,7 @@ function householdSwitch(active, data) {
   const titles = { shopping: t('Shopping list', 'Einkaufsliste'), stock: t('Stock', 'Vorrat') };
   return areaBar(segmented({ label: t('Household', 'Haushalt'), action: 'plan-page', key: 'page', active, className: 'plan-switch',
     options: HOUSEHOLD_PAGES.map((key) => [key, titles[key]]) }) + html`
-    <div class="household-line"><button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Manage household', 'Haushalt verwalten')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button>${raw(active === 'stock' ? stockModeSwitch() : '')}</div>`, 'household-bar');
+    <div class="household-line"><button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Manage household', 'Haushalt verwalten')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button>${raw(active === 'stock' ? stockModeSwitch() : personFilterBar(data))}</div>${raw(active === 'stock' ? personFilterBar(data) : '')}`, 'household-bar');
 }
 
 /** The household page `key`, or a loading state until the household is read. */
@@ -145,23 +148,22 @@ function renderItemDialog() {
   const unit = entry.unit ?? article.unit;
   const units = article.stockMode === 'amount' ? Object.keys(UNIT_NAMES()).filter((name) => ({ g: ['g', 'kg'], kg: ['g', 'kg'], ml: ['ml', 'l'], l: ['ml', 'l'] })[article.unit]?.includes(name) ?? name === article.unit) : Object.keys(UNIT_NAMES());
   dialog.querySelector('#household-item-title').textContent = articleName(article);
-  dialog.querySelector('.dialog-body').innerHTML = html`<form autocomplete="off" class="action-section" data-household-form="amount">
-      <h3>${raw(icon('gauge'))}${t('Amount', 'Menge')}</h3>
+  dialog.querySelector('.dialog-body').innerHTML = html`<form autocomplete="off" id="household-item-form" class="stack" data-household-form="item">
       <div class="grid-2">
         <label class="field">${t('Amount', 'Menge')} <span class="optional">${t('optional', 'optional')}</span>
           <input name="quantity" inputmode="decimal" autocomplete="off" value="${entry.quantity ? formatDecimal(entry.quantity / 1000) : ''}" placeholder="${t('e.g. 2', 'z. B. 2')}"></label>
         <label class="field">${t('Unit', 'Einheit')}
           <select name="unit">${raw(units.map((name) => html`<option value="${name}"${flag('selected', name === unit)}>${UNIT_NAMES()[name]}</option>`).join(''))}</select></label>
       </div>
-      <button type="submit" class="button secondary">${t('Save amount', 'Menge speichern')}</button>
-    </form>
-    <form autocomplete="off" class="action-section" data-household-form="category">
-      <h3>${raw(icon('tag'))}${t('Category', 'Kategorie')}</h3>
-      <p class="hint">${t('Applies to ', 'Gilt für ') + '„' + articleName(article) + '“' + t(' from now on.', ' ab jetzt immer.')}</p>
-      <select name="categoryId" aria-label="${t('Category', 'Kategorie')}">${raw(groupOptions(data.categories, article.categoryId, t('No category', 'Ohne Kategorie')))}</select>
+      <label class="field">${t('Category', 'Kategorie')}
+        <select name="categoryId">${raw(groupOptions(data.categories, article.categoryId, t('No category', 'Ohne Kategorie')))}</select>
+        <span class="hint">${t('Applies to ', 'Gilt für ') + '„' + articleName(article) + '“' + t(' from now on.', ' ab jetzt immer.')}</span></label>
+      ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, entry.forIds))}
+        <span class="hint">${t('Only for this purchase. The usual persons of an article are set in the article.', 'Nur für diesen Einkauf. Wer es sonst bekommt, legst du im Artikel fest.')}</span></div>` : '')}
     </form>`;
-  dialog.querySelector('#household-item-footer').innerHTML = html`<div class="action-more"><button type="button" class="button secondary danger" data-item-action="remove">${raw(icon('remove'))}<span>${t('Remove from list', 'Von der Liste nehmen')}</span></button></div>
-    <button type="button" class="button primary" data-item-action="article">${raw(icon('edit'))}<span>${t('Edit article', 'Artikel bearbeiten')}</span></button>`;
+  dialog.querySelector('#household-item-footer').innerHTML = html`<div class="action-more"><button type="button" class="button secondary danger" data-item-action="remove">${raw(icon('remove'))}<span>${t('Remove', 'Entfernen')}</span></button>
+      <button type="button" class="button ghost" data-item-action="article">${raw(icon('edit'))}<span>${t('Edit article', 'Artikel bearbeiten')}</span></button></div>
+    <button type="submit" form="household-item-form" class="button primary">${t('Save', 'Speichern')}</button>`;
 }
 
 function openItemDialog(id) {
@@ -181,31 +183,28 @@ async function removeWithUndo(entry) {
   return true;
 }
 
+/** One Save for the entry: amount and unit, who it is for, and the category of the article. */
 dialog.addEventListener('submit', async (event) => {
   const form = event.target;
-  if (form.dataset.householdForm !== 'amount') return;
+  if (form.dataset.householdForm !== 'item') return;
   event.preventDefault();
   dialogError.hidden = true;
+  const entry = shoppingEntryById(openEntryId);
+  if (!entry) return;
   const text = form.elements.quantity.value.trim();
   const quantity = text ? parseDecimal(text) : '';
   if (text && !(quantity > 0)) return showError(dialogError, t('Enter the amount as a number, e.g. 2 or 0.5', 'Gib die Menge als Zahl ein, z. B. 2 oder 0,5'));
   try {
-    if (await changeHousehold({ action: 'updateItem', id: openEntryId, quantity, unit: form.elements.unit.value })) {
-      dialog.close();
-      notify(t('Amount saved', 'Menge gespeichert'));
+    const article = articleOf(household.data, entry);
+    const categoryId = form.elements.categoryId.value;
+    const command = { action: 'updateItem', id: openEntryId, quantity, unit: form.elements.unit.value };
+    if (hasPeople(household.data)) command.forIds = chosenPeople(form);
+    await changeHousehold(command, true);
+    if (categoryId !== (article.categoryId ?? '')) {
+      await changeHousehold({ action: 'saveArticle', id: entry.articleId, fields: { categoryId } }, true);
     }
-  } catch (error) {
-    showError(dialogError, error);
-  }
-});
-
-dialog.addEventListener('change', async (event) => {
-  if (event.target.name !== 'categoryId') return;
-  const entry = shoppingEntryById(openEntryId);
-  if (!entry) return;
-  try {
-    await changeHousehold({ action: 'saveArticle', id: entry.articleId, fields: { categoryId: event.target.value } }, true);
-    notify(t('Category saved', 'Kategorie gespeichert'));
+    dialog.close();
+    notify(t('Saved', 'Gespeichert'));
   } catch (error) {
     showError(dialogError, error);
   }
@@ -237,6 +236,7 @@ export const SHOPPING_HOLD_MS = 2500;
 
 export const householdActions = {
   ...stockActions,
+  ...peopleActions,
   'household-menu': openHouseholdMenu,
   'shopping-check': ({ id }) => {
     const entry = shoppingEntryById(id);
@@ -265,7 +265,8 @@ export async function submitHouseholdForm(form, event) {
     return true;
   }
   try {
-    if (await changeHousehold({ action: 'addItem', text }, true)) {
+    const forId = form.elements.forId?.value;
+    if (await changeHousehold({ action: 'addItem', text, ...(forId ? { forIds: [forId] } : {}) }, true)) {
       const field = document.querySelector('#shopping-input');
       if (field) {
         field.value = '';

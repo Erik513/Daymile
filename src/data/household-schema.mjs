@@ -20,6 +20,9 @@ const optional = (check) => (value) => value === undefined || value === null || 
 const optionalId = (value) => value === undefined || value === '' || isText(value);
 const listOf = (check) => (value) => Array.isArray(value) && value.every(check);
 
+/** Who an article or an entry is for: the ids of members; none means everyone. */
+const optionalPersons = (value) => value === undefined || (Array.isArray(value) && value.length > 0 && value.every(isText));
+
 const isMember = (member) => hasId(member) && isText(member.name) && ROLES.includes(member.role);
 
 /**
@@ -38,12 +41,12 @@ const isArticle = (article) => hasId(article) && isText(article.name) && article
   (article.level === undefined || LEVELS.includes(article.level)) &&
   (article.notes === undefined || isText(article.notes)) && isInstant(article.changedAt) &&
   (article.sample === undefined || article.sample === true) && (article.key === undefined || isText(article.key)) &&
-  (article.fresh === undefined || article.fresh === true);
+  (article.fresh === undefined || article.fresh === true) && optionalPersons(article.forIds);
 
 const isShoppingEntry = (entry) => hasId(entry) && isText(entry.articleId) && entry.articleId.length > 0 &&
   optional(isAmount)(entry.quantity) && (entry.unit === undefined || entry.unit === null || UNITS.includes(entry.unit)) &&
   optional(isInstant)(entry.checkedAt) && ['manual', 'lowStock'].includes(entry.source) &&
-  optionalId(entry.addedBy) && isInstant(entry.changedAt);
+  optionalId(entry.addedBy) && isInstant(entry.changedAt) && optionalPersons(entry.forIds);
 
 /** The list and the articles as they were before the last "finish shopping", so it can be taken back. */
 const isLastFinish = (value) => value === undefined || (Boolean(value) && listOf(isShoppingEntry)(value.shopping) && listOf(isArticle)(value.articles));
