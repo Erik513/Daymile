@@ -3,6 +3,7 @@ import * as field from '../fields.mjs';
 import { LEVELS, STOCK_MODES, UNITS } from '../../data/household-schema.mjs';
 import { conflict, invalid, notFound, PlannerError } from '../errors.mjs';
 import { convert, sameName } from './units.mjs';
+import { personIds, setPersons } from './members.mjs';
 import { newId } from '../ids.mjs';
 
 export const ARTICLE_NAME_MAX = 80;
@@ -110,7 +111,7 @@ export function syncLow(content, article, stamp) {
     if (listed) return;
     const quantity = missingAmount(article);
     content.shopping.push({
-      id: newId(), articleId: article.id, ...(quantity ? { quantity, unit: article.unit } : {}),
+      id: newId(), articleId: article.id, ...(quantity ? { quantity, unit: article.unit } : {}), ...(article.forIds ? { forIds: [...article.forIds] } : {}),
       source: 'lowStock', addedBy: content.members[0].id, changedAt: stamp
     });
   } else if (listed && listed.source === 'lowStock' && !listed.checkedAt) {
@@ -137,6 +138,8 @@ export function articleFields(content, input, article, stamp) {
     notes: field.text(value('notes') ?? '', NOTES_MAX, ['The note', 'Die Notiz']),
     changedAt: stamp
   };
+  if (Object.hasOwn(input, 'forIds')) setPersons(next, personIds(content, input.forIds ?? []));
+  else if (article?.forIds) setPersons(next, personIds(content, article.forIds.filter((id) => content.members.some((member) => member.id === id))));
   let second = groupId(content, 'locations', value('otherLocationId'));
   if (second && !next.locationId) next.locationId = second;
   if (second === next.locationId) second = '';

@@ -7,6 +7,7 @@ import { confirmAction, notify, showError } from '../ui/dialogs.mjs';
 import { flag, foldingGroup, html, raw } from '../core/format.mjs';
 import { groupName } from './household-format.mjs';
 import { changeHousehold, createHousehold, deleteHousehold, household, householdName, switchHousehold } from './household-store.mjs';
+import { memberName } from './household-people.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 
@@ -17,6 +18,8 @@ const groupState = new Map();
 
 /** The group being renamed: `{ list, id }`. */
 let editing;
+/** The person being renamed (id). */
+let editingPerson;
 
 const LISTS = () => ({
   categories: {
@@ -37,6 +40,32 @@ const LISTS = () => ({
     deleteText: (name) => t('“' + name + '” will be deleted. Its articles stay, without a location.', '„' + name + '“ wird gelöscht. Die Artikel bleiben ohne Lagerort erhalten.')
   }
 });
+
+/** The people of the household: what is for whom (shopping list, stock) refers to them. Everyone is the default. */
+function peopleSection(data) {
+  const current = data.members.find(({ id }) => id === editingPerson);
+  const rows = data.members.map((member) => {
+    const name = memberName(member);
+    const count = data.articles.filter((article) => article.forIds?.includes(member.id)).length;
+    return html`<li>
+      <span class="category-name">${name}${raw(member.role === 'owner' ? html` <span class="optional">${t('owner', 'Besitzer')}</span>` : '')}</span>
+      <span class="count" title="${t('Articles that are for them', 'Artikel, die für sie sind')}">${count}</span>
+      <span class="group-actions">
+        <button type="button" class="icon-button" data-person-edit="${member.id}" aria-label="${t('Edit ', 'Bearbeiten: ') + name}">${raw(icon('edit'))}</button>
+        <button type="button" class="icon-button danger" data-person-delete="${member.id}" aria-label="${t('Remove ', 'Entfernen: ') + name}"${flag('disabled', member.role === 'owner')}>${raw(icon('remove'))}</button></span>
+    </li>`;
+  }).join('');
+  return html`<p class="hint">${t('Who things are for. On the shopping list and in the stock you can filter by person; what is for no one in particular stays for everyone.',
+    'Für wen Dinge sind. In Einkaufsliste und Vorrat kannst du nach Person filtern; was für niemand Bestimmten ist, bleibt für alle.')}</p>
+    <form autocomplete="off" class="panel stack" data-household-person-form>
+      <label class="field">${current ? t('Rename person', 'Person umbenennen') : t('New person', 'Neue Person')}
+        <input name="name" required maxlength="40" autocomplete="off" value="${current ? memberName(current) : ''}" placeholder="${t('e.g. Anna', 'z. B. Anna')}"></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-footer">${raw(current ? html`<button type="button" class="button ghost" data-person-cancel>${t('Cancel', 'Abbrechen')}</button>` : '')}
+        <button type="submit" class="button primary">${current ? t('Save', 'Speichern') : t('Add person', 'Person anlegen')}</button></div>
+    </form>
+    <ul class="category-list group-list">${raw(rows)}</ul>`;
+}
 
 function groupSection(data, list) {
   const text = LISTS()[list];
@@ -98,12 +127,15 @@ function render() {
   }
   const text = LISTS();
   body.innerHTML = group('households', t('Households', 'Haushalte'), householdsSection(data), household.list.length) +
+    group('people', t('People', 'Personen'), peopleSection(data), data.members.length) +
     group('categories', text.categories.title, groupSection(data, 'categories'), data.categories.length) +
     group('locations', text.locations.title, groupSection(data, 'locations'), data.locations.length);
 }
 
-export function openHouseholdMenu() {
+export function openHouseholdMenu(openGroup) {
+  if (typeof openGroup === 'string') groupState.set('household/' + openGroup, true);
   editing = undefined;
+  editingPerson = undefined;
   render();
   menu.showModal();
 }
@@ -116,7 +148,30 @@ export function renderHouseholdMenu() {
 menu.addEventListener('click', (event) => {
   const target = event.target.closest('button');
   if (!target) return;
-  const { list, id, groupMove, groupPrivate, householdOpen, householdDelete } = target.dataset;
+  const { list, id, groupMove, groupPrivate, householdOpen, householdDelete, personEdit, personDelete } = target.dataset;
+  if (personEdit !== undefined) {
+    editingPerson = personEdit;
+    render();
+    menu.querySelector('[data-household-person-form] [name="name"]')?.select();
+    return;
+  }
+  if ('personCancel' in target.dataset) {
+    editingPerson = undefined;
+    render();
+    return;
+  }
+  if (personDelete) {
+    const person = household.data?.members.find((member) => member.id === personDelete);
+    if (!person) return;
+    confirmAction({
+      apply: () => changeHousehold({ action: 'removeMember', id: personDelete }, true),
+      title: t('Remove person?', 'Person entfernen?'),
+      text: t('“' + memberName(person) + '” is removed. What was only for them is for everyone again.', '„' + memberName(person) + '“ wird entfernt. Was nur für sie war, ist danach wieder für alle.'),
+      confirmLabel: t('Remove', 'Entfernen'),
+      done: t('Person removed', 'Person entfernt')
+    });
+    return;
+  }
   if (groupPrivate) {
     changeHousehold({ action: 'setGroupPrivate', list, id, private: groupPrivate === 'true' }, true)
       .then(() => notify(groupPrivate === 'true' ? t('Private: only for you', 'Privat: nur für dich') : t('Shared with the household', 'Für den ganzen Haushalt')))
@@ -195,6 +250,22 @@ menu.addEventListener('submit', async (event) => {
     if (input.value === input.defaultValue) return;
     try {
       if (await changeHousehold({ action: 'renameHousehold', name: input.value }, true)) notify(t('Household renamed', 'Haushalt umbenannt'));
+    } catch (error) {
+      showError(errorText, error);
+    }
+    return;
+  }
+  if ('householdPersonForm' in form.dataset) {
+    const errorText = form.querySelector('.form-error');
+    errorText.hidden = true;
+    const renaming = editingPerson;
+    try {
+      if (await changeHousehold({ action: renaming ? 'renameMember' : 'addMember', ...(renaming ? { id: renaming } : {}), name: form.elements.name.value }, true)) {
+        notify(renaming ? t('Saved', 'Gespeichert') : t('Person added', 'Person angelegt'));
+        editingPerson = undefined;
+        render();
+        menu.querySelector('[data-household-person-form] [name="name"]')?.focus();
+      }
     } catch (error) {
       showError(errorText, error);
     }

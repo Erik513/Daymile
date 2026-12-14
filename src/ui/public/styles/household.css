@@ -7,6 +7,8 @@
 .tile-icon.household { background: var(--green-soft); color: var(--green); }
 .shopping-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-5); padding: .75rem; }
 .shopping-add input { min-height: var(--control-height, 2.5rem); }
+.shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) auto; }
+.shopping-for select { width: 100%; min-height: var(--control-height, 2.5rem); text-overflow: ellipsis; }
 .shopping-list .card-title .count { margin-left: .1rem; }
 
 /* Category headings inside the list: the same small caps as the groups on Fitness */
@@ -23,16 +25,30 @@
 .rows .row.shopping-row:first-child { border-top: 1px solid var(--border); }
 .row.shopping-row[data-stock="empty"]:not(.is-done) { background: var(--red-soft); border-color: transparent; }
 .row.shopping-row[data-stock="low"]:not(.is-done) { background: var(--amber-soft); border-color: transparent; }
-.row.shopping-row[data-stock="extra"]:not(.is-done) { background: var(--blue-soft); border-color: transparent; }
 .row.shopping-row[data-stock]:not([data-stock=""]):not(.is-done) .badge { background: var(--surface); }
 .shopping-title { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .shopping-title .entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shopping-amount { justify-self: end; color: var(--text-muted); font-size: var(--size-m); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .shopping-finish { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); padding: .75rem 0 .35rem; border-top: 1px solid var(--border); }
 
+/* The name of an entry opens it: a whole-row tap target that looks like plain text. */
+.row-main { display: block; width: 100%; min-height: 2.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.row-main .shopping-title { min-height: 2.5rem; }
+
+/* Who it is for: small name tags after the entry, and the filter at the top of the household pages. */
+.person-tags { display: inline-flex; flex: none; gap: 2px; }
+.person-tag { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 .3rem; border-radius: 999px; background: var(--accent-soft, var(--surface-hover)); color: var(--accent-text);
+  font-size: var(--size-xs); font-weight: 700; line-height: 1; }
+.row.shopping-row[data-stock]:not([data-stock=""]):not(.is-done) .person-tag, .row.stock-row:is([data-stock="empty"], [data-stock="low"], [data-stock="extra"]) .person-tag { background: var(--surface); }
+.household-bar > .select-field { flex: none; width: 9.5rem; max-width: 40%; }
+.household-bar .select-field select { width: 100%; text-overflow: ellipsis; }
+.person-chips .chip span { min-width: 3.5rem; }
+
 @media (max-width: 30rem) {
   .shopping-add { padding: .6rem; }
-  .shopping-add .button span { display: none; }
+  .shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) auto; }
+  .shopping-add .button:not(.shopping-people-link) span { display: none; }
 }
 
 /* ----- Household: stock ----- */
@@ -41,13 +57,18 @@
 .select-field.compact.is-active select { border-color: var(--accent); color: var(--accent-text); }
 
 /* Search and the three filters in one row of fixed slots, so none of them wraps on its own. */
-.stock-toolbar { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+.stock-toolbar { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.stock-more-filters > summary { display: flex; align-items: center; gap: .4rem; width: max-content; cursor: pointer; color: var(--muted); font-size: var(--size-s); font-weight: 600; padding: .4rem .2rem; list-style: none; }
+.stock-more-filters > summary::-webkit-details-marker { display: none; }
+.stock-more-filters > summary .icon { width: 1rem; height: 1rem; }
+.stock-more-filters[open] > summary > .icon:last-child { transform: rotate(180deg); }
+.stock-more-filters .stock-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .stock-toolbar .search-field { max-width: none; }
 .stock-toolbar .select-field.compact select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
 
 @media (max-width: 52rem) {
   /* Phones and tablets: search on its own line, then the three filters side by side in equal columns. */
-  .stock-toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stock-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stock-toolbar .search-field { grid-column: 1 / -1; max-width: none; }
   .stock-toolbar .select-field.compact { width: 100%; min-width: 0; }
   .stock-toolbar .select-field.compact select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
@@ -166,3 +187,15 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 @media (max-width: 22rem) {
   .stock-list .card-actions .button { width: var(--control-height, 2.5rem); padding-inline: 0; justify-content: center; }
 }
+
+/* Rarely needed article options stay folded away. */
+.article-more { border-top: 1px solid var(--border); padding-top: .6rem; }
+.article-more > summary { cursor: pointer; font-weight: 600; color: var(--muted); margin-bottom: .6rem; }
+.stock-row .row-main { min-height: 0; }
+
+.stock-intro { display: flex; align-items: center; gap: var(--space-3); justify-content: space-between; padding: var(--space-3) var(--space-4); background: var(--blue-soft); border-color: transparent; }
+.stock-intro p { margin: 0; font-size: var(--size-s); }
+.stock-intro .button { flex: none; }
+.shopping-people-link { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 30rem) { .stock-intro { flex-direction: column; align-items: stretch; } }
+@media (max-width: 30rem) { .shopping-add .button.shopping-people-link { width: auto; padding: 0 .6rem; } }

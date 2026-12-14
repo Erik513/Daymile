@@ -1,0 +1,74 @@
+/**
+ * The people of a household and who an article or a shopping entry is for. `forIds` lists member
+ * ids; no list (or an empty one) means everyone, which is the default. Everything is by id, so a
+ * later database can link a member to an account without touching the articles.
+ */
+import * as field from '../fields.mjs';
+import { conflict, invalid, notFound } from '../errors.mjs';
+import { sameName } from './units.mjs';
+import { newId } from '../ids.mjs';
+
+export const MEMBER_NAME_MAX = 40;
+
+/** The stored form of `ids`: only members that exist, each once; everyone (or nobody) is stored as no list. */
+export function personIds(content, ids) {
+  if (ids === undefined || ids === null) return undefined;
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) throw invalid();
+  const chosen = content.members.filter(({ id }) => ids.includes(id)).map(({ id }) => id);
+  if (chosen.length !== new Set(ids).size) throw invalid();
+  return chosen.length === 0 || chosen.length === content.members.length ? undefined : chosen;
+}
+
+/** Sets or clears `forIds` of a record (an article or an entry). */
+export function setPersons(record, ids) {
+  if (ids) record.forIds = ids;
+  else delete record.forIds;
+}
+
+function memberOf(content, id) {
+  const member = content.members.find((entry) => entry.id === id);
+  if (!member) throw notFound('This person has already been removed.', 'Diese Person wurde bereits entfernt.');
+  return member;
+}
+
+function validMemberName(content, name, member) {
+  const value = field.text(name ?? '', MEMBER_NAME_MAX, ['The name', 'Der Name'], true);
+  if (content.members.some((other) => other !== member && sameName(other.name, value))) {
+    throw conflict('There is already a person called ' + value + '.', 'Es gibt schon eine Person „' + value + '“.');
+  }
+  return value;
+}
+
+/** Finds `@Name` words of a quick input and returns the text without them and the ids they name. */
+export function takeMentions(content, text) {
+  const ids = [];
+  const rest = String(text ?? '').replace(/(^|\s)@(\S+)/g, (whole, space, word) => {
+    const member = content.members.find(({ name }) => sameName(name, word));
+    if (!member) return whole;
+    if (!ids.includes(member.id)) ids.push(member.id);
+    return space;
+  }).replace(/\s+/g, ' ').trim();
+  return { text: rest, ids };
+}
+
+export const memberCommands = {
+  addMember(content, command) {
+    content.members.push({ id: newId(), name: validMemberName(content, command.name), role: 'member' });
+  },
+
+  renameMember(content, command) {
+    const member = memberOf(content, command.id);
+    member.name = validMemberName(content, command.name, member);
+  },
+
+  /** Removes a person; what was for them only is for everyone again. The owner stays. */
+  removeMember(content, command) {
+    const member = memberOf(content, command.id);
+    if (member.role === 'owner') throw conflict('The owner of the household cannot be removed.', 'Der Besitzer des Haushalts kann nicht entfernt werden.');
+    content.members.splice(content.members.indexOf(member), 1);
+    for (const record of [...content.articles, ...content.shopping]) {
+      if (!record.forIds?.includes(member.id)) continue;
+      setPersons(record, personIds(content, record.forIds.filter((id) => id !== member.id)));
+    }
+  }
+};

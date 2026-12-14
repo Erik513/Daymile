@@ -9,6 +9,7 @@ import { BASICS, isUnusedBasic } from '../../../../model/household/basics.mjs';
 import { stockAt, targetStock } from '../../../../model/household/articles.mjs';
 import { articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { articleById, changeHousehold, household, redrawHousehold } from './household-store.mjs';
+import { chosenPeople, hasPeople, isShown, personChips, personTags } from './household-people.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
@@ -21,6 +22,7 @@ let filters = { state: '', location: '', category: '', ...remembered('stockFilte
 const folds = remembered('stockFolds', {});
 const isOpen = (key, fallback) => folds[key] ?? fallback;
 let search = '';
+let introSeen = remembered('stockIntroSeen', false);
 /**
  * "Set targets": the − / + of every row change what you should have instead of what you have.
  * Have and should have are never changed in the same view, and both only in steps.
@@ -102,7 +104,7 @@ function targetControl(article) {
 
 function stockRow(article, location) {
   return html`<li class="row stock-row" data-low="${article.low}" data-stock="${stockState(article)}">
-    <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span>${raw(stateLine(article))}</div>
+    <div class="row-body"><button type="button" class="row-main" data-action="stock-edit" data-id="${article.id}" aria-haspopup="dialog"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(household.data, article.forIds))}</span>${raw(stateLine(article))}</button></div>
     ${raw(targeting ? targetControl(article) : stockControl(article, location))}
     ${raw(editButton(article))}
   </li>`;
@@ -112,6 +114,7 @@ const byName = (a, b) => articleName(a).localeCompare(articleName(b), preference
 
 /** True if the article passes the filters of the page. */
 function matches(data, article) {
+  if (!isShown(article.forIds, data)) return false;
   if (filters.state === 'listed' ? !data.shopping.some((entry) => entry.articleId === article.id && !entry.checkedAt) :
     filters.state && stockState(article) !== filters.state) return false;
   if (filters.location && (article.locationId || 'none') !== filters.location && article.otherLocationId !== filters.location) return false;
@@ -137,9 +140,13 @@ function filterBar(data, kept) {
   return html`<div class="toolbar stock-toolbar">
     ${raw(searchField({ id: 'stock-search', label: t('Search the stock', 'Vorrat durchsuchen'), value: search }))}
     ${raw(select('state', t('State', 'Zustand'), states))}
+  </div>
+  <details class="stock-more-filters"${flag('open', Boolean(filters.location || filters.category))}><summary>${raw(icon('filter'))}<span>${t('More filters', 'Mehr Filter')}</span>${raw(icon('chevron'))}</summary>
+    <div class="toolbar stock-toolbar">
     ${raw(select('location', t('Storage location', 'Lagerort'), groups('locations', t('All', 'Alle'), t('No location', 'Ohne Lagerort'))))}
     ${raw(select('category', t('Category', 'Kategorie'), groups('categories', t('All', 'Alle'), t('No category', 'Ohne Kategorie'))))}
-  </div>`;
+    </div>
+  </details>`;
 }
 
 /** Have or should have: the same two buttons stay in the bar at the top, so there is no "Done" to scroll back to. */
@@ -178,13 +185,18 @@ export function stockPage(data) {
     ${raw(missing ? html`<button type="button" class="button ghost" data-action="stock-add-basics">${raw(icon('plus'))}<span>${t('Add basic stock', 'Grundausstattung ergänzen')}</span></button>` : '')}
   </div>` : '';
   // Articles only used on the shopping list: folded away, each can be taken into the stock in its editor.
-  const others = data.articles.filter((article) => !tracked(article)).sort(byName);
+  const others = data.articles.filter((article) => !tracked(article) && isShown(article.forIds, data)).sort(byName);
   const listOnly = others.length && !filtered ? html`<details class="card today-section disclosure-card" data-tone="later" data-fold="list-only"${flag('open', isOpen('list-only', false))}>
     <summary class="section-title"><span class="tone-dot"></span><h2>${t('Only on the shopping list', 'Nur für die Einkaufsliste')}</h2><span class="count">${others.length}</span></summary>
     <p class="hint list-only-hint">${t('Not kept in stock. Open one to keep it in stock.', 'Nicht im Vorrat geführt. Öffne einen Artikel, um ihn in den Vorrat aufzunehmen.')}</p>
     <ul class="rows">${raw(others.map((article) => html`<li class="row stock-row list-only" data-stock="extra"><div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span></div>${raw(editButton(article))}</li>`).join(''))}</ul>
   </details>` : '';
-  return filterBar(data, kept) + hint + list + tidy + listOnly;
+  // Shown once: how the stock works, for someone who sees 50 articles on "Full" for the first time.
+  const intro = !introSeen && !targeting && kept.length ? html`<aside class="card stock-intro" role="note">
+    <p><strong>${t('How it works', 'So funktioniert es')}</strong><br>${t('Everything starts on “Full”. Tap “Low” or “Empty” when something runs out and it lands on the shopping list. Tap an article to change it; “Target stock” lets you set how much you want at home.',
+      'Alles startet auf „Da“. Tippe auf „Knapp“ oder „Leer“, wenn etwas zur Neige geht, dann steht es auf der Einkaufsliste. Tippe einen Artikel an, um ihn zu ändern; mit „Soll-Bestand“ legst du fest, wie viel du zu Hause haben willst.')}</p>
+    <button type="button" class="button secondary small" data-action="stock-intro-close">${t('Got it', 'Verstanden')}</button></aside>` : '';
+  return filterBar(data, kept) + intro + hint + list + tidy + listOnly;
 }
 
 /* ----- Editor of an article ----- */
@@ -223,10 +235,15 @@ function articleFields(article, presetLocation = '') {
     <p class="hint" id="article-mode-hint"></p>
     <div class="grid-2">
       <label class="field">${t('Location', 'Lagerort')}<select name="locationId">${raw(groupOptions(data.locations, article ? article.locationId : presetLocation, t('No location', 'Ohne Lagerort')))}</select></label>
-      <label class="field">${t('2nd location', '2. Lagerort')} <span class="optional">${t('optional', 'optional')}</span><select name="otherLocationId">${raw(groupOptions(data.locations, article?.otherLocationId, t('None', 'Keiner')))}</select></label>
       <label class="field">${t('Category', 'Kategorie')} <span class="optional">${t('for the list', 'für die Liste')}</span><select name="categoryId">${raw(groupOptions(data.categories, article?.categoryId, t('No category', 'Ohne Kategorie')))}</select></label>
     </div>
-    <label class="field">${t('Note', 'Notiz')} <span class="optional">${t('optional', 'optional')}</span><textarea name="notes" maxlength="1000" rows="2" placeholder="${t('e.g. the brand you like', 'z. B. die Marke, die du magst')}">${article?.notes ?? ''}</textarea></label>`;
+    ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, article?.forIds))}
+      <span class="hint">${t('Who usually needs it. New entries on the shopping list are for them; “Everyone” is the default.', 'Wer es normalerweise braucht. Neue Einträge auf der Einkaufsliste sind für sie; „Alle“ ist der Standard.')}</span></div>` : '')}
+    <details class="article-more"${flag('open', Boolean(article?.otherLocationId || article?.notes))}><summary>${t('More options', 'Mehr Optionen')}</summary>
+      <div class="stack">
+      <label class="field">${t('2nd location', '2. Lagerort')} <span class="optional">${t('optional', 'optional')}</span><select name="otherLocationId">${raw(groupOptions(data.locations, article?.otherLocationId, t('None', 'Keiner')))}</select></label>
+      <label class="field">${t('Note', 'Notiz')} <span class="optional">${t('optional', 'optional')}</span><textarea name="notes" maxlength="1000" rows="2" placeholder="${t('e.g. the brand you like', 'z. B. die Marke, die du magst')}">${article?.notes ?? ''}</textarea></label>
+      </div></details>`;
 }
 
 /** Shows the fields that belong to the chosen way of keeping the stock. */
@@ -288,6 +305,7 @@ form.addEventListener('submit', async (event) => {
     stockMode: mode, unit: elements.unit.value, notes: elements.notes.value
   };
   if (mode === 'level') fields.level = elements.level.value;
+  if (hasPeople(household.data)) fields.forIds = chosenPeople(form);
   // What you have and should have, only when typed (an unchanged value follows a change of the unit by itself).
   if (mode === 'amount') {
     for (const name of ['stock', 'otherStock', 'minStock']) {
@@ -342,6 +360,11 @@ export const stockActions = {
     redrawHousehold();
   },
   'target-adjust': adjustBy('adjustTarget'),
+  'stock-intro-close': () => {
+    introSeen = true;
+    remember('stockIntroSeen', true);
+    redrawHousehold();
+  },
   'stock-add-basics': () => changeHousehold({ action: 'addBasics' }, true).then(() => notify(t('Basic stock added', 'Grundausstattung ergänzt'))),
   'stock-remove-unused': () => {
     const before = household.data?.articles.filter((article) => isUnusedBasic(household.data, article)).map(({ low, ...stored }) => stored) ?? [];
