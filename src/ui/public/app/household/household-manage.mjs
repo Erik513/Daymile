@@ -132,7 +132,8 @@ function render() {
     group('locations', text.locations.title, groupSection(data, 'locations'), data.locations.length);
 }
 
-export function openHouseholdMenu() {
+export function openHouseholdMenu(openGroup) {
+  if (typeof openGroup === 'string') groupState.set('household/' + openGroup, true);
   editing = undefined;
   editingPerson = undefined;
   render();

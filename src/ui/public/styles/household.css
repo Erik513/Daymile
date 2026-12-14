@@ -48,7 +48,7 @@
 @media (max-width: 30rem) {
   .shopping-add { padding: .6rem; }
   .shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) auto; }
-  .shopping-add .button span { display: none; }
+  .shopping-add .button:not(.shopping-people-link) span { display: none; }
 }
 
 /* ----- Household: stock ----- */
@@ -58,7 +58,10 @@
 
 /* Search and the three filters in one row of fixed slots, so none of them wraps on its own. */
 .stock-toolbar { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-.stock-more-filters > summary { cursor: pointer; color: var(--muted); font-size: var(--size-s); font-weight: 600; padding: .4rem .2rem; }
+.stock-more-filters > summary { display: flex; align-items: center; gap: .4rem; width: max-content; cursor: pointer; color: var(--muted); font-size: var(--size-s); font-weight: 600; padding: .4rem .2rem; list-style: none; }
+.stock-more-filters > summary::-webkit-details-marker { display: none; }
+.stock-more-filters > summary .icon { width: 1rem; height: 1rem; }
+.stock-more-filters[open] > summary > .icon:last-child { transform: rotate(180deg); }
 .stock-more-filters .stock-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .stock-toolbar .search-field { max-width: none; }
 .stock-toolbar .select-field.compact select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
@@ -189,3 +192,10 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .article-more { border-top: 1px solid var(--border); padding-top: .6rem; }
 .article-more > summary { cursor: pointer; font-weight: 600; color: var(--muted); margin-bottom: .6rem; }
 .stock-row .row-main { min-height: 0; }
+
+.stock-intro { display: flex; align-items: center; gap: var(--space-3); justify-content: space-between; padding: var(--space-3) var(--space-4); background: var(--blue-soft); border-color: transparent; }
+.stock-intro p { margin: 0; font-size: var(--size-s); }
+.stock-intro .button { flex: none; }
+.shopping-people-link { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 30rem) { .stock-intro { flex-direction: column; align-items: stretch; } }
+@media (max-width: 30rem) { .shopping-add .button.shopping-people-link { width: auto; padding: 0 .6rem; } }

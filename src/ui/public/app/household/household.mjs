@@ -95,6 +95,7 @@ function shoppingPage(data) {
     <input id="shopping-input" name="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 2 milk, 500 g mince', 'z. B. 2 Milch, 500 g Hack')}">
     ${raw(hasPeople(data) ? html`<label class="shopping-for"><span class="sr-only">${t('For', 'Für')}</span><select name="forId" title="${t('For whom', 'Für wen')}"><option value="">${t('For everyone', 'Für alle')}</option>${raw(data.members.map((member) => html`<option value="${member.id}">${memberName(member)}</option>`).join(''))}</select></label>` : '')}
     <button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add', 'Hinzufügen')}</span></button>
+    ${raw(hasPeople(data) ? '' : html`<button type="button" class="button ghost small shopping-people-link" data-action="household-people">${raw(icon('users'))}<span>${t('Add people to share who needs what', 'Personen anlegen: wer braucht was')}</span></button>`)}
   </form>`;
   const list = html`<section class="card list-card shopping-list">
     ${raw(cardHead({ tone: 'household', iconName: 'cart', title: t('To buy', 'Einkaufen'), note: countBadge(waiting.length) }))}
@@ -236,7 +237,8 @@ export const SHOPPING_HOLD_MS = 2500;
 
 export const householdActions = {
   ...stockActions,
-  'household-menu': openHouseholdMenu,
+  'household-menu': () => openHouseholdMenu(),
+  'household-people': () => openHouseholdMenu('people'),
   'shopping-check': ({ id }) => {
     const entry = shoppingEntryById(id);
     if (!entry) return;

@@ -22,6 +22,7 @@ let filters = { state: '', location: '', category: '', ...remembered('stockFilte
 const folds = remembered('stockFolds', {});
 const isOpen = (key, fallback) => folds[key] ?? fallback;
 let search = '';
+let introSeen = remembered('stockIntroSeen', false);
 /**
  * "Set targets": the − / + of every row change what you should have instead of what you have.
  * Have and should have are never changed in the same view, and both only in steps.
@@ -140,7 +141,7 @@ function filterBar(data, kept) {
     ${raw(searchField({ id: 'stock-search', label: t('Search the stock', 'Vorrat durchsuchen'), value: search }))}
     ${raw(select('state', t('State', 'Zustand'), states))}
   </div>
-  <details class="stock-more-filters"${flag('open', Boolean(filters.location || filters.category))}><summary>${t('More filters', 'Mehr Filter')}</summary>
+  <details class="stock-more-filters"${flag('open', Boolean(filters.location || filters.category))}><summary>${raw(icon('filter'))}<span>${t('More filters', 'Mehr Filter')}</span>${raw(icon('chevron'))}</summary>
     <div class="toolbar stock-toolbar">
     ${raw(select('location', t('Storage location', 'Lagerort'), groups('locations', t('All', 'Alle'), t('No location', 'Ohne Lagerort'))))}
     ${raw(select('category', t('Category', 'Kategorie'), groups('categories', t('All', 'Alle'), t('No category', 'Ohne Kategorie'))))}
@@ -190,7 +191,12 @@ export function stockPage(data) {
     <p class="hint list-only-hint">${t('Not kept in stock. Open one to keep it in stock.', 'Nicht im Vorrat geführt. Öffne einen Artikel, um ihn in den Vorrat aufzunehmen.')}</p>
     <ul class="rows">${raw(others.map((article) => html`<li class="row stock-row list-only" data-stock="extra"><div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span></span></div>${raw(editButton(article))}</li>`).join(''))}</ul>
   </details>` : '';
-  return filterBar(data, kept) + hint + list + tidy + listOnly;
+  // Shown once: how the stock works, for someone who sees 50 articles on "Full" for the first time.
+  const intro = !introSeen && !targeting && kept.length ? html`<aside class="card stock-intro" role="note">
+    <p><strong>${t('How it works', 'So funktioniert es')}</strong><br>${t('Everything starts on “Full”. Tap “Low” or “Empty” when something runs out and it lands on the shopping list. Tap an article to change it; “Target stock” lets you set how much you want at home.',
+      'Alles startet auf „Da“. Tippe auf „Knapp“ oder „Leer“, wenn etwas zur Neige geht, dann steht es auf der Einkaufsliste. Tippe einen Artikel an, um ihn zu ändern; mit „Soll-Bestand“ legst du fest, wie viel du zu Hause haben willst.')}</p>
+    <button type="button" class="button secondary small" data-action="stock-intro-close">${t('Got it', 'Verstanden')}</button></aside>` : '';
+  return filterBar(data, kept) + intro + hint + list + tidy + listOnly;
 }
 
 /* ----- Editor of an article ----- */
@@ -354,6 +360,11 @@ export const stockActions = {
     redrawHousehold();
   },
   'target-adjust': adjustBy('adjustTarget'),
+  'stock-intro-close': () => {
+    introSeen = true;
+    remember('stockIntroSeen', true);
+    redrawHousehold();
+  },
   'stock-add-basics': () => changeHousehold({ action: 'addBasics' }, true).then(() => notify(t('Basic stock added', 'Grundausstattung ergänzt'))),
   'stock-remove-unused': () => {
     const before = household.data?.articles.filter((article) => isUnusedBasic(household.data, article)).map(({ low, ...stored }) => stored) ?? [];
