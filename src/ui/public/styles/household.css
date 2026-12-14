@@ -25,7 +25,6 @@
 .rows .row.shopping-row:first-child { border-top: 1px solid var(--border); }
 .row.shopping-row[data-stock="empty"]:not(.is-done) { background: var(--red-soft); border-color: transparent; }
 .row.shopping-row[data-stock="low"]:not(.is-done) { background: var(--amber-soft); border-color: transparent; }
-.row.shopping-row[data-stock="extra"]:not(.is-done) { background: var(--blue-soft); border-color: transparent; }
 .row.shopping-row[data-stock]:not([data-stock=""]):not(.is-done) .badge { background: var(--surface); }
 .shopping-title { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .shopping-title .entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
