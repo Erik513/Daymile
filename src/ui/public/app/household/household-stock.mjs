@@ -139,9 +139,13 @@ function filterBar(data, kept) {
   return html`<div class="toolbar stock-toolbar">
     ${raw(searchField({ id: 'stock-search', label: t('Search the stock', 'Vorrat durchsuchen'), value: search }))}
     ${raw(select('state', t('State', 'Zustand'), states))}
+  </div>
+  <details class="stock-more-filters"${flag('open', Boolean(filters.location || filters.category))}><summary>${t('More filters', 'Mehr Filter')}</summary>
+    <div class="toolbar stock-toolbar">
     ${raw(select('location', t('Storage location', 'Lagerort'), groups('locations', t('All', 'Alle'), t('No location', 'Ohne Lagerort'))))}
     ${raw(select('category', t('Category', 'Kategorie'), groups('categories', t('All', 'Alle'), t('No category', 'Ohne Kategorie'))))}
-  </div>`;
+    </div>
+  </details>`;
 }
 
 /** Have or should have: the same two buttons stay in the bar at the top, so there is no "Done" to scroll back to. */
