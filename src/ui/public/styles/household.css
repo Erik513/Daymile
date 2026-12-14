@@ -42,9 +42,8 @@
 .person-tag { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 .3rem; border-radius: 999px; background: var(--accent-soft, var(--surface-hover)); color: var(--accent-text);
   font-size: var(--size-xs); font-weight: 700; line-height: 1; }
 .row.shopping-row[data-stock]:not([data-stock=""]):not(.is-done) .person-tag, .row.stock-row:is([data-stock="empty"], [data-stock="low"], [data-stock="extra"]) .person-tag { background: var(--surface); }
-.person-filter { min-width: 0; overflow-x: auto; }
-.person-switch { display: flex; width: max-content; max-width: 100%; }
-.person-switch button { min-height: 2rem; padding-inline: .8rem; font-size: var(--size-s); white-space: nowrap; }
+.household-bar > .select-field { flex: none; width: 9.5rem; max-width: 40%; }
+.household-bar .select-field select { width: 100%; text-overflow: ellipsis; }
 .person-chips .chip span { min-width: 3.5rem; }
 
 @media (max-width: 30rem) {
@@ -184,3 +183,8 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 @media (max-width: 22rem) {
   .stock-list .card-actions .button { width: var(--control-height, 2.5rem); padding-inline: 0; justify-content: center; }
 }
+
+/* Rarely needed article options stay folded away. */
+.article-more { border-top: 1px solid var(--border); padding-top: .6rem; }
+.article-more > summary { cursor: pointer; font-weight: 600; color: var(--muted); margin-bottom: .6rem; }
+.stock-row .row-main { min-height: 0; }

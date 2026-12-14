@@ -12,7 +12,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { amountLabel, articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { openHouseholdMenu, renderHouseholdMenu } from './household-manage.mjs';
-import { chosenPeople, hasPeople, isShown, memberName, peopleActions, personChips, personFilterBar, personTags } from './household-people.mjs';
+import { chosenPeople, hasPeople, isShown, memberName, personChips, personFilterBar, personTags } from './household-people.mjs';
 import { openArticleEditor, stockActions, stockModeSwitch, stockPage } from './household-stock.mjs';
 import { areaBar, cardHead, countBadge, emptyState, restoreButton, segmented } from '../ui/blocks.mjs';
 export { stockProgress } from './household-stock.mjs';
@@ -236,7 +236,6 @@ export const SHOPPING_HOLD_MS = 2500;
 
 export const householdActions = {
   ...stockActions,
-  ...peopleActions,
   'household-menu': openHouseholdMenu,
   'shopping-check': ({ id }) => {
     const entry = shoppingEntryById(id);

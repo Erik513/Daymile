@@ -7,7 +7,7 @@ import { flag, html, raw } from '../core/format.mjs';
 import { remember, remembered } from '../core/remember.mjs';
 import { t } from '../core/i18n.mjs';
 import { household, redrawHousehold } from './household-store.mjs';
-import { segmented } from '../ui/blocks.mjs';
+import { selectField } from '../ui/blocks.mjs';
 
 /** The name as shown: the default owner name "Ich" is stored in German. */
 export const memberName = (member) => member.role === 'owner' && member.name === 'Ich' ? t('Me', 'Ich') : member.name;
@@ -36,11 +36,13 @@ export const isShown = (forIds, data = household.data) => {
   return !person || !forIds?.length || forIds.includes(person);
 };
 
-/** The filter at the top of a page: "All" and one button per person. Empty while there is only one person. */
+/** The filter at the top of a page: one compact drop-down, so it takes the same room for any number of people. Empty while there is only one person. */
 export function personFilterBar(data) {
   if (!hasPeople(data)) return '';
-  return html`<div class="person-filter">${raw(segmented({ label: t('Show things for', 'Zeige Dinge für'), action: 'household-person', key: 'person', active: personFilter(data), className: 'person-switch',
-    options: [['', t('All', 'Alle')], ...data.members.map((member) => [member.id, memberName(member)])] }))}</div>`;
+  const active = personFilter(data);
+  const option = (value, label) => html`<option value="${value}"${flag('selected', value === active)}>${label}</option>`;
+  return selectField({ iconName: 'users', label: t('Show things for', 'Zeige Dinge für'), active,
+    control: html`<select data-person-filter title="${t('Show things for', 'Zeige Dinge für')}">${raw(option('', t('Everyone', 'Alle')) + data.members.map((member) => option(member.id, memberName(member))).join(''))}</select>` });
 }
 
 /** The small tags after a name: who it is for. Nothing for everyone, so the common case stays quiet. */
@@ -78,10 +80,9 @@ document.addEventListener('change', (event) => {
   if (!people.some((box) => box.checked)) everyone.checked = true;
 });
 
-export const peopleActions = {
-  'household-person': ({ person }) => {
-    chosen = person;
-    remember('householdPerson', chosen);
-    redrawHousehold();
-  }
-};
+document.addEventListener('change', (event) => {
+  if (!('personFilter' in (event.target.dataset ?? {}))) return;
+  chosen = event.target.value;
+  remember('householdPerson', chosen);
+  redrawHousehold();
+});

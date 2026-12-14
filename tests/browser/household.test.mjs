@@ -246,10 +246,10 @@ describeApp('Household in the browser', () => {
       const titles = () => page.eval(`return [...document.querySelectorAll('.shopping-list .entry-title')].map((title) => title.textContent).sort().join(',');`);
       assert.equal(await page.eval(`return [...document.querySelectorAll('.shopping-row')].filter((row) => row.querySelector('.person-tag')).length;`), 2, 'only entries for someone carry a tag');
       // The filter shows what is for the person and what is for everyone.
-      await page.eval(`[...document.querySelectorAll('[data-action="household-person"]')].find((button) => button.textContent === 'Anna').click();`);
+      await page.eval(`const select = document.querySelector('[data-person-filter]'); select.value = [...select.options].find((option) => option.text === 'Anna').value; select.dispatchEvent(new Event('change', { bubbles: true }));`);
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 2`);
       assert.equal(await titles(), 'Brot,Rasierer');
-      await page.eval(`document.querySelector('[data-action="household-person"]').click();`);
+      await page.eval(`const select = document.querySelector('[data-person-filter]'); select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true }));`);
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 3`);
       // The dialog of an entry: both people, then back to everyone, saved with one button.
       await page.eval(`[...document.querySelectorAll('.row-main')].find((button) => button.textContent.includes('Brot')).click();`);

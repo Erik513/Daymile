@@ -103,7 +103,7 @@ function targetControl(article) {
 
 function stockRow(article, location) {
   return html`<li class="row stock-row" data-low="${article.low}" data-stock="${stockState(article)}">
-    <div class="row-body"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(household.data, article.forIds))}</span>${raw(stateLine(article))}</div>
+    <div class="row-body"><button type="button" class="row-main" data-action="stock-edit" data-id="${article.id}" aria-haspopup="dialog"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(household.data, article.forIds))}</span>${raw(stateLine(article))}</button></div>
     ${raw(targeting ? targetControl(article) : stockControl(article, location))}
     ${raw(editButton(article))}
   </li>`;
@@ -225,12 +225,15 @@ function articleFields(article, presetLocation = '') {
     <p class="hint" id="article-mode-hint"></p>
     <div class="grid-2">
       <label class="field">${t('Location', 'Lagerort')}<select name="locationId">${raw(groupOptions(data.locations, article ? article.locationId : presetLocation, t('No location', 'Ohne Lagerort')))}</select></label>
-      <label class="field">${t('2nd location', '2. Lagerort')} <span class="optional">${t('optional', 'optional')}</span><select name="otherLocationId">${raw(groupOptions(data.locations, article?.otherLocationId, t('None', 'Keiner')))}</select></label>
       <label class="field">${t('Category', 'Kategorie')} <span class="optional">${t('for the list', 'für die Liste')}</span><select name="categoryId">${raw(groupOptions(data.categories, article?.categoryId, t('No category', 'Ohne Kategorie')))}</select></label>
     </div>
     ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, article?.forIds))}
       <span class="hint">${t('Who usually needs it. New entries on the shopping list are for them; “Everyone” is the default.', 'Wer es normalerweise braucht. Neue Einträge auf der Einkaufsliste sind für sie; „Alle“ ist der Standard.')}</span></div>` : '')}
-    <label class="field">${t('Note', 'Notiz')} <span class="optional">${t('optional', 'optional')}</span><textarea name="notes" maxlength="1000" rows="2" placeholder="${t('e.g. the brand you like', 'z. B. die Marke, die du magst')}">${article?.notes ?? ''}</textarea></label>`;
+    <details class="article-more"${flag('open', Boolean(article?.otherLocationId || article?.notes))}><summary>${t('More options', 'Mehr Optionen')}</summary>
+      <div class="stack">
+      <label class="field">${t('2nd location', '2. Lagerort')} <span class="optional">${t('optional', 'optional')}</span><select name="otherLocationId">${raw(groupOptions(data.locations, article?.otherLocationId, t('None', 'Keiner')))}</select></label>
+      <label class="field">${t('Note', 'Notiz')} <span class="optional">${t('optional', 'optional')}</span><textarea name="notes" maxlength="1000" rows="2" placeholder="${t('e.g. the brand you like', 'z. B. die Marke, die du magst')}">${article?.notes ?? ''}</textarea></label>
+      </div></details>`;
 }
 
 /** Shows the fields that belong to the chosen way of keeping the stock. */
