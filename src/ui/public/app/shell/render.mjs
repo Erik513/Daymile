@@ -142,12 +142,18 @@ function preserveInteraction(renderContent) {
   }
 }
 
-/** Where the shown view lies: page, view of that page, week. Moving to a higher number comes in from the right. */
+/**
+ * Where the shown view lies: area (in the order of the navigation, which can be rearranged), page within the area
+ * (in the order of its switch), view of that page, week. Moving to a higher number comes in from the right, to a
+ * lower one from the left: the same side the tapped button or tab lies on.
+ */
 let shownPlace;
 function placeOf(key) {
+  const area = areaOf(key);
+  const siblings = { plan: PLAN_PAGES, household: HOUSEHOLD_PAGES, trips: TRIP_PAGES }[area] ?? [key];
   const [views, shown] = key === 'today' ? [['day', 'tomorrow', 'week'], view.todayMode] : key === 'tasks' ? [['open', 'done', 'all'], view.taskFilter] :
     key === 'fitness' ? [FITNESS_TABS, view.fitnessTab] : [[], undefined];
-  return [visiblePages().indexOf(key), views.indexOf(shown), key === 'today' ? view.reviewOffset : 0];
+  return [navigationAreas().indexOf(area), siblings.filter((page) => visiblePages().includes(page)).indexOf(key), views.indexOf(shown), key === 'today' ? view.reviewOffset : 0];
 }
 
 export function render() {
