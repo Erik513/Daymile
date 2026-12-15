@@ -320,4 +320,22 @@ describeApp('The app in the browser', () => {
       await page.offline(false);
     }
   });
+  test('a page comes in from the side its button lies on, in the order of the navigation', async () => {
+    const side = (hash) => page.eval(`location.hash = '${hash}';
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return Math.sign(parseFloat(document.querySelector('#view-content').style.getPropertyValue('--enter-x')));`);
+    try {
+      await side('#today');
+      // Navigation: Today, Plan, Household, Notes. Pages of one area follow the order of its switch.
+      assert.equal(await side('#shopping'), 1, 'Household lies right of Today');
+      assert.equal(await side('#stock'), 1, 'Stock lies right of the shopping list');
+      assert.equal(await side('#shopping'), -1, 'and back from the left');
+      assert.equal(await side('#notes'), 1, 'Notes lies right of Household');
+      assert.equal(await side('#tasks'), -1, 'Plan lies left of Notes');
+      assert.equal(await side('#events'), 1, 'Events lies right of Tasks');
+      assert.equal(await side('#today'), -1, 'Today lies left of everything');
+    } finally {
+      await page.eval(`location.hash = '#today';`);
+    }
+  });
 });

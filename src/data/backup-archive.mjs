@@ -44,6 +44,7 @@ export function backupArchive(factory, keep = KEEP_DAYS) {
     available,
     /** Stores the copy of a day and drops the ones beyond the last `keep` days. */
     async save(copy) {
+      if (!available) return;
       await transaction('readwrite', (store) => store.put(copy));
       const dates = (await transaction('readonly', (store) => store.getAllKeys())).sort();
       const old = dates.slice(0, Math.max(0, dates.length - keep));
@@ -56,6 +57,6 @@ export function backupArchive(factory, keep = KEEP_DAYS) {
       return copies.map(({ date, savedAt, json }) => ({ date, savedAt, size: json.length })).sort((a, b) => b.date.localeCompare(a.date));
     },
     /** The copy of `date`, or undefined. */
-    read: (date) => transaction('readonly', (store) => store.get(date))
+    read: async (date) => available ? transaction('readonly', (store) => store.get(date)) : undefined
   };
 }

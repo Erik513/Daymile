@@ -3,7 +3,7 @@ import { routineHistory } from '../../../../model/routines/history.mjs';
 import { weekFigures } from '../../../../model/week-review.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
 import { flag, formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, statChip, formatWeight } from '../core/format.mjs';
-import { t } from '../core/i18n.mjs';
+import { locale, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
 import { remember, remembered } from '../core/remember.mjs';
@@ -184,11 +184,18 @@ export function goalHistorySection(goal) {
 
 /* ----- Weekly review ----- */
 
+/** "14. Dez. – 20. Dez." (with the year when the week is not in this year): short, so every week label has about the same width. */
+const weekRange = (from, to) => {
+  const thisYear = new Date().getFullYear();
+  const part = (date) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', ...(Number(date.slice(0, 4)) === thisYear ? {} : { year: '2-digit' }), timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+  return part(from) + ' – ' + part(to);
+};
+
 /** What happened in the week `offset` weeks before the current one: tasks, routines, goals, trainings and weight. */
 export function weekReview(data, offset = 0) {
   const { from, to, tasks, routines, total, kept, best, worst, goals, trainings, sickDays, weightChange } = weekFigures(data, offset, preferences().weekStart);
   const rate = total ? Math.round(kept / total * 100) + ' %' : '–';
-  const label = offset === 0 ? t('This week', 'Diese Woche') : offset === -1 ? t('Last week', 'Letzte Woche') : formatDate(from) + ' – ' + formatDate(to);
+  const label = offset === 0 ? t('This week', 'Diese Woche') : offset === -1 ? t('Last week', 'Letzte Woche') : weekRange(from, to);
   const nav = (step, symbol, name, disabled) => html`<button type="button" class="icon-button" data-action="review-week" data-offset="${offset + step}" aria-label="${name}"${flag('disabled', disabled)}>${raw(icon(symbol))}</button>`;
   const chip = (strong, text) => html`<span class="stat-chip"><strong>${strong}</strong> ${text}</span>`;
   const strip = (dates) => dates.map(({ date, state }) => html`<span class="history-day" data-state="${state}" title="${formatDate(date)}"></span>`).join('');

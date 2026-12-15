@@ -34,15 +34,17 @@
 .note-about { display: flex; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
 .note-folder { overflow: hidden; text-overflow: ellipsis; }
 
-/* On a phone the toolbar is a grid of two equal columns: the search and "New" use the whole width, the rest sit in pairs. */
+/* On a phone, as on the planner pages: the search with "New" in the first row, the rest below in pairs. */
+.note-toolbar-main { display: flex; align-items: center; gap: var(--space-5); flex: 1 1 9rem; min-width: 0; }
+.note-toolbar-main > .search-field { flex: 1 1 auto; min-width: 0; max-width: none; }
 @media (max-width: 52rem) {
   .note-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .note-toolbar > .search-field, .note-toolbar > .button.primary { grid-column: 1 / -1; max-width: none; }
-  .note-toolbar > .search-field { order: 0; }
-  .note-toolbar > .select-field.compact { order: 1; width: 100%; }
+  .note-toolbar > .note-toolbar-main { grid-column: 1 / -1; }
+  .note-toolbar > .select-field.compact { width: 100%; }
   .note-toolbar > .select-field.compact select { width: 100%; max-width: none; }
+  .note-toolbar > .select-field.compact { order: 1; }
   .note-toolbar > .button.secondary { order: 2; width: 100%; }
-  .note-toolbar > .button.primary { order: 3; margin-left: 0; width: 100%; }
+}
 }
 
 /* ----- The editor ----- */

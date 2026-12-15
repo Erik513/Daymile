@@ -17,8 +17,9 @@ export function householdIndex(storage) {
     read() {
       let index;
       try { index = JSON.parse(storage.getItem(HOUSEHOLDS_KEY)); } catch { index = null; }
-      const keys = Array.isArray(index?.keys) && index.keys.every((key) => typeof key === 'string' && key.startsWith(HOUSEHOLD_KEY)) && index.keys.length ?
-        index.keys : [HOUSEHOLD_KEY];
+      // Only household documents (never the index itself), each once.
+      const listed = Array.isArray(index?.keys) ? [...new Set(index.keys)] : [];
+      const keys = listed.length && listed.every((key) => typeof key === 'string' && key.startsWith(HOUSEHOLD_KEY) && key !== HOUSEHOLDS_KEY) ? listed : [HOUSEHOLD_KEY];
       return { keys, active: keys.includes(index?.active) ? index.active : keys[0] };
     },
     write({ active, keys }) {

@@ -88,7 +88,7 @@ function renderHeader(key) {
       done === total ? t('All done', 'Alles erledigt') :
       key === 'fitness' ? t(done + ' of ' + total + ' trainings this week', done + ' von ' + total + ' Trainings diese Woche') :
       t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
-    progress = !total && (key === 'shopping' || key === 'stock') ? html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>` : html`<div class="header-progress">
+    progress = !total ? html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>` : html`<div class="header-progress">
       <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/>${raw(total ? html`<circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/>` : '')}</svg><span>${total ? formatPercent(ratio) : '–'}</span></div>
       <span class="header-progress-text">${message}</span></div>`;
     // On a phone the same words stand under the heading, the ring alone on the right.
@@ -142,12 +142,18 @@ function preserveInteraction(renderContent) {
   }
 }
 
-/** Where the shown view lies: page, view of that page, week. Moving to a higher number comes in from the right. */
+/**
+ * Where the shown view lies: area (in the order of the navigation, which can be rearranged), page within the area
+ * (in the order of its switch), view of that page, week. Moving to a higher number comes in from the right, to a
+ * lower one from the left: the same side the tapped button or tab lies on.
+ */
 let shownPlace;
 function placeOf(key) {
+  const area = areaOf(key);
+  const siblings = { plan: PLAN_PAGES, household: HOUSEHOLD_PAGES, trips: TRIP_PAGES }[area] ?? [key];
   const [views, shown] = key === 'today' ? [['day', 'tomorrow', 'week'], view.todayMode] : key === 'tasks' ? [['open', 'done', 'all'], view.taskFilter] :
     key === 'fitness' ? [FITNESS_TABS, view.fitnessTab] : [[], undefined];
-  return [visiblePages().indexOf(key), views.indexOf(shown), key === 'today' ? view.reviewOffset : 0];
+  return [navigationAreas().indexOf(area), siblings.filter((page) => visiblePages().includes(page)).indexOf(key), views.indexOf(shown), key === 'today' ? view.reviewOffset : 0];
 }
 
 export function render() {
