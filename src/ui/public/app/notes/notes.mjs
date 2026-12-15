@@ -109,10 +109,10 @@ export function notesPage(data) {
   const sorts = choice('note-sort', t('Order', 'Reihenfolge'), SORT, { changed: t('Last changed', 'Zuletzt geändert'), created: t('Newest first', 'Neueste zuerst'),
     title: t('Title A–Z', 'Titel A–Z') }, noteView.sort !== 'changed');
   const toolbar = html`<div class="toolbar note-toolbar">
-    ${raw(searchField({ id: 'note-search', label: t('Search notes', 'Notizen durchsuchen'), value: noteView.search }))}
+    <div class="note-toolbar-main">${raw(searchField({ id: 'note-search', label: t('Search notes', 'Notizen durchsuchen'), value: noteView.search }))}
+      <button type="button" class="button primary" data-action="note-new">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button></div>
     ${raw(filter + shows + sorts)}
     <button type="button" class="button secondary" data-action="note-folders">${raw(icon('list'))}<span>${t('Folders', 'Ordner')}</span></button>
-    <button type="button" class="button primary" data-action="note-new">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button>
   </div>`;
   const notes = shownNotes(data);
   if (!notes.length) {
