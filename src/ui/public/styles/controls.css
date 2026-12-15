@@ -16,16 +16,16 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .button.ghost { border-color: var(--border-strong); color: var(--text); }
 .button.ghost:hover:not(:disabled) { background: var(--surface-hover); }
 .button.danger { border-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--red); }
-.button.danger:hover { background: var(--red-soft); }
+.button.danger:hover:not(:disabled) { background: var(--red-soft); }
 .button.danger-fill { background: var(--red); color: var(--on-solid); }
-.button.danger-fill:hover { filter: brightness(.92); }
+.button.danger-fill:hover:not(:disabled) { filter: brightness(.92); }
 .icon-button {
   display: inline-grid; place-items: center; flex: none;
   width: 2rem; height: 2rem; padding: 0;
   border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-subtle);
 }
-.icon-button:hover { background: var(--surface-hover); color: var(--text); }
-.icon-button.danger:hover { background: var(--red-soft); color: var(--red); }
+.icon-button:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+.icon-button.danger:hover:not(:disabled) { background: var(--red-soft); color: var(--red); }
 .link { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); min-height: 2rem; padding: .2rem .7rem;
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: none; color: var(--accent-text); font-size: var(--size-m); font-weight: 650; white-space: nowrap; }
 .link:hover { background: var(--accent-soft); }
@@ -38,7 +38,7 @@ input, select, textarea {
   background: var(--surface); font-size: var(--size-l);
   transition: border-color .12s, box-shadow .12s;
 }
-input:hover, select:hover, textarea:hover { border-color: var(--text-subtle); }
+input:hover:not(:disabled), select:hover:not(:disabled), textarea:hover:not(:disabled) { border-color: var(--text-subtle); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 input:disabled, select:disabled { opacity: .55; }
 
@@ -58,7 +58,7 @@ input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent)
   border: 0; border-radius: calc(var(--radius) - 3px); background: none;
   color: var(--text-muted); font-size: var(--size-m); font-weight: 650;
 }
-.segmented button:hover { color: var(--text); }
+.segmented button:hover:not(:disabled) { color: var(--text); }
 .segmented [aria-pressed="true"], .segmented [aria-checked="true"], .segmented [aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
 .count { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: var(--surface-sunken);
   color: var(--text-subtle); font-size: var(--size-xs); font-weight: 700; line-height: 1.3rem; text-align: center; }
@@ -81,7 +81,7 @@ input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent)
 .level-button.button.small { justify-content: center; gap: var(--space-2); padding-inline: .45rem; font-variant-numeric: tabular-nums; }
 .add-row { display: inline-flex; align-items: center; gap: var(--space-4); min-height: 2.25rem; margin-top: .2rem; padding: .25rem .7rem;
   border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: none; color: var(--text-muted); font-size: var(--size-m); font-weight: 650; }
-.add-row:hover { background: var(--surface-hover); color: var(--accent-text); }
+.add-row:hover:not(:disabled) { background: var(--surface-hover); color: var(--accent-text); }
 .empty { display: grid; justify-items: center; gap: var(--space-4); padding: 1.6rem 1rem; color: var(--text-subtle); text-align: center; font-size: var(--size-l); }
 .upcoming { margin-top: .4rem; padding-top: .5rem; border-top: 1px dashed var(--border); }
 .upcoming .row { opacity: .8; }
@@ -105,14 +105,14 @@ input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent)
 .choice-cards.compact .choice { padding: .55rem .7rem; }
 .field .input-unit { margin-top: .35rem; }
 .field .input-unit input { margin-top: 0; }
-.icon-button.solid:hover { background: var(--accent-hover); color: var(--on-accent); }
+.icon-button.solid:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
 .choice-switch { display: flex; width: 100%; margin-top: .35rem; }
 .choice-switch label { position: relative; flex: 1; }
 .choice-switch input:focus-visible + span { outline: 2px solid var(--accent); }
 .choice-switch input:disabled + span { opacity: .55; }
 .chip-button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 2.1rem; padding: 0 .65rem; border: 1px dashed var(--border-strong);
   border-radius: 999px; background: none; color: var(--text-muted); font-size: var(--size-s); font-weight: 650; }
-.chip-button:hover { color: var(--accent-text); border-color: var(--accent); }
+.chip-button:hover:not(:disabled) { color: var(--accent-text); border-color: var(--accent); }
 .chip:hover input:not(:checked):not(:disabled) + span { background: var(--surface-hover); color: var(--text); border-color: var(--text-subtle); }
 .chip:not(.category-chip):hover input:checked + span { background: var(--accent-hover); border-color: var(--accent-hover); }
 .choice-switch label:hover input:not(:checked):not(:disabled) + span { color: var(--text); background: var(--surface-hover); }
@@ -136,3 +136,6 @@ input, select, textarea, button, .button { max-width: 100%; min-width: 0; }
 
 /* App feel: no text selection or callout on controls, except where text is entered. */
 button, a, summary, nav, .row, .card, label { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* A control that cannot be used does not react: no hover or pressed look, also not after a tap. */
+button:disabled { pointer-events: none; }
