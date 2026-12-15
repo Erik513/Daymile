@@ -43,7 +43,9 @@ function validMemberName(content, name, member) {
 export function takeMentions(content, text) {
   const ids = [];
   const rest = String(text ?? '').replace(/(^|\s)@(\S+)/g, (whole, space, word) => {
-    const member = content.members.find(({ name }) => sameName(name, word));
+    // The whole name, or the first word of a longer name when only one person starts with it ("@Max" for "Max Mustermann").
+    const firstWord = content.members.filter(({ name }) => sameName(name.split(/\s+/)[0], word));
+    const member = content.members.find(({ name }) => sameName(name, word)) ?? (firstWord.length === 1 ? firstWord[0] : undefined);
     if (!member) return whole;
     if (!ids.includes(member.id)) ids.push(member.id);
     return space;

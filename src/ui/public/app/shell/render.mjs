@@ -88,7 +88,7 @@ function renderHeader(key) {
       done === total ? t('All done', 'Alles erledigt') :
       key === 'fitness' ? t(done + ' of ' + total + ' trainings this week', done + ' von ' + total + ' Trainings diese Woche') :
       t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
-    progress = !total && (key === 'shopping' || key === 'stock') ? html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>` : html`<div class="header-progress">
+    progress = !total ? html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>` : html`<div class="header-progress">
       <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/>${raw(total ? html`<circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/>` : '')}</svg><span>${total ? formatPercent(ratio) : '–'}</span></div>
       <span class="header-progress-text">${message}</span></div>`;
     // On a phone the same words stand under the heading, the ring alone on the right.

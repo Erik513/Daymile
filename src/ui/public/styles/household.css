@@ -199,3 +199,7 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .shopping-people-link { grid-column: 1 / -1; justify-self: start; }
 @media (max-width: 30rem) { .stock-intro { flex-direction: column; align-items: stretch; } }
 @media (max-width: 30rem) { .shopping-add .button.shopping-people-link { width: auto; padding: 0 .6rem; } }
+
+.shopping-for { position: relative; display: block; }
+.shopping-for > .icon { position: absolute; left: .6rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%); color: var(--text-subtle); pointer-events: none; }
+.shopping-for select { padding-left: 2rem; }

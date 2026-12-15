@@ -93,3 +93,14 @@ test('a new article lands in the shop section that fits its name', async () => {
   assert.equal(guessCategoryKey('Ei'), 'chilled');
   assert.equal(guessCategoryKey('Eisen'), '', 'a short stem only matches a whole word');
 });
+
+test('@Name also finds the first word of a longer name, but only when it is unique', async () => {
+  const { household, change } = setup();
+  await household.read('me');
+  let data = await change({ action: 'addMember', name: 'Max Mustermann' });
+  data = await change({ action: 'addItem', text: 'Rasierer @max' });
+  assert.deepEqual(data.shopping.find((entry) => entry.articleId === byName(data, 'Rasierer')?.id)?.forIds, [memberId(data, 'Max Mustermann')]);
+  data = await change({ action: 'addMember', name: 'Max Meier' });
+  data = await change({ action: 'addItem', text: 'Shampoo @max' });
+  assert.ok(byName(data, 'Shampoo @max'), 'two people start with Max: nothing is guessed');
+});
