@@ -66,7 +66,7 @@ test('the last week is named, an older week shows its dates, and the first week 
   assert.match(text(weekReview(data, -1)), /Last week/);
   assert.match(weekReview(data, 0), /data-offset="1"[^>]*disabled/, 'no week after the current one');
   assert.doesNotMatch(weekReview(data, -1).match(/data-offset="-2"[^>]*>/)[0], /disabled/);
-  assert.match(text(weekReview(data, -2)), /Mon, Nov 16 – Sun, Nov 22/);
+  assert.match(text(weekReview(data, -2)), /Nov 16 – Nov 22/);
   assert.match(weekReview(data, -12), /data-offset="-13"[^>]*disabled/);
   assert.doesNotMatch(weekReview(data, -11).match(/data-offset="-12"[^>]*>/)[0], /disabled/);
 });
@@ -104,7 +104,7 @@ test('across the turn of the year the week of Dec 28 to Jan 3 holds tasks of bot
   assert.match(text(weekReview(data, 0)), /\|2\|tasks done\|/);
   assert.match(text(weekReview(data, -1)), /\|0\|tasks done\|/);
   assert.match(text(weekReview(data, -1)), /Last week/);
-  assert.match(text(weekReview(data, -2)), /Mon, Dec 14 – Sun, Dec 20/);
+  assert.match(text(weekReview(data, -2)), /Dec 14 – Dec 20/);
 });
 
 test('a task finished just after midnight on Sunday night counts for the new week in Berlin but not in New York', async () => {
