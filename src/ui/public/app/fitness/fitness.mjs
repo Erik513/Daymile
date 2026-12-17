@@ -95,7 +95,7 @@ export const markOrder = () => preferences().fitnessAlcohol ? ['alcohol', 'sick'
 
 /**
  * The three marks in fixed slots of equal size (an empty slot keeps its place). `numbers` shows the count in each badge;
- * otherwise only a second training is marked (x2). `wrap` puts the slots into their own grid for use in a table cell.
+ * otherwise only more than one training is marked (x2, x3). `wrap` puts the slots into their own grid for use in a table cell.
  */
 export function markSlots(values, numbers = false, wrap = false) {
   const slots = markOrder().map((mark) => {
@@ -110,7 +110,7 @@ export function markSlots(values, numbers = false, wrap = false) {
 function markChips(data) {
   const marks = marksOf(data.fitness, data.today);
   const labels = MARK_LABELS();
-  return html`<div class="mark-chips" role="group" aria-label="${t('Today', 'Heute')}">${raw(markOrder().map((mark) => html`<button type="button" class="mark-chip" data-mark="${mark}" data-action="fitness-mark" aria-pressed="${Boolean(marks[mark])}"${raw(mark === 'trained' ? ' title="' + t('Tap again for a second training', 'Nochmal tippen für ein zweites Training') + '"' : '')}>${raw(icon(MARK_ICONS[mark]))}${labels[mark]}${raw(mark === 'trained' && marks.trained > 1 ? '<span class="mark-count">×' + marks.trained + '</span>' : '')}</button>`).join(''))}</div>`;
+  return html`<div class="mark-chips" role="group" aria-label="${t('Today', 'Heute')}">${raw(markOrder().map((mark) => html`<button type="button" class="mark-chip" data-mark="${mark}" data-action="fitness-mark" aria-pressed="${Boolean(marks[mark])}"${raw(mark === 'trained' ? ' title="' + t('Tap again for a second or third training', 'Nochmal tippen für ein zweites oder drittes Training') + '"' : '')}>${raw(icon(MARK_ICONS[mark]))}${labels[mark]}${raw(mark === 'trained' && marks.trained > 1 ? '<span class="mark-count">×' + marks.trained + '</span>' : '')}</button>`).join(''))}</div>`;
 }
 
 /**

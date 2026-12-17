@@ -262,4 +262,21 @@ describeApp('Fitness in the browser', () => {
       await page.reload();
     }
   });
+
+  test('tapping Trained counts up to three trainings and then starts over', async () => {
+    const chip = '[data-action="fitness-mark"][data-mark="trained"]';
+    await page.eval(`location.hash = '#fitness';`);
+    await page.waitFor(`document.querySelector('${chip}')`);
+    const shown = () => page.eval(`const button = document.querySelector('${chip}'); return (button.getAttribute('aria-pressed') === 'true') + ' ' + (button.querySelector('.mark-count')?.textContent ?? '');`);
+    // Start from a day without marks, whatever the tests before left.
+    await page.eval(`const workspace = JSON.parse(localStorage.getItem('daymile-workspace')); workspace.content.fitness.days = {}; delete workspace.content.fitness.sessions; workspace.revision++; localStorage.setItem('daymile-workspace', JSON.stringify(workspace));`);
+    await page.reload();
+    await page.waitFor(`document.querySelector('${chip}')`);
+    const before = await shown();
+    assert.equal(before, 'false ', 'not trained yet');
+    for (const expected of ['true ', 'true ×2', 'true ×3', 'false ']) {
+      await click(chip);
+      await page.waitFor(`((document.querySelector('${chip}').getAttribute('aria-pressed') === 'true') + ' ' + (document.querySelector('${chip} .mark-count')?.textContent ?? '')) === '${expected}'`);
+    }
+  });
 }, { language: 'en' });
