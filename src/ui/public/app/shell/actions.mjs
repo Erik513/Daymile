@@ -106,8 +106,8 @@ const actions = {
   },
   'fitness-mark'({ mark }) {
     const current = marksOf(store.data.fitness, store.data.fitnessToday ?? store.data.today)[mark];
-    // Trainings count up to two (xx) and then start over; alcohol and sick are on or off.
-    return change({ action: 'setMark', mark, value: mark === 'trained' ? (current + 1) % 3 : !current }, true);
+    // Trainings count up to three (xxx) and then start over; alcohol and sick are on or off.
+    return change({ action: 'setMark', mark, value: mark === 'trained' ? (current >= 3 ? 0 : current + 1) : !current }, true);
   },
   'fitness-weight-import': () => document.querySelector('#weight-import-file').click(),
   'fitness-tab': ({ tab }) => { view.fitnessTab = tab; render(); },
