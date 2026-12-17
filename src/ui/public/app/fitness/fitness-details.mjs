@@ -140,7 +140,7 @@ function entryRow({ date, value, set, delta, average, digits, data }) {
     </div></td></tr>`;
   }
 
-  return html`<tr><td>${raw(day)}</td><td class="num">${raw(hasValue ? view.valueCell(value, digits, date, data) : '–')}</td>
+  return html`<tr><td>${raw(day)}</td><td class="num">${raw(hasValue ? view.valueCell(value, digits, date, data) : view.emptyCell ?? '–')}</td>
     <td class="num" data-direction="${tone}">${delta === null ? '–' : view.deltaCell(delta, digits)}</td><td class="num wd-optional">${average === undefined ? '–' : view.averageCell(average, digits)}</td>
     <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(dayActions(date))}</td></tr>`;
 }

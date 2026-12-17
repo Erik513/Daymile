@@ -59,8 +59,12 @@ export const stepsView = {
   digits: () => 0,
   valueCell(value, digits, date, data) {
     const target = stepsTargetOn(data, date);
-    return html`<strong>${count(value)}</strong>${raw(target && value >= target ? ' <span class="steps-reached" title="' + t('Target reached', 'Ziel erreicht') + '">✓</span>' : '')}`;
+    // The slot of the tick is there without a tick too, so the figures of the column stand below each other.
+    const reached = Boolean(target && value >= target);
+    return html`<strong>${count(value)}</strong><span class="steps-reached"${raw(reached ? ' title="' + t('Target reached', 'Ziel erreicht') + '"' : ' aria-hidden="true"')}>${reached ? '✓' : ''}</span>`;
   },
+  /** A day without steps, with the same slot behind the dash. */
+  emptyCell: '–<span class="steps-reached" aria-hidden="true"></span>',
   deltaCell: (delta) => signedDecimal(delta, 0),
   averageCell: (average) => count(average),
   /** On how many days the target was reached (each against its level then), and all steps together. */
