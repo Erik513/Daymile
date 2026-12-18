@@ -15,7 +15,7 @@ export function measurementOption(measurement, milestones = '', followSteps = ''
     ${raw(toggle({ attributes: 'name="trackQuantity"', checked: measurement, text: t('On', 'Aktiv') }))}
     <p class="hint">${t('Log progress in portions, e.g. 2 L of water or 6000 steps. Use either this, several times or steps.', 'Fortschritt in Portionen erfassen, z. B. 2 l Wasser oder 6000 Schritte. Entweder Menge, mehrere Uhrzeiten oder Zwischenschritte.')}</p>
     <div id="measurement-fields" class="stack"${flag('hidden', off)}>
-      <div class="grid-auto tight">
+      <div class="grid-pair">
         ${raw(number('targetAmount', t('Target', 'Ziel'), (measurement?.target ?? 1000) / 1000))}
         ${raw(number('stepAmount', t('Step', 'Schritt'), (measurement?.step ?? 1000) / 1000))}
         <label class="field">${t('Unit', 'Einheit')}${raw(optional())}<input name="measurementUnit" maxlength="25" placeholder="${t('e.g. km', 'z. B. km')}" value="${measurement?.unit ?? ''}"${flag('disabled', off)}></label>
@@ -109,16 +109,15 @@ export const goalNumber = (entry) => (value) => entry?.fitnessSource?.type === '
 export function goalValueFields(entry) {
   const shown = goalNumber(entry);
   const decreasing = entry?.direction === 'decrease';
-  return html`<div class="grid-auto tight">
-      <label class="field">${t('Current value', 'Aktueller Stand')}${raw(decimalInput('progress', shown(entry?.progress ?? 0), ' required'))}</label>
-      <label class="field">${t('Target', 'Zielwert')}${raw(decimalInput('target', shown(entry ? levelsOf(entry, entry.target).current : 1), ' required'))}</label>
+  // Always two to a row, in the same places: the value now and where it should go, then the unit and the direction, then the steps of + / −.
+  return html`<div class="grid-pair">
+      <label class="field">${t('Current value', 'Aktuell')}${raw(decimalInput('progress', shown(entry?.progress ?? 0), ' required'))}</label>
+      <label class="field">${t('Target', 'Ziel')}${raw(decimalInput('target', shown(entry ? levelsOf(entry, entry.target).current : 1), ' required'))}</label>
       <label class="field">${t('Unit', 'Einheit')}${raw(optional())}<input name="unit" maxlength="25" placeholder="${t('e.g. km', 'z. B. km')}" value="${entry?.unit ?? ''}"></label>
-    </div>
-    <div class="grid-auto tight">
       <div class="field"><label for="goal-direction">${t('Direction', 'Richtung')}</label>
         <select id="goal-direction" name="direction"><option value="increase">${t('Increase', 'Steigern')}</option>
           <option value="decrease"${flag('selected', decreasing)}>${t('Decrease', 'Senken')}</option></select></div>
-      <label class="field">${t('Step for + / −', 'Schritt für + / −')}${raw(decimalInput('step', entry?.step ?? 1, ' required'))}</label>
+      <label class="field" title="${t('How much one tap on + or − changes the value', 'Um wie viel ein Tipp auf + oder − den Wert ändert')}">${t('Step (+ / −)', 'Schritt (+ / −)')}${raw(decimalInput('step', entry?.step ?? 1, ' required'))}</label>
       <label class="field" id="goal-baseline"${raw(decreasing ? '' : ' hidden')}>${t('Starting value', 'Startwert')}${raw(optional())}
         ${raw(decimalInput('startValue', shown(entry?.startValue), decreasing ? '' : ' disabled'))}</label>
     </div>`;
@@ -130,14 +129,14 @@ export function goalValueFields(entry) {
  */
 export function goalPeriodFields(entry) {
   const start = entry ? entry.start ?? '' : store.data.today;
-  return html`<div class="grid-2">
+  return html`<div class="grid-pair">
       <label class="field">${t('Start', 'Start')}<input name="start" type="date" value="${start}"></label>
-      <label class="field">${t('End (target date)', 'Ende (Zieldatum)')}${raw(optional())}<input name="date" type="date" min="${start}" value="${entry?.date ?? ''}"></label>
+      <label class="field">${t('Target date', 'Zieldatum')}${raw(optional())}<input name="date" type="date" min="${start}" value="${entry?.date ?? ''}"></label>
     </div>`;
 }
 
 export function goalTimesOption(entry) {
-  return optionRow('goaltimes', 'clock', t('Times', 'Uhrzeiten'), html`<div class="grid-2">
+  return optionRow('goaltimes', 'clock', t('Times', 'Uhrzeiten'), html`<div class="grid-pair">
       <label class="field">${t('Start time', 'Startzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${flag('disabled', !(entry ? entry.start : store.data.today))}></label>
       <label class="field">${t('Target time', 'Zielzeit')}${raw(optional())}<input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${flag('disabled', !entry?.date)}></label>
     </div>`);

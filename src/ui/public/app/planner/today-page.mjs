@@ -9,7 +9,7 @@ import { preferences } from '../core/preferences.mjs';
 import { trainingTodayCard } from '../fitness/fitness.mjs';
 import { view } from '../shell/areas.mjs';
 import { categoryBadge, newButton, nothingYet, statusBadge } from './entry-parts.mjs';
-import { byEventTime, editButton, eventRow, importantFlag, routineRow, taskRow } from './entry-rows.mjs';
+import { byEventTime, editButton, eventRow, importantFlag, routineRow, routineTime, taskRow } from './entry-rows.mjs';
 import { hasExamples } from './examples.mjs';
 import { goalCard } from './goal-card.mjs';
 import { weekReview } from './history.mjs';
@@ -83,7 +83,7 @@ function dayLabel(data, date, offset) {
 /** A compact line for a routine occurrence on a later day (it cannot be ticked yet). */
 function upcomingRoutineRow(data, entry) {
   const routine = displayEntry(entry);
-  const meta = [intervalLabel(routine), routine.dueTime].filter(Boolean).join(' · ');
+  const meta = [intervalLabel(routine), routineTime(routine)].filter(Boolean).join(' · ');
   return html`<li class="row agenda-row">
     <span class="check placeholder">${raw(icon('routine'))}</span>
     <div class="row-body"><span class="entry-title">${routine.title}</span>

@@ -80,32 +80,30 @@ export function cadenceFields(entry) {
             ${raw(option('monthweekday', t('On a weekday of the month (e.g. 1st Monday)', 'An einem Wochentag im Monat (z. B. 1. Montag)')))}
           </optgroup>
         </select></div>
-      <label class="field" id="routine-count">${t('Rhythm', 'Rhythmus')}
-        <span class="input-unit"><span id="every-prefix">${everyPrefixWord(everyUnit(cadence))}</span><input name="every" type="number" min="1" max="365" inputmode="numeric" required value="${every}"><span id="every-unit">${everyUnitWord(everyUnit(cadence), every)}</span></span></label>
+      <div class="field" id="routine-count">
+        <span class="input-unit"><span id="every-prefix">${everyPrefixWord(everyUnit(cadence))}</span><input name="every" type="number" min="1" max="365" inputmode="numeric" required value="${every}" aria-label="${t('Rhythm', 'Rhythmus')}"><span id="every-unit">${everyUnitWord(everyUnit(cadence), every)}</span></span></div>
     </div>
     <fieldset class="field"${part('weekdays', cadence === 'weekdays')}><legend>${t('Weekdays', 'Wochentage')}</legend>
       <div class="chips">${raw(weekdayChips)}</div></fieldset>
     <fieldset class="field"${part('monthdays', cadence === 'monthdays')}><legend>${t('Days of the month', 'Tage im Monat')}</legend>
       <div class="chips month-days">${raw(dayChips)}</div>
       <span class="hint">${t('Days that a month does not have fall on its last day.', 'Tage, die ein Monat nicht hat, fallen auf seinen letzten Tag.')}</span></fieldset>
-    <div class="grid-2"${part('monthweekday', cadence === 'monthweekday')}>
+    <div class="grid-pair"${part('monthweekday', cadence === 'monthweekday')}>
       <label class="field">${t('On the', 'Am')}<select name="monthNth"${flag('disabled', cadence !== 'monthweekday')}>${raw(nthOptions)}</select></label>
       <label class="field">${t('Weekday', 'Wochentag')}<select name="monthWeekdayDay"${flag('disabled', cadence !== 'monthweekday')}>${raw(weekdayOptions)}</select></label>
     </div>
     <p class="hint cadence-summary" id="cadence-summary" aria-live="polite"></p>
-    <div class="grid-2"${part('interval', interval)}>
-      <fieldset class="field"><legend>${t('Next date', 'Nächster Termin')}</legend>
-        <div class="segmented choice-switch">
-          ${raw(repeatChoice('fixed', t('Fixed rhythm', 'Fester Rhythmus'), !afterCompletion))}
-          ${raw(repeatChoice('afterCompletion', t('After completion', 'Nach Erledigung'), afterCompletion))}
-        </div></fieldset>
+    <div class="option-list"${part('interval', interval)}>${raw(optionRow('repeatmode', 'routine', t('Next date', 'Nächster Termin'), html`
+      <div class="segmented choice-switch" role="group" aria-label="${t('Next date', 'Nächster Termin')}">
+        ${raw(repeatChoice('fixed', t('Fixed rhythm', 'Fester Rhythmus'), !afterCompletion))}
+        ${raw(repeatChoice('afterCompletion', t('After completion', 'Nach Erledigung'), afterCompletion))}
+      </div>
+      <p class="hint">${t('“After completion” restarts the rhythm when you finish it, e.g. a filter every 14 days.', '„Nach Erledigung“ startet den Rhythmus neu, sobald du sie erledigst, z. B. Filter alle 14 Tage.')}</p>
       <div class="field"${part('due', interval && !afterCompletion)}><label for="routine-due">${t('Due', 'Fällig')}</label>
         <select id="routine-due" name="due"${flag('disabled', !interval || afterCompletion)}>
           <option value="end"${flag('selected', due === 'end')}>${t('By the end of the period', 'Bis Ende des Zeitraums')}</option>
           <option value="start"${flag('selected', due === 'start')}>${t('On the date itself', 'Am Stichtag selbst')}</option>
-        </select></div>
-    </div>
-    <p class="hint repeat-hint"${part('interval', interval)}>${t('“After completion” restarts the rhythm when you finish it, e.g. a filter every 14 days.', '„Nach Erledigung“ startet den Rhythmus neu, sobald du sie erledigst, z. B. Filter alle 14 Tage.')}</p>`;
+        </select></div>`))}</div>`;
 }
 
 /** Shows the fields that belong to the chosen cadence and repeat mode. */
@@ -154,7 +152,7 @@ export function pauseOption(entry) {
 
 export function dueFields(kind, entry) {
   const date = entry?.date ?? (kind === 'task' ? store.data.today : '');
-  return html`<div class="grid-auto">
+  return html`<div class="grid-pair">
       <label class="field">${kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')}${raw(optional())}
         <input name="date" type="date" value="${date}"></label>
       <label class="field">${t('Time', 'Uhrzeit')}${raw(optional())}
@@ -166,7 +164,7 @@ export function startOption(entry) {
   const start = entry ? entry.start ?? '' : store.data.today;
   return optionRow('start', 'calendar', t('Due soon from', 'Bald fällig ab'), html`
     <p class="hint">${t('From this day the entry is shown under “Due soon”, before the day it is due.', 'Ab diesem Tag steht der Eintrag unter „Bald fällig“, noch vor dem Tag, an dem er fällig ist.')}</p>
-    <div class="grid-2">
+    <div class="grid-pair">
       <label class="field">${t('Date', 'Datum')}<input name="start" type="date" value="${start}"></label>
       <label class="field">${t('Time', 'Uhrzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${flag('disabled', !start)}></label>
     </div>`);
@@ -174,12 +172,17 @@ export function startOption(entry) {
 
 export function routineDateFields(entry) {
   const start = entry?.start ?? store.data.today;
-  return html`<div class="grid-auto">
+  return html`<div class="grid-pair">
       <label class="field">${t('Starts', 'Beginnt am')}<input name="start" type="date" required value="${start}"></label>
       <label class="field">${t('Ends', 'Endet am')}${raw(optional())}<input name="end" type="date" min="${start}" value="${entry?.end ?? ''}"></label>
-      <label class="field" title="${t('Applies on the day each date is due.', 'Gilt am Tag, an dem der Termin fällig ist.')}">${t('Time', 'Uhrzeit')}${raw(optional())}
-        <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"></label>
-    </div>`;
+    </div>
+    <fieldset class="field time-window"><legend>${t('Time of day', 'Uhrzeit')}${raw(optional())}</legend>
+      <div class="grid-pair">
+        <label class="field">${t('From', 'Von')}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"></label>
+        <label class="field">${t('Until', 'Bis')}<input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"></label>
+      </div>
+      <span class="hint">${t('A window on each day, e.g. 12:00 to 16:00. “Until” alone is a deadline: after it the routine is overdue.', 'Ein Zeitfenster an jedem Tag, z. B. 12:00 bis 16:00. „Bis“ allein ist eine Frist: danach ist die Routine überfällig.')}</span>
+    </fieldset>`;
 }
 
 /** From when to when the day of this entry runs: planner day, calendar day, or one end at midnight. */
@@ -198,22 +201,47 @@ export function dayWindowOption(entry) {
     <p class="hint">${t('From when the entry counts for a day and until when it can be done.', 'Ab wann der Eintrag für einen Tag gilt und bis wann er erledigt werden kann.')}</p>`);
 }
 
+/** The unit after "every N" of an event: "Woche(n)" / "week(s)" and so on. */
+const EVENT_UNITS = { weekly: ['week', 'weeks', 'Woche', 'Wochen'], monthly: ['month', 'months', 'Monat', 'Monate'], yearly: ['year', 'years', 'Jahr', 'Jahre'] };
+const eventUnit = (recurrence, count) => { const [one, many, einzahl, mehrzahl] = EVENT_UNITS[recurrence] ?? EVENT_UNITS.weekly; return t(count === 1 ? one : many, count === 1 ? einzahl : mehrzahl); };
+
 /** When an event takes place: the day, all day or from–to, optionally until a later day, and how it repeats. */
 export function eventDateFields(entry) {
   const allDay = !entry?.startTime;
   const date = entry?.date ?? store.data.today;
-  const repeat = (value, label) => html`<option value="${value}"${flag('selected', (entry?.recurrence ?? '') === value)}>${label}</option>`;
-  return html`<div class="grid-auto">
+  const recurrence = entry?.recurrence ?? '';
+  const every = entry?.every ?? 1;
+  const repeat = (value, label) => html`<option value="${value}"${flag('selected', recurrence === value)}>${label}</option>`;
+  return html`<div class="grid-pair">
       <label class="field">${t('Date', 'Datum')}<input name="date" type="date" required value="${date}"></label>
       <label class="field">${t('Ends', 'Endet am')}${raw(optional())}<input name="endDate" type="date" min="${date}" value="${entry?.endDate ?? ''}"></label>
-      <label class="field">${t('Repeat', 'Wiederholung')}<select name="recurrence">${raw(repeat('', t('Never', 'Nie')) + repeat('weekly', t('Every week', 'Jede Woche')) + repeat('monthly', t('Every month', 'Jeden Monat')) + repeat('yearly', t('Every year', 'Jedes Jahr')))}</select></label>
     </div>
     ${raw(toggle({ attributes: 'name="allDay"', checked: allDay, text: t('All day', 'Ganztägig') }))}
-    <div class="grid-auto" id="event-times"${flag('hidden', allDay)}>
+    <div class="grid-pair" id="event-times"${flag('hidden', allDay)}>
       <label class="field">${t('From', 'Von')}<input name="startTime" type="time" required value="${entry?.startTime ?? ''}"${flag('disabled', allDay)}></label>
       <label class="field">${t('To', 'Bis')}${raw(optional())}<input name="endTime" type="time" value="${entry?.endTime ?? ''}"${flag('disabled', allDay)}></label>
     </div>
+    <label class="field">${t('Repeat', 'Wiederholung')}<select name="recurrence">${raw(repeat('', t('Never', 'Nie')) + repeat('weekly', t('Every week', 'Jede Woche')) + repeat('monthly', t('Every month', 'Jeden Monat')) + repeat('yearly', t('Every year', 'Jedes Jahr')))}</select></label>
+    <div class="grid-pair" id="event-repeat"${flag('hidden', !recurrence)}>
+      <div class="field"><span class="field-label">${t('Every', 'Alle')}</span>
+        <span class="input-unit"><input name="every" type="number" min="1" max="${recurrence === 'weekly' || !recurrence ? 52 : 12}" inputmode="numeric" value="${every}" aria-label="${t('Interval', 'Abstand')}"${flag('disabled', !recurrence)}><span id="event-every-unit">${eventUnit(recurrence, every)}</span></span></div>
+      <label class="field">${t('Until', 'Bis')}${raw(optional())}<input name="until" type="date" min="${date}" value="${entry?.until ?? ''}"${flag('disabled', !recurrence)}></label>
+      <span class="hint pair-hint">${t('Without “Until” the event repeats for ever.', 'Ohne „Bis“ wiederholt sich der Termin für immer.')}</span>
+    </div>
     <label class="field">${t('Place', 'Ort')}${raw(optional())}<input name="location" maxlength="110" placeholder="${t('e.g. Main Street 5', 'z. B. Hauptstraße 5')}" value="${entry?.location ?? ''}"></label>`;
+}
+
+/** Shows the interval and last day only for a repeating event, and keeps the unit and limits in step. */
+export function applyEventRepeat() {
+  const recurrence = form.elements.recurrence.value;
+  toggleFields(dialog.querySelector('#event-repeat'), Boolean(recurrence));
+  form.elements.every.max = recurrence === 'weekly' ? 52 : 12;
+  updateEventUnit();
+}
+
+export function updateEventUnit() {
+  const label = dialog.querySelector('#event-every-unit');
+  if (label) label.textContent = eventUnit(form.elements.recurrence.value, form.elements.every.valueAsNumber);
 }
 
 export function updateEveryUnit() {

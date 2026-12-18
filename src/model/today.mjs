@@ -33,7 +33,7 @@ export function groupToday(data, placed = (kind, entry) => entry) {
     if (!schedule.current || schedule.paused || schedule.skipped || schedule.ended) continue;
     const own = todayOf(data, routine);
     items.push({ kind: 'routine', entry: routine, at, done: routine.schedule.done, doneToday: routine.schedule.done && routine.schedule.completedOn === own,
-      placedDone: schedule.done, due: schedule.dueOn ?? '9999-12-31', time: at.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= own, newDay: own > today });
+      placedDone: schedule.done, due: schedule.dueOn ?? '9999-12-31', time: at.startTime || at.dueTime || '99:99', dueToday: Boolean(schedule.dueOn) && schedule.dueOn <= own, newDay: own > today });
   }
   const byDeadline = (a, b) => a.due.localeCompare(b.due) || a.time.localeCompare(b.time) || a.entry.title.localeCompare(b.entry.title);
   const isOverdue = (item) => item.at.status === 'overdue';

@@ -118,6 +118,11 @@ export function routineFields(common, input, entry, today) {
   if (!DUE_MODES.includes(due)) throw new PlannerError('Choose when the routine is due.', 'Wähle, wann die Routine fällig ist.');
   const start = field.date(input.start, ['The start date', 'Das Startdatum'], true);
   const dueTime = field.time(field.entered(input, entry, 'dueTime'), ['The due time', 'Die Fälligkeitszeit']);
+  // A window of the day: from `startTime` until `dueTime` (the deadline); either may stand alone.
+  const startTime = field.time(field.entered(input, entry, 'startTime'), ['The start time', 'Die Startzeit']);
+  if (startTime && dueTime && startTime >= dueTime) {
+    throw new PlannerError('The “until” time must be after the “from” time.', 'Die Uhrzeit „bis“ muss nach „von“ liegen.');
+  }
   const end = field.date(field.entered(input, entry, 'end'), ['The end date', 'Das Enddatum']);
   if (end && end < start) {
     throw new PlannerError('The end date must be on or after the start date.',
@@ -133,6 +138,7 @@ export function routineFields(common, input, entry, today) {
     JSON.stringify(entry.monthWeekday ?? null) === JSON.stringify(monthWeekday);
   const routine = {
     ...common, every, unit, weekdays, start, end, dueTime,
+    ...(startTime ? { startTime } : {}),
     lastDone: sameSchedule ? entry.lastDone : null,
     completedOn: sameSchedule ? entry.completedOn : null
   };
