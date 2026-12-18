@@ -86,9 +86,9 @@ function noteCard(data, note) {
     </div>
     ${raw(reminder || link ? '<div class="note-extras">' + reminder + link + '</div>' : '')}
     <footer class="note-meta">
-      <button type="button" class="button ghost small note-more" data-action="note-expand" data-id="${note.id}" aria-expanded="${open}">${open ? t('Show less', 'Weniger anzeigen') : t('Show more', 'Mehr anzeigen')}</button>
-      ${raw(note.template && !note.archived ? html`<button type="button" class="button secondary small" data-action="note-use" data-id="${note.id}">${t('Use', 'Verwenden')}</button>` : '')}
       <span class="note-about"><span class="note-folder">${folder}</span><span>${(folder ? '· ' : '') + changed}</span></span>
+      ${raw(note.template && !note.archived ? html`<button type="button" class="button secondary small" data-action="note-use" data-id="${note.id}">${t('Use', 'Verwenden')}</button>` : '')}
+      <button type="button" class="button ghost small note-more" data-action="note-expand" data-id="${note.id}" aria-expanded="${open}">${open ? t('Show less', 'Weniger anzeigen') : t('Show more', 'Mehr anzeigen')}</button>
     </footer>
   </article>`;
 }

@@ -31,12 +31,17 @@
 .note-items .is-done .note-item-title { color: var(--text-subtle); text-decoration: line-through; }
 .note-meta { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); min-height: 2rem; margin-top: auto; color: var(--text-subtle); font-size: var(--size-s); white-space: nowrap; }
 .note-card:not(.is-open):not(.is-clipped) .note-more { visibility: hidden; }
-.note-about { display: flex; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
+.note-about { flex: 1 1 0; display: flex; justify-content: flex-start; gap: var(--space-2); min-width: 0; }
+/* The buttons keep one line and their size; the date and folder give way (the folder is cut with …). */
+.note-meta .button { flex: none; white-space: nowrap; }
+.note-about > span:last-child { flex: none; }
+.note-about > .note-folder { min-width: 0; }
 .note-folder { overflow: hidden; text-overflow: ellipsis; }
 
 /* On a phone, as on the planner pages: the search with "New" in the first row, the rest below in pairs. */
 .note-toolbar-main { display: flex; align-items: center; gap: var(--space-5); flex: 1 1 9rem; min-width: 0; }
 .note-toolbar-main > .search-field { flex: 1 1 auto; min-width: 0; max-width: none; }
+.note-toolbar-main > .button { flex: none; white-space: nowrap; }
 @media (max-width: 52rem) {
   .note-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .note-toolbar > .note-toolbar-main { grid-column: 1 / -1; }
