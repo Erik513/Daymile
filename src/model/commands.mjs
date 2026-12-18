@@ -261,6 +261,8 @@ function postponeDated(entry, { days }) {
   entry.date = addDays(entry.date, days);
   if (entry.start) entry.start = addDays(entry.start, days);
   if (entry.endDate) entry.endDate = addDays(entry.endDate, days);
+  // A series moves as a whole, also its last day.
+  if (entry.until) entry.until = addDays(entry.until, days);
 }
 
 /** Applies `command` to the workspace content `state`. Throws a `PlannerError` for invalid commands. */

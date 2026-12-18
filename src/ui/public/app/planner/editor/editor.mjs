@@ -14,7 +14,7 @@ import { checklistRow, fieldsFor, templateValues, updateStepMoves } from './entr
 import { milestoneRow } from './goal-fields.mjs';
 import { dialog, errorText, fieldsContainer, form, state, toggleFields } from './parts.mjs';
 import { readFields } from './read-fields.mjs';
-import { applyCadence, pauseRow, timeRow, updateEveryUnit } from './schedule-fields.mjs';
+import { applyCadence, applyEventRepeat, pauseRow, timeRow, updateEventUnit, updateEveryUnit } from './schedule-fields.mjs';
 import { updateSummaries } from './summaries.mjs';
 import { addLabel } from '../entry-parts.mjs';
 import { deleteWithUndo, notify, showError } from '../../ui/dialogs.mjs';
@@ -66,7 +66,9 @@ const changeHandlers = {
   every(target) {
     if (!target.value || target.valueAsNumber < 1) target.value = '1';
     updateEveryUnit();
+    updateEventUnit();
   },
+  recurrence: () => applyEventRepeat(),
   cadence: () => applyCadence(),
   repeat: () => applyCadence(),
   trackQuantity(target) { toggleFields(dialog.querySelector('#measurement-fields'), target.checked); },
@@ -77,6 +79,7 @@ const changeHandlers = {
     if (state.editing.kind === 'goal' && form.elements.date) form.elements.date.min = target.value;
   },
   date(target) {
+    if (state.editing.kind === 'event') { if (form.elements.until) form.elements.until.min = target.value; }
     if (form.elements.dueTime) form.elements.dueTime.disabled = !target.value;
     if (form.elements.endDate) form.elements.endDate.min = target.value;
   },
@@ -84,7 +87,7 @@ const changeHandlers = {
 };
 
 dialog.addEventListener('input', (event) => {
-  if (event.target.name === 'every') updateEveryUnit();
+  if (event.target.name === 'every') { updateEveryUnit(); updateEventUnit(); }
   updateSummaries();
   updateStepMoves();
 });

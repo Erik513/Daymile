@@ -181,7 +181,7 @@ A routine repeats either at an interval or on set days:
 - **On days of the month:** e.g. the 1st and 15th, or the last day; every month or every N months. Days a month does not have fall on its last day.
 - **On a weekday of the month:** the first, second, third, fourth or last Monday … Sunday, every month or every N months.
 
-Routines on set days are due on each of those days. Under **Several times a day** in the routine editor, add times such as 08:00 and 20:00: each one is ticked separately on the entry, and the routine is done once all times of the day are ticked (the main check ticks all at once). For intervals, pick how the next date is set:
+A routine can also be due in a window of the day: under **Time of day** enter *From* and *Until* (e.g. 12:00 to 16:00 for a vitamin); *Until* alone is a deadline after which the routine is overdue. Events can repeat every 2nd, 3rd … week, month or year and stop on a last day (*Until*). Routines on set days are due on each of those days. Under **Several times a day** in the routine editor, add times such as 08:00 and 20:00: each one is ticked separately on the entry, and the routine is done once all times of the day are ticked (the main check ticks all at once). For intervals, pick how the next date is set:
 
 - **Fixed rhythm** counts from the start date. Under **Due**, choose whether each date is due *any time until the end of its period* or *on the date itself* (rent on the 1st). A missed date stays overdue until the next one begins.
 - **After completion** opens the next occurrence the day after you finish it and makes it due one interval later. If you change a filter every 14 days and do it on day 2, it is due again on day 16. An unfinished occurrence stays due until you do it.

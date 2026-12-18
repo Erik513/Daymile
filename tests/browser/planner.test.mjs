@@ -1,7 +1,7 @@
 /** Tasks, routines and goals, clicked through in a real browser. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addEntry, addTask, click, describeApp, page, tab, titles } from '../helpers/app.mjs';
+import { addEntry, addTask, click, describeApp, page, tab, titles, workspace } from '../helpers/app.mjs';
 
 describeApp('Planning in the browser', () => {
   test('a task with steps: added right in the editor, ticked one by one, the task itself ticked last', async () => {
@@ -193,5 +193,25 @@ describeApp('Planning in the browser', () => {
       await page.eval(`localStorage.setItem('daymile-workspace', ${JSON.stringify(original)});`);
       await page.reload();
     }
+  });
+  test('a routine gets a window of the day in the editor, and an event repeats every second week until a last day', async () => {
+    await addEntry('routine');
+    await page.waitFor(`document.querySelector('#editor').open`);
+    await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = 'UI-Test Vitamin D3 + K2';
+      form.elements.startTime.value = '12:00'; form.elements.dueTime.value = '16:00'; form.requestSubmit();`);
+    await page.waitFor(`!document.querySelector('#editor').open`);
+    const routine = (await workspace()).routines.find(({ title }) => title === 'UI-Test Vitamin D3 + K2');
+    assert.deepEqual([routine.startTime, routine.dueTime], ['12:00', '16:00']);
+    await page.waitFor(`[...document.querySelectorAll('#view-content .row')].some((row) => /UI-Test Vitamin/.test(row.textContent) && /12:00–16:00/.test(row.textContent))`);
+    await addEntry('event');
+    await page.waitFor(`document.querySelector('#editor').open`);
+    const hidden = await page.eval(`return document.querySelector('#event-repeat').hidden;`);
+    assert.equal(hidden, true, 'the interval is only shown for a repeating event');
+    await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = 'UI-Test Müll';
+      form.elements.recurrence.value = 'weekly'; form.elements.recurrence.dispatchEvent(new Event('change', { bubbles: true }));
+      form.elements.every.value = '2'; form.elements.until.value = '2999-01-01'; form.requestSubmit();`);
+    await page.waitFor(`!document.querySelector('#editor').open`);
+    const event = (await workspace()).events.find(({ title }) => title === 'UI-Test Müll');
+    assert.deepEqual([event.recurrence, event.every, event.until], ['weekly', 2, '2999-01-01']);
   });
 });

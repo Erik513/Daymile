@@ -12,6 +12,8 @@ const SUMMARIES = {
   times: () => list(form.querySelectorAll('[name="timeOfDay"]'), (input) => input.value) || t('Off', 'Aus'),
   measurement: () => form.elements.trackQuantity?.checked ?
     [form.elements.targetAmount.value, form.elements.measurementUnit.value].filter(Boolean).join(' ') : t('Off', 'Aus'),
+  repeatmode: () => form.querySelector('input[name="repeat"][value="afterCompletion"]')?.checked ? t('After completion', 'Nach Erledigung') :
+    form.elements.due?.value === 'start' ? t('Fixed, on the date', 'Fest, am Stichtag') : t('Fixed, by period end', 'Fest, bis Ende'),
   pauses: () => count(form.querySelectorAll('[name="pauseFrom"]').length, t('pause', 'Pause'), t('pauses', 'Pausen')),
   milestones: () => count(form.querySelectorAll('[name="milestoneTarget"]').length, t('level', 'Stufe'), t('levels', 'Stufen')),
   goaltimes: () => [form.elements.startTime?.value, form.elements.dueTime?.value].some(Boolean) ?

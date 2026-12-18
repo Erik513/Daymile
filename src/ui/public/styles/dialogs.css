@@ -40,6 +40,13 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .optional { color: var(--text-subtle); font-weight: 400; font-size: var(--size-s); }
 .hint { color: var(--text-muted); font-size: var(--size-s); font-weight: 400; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+/* Two fields side by side in the editor, on a phone as well, so a pair (from – until, start – end) never changes places. */
+.grid-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+.grid-pair > * { min-width: 0; }
+.field > .field-label { display: block; }
+.time-window .grid-pair { margin-top: .35rem; }
+.grid-pair > .pair-hint { grid-column: 1 / -1; margin-top: -.3rem; }
+#event-repeat .input-unit input { width: 4rem; flex: none; }
 .stack { display: grid; gap: var(--space-6); }
 .panel { display: grid; gap: var(--space-5); padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); }
 .milestone-rows { display: grid; gap: var(--space-5); }
@@ -226,6 +233,8 @@ button, a, label, summary, nav, .chip, .toast, [data-action] {
 .grid-every { display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1fr) auto; }
 .repeat-hint { margin-top: -.45rem; }
 .choice-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+/* The rows of the editor keep the height of their content; a folded list of options (it clips) would otherwise be squeezed to its border and lie over the next row. */
+#editor .dialog-body { grid-auto-rows: max-content; }
 .option-list { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: clip; min-height: min-content; }
 .option + .option { border-top: 1px solid var(--border); }
 .option > summary { display: flex; align-items: center; gap: var(--space-5); min-height: 2.9rem; padding: .5rem .85rem; font-size: var(--size-l); }

@@ -98,7 +98,8 @@ const isGoal = (entry) => isEntry(entry) && isAmount(entry.target) && isAmount(e
 const isEvent = (entry) => isEntry(entry) && isDate(entry.date) && optional(isDate)(entry.endDate) &&
   ['startTime', 'endTime'].every((key) => optional(isTime)(entry[key])) &&
   (entry.location === undefined || typeof entry.location === 'string') &&
-  (entry.recurrence === undefined || ['weekly', 'monthly', 'yearly'].includes(entry.recurrence));
+  (entry.recurrence === undefined || ['weekly', 'monthly', 'yearly'].includes(entry.recurrence)) &&
+  (entry.every === undefined || (Number.isInteger(entry.every) && entry.every >= 1 && entry.every <= 52)) && optional(isDate)(entry.until);
 
 const isExercise = (value) => hasId(value) && typeof value.name === 'string' && Number.isInteger(value.sets) && value.sets > 0 &&
   Number.isInteger(value.reps) && value.reps > 0 && ['reps', 'seconds'].includes(value.unit) && isAmount(value.weight) && isLog(value.log);

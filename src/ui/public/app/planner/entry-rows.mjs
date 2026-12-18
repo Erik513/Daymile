@@ -111,7 +111,7 @@ function isDueToday(data, entry, kind) {
 }
 
 /** The badge of an entry: "Due today" (filled) for an open entry due today, otherwise its status. */
-function entryBadge(data, entry, kind, { done = false, dueToday = isDueToday(data, entry, kind), dueTime = entry.dueTime } = {}) {
+function entryBadge(data, entry, kind, { done = false, dueToday = isDueToday(data, entry, kind), dueTime = kind === 'routine' ? routineTime(entry) : entry.dueTime } = {}) {
   return dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime, todayOf(data, entry) > data.today) : statusBadge(entry.status);
 }
 export const searchBadge = (data, entry, kind) => entryBadge(data, displayEntry(entry), kind, { done: Boolean(entry.completedOn) });
@@ -170,6 +170,19 @@ function relativeDay(data, date) {
 
 const RECURRENCE_LABELS = () => ({ weekly: t('Weekly', 'Wöchentlich'), monthly: t('Monthly', 'Monatlich'), yearly: t('Yearly', 'Jährlich') });
 
+/** "Weekly", "Every 2 weeks" and, when it stops, "until 24 Jan"; empty for an event that does not repeat. */
+function repetitionLabel(event) {
+  if (!event.recurrence) return '';
+  const every = event.every ?? 1;
+  const unit = { weekly: ['week', 'weeks', 'Woche', 'Wochen'], monthly: ['month', 'months', 'Monat', 'Monate'], yearly: ['year', 'years', 'Jahr', 'Jahre'] }[event.recurrence];
+  const base = every === 1 ? RECURRENCE_LABELS()[event.recurrence] : t('Every ' + every + ' ' + unit[1], 'Alle ' + every + ' ' + unit[3]);
+  return base + (event.until ? ' ' + t('until ', 'bis ') + formatDate(event.until) : '');
+}
+
+/** The time of day of a routine: a window "12:00–16:00", "from 12:00", or just its deadline. */
+export const routineTime = (routine) => routine.startTime && routine.dueTime ? routine.startTime + '–' + routine.dueTime :
+  routine.startTime ? t('from ', 'ab ') + routine.startTime : routine.dueTime ?? '';
+
 /** When an event takes place: on a page of days only the time (and until when it runs), in lists also the date. */
 function eventWhen(data, event, day) {
   const occurrence = day ? eventOccurrences(event, day, day)[0] : event.next;
@@ -184,7 +197,7 @@ function eventWhen(data, event, day) {
 /** An event: not tickable; the time first, then place and repetition. */
 export function eventRow(data, entry, day, showKind = false) {
   const event = displayEntry(entry);
-  const meta = [...eventWhen(data, event, day), event.location, RECURRENCE_LABELS()[event.recurrence]].filter(Boolean).join(' · ');
+  const meta = [...eventWhen(data, event, day), event.location, repetitionLabel(event)].filter(Boolean).join(' · ');
   return listRow(data, event, 'event', { due: day ? '' : event.next?.start, meta, notes: event.notes, checkable: false, showKind });
 }
 
@@ -229,7 +242,7 @@ export function routineRow(data, entry, upcoming = false, showKind = false) {
   const due = schedule.paused || schedule.ended ? '' : upcoming ? schedule.next : schedule.done ? schedule.nextDueOn ?? schedule.next : schedule.dueOn ?? schedule.current;
   return listRow(data, shown, 'routine', {
     due: schedule.done && !upcoming ? '' : due,
-    dueToday, dueTime: routine.dueTime,
+    dueToday, dueTime: routineTime(routine),
     meta: [intervalLabel(routine), date].filter(Boolean).join(' · ') + end,
     done: !upcoming && schedule.done,
     checkable: !upcoming && !schedule.ended && !schedule.paused && !schedule.skipped,

@@ -566,3 +566,19 @@ test('a date moved too far can be moved back, but not before its original day or
   const { tasks: [moved] } = await planner.change('me', { action: 'postpone', kind: 'task', id: task.id, days: -15 });
   assert.equal(moved.date, '2026-11-05');
 });
+
+test('a routine can be due in a window of the day: from a time until a time', async () => {
+  const { open } = await plannerOn();
+  const planner = open();
+  await planner.change('me', { action: 'clearExamples' });
+  const save = (fields) => planner.change('me', { action: 'save', kind: 'routine', fields: { title: 'Vitamin D3 + K2', start: '2026-11-29', every: 1, unit: 'days', ...fields } });
+  const { routines: [routine] } = await save({ startTime: '12:00', dueTime: '16:00' });
+  assert.deepEqual([routine.startTime, routine.dueTime], ['12:00', '16:00']);
+  // Either end can stand alone, and an edit without the field keeps it.
+  assert.equal((await save({ startTime: '', dueTime: '16:00', id: undefined })).routines.length >= 1, true);
+  const edited = await planner.change('me', { action: 'save', kind: 'routine', id: routine.id, fields: { title: 'Vitamin D3 + K2', start: '2026-11-29', every: 1, unit: 'days', notes: 'mit Fett' } });
+  assert.deepEqual([edited.routines.find(({ id }) => id === routine.id).startTime, edited.routines.find(({ id }) => id === routine.id).dueTime], ['12:00', '16:00']);
+  await assert.rejects(save({ startTime: '16:00', dueTime: '12:00' }), /after/);
+  await assert.rejects(save({ startTime: '16:00', dueTime: '16:00' }), /after/);
+  await assert.rejects(save({ startTime: '25:00' }), /invalid/);
+});

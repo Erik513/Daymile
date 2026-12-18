@@ -47,3 +47,27 @@ test('events repeat every week, month or year; a past event has no next date', a
   setDay('2026-12-08');
   await assert.rejects(save({ title: 'Zu lang', date: '2026-12-01', endDate: '2026-12-09', recurrence: 'weekly' }), /at most 7 days/);
 });
+
+test('an event can repeat every second week or every few years and stop on a last day', async () => {
+  const { save } = await eventSetup('2026-12-04');
+  let data = await save({ title: 'Müllabfuhr', date: '2026-11-03', recurrence: 'weekly', every: 2 });
+  data = await save({ title: 'Kurs', date: '2026-11-03', recurrence: 'weekly', until: '2026-12-01' });
+  data = await save({ title: 'Check-up', date: '2024-03-10', recurrence: 'yearly', every: 3 });
+  const find = (title) => data.events.find((event) => event.title === title);
+  // 3 Nov, 17 Nov, 1 Dec, 15 Dec: every second Tuesday.
+  assert.deepEqual(find('Müllabfuhr').next, { start: '2026-12-15', end: '2026-12-15' });
+  assert.equal(find('Müllabfuhr').every, 2);
+  assert.equal(find('Kurs').next, null, 'the last day has passed');
+  assert.equal(find('Kurs').until, '2026-12-01');
+  assert.deepEqual(find('Check-up').next, { start: '2027-03-10', end: '2027-03-10' });
+  const spans = (event, from, to) => eventOccurrences(event, from, to).map(({ start }) => start);
+  assert.deepEqual(spans(find('Müllabfuhr'), '2026-11-01', '2027-01-31'), ['2026-11-03', '2026-11-17', '2026-12-01', '2026-12-15', '2026-12-29', '2027-01-12', '2027-01-26']);
+  assert.deepEqual(spans(find('Kurs'), '2026-11-01', '2027-01-31'), ['2026-11-03', '2026-11-10', '2026-11-17', '2026-11-24', '2026-12-01']);
+  assert.deepEqual(spans(find('Check-up'), '2020-01-01', '2032-01-01'), ['2024-03-10', '2027-03-10', '2030-03-10']);
+  // Without a repetition the interval and the last day mean nothing; wrong ones are refused.
+  data = await save({ title: 'Einmal', date: '2026-12-10', every: 4, until: '2026-12-20' });
+  assert.equal(find('Einmal').every, undefined);
+  assert.equal(find('Einmal').until, undefined);
+  await assert.rejects(save({ title: 'Falsch', date: '2026-12-10', recurrence: 'weekly', until: '2026-12-01' }), /before the first/);
+  await assert.rejects(save({ title: 'Falsch', date: '2026-12-10', recurrence: 'weekly', every: 0 }), /interval/i);
+});

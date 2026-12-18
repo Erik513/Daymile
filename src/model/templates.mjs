@@ -14,7 +14,7 @@ const MAX_TEMPLATES = 50;
 /** The entry as a template keeps: settings stay, progress, dates and links to other things go. */
 function templateEntry(kind, entry) {
   const copy = duplicateEntry(kind, entry);
-  for (const key of ['date', 'start', 'startTime', 'completedOn', 'sample', 'sampleCopy', 'linkedRoutineId', 'fitnessSource']) delete copy[key];
+  for (const key of ['date', 'start', ...(kind === 'routine' ? [] : ['startTime']), 'completedOn', 'sample', 'sampleCopy', 'linkedRoutineId', 'fitnessSource']) delete copy[key];
   if (kind === 'routine') {
     // A routine needs a start date; the editor fills in the day the template is used.
     copy.start = entry.start;
