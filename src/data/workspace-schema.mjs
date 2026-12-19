@@ -99,6 +99,9 @@ const isEvent = (entry) => isEntry(entry) && isDate(entry.date) && optional(isDa
   ['startTime', 'endTime'].every((key) => optional(isTime)(entry[key])) &&
   (entry.location === undefined || typeof entry.location === 'string') &&
   (entry.recurrence === undefined || ['weekly', 'monthly', 'yearly'].includes(entry.recurrence)) &&
+  (entry.monthlyBy === undefined || ['weekday', 'lastWeekday'].includes(entry.monthlyBy)) &&
+  (entry.skips === undefined || (Array.isArray(entry.skips) && entry.skips.every(isDate))) &&
+  (entry.moves === undefined || (Array.isArray(entry.moves) && entry.moves.every((move) => isDate(move?.from) && isDate(move.to)))) &&
   (entry.every === undefined || (Number.isInteger(entry.every) && entry.every >= 1 && entry.every <= 52)) && optional(isDate)(entry.until);
 
 const isExercise = (value) => hasId(value) && typeof value.name === 'string' && Number.isInteger(value.sets) && value.sets > 0 &&

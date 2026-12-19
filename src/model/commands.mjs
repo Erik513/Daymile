@@ -23,6 +23,7 @@ import { pauseRoutine, postponeOccurrence, resumeRoutine, shiftRoutineLevel, ski
 import { completeAllTimes, markRoutineDone, markRoutineOpen, recountMilestones, toggleRoutineStep, toggleRoutineTime, updateRoutineCompletion } from './routines/completion.mjs';
 import { recordRoutineLog, routineTargetOn } from './routines/history.mjs';
 import { currentOccurrence } from './routines/schedule.mjs';
+import { keepExceptions, monthRule, moveEventDate, skipEventDate } from './events.mjs';
 import { fitnessCalendar, saveSettings } from './settings.mjs';
 import { templateCommands } from './templates.mjs';
 
@@ -159,7 +160,11 @@ const entryCommands = {
     event: (entry, command) => postponeDated(entry, command)
   },
   skip: {
-    routine: (entry, command, { today }) => skipOccurrence(entry, command, today)
+    routine: (entry, command, { today }) => skipOccurrence(entry, command, today),
+    event: (entry, command) => skipEventDate(entry, command)
+  },
+  moveOccurrence: {
+    event: (entry, command) => moveEventDate(entry, command)
   },
   pause: {
     routine: (entry, command, { today }) => pauseRoutine(entry, command, today)
@@ -263,6 +268,8 @@ function postponeDated(entry, { days }) {
   if (entry.endDate) entry.endDate = addDays(entry.endDate, days);
   // A series moves as a whole, also its last day.
   if (entry.until) entry.until = addDays(entry.until, days);
+  if (entry.monthlyBy) entry.monthlyBy = monthRule(entry.date, entry.monthlyBy);
+  if (entry.recurrence) keepExceptions(entry);
 }
 
 /** Applies `command` to the workspace content `state`. Throws a `PlannerError` for invalid commands. */

@@ -27,7 +27,11 @@ export function readFields(kind) {
     delete fields.cadence;
   }
   fields.important = formData.has('important');
-  if (kind === 'task') fields.onDay = fields.onDay === '1';
+  if (kind === 'task') {
+    fields.onDay = fields.onDay === '1';
+    if (fields.onDay) fields.startTime = fields.fromTime ?? '';
+    delete fields.fromTime;
+  }
   if (kind === 'event') fields.allDay = formData.has('allDay');
   if (kind === 'goal' && form.elements.fitnessSource) fields.fitnessSource = formData.get('fitnessSource') ? JSON.parse(formData.get('fitnessSource')) : null;
   if (kind === 'goal') fields.linkedRoutineId = formData.get('linkedRoutineId') ?? '';

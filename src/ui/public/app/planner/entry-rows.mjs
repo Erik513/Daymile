@@ -2,7 +2,7 @@
 import { addDays, daysBetween } from '../../../../model/calendar.mjs';
 import { eventOccurrences } from '../../../../model/events.mjs';
 import { todayOf } from '../../../../model/today.mjs';
-import { DECIMAL_PATTERN, flag, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw } from '../core/format.mjs';
+import { DECIMAL_PATTERN, flag, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayOf } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { actionAttributes, categoryBadge, expandedAttributes, isExpanded, moveButtons, statusBadge } from './entry-parts.mjs';
@@ -150,7 +150,7 @@ function taskDate(data, task) {
   if (!task.date) return t('No due date', 'Ohne Termin');
   const today = todayOf(data, task);
   const date = task.date === today ? t('Today', 'Heute') : formatDate(task.date);
-  const time = task.dueTime ? t(' at ', ' um ') + task.dueTime : '';
+  const time = !task.onDay || !task.startTime ? (task.dueTime ? t(' at ', ' um ') + task.dueTime : '') : ' · ' + routineTime(task);
   // Says which of the two the date is: the deadline, or the one day.
   if (!task.onDay) return (task.date > today ? t('By ', 'Bis ') : '') + date + time;
   return (task.date < today ? t('Was for ', 'War für ') : t('Only ', 'Nur ')) + date + time;
@@ -159,7 +159,8 @@ function taskDate(data, task) {
 export function taskRow(data, entry, showKind = false) {
   const task = displayEntry(entry);
   const dueToday = isDueToday(data, task, 'task');
-  const when = !dueToday ? taskDate(data, task) : task.onDay ? t('Only today', 'Nur heute') : '';
+  const window = task.onDay && task.startTime ? ' · ' + routineTime(task) : '';
+  const when = !dueToday ? taskDate(data, task) : task.onDay ? t('Only today', 'Nur heute') + window : '';
   // The note goes on its own line below; with an amount or steps it is in the details that open.
   return listRow(data, task, 'task', { meta: when, notes: task.measurement || task.checklist?.length ? '' : task.notes, done: Boolean(task.completedOn), showKind, due: task.date,
     dueToday, dueTime: task.dueTime });
@@ -180,7 +181,8 @@ function repetitionLabel(event) {
   const every = event.every ?? 1;
   const unit = { weekly: ['week', 'weeks', 'Woche', 'Wochen'], monthly: ['month', 'months', 'Monat', 'Monate'], yearly: ['year', 'years', 'Jahr', 'Jahre'] }[event.recurrence];
   const base = every === 1 ? RECURRENCE_LABELS()[event.recurrence] : t('Every ' + every + ' ' + unit[1], 'Alle ' + every + ' ' + unit[3]);
-  return base + (event.until ? ' ' + t('until ', 'bis ') + formatDate(event.until) : '');
+  const rule = !event.monthlyBy ? '' : ' ' + (event.monthlyBy === 'lastWeekday' ? t('on the last ', 'am letzten ') : t('on the ' + Math.ceil(Number(event.date.slice(8)) / 7) + '. ', 'am ' + Math.ceil(Number(event.date.slice(8)) / 7) + '. ')) + weekdayOf(event.date, 'long');
+  return base + rule + (event.until ? ' ' + t('until ', 'bis ') + formatDate(event.until) : '');
 }
 
 /** The time of day of a routine: a window "12:00–16:00", "from 12:00", or just its deadline. */

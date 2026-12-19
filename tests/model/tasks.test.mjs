@@ -182,3 +182,14 @@ test('a task only for one day is not announced before it, is due that day and ov
   const changed = await planner.change('me', { action: 'save', kind: 'task', id: task.id, fields: { ...fields, onDay: false } });
   assert.deepEqual([changed.tasks[0].onDay, changed.tasks[0].status], [undefined, 'dueSoon']);
 });
+
+test('a task for one day can have a window of time', async () => {
+  const { open, setDay } = await plannerOn();
+  const planner = open();
+  setDay('2026-10-19');
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Call the office', date: '2026-10-21', onDay: true, startTime: '09:00', dueTime: '12:00' };
+  const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task', fields });
+  assert.deepEqual([task.startTime, task.dueTime, task.start], ['09:00', '12:00', '']);
+  await assert.rejects(planner.change('me', { action: 'save', kind: 'task', fields: { ...fields, startTime: '13:00' } }), /after the “from”/);
+});

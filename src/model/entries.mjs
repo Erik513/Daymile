@@ -16,11 +16,15 @@ export const MAX_ENTRIES_PER_KIND = 1000;
 function dateWindow(input, entry, calendar, dateLabel) {
   const date = field.date(input.date, dateLabel);
   const start = field.date(field.entered(input, entry, 'start'), ['The start date', 'Das Startdatum']);
-  const startTime = start ? field.time(field.entered(input, entry, 'startTime'), ['The start time', 'Die Startzeit']) : '';
+  // A task for one day has no start date, but may have a time from which it can be done.
+  const startTime = start || input.onDay ? field.time(field.entered(input, entry, 'startTime'), ['The start time', 'Die Startzeit']) : '';
   const dueTime = date ? field.time(field.entered(input, entry, 'dueTime'), ['The due time', 'Die Fälligkeitszeit']) : '';
   if (start && date && (start > date ||
       calendar.inPlannerDay(start, startTime || calendar.dayStart) >= calendar.deadline(date, dueTime))) {
     throw new PlannerError('The deadline must be after the start.', 'Die Fälligkeit muss nach dem Start liegen.');
+  }
+  if (input.onDay && startTime && dueTime && startTime >= dueTime) {
+    throw new PlannerError('The “until” time must be after the “from” time.', 'Die Uhrzeit „bis“ muss nach „von“ liegen.');
   }
   return { date, start, startTime, dueTime };
 }
@@ -34,6 +38,7 @@ export function duplicateEntry(kind, entry, title) {
   copy.title = field.text(title ?? entry.title, 110, ['The title', 'Der Titel'], true);
   delete copy.sample;
   delete copy.sampleCopy;
+  if (kind === 'event') { delete copy.skips; delete copy.moves; }
   if (copy.milestones) copy.milestones = freshMilestones(copy.milestones);
   if (kind === 'task') {
     copy.completedOn = null;
@@ -69,7 +74,7 @@ function taskFields(common, input, entry, today, calendar) {
   const only = onDay && Boolean(input.date);
   const task = {
     ...common,
-    ...dateWindow(only ? { ...input, start: '', startTime: '' } : input, entry, calendar, ['The due date', 'Das Fälligkeitsdatum']),
+    ...dateWindow(only ? { ...input, start: '', onDay: true } : { ...input, onDay: false }, entry, calendar, ['The due date', 'Das Fälligkeitsdatum']),
     completedOn: entry?.completedOn ?? null
   };
   if (only) task.onDay = true;

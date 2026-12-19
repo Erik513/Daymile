@@ -3,6 +3,7 @@
  * Opened from the ⋯ button of every task, routine and goal.
  */
 import { addDays, daysBetween } from '../../../../model/calendar.mjs';
+import { eventOccurrences } from '../../../../model/events.mjs';
 import { flag, formatDate, html, raw, weekdayOf, parseDecimal } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
@@ -45,12 +46,14 @@ function postponeSection(kind, entry) {
   if (kind !== 'routine') {
     if (!entry.date) return '';
     // A repeating event moves as a whole series, counted from its next date.
-    const from = kind === 'event' ? entry.next?.start ?? entry.date : entry.date;
+    // A single moved date counts from where the series has it.
+    const next = entry.next?.start;
+    const from = kind === 'event' ? entry.moves?.find(({ to }) => to === next)?.from ?? next ?? entry.date : entry.date;
     const hint = kind !== 'event' ? t('Currently due ', 'Aktuell fällig am ') + formatDate(from) :
-      entry.recurrence ? t('Next date: ', 'Nächster Termin: ') + sentence(formatDate(from)) + t('Moving it moves the whole series.', 'Verschieben verlegt die ganze Serie.') :
+      entry.recurrence ? t('Next date: ', 'Nächster Termin: ') + sentence(formatDate(next ?? from)) + t('Moving it moves the whole series.', 'Verschieben verlegt die ganze Serie.') :
       t('Takes place on ', 'Findet statt am ') + formatDate(from);
     return html`<form autocomplete="off" class="action-section" data-form="postpone" data-from="${from}">
-      <h3>${raw(icon('calendar'))}${t('Postpone', 'Verschieben')}</h3>
+      <h3>${raw(icon('calendar'))}${entry.recurrence ? t('Move the whole series', 'Ganze Serie verschieben') : t('Postpone', 'Verschieben')}</h3>
       <p class="hint">${hint}</p>
       ${raw(dayChoices(from, undefined, true))}
       <button type="submit" class="button secondary" hidden>${t('Postpone', 'Verschieben')}</button>
@@ -85,6 +88,32 @@ function postponeSection(kind, entry) {
     ${raw(dayChoices(date, mode === 'weekdays' || mode === 'monthly' ? [1, 2, 3] : [1, 2, 3, 7], !scope))}
     ${raw(scope)}
     <button type="submit" class="button secondary"${flag('hidden', !scope)}>${t('Postpone', 'Verschieben')}</button>
+  </form>`;
+}
+
+const dayText = (date) => formatDate(date);
+
+/** One date of a repeating event: cancel it or move it, and bring back the ones that were changed. */
+function singleDateSection(event) {
+  if (!event.recurrence) return '';
+  const today = store.data.today;
+  const dates = eventOccurrences(event, today, addDays(today, 800)).slice(0, 8);
+  const changed = [
+    ...(event.skips ?? []).map((from) => ({ from, to: '' })),
+    ...event.moves ?? []
+  ].filter(({ from, to }) => from >= today || to >= today).sort((a, b) => a.from.localeCompare(b.from));
+  if (!dates.length && !changed.length) return '';
+  const list = changed.map(({ from, to }) => html`<li><span>${dayText(from) + (to ? ' → ' + dayText(to) : t(' cancelled', ' fällt aus'))}</span>
+    <button type="button" class="button secondary small" data-quick="restore-date" data-occurrence="${from}">${t('Restore', 'Wiederherstellen')}</button></li>`).join('');
+  return html`<form autocomplete="off" class="action-section" data-form="single">
+    <h3>${raw(icon('event'))}${t('Only one date', 'Nur ein einzelner Termin')}</h3>
+    ${raw(dates.length ? html`<label class="field">${t('Which date?', 'Welcher Termin?')}<select name="occurrence">${raw(dates.map(({ start }) => html`<option value="${start}">${dayText(start)}</option>`).join(''))}</select></label>
+      <div class="single-date">
+        <label class="field">${t('Move to', 'Verschieben auf')}<input type="date" name="to" required></label>
+        <button type="submit" class="button secondary">${t('Move', 'Verschieben')}</button>
+      </div>
+      <button type="button" class="button secondary" data-quick="cancel-date">${t('Cancel this date', 'Diesen Termin absagen')}</button>` : '')}
+    ${raw(list ? '<ul class="changed-dates">' + list + '</ul>' : '')}
   </form>`;
 }
 
@@ -143,7 +172,7 @@ function render() {
       <button type="submit" class="button secondary" disabled>${t('Save note', 'Notiz speichern')}</button>
     </form>`;
   const history = kind === 'routine' ? routineHistorySection(entry, store.data.today) : kind === 'goal' ? goalHistorySection(entry) : '';
-  const sections = noteSection + importance + history + correctSection(kind, entry, store.data.today) + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : postponeSection(kind, entry));
+  const sections = noteSection + importance + history + correctSection(kind, entry, store.data.today) + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : (kind === 'event' ? singleDateSection(entry) : '') + postponeSection(kind, entry));
   body.innerHTML = sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`;
   // The buttons stay at the bottom of the dialog while the sections above scroll.
   footer.innerHTML = html`<div class="action-more">
@@ -272,6 +301,10 @@ body.addEventListener('submit', async (event) => {
       submit.disabled = notes.value.trim() === notes.dataset.saved;
       return;
     }
+    if (form.dataset.form === 'single') {
+      const { occurrence, to } = form.elements;
+      await send({ action: 'moveOccurrence', occurrence: occurrence.value, to: to.value }, t('Moved to ', 'Verschoben auf ') + formatDate(to.value));
+    }
     if (form.dataset.form === 'pause') {
       await send({ action: 'pause', from: form.elements.from.value, to: form.elements.to.value }, t('Paused', 'Pausiert'));
     }
@@ -313,6 +346,11 @@ dialog.addEventListener('click', (event) => {
   } else if (quick === 'skip') {
     const skip = button.dataset.skip === 'true';
     send({ action: 'skip', occurrence: button.dataset.occurrence, skip }, skip ? t('Date skipped', 'Termin ausgelassen') : t('Date restored', 'Termin wiederhergestellt'));
+  } else if (quick === 'cancel-date') {
+    const occurrence = button.form.elements.occurrence.value;
+    send({ action: 'skip', occurrence, skip: true }, t('Date cancelled', 'Termin abgesagt'), true);
+  } else if (quick === 'restore-date') {
+    send({ action: 'skip', occurrence: button.dataset.occurrence, skip: false }, t('Date restored', 'Termin wiederhergestellt'), true);
   } else if (quick === 'resume') {
     send({ action: 'resume' }, t('Pause ended', 'Pause beendet'));
   }

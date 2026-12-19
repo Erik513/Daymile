@@ -1,4 +1,6 @@
 /** When an entry is due: rhythm, times of day, pauses, dates and the day window. */
+import { isoWeekday } from '../../../../../model/calendar.mjs';
+import { isLastWeekday } from '../../../../../model/events.mjs';
 import { flag, html, orderedWeekdays, raw, unitLabel, weekdayName } from '../../core/format.mjs';
 import { t } from '../../core/i18n.mjs';
 import { icon } from '../../core/icons.mjs';
@@ -152,12 +154,23 @@ export function pauseOption(entry) {
 
 export function dueFields(kind, entry) {
   const date = entry?.date ?? (kind === 'task' ? store.data.today : '');
-  return html`<div class="grid-pair">
-      <label class="field">${kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')}${raw(optional())}
+  const onDay = kind === 'task' && Boolean(entry?.onDay);
+  return html`<div class="grid-pair due-grid${raw(onDay ? ' is-on-day' : '')}">
+      <label class="field due-date">${kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')}${raw(optional())}
         <input name="date" type="date" value="${date}"></label>
-      <label class="field">${t('Time', 'Uhrzeit')}${raw(optional())}
+      ${raw(kind === 'task' ? html`<label class="field"${flag('hidden', !onDay)} data-from-time>${t('From', 'Von')}${raw(optional())}
+        <input name="fromTime" type="time" value="${onDay ? entry.startTime ?? '' : ''}"${flag('disabled', !date)}></label>` : '')}
+      <label class="field"><span data-due-label>${onDay ? t('Until', 'Bis') : t('Time', 'Uhrzeit')}</span>${raw(optional())}
         <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${flag('disabled', !date)}></label>
     </div>${raw(kind === 'task' ? onDayChoice(entry, date) : '')}`;
+}
+
+/** A task for one day has a window of time: the date takes the whole row, "from" and "until" stand below it. */
+export function applyOnDay(onDay) {
+  dialog.querySelector('.due-grid').classList.toggle('is-on-day', onDay);
+  dialog.querySelector('[data-from-time]').hidden = !onDay;
+  dialog.querySelector('[data-due-label]').textContent = onDay ? t('Until', 'Bis') : t('Time', 'Uhrzeit');
+  dialog.querySelector('[data-option="start"]').hidden = onDay;
 }
 
 /** "By this day" (may be done earlier) or "only on this day". */
@@ -236,6 +249,8 @@ export function eventDateFields(entry) {
       <label class="field">${t('To', 'Bis')}${raw(optional())}<input name="endTime" type="time" value="${entry?.endTime ?? ''}"${flag('disabled', allDay)}></label>
     </div>
     <label class="field">${t('Repeat', 'Wiederholung')}<select name="recurrence">${raw(repeat('', t('Never', 'Nie')) + repeat('weekly', t('Every week', 'Jede Woche')) + repeat('monthly', t('Every month', 'Jeden Monat')) + repeat('yearly', t('Every year', 'Jedes Jahr')))}</select></label>
+    <label class="field" id="event-monthly"${flag('hidden', recurrence !== 'monthly')}>${t('On', 'Am')}
+      <select name="monthlyBy">${raw(monthlyOptions(date, entry?.monthlyBy ?? ''))}</select></label>
     <div class="grid-pair" id="event-repeat"${flag('hidden', !recurrence)}>
       <div class="field"><span class="field-label">${t('Every', 'Alle')}</span>
         <span class="input-unit"><input name="every" type="number" min="1" max="${recurrence === 'weekly' || !recurrence ? 52 : 12}" inputmode="numeric" value="${every}" aria-label="${t('Interval', 'Abstand')}"${flag('disabled', !recurrence)}><span id="event-every-unit">${eventUnit(recurrence, every)}</span></span></div>
@@ -245,10 +260,33 @@ export function eventDateFields(entry) {
     <label class="field">${t('Place', 'Ort')}${raw(optional())}<input name="location" maxlength="110" placeholder="${t('e.g. Main Street 5', 'z. B. Hauptstraße 5')}" value="${entry?.location ?? ''}"></label>`;
 }
 
+/** The ways a monthly event can follow its first date: the day of the month, or its weekday ("2nd Tuesday"). */
+function monthlyOptions(date, chosen) {
+  if (!date) return '';
+  const day = Number(date.slice(8));
+  const weekday = weekdayName(isoWeekday(date), 'long');
+  const nth = Math.ceil(day / 7);
+  const option = (value, label) => html`<option value="${value}"${flag('selected', chosen === value)}>${label}</option>`;
+  return option('', t('the ' + ordinal(day) + ' of the month', day + '. Tag des Monats')) +
+    (day <= 28 ? option('weekday', t('the ' + ordinal(nth) + ' ' + weekday + ' of the month', nth + '. ' + weekday + ' im Monat')) : '') +
+    (isLastWeekday(date) ? option('lastWeekday', t('the last ' + weekday + ' of the month', 'letzten ' + weekday + ' im Monat')) : '');
+}
+
+const ordinal = (number) => number + (['th', 'st', 'nd', 'rd'][number % 100 > 10 && number % 100 < 14 ? 0 : number % 10] ?? 'th');
+
+/** The monthly choices follow the chosen date. */
+export function applyMonthlyChoice() {
+  const select = form.elements.monthlyBy;
+  if (!select) return;
+  select.innerHTML = monthlyOptions(form.elements.date.value, select.value);
+  if (select.selectedIndex < 0) select.selectedIndex = 0;
+}
+
 /** Shows the interval and last day only for a repeating event, and keeps the unit and limits in step. */
 export function applyEventRepeat() {
   const recurrence = form.elements.recurrence.value;
   toggleFields(dialog.querySelector('#event-repeat'), Boolean(recurrence));
+  dialog.querySelector('#event-monthly').hidden = recurrence !== 'monthly';
   form.elements.every.max = recurrence === 'weekly' ? 52 : 12;
   updateEventUnit();
 }

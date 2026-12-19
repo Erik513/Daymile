@@ -14,7 +14,7 @@ import { checklistRow, fieldsFor, templateValues, updateStepMoves } from './entr
 import { milestoneRow } from './goal-fields.mjs';
 import { dialog, errorText, fieldsContainer, form, state, toggleFields } from './parts.mjs';
 import { readFields } from './read-fields.mjs';
-import { applyCadence, applyEventRepeat, pauseRow, timeRow, updateEventUnit, updateEveryUnit } from './schedule-fields.mjs';
+import { applyCadence, applyEventRepeat, applyMonthlyChoice, applyOnDay, pauseRow, timeRow, updateEventUnit, updateEveryUnit } from './schedule-fields.mjs';
 import { updateSummaries } from './summaries.mjs';
 import { addLabel } from '../entry-parts.mjs';
 import { deleteWithUndo, notify, showError } from '../../ui/dialogs.mjs';
@@ -82,9 +82,11 @@ const changeHandlers = {
     if (state.editing.kind === 'event') { if (form.elements.until) form.elements.until.min = target.value; }
     if (form.elements.dueTime) form.elements.dueTime.disabled = !target.value;
     for (const radio of form.querySelectorAll('[name="onDay"]')) radio.disabled = !target.value;
+    if (form.elements.fromTime) form.elements.fromTime.disabled = !target.value;
+    applyMonthlyChoice();
     if (form.elements.endDate) form.elements.endDate.min = target.value;
   },
-  onDay(target) { dialog.querySelector('[data-option="start"]').hidden = target.value === '1'; },
+  onDay(target) { applyOnDay(target.value === '1'); },
   allDay(target) { toggleFields(dialog.querySelector('#event-times'), !target.checked); }
 };
 

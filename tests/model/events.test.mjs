@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { eventOccurrences } from '../../src/model/events.mjs';
-import { eventSetup } from '../helpers/planner.mjs';
+import { eventSetup, plannerOn } from '../helpers/planner.mjs';
 
 test('an event is all day or from–to, over one or several days, and shows on every day it takes place', async () => {
   const { planner, save } = await eventSetup('2026-12-04');
@@ -70,4 +70,34 @@ test('an event can repeat every second week or every few years and stop on a las
   assert.equal(find('Einmal').until, undefined);
   await assert.rejects(save({ title: 'Falsch', date: '2026-12-10', recurrence: 'weekly', until: '2026-12-01' }), /before the first/);
   await assert.rejects(save({ title: 'Falsch', date: '2026-12-10', recurrence: 'weekly', every: 0 }), /interval/i);
+});
+
+test('a monthly event can follow the weekday, and single dates can be cancelled or moved', async () => {
+  const { open, setDay } = await plannerOn();
+  const planner = open();
+  setDay('2026-12-19');
+  await planner.change('me', { action: 'clearExamples' });
+  const save = async (fields) => (await planner.change('me', { action: 'save', kind: 'event', fields })).events.at(-1);
+  const dates = (event, from, to) => eventOccurrences(event, from, to).map(({ start }) => start);
+
+  const club = await save({ title: 'Club', date: '2027-01-12', recurrence: 'monthly', monthlyBy: 'weekday' });
+  assert.deepEqual(dates(club, '2027-01-01', '2027-03-31'), ['2027-01-12', '2027-02-09', '2027-03-09'], '2nd Tuesday');
+  const last = await save({ title: 'Last Friday', date: '2027-01-29', recurrence: 'monthly', monthlyBy: 'weekday' });
+  assert.equal(last.monthlyBy, 'lastWeekday', 'a 29th can only be the last one');
+  assert.deepEqual(dates(last, '2027-02-01', '2027-03-31'), ['2027-02-26', '2027-03-26']);
+
+  const course = await save({ title: 'Course', date: '2026-12-21', recurrence: 'weekly' });
+  const run = async (command) => (await planner.change('me', { kind: 'event', id: course.id, ...command })).events.at(-1);
+  await run({ action: 'skip', occurrence: '2026-12-21', skip: true });
+  let changed = await run({ action: 'moveOccurrence', occurrence: '2026-12-28', to: '2026-12-30' });
+  assert.deepEqual(dates(changed, '2026-12-19', '2027-01-05'), ['2026-12-30', '2027-01-04']);
+  assert.equal(changed.next.start, '2026-12-30');
+  // Editing keeps the exceptions; bringing the dates back gives the plain series.
+  changed = await run({ action: 'save', fields: { title: 'Sports course', date: '2026-12-21', recurrence: 'weekly' } });
+  assert.deepEqual(dates(changed, '2026-12-19', '2027-01-05'), ['2026-12-30', '2027-01-04']);
+  await run({ action: 'skip', occurrence: '2026-12-21', skip: false });
+  changed = await run({ action: 'skip', occurrence: '2026-12-28', skip: false });
+  assert.deepEqual(dates(changed, '2026-12-19', '2027-01-05'), ['2026-12-21', '2026-12-28', '2027-01-04']);
+  assert.deepEqual([changed.skips, changed.moves], [undefined, undefined]);
+  await assert.rejects(run({ action: 'skip', occurrence: '2026-12-22', skip: true }), /no such date/);
 });
