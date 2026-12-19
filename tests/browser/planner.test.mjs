@@ -198,11 +198,11 @@ describeApp('Planning in the browser', () => {
     await addEntry('routine');
     await page.waitFor(`document.querySelector('#editor').open`);
     await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = 'UI-Test Vitamin D3 + K2';
-      form.elements.startTime.value = '12:00'; form.elements.dueTime.value = '16:00'; form.requestSubmit();`);
+      form.elements.startTime.value = '00:01'; form.elements.dueTime.value = '23:59'; form.requestSubmit();`);
     await page.waitFor(`!document.querySelector('#editor').open`);
     const routine = (await workspace()).routines.find(({ title }) => title === 'UI-Test Vitamin D3 + K2');
-    assert.deepEqual([routine.startTime, routine.dueTime], ['12:00', '16:00']);
-    await page.waitFor(`[...document.querySelectorAll('#view-content .row')].some((row) => /UI-Test Vitamin/.test(row.textContent) && /12:00–16:00/.test(row.textContent))`);
+    assert.deepEqual([routine.startTime, routine.dueTime], ['00:01', '23:59']);
+    await page.waitFor(`[...document.querySelectorAll('#view-content .row')].some((row) => /UI-Test Vitamin/.test(row.textContent) && /00:01–23:59/.test(row.textContent))`);
     await addEntry('event');
     await page.waitFor(`document.querySelector('#editor').open`);
     const hidden = await page.eval(`return document.querySelector('#event-repeat').hidden;`);

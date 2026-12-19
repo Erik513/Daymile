@@ -15,6 +15,19 @@ function dropEntriesNoLongerLow(household) {
   });
 }
 
+/**
+ * Persons used to be kept apart on the article and on its shopping line. Now they are one: where only one side
+ * names somebody, that counts; where both differ, the line does (it was set by hand for this purchase).
+ */
+function joinPersons(household) {
+  for (const article of household.articles) {
+    const lines = household.shopping.filter((entry) => entry.articleId === article.id);
+    const ids = lines.find((entry) => entry.forIds)?.forIds ?? article.forIds;
+    if (!ids) continue;
+    for (const record of [article, ...lines]) record.forIds = [...ids];
+  }
+}
+
 /** Returns whether anything changed (and so has to be saved). */
 export function upgradeHousehold(household) {
   const from = household.defaultsVersion ?? 1;
@@ -25,6 +38,7 @@ export function upgradeHousehold(household) {
   }
   if (from < 3) keepBasicsByLevel(household);
   if (from < 4) dropEntriesNoLongerLow(household);
+  if (from < 5) joinPersons(household);
   household.defaultsVersion = HOUSEHOLD_VERSION;
   return true;
 }

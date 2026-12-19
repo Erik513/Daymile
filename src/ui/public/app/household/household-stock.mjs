@@ -9,7 +9,7 @@ import { BASICS, isUnusedBasic } from '../../../../model/household/basics.mjs';
 import { stockAt, targetStock } from '../../../../model/household/articles.mjs';
 import { articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { articleById, changeHousehold, household, redrawHousehold } from './household-store.mjs';
-import { chosenPeople, hasPeople, isShown, personChips, personTags } from './household-people.mjs';
+import { chosenPeople, hasPeople, isShown, personChips, personFilter, personTags } from './household-people.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
@@ -157,7 +157,8 @@ export function stockPage(data) {
   // A deleted location or category no longer filters.
   if (filters.location && filters.location !== 'none' && !data.locations.some(({ id }) => id === filters.location)) filters.location = '';
   if (filters.category && filters.category !== 'none' && !data.categories.some(({ id }) => id === filters.category)) filters.category = '';
-  const kept = data.articles.filter(tracked);
+  // With a person chosen, counts and empty texts are about their things only.
+  const kept = data.articles.filter((article) => tracked(article) && isShown(article.forIds, data));
   const shown = kept.filter((article) => matches(data, article));
   const filtered = Boolean(search || filters.state || filters.location || filters.category);
   const hint = targeting ? html`<p class="hint stock-count-hint">${t('Set how much you want at home. Once half of it or less is left, what is missing goes on the shopping list; having more is fine. Without a target, an article never goes on the list by itself. Articles kept by level need none: “Low” and “Empty” put them on the list.',
@@ -166,6 +167,7 @@ export function stockPage(data) {
     location, rows: shown.filter((article) => (article.locationId || '') === location.id || (location.id && article.otherLocationId === location.id)).sort(byName)
   })).filter(({ rows }) => rows.length);
   const empty = filtered && kept.length ? t('Nothing matches these filters.', 'Nichts entspricht diesen Filtern.') :
+    personFilter(data) && data.articles.some(tracked) ? t('Nothing in stock is assigned to this person.', 'Dieser Person ist im Vorrat nichts zugeordnet.') :
     t('Nothing in stock yet. Add an article with “+ New”.', 'Noch nichts im Vorrat. Lege mit „+ Neu“ einen Artikel an.');
   // Each location folds; while searching or filtering every group with a match is open.
   const group = (location, rows) => html`<details class="stock-group" data-fold="${location.id}"${flag('open', filtered || isOpen(location.id, true))}>
