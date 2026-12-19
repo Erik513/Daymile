@@ -1,5 +1,5 @@
 /* Shopping list and stock. */
-.trip-choices .household-choice strong, .trip-choices .household-choice small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-choices .household-choice strong, .trip-choices .household-choice small { min-width: 0; overflow-wrap: anywhere; }
 .trip-choices .household-choice small { color: var(--text-muted); font-size: var(--size-s); font-weight: 550; }
 .trip-welcome .shopping-add { width: 100%; padding: 0; margin-top: .4rem; }
 
@@ -163,7 +163,7 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .household-choices li { display: flex; align-items: center; gap: var(--space-3); }
 .household-choices .household-choice { flex: 1; min-width: 0; }
 .household-choice { display: flex; align-items: center; gap: var(--space-5); min-height: 2.8rem; padding: .5rem .75rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-weight: 550; text-align: left; cursor: pointer; }
-.household-choice span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.household-choice span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* Household menu: categories and locations with up to five buttons each. Where a whole name and the buttons do not fit
    on one line, every row puts its buttons on a second line, so names keep whole words and all rows look alike. */

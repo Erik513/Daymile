@@ -87,6 +87,8 @@ input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent)
 .upcoming .row { opacity: .8; }
 .field { display: block; min-width: 0; font-size: var(--size-m); font-weight: 650; color: var(--text); }
 .field > input, .field > select, .field > textarea, .field > .hint, .field > .chips { margin-top: .35rem; font-weight: 400; }
+/* What is typed is never bold like the label above it, also when the box sits in a wrapper (dates with an icon …). */
+.field input, .field select, .field textarea { font-weight: 400; }
 .field > .hint { display: block; }
 .field > label { display: block; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: .35rem; }

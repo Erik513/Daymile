@@ -85,11 +85,11 @@ export function packingPage(trip) {
     ${raw(cardHead({ tone: 'trip', iconName: 'suitcase', title: LIST_TITLES().packing, note: countBadge(counted(items)), tools: html`
       <div class="card-actions">${raw(clearButton('packing', items.length))}</div>` }))}
     <div class="packing-tasks">
-      <button type="button" class="button ${empty ? 'primary' : 'secondary'} small" data-action="trip-suggestions">${raw(icon('sparkle'))}<span>${t('Insert example entries', 'Beispieleinträge einfügen')}</span></button>
-      <button type="button" class="button secondary small" data-action="trip-category-new">${raw(icon('plus'))}<span>${t('New category', 'Neue Kategorie')}</span></button>
+      <button type="button" class="button ${empty ? 'primary' : 'secondary'} small" data-action="trip-suggestions">${raw(icon('sparkle'))}<span>${t('Insert examples', 'Beispiele einfügen')}</span></button>
+      <button type="button" class="button secondary small" data-action="trip-category-new">${raw(icon('plus'))}<span>${t('Category', 'Kategorie')}</span></button>
     </div>
     ${raw(trip.packing.length ? addForm('packing', t('e.g. swimwear', 'z. B. Badesachen'), select) : '')}
-    ${raw(empty ? html`<p class="hint trip-empty">${t('“Insert example entries” adds typical things to pack, sorted into categories. You can change or delete every one afterwards, and take the whole insert back.', '„Beispieleinträge einfügen“ ergänzt typische Dinge zum Einpacken, nach Kategorien sortiert. Du kannst jeden danach ändern oder löschen und das ganze Einfügen rückgängig machen.')}</p>` : '')}
+    ${raw(empty ? html`<p class="hint trip-empty">${t('“Insert examples” adds typical things to pack, sorted into categories. You can change or delete every one afterwards, and take the whole insert back.', '„Beispiele einfügen“ ergänzt typische Dinge zum Einpacken, nach Kategorien sortiert. Du kannst jeden danach ändern oder löschen und das ganze Einfügen rückgängig machen.')}</p>` : '')}
     ${raw(trip.packing.length ? groups : emptyState('suitcase', t('No categories yet. Add one or insert the examples.', 'Noch keine Kategorien. Lege eine an oder füge die Beispiele ein.')))}
   </section>`;
 }

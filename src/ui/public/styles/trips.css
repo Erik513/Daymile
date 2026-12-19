@@ -24,7 +24,7 @@
 .leg-stop { margin: 0 -.75rem; padding: .3rem .75rem 0; border-top: 1px dashed var(--border-strong); background: var(--surface-sunken); border-radius: 0 0 var(--radius) var(--radius); }
 .leg.is-done, .leg-stop.is-done { opacity: .6; }
 .leg-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); padding: .2rem 0 .5rem; }
-.leg-title { display: flex; align-items: center; gap: var(--space-4); min-width: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leg-title { display: flex; align-items: center; gap: var(--space-4); min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
 .leg-title .icon { width: 1rem; height: 1rem; color: var(--text-subtle); flex: none; }
 .leg-number { display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: var(--size-s); font-variant-numeric: tabular-nums; }
 .leg-tools { display: inline-flex; gap: var(--space-1); }
@@ -104,7 +104,8 @@
 .packing-fields input { width: 100%; min-width: 0; }
 .packing-tools { grid-column: 2; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); min-width: 0; }
 .packing-tools .select-field { flex: 1 1 auto; min-width: 0; max-width: 12rem; margin-right: auto; }
-.packing-tools .select-field select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
+.packing-tools .select-field.compact select { width: 100%; max-width: none; min-width: 0; padding-left: .7rem; text-overflow: ellipsis; }
+@media (max-width: 22rem) { .packing-fields { grid-template-columns: minmax(0, 1fr) 3.5rem; } }
 .packing-tools .icon-button:disabled { opacity: .3; }
 .packing-tasks { display: flex; flex-wrap: wrap; gap: var(--space-4); padding-bottom: .6rem; }
 .packing-tasks .button span { display: inline; }
@@ -119,6 +120,18 @@
 @media (min-width: 40rem) {
   .row.packing-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .packing-tools { grid-column: 3; }
+}
+
+/* Phones: station names are long, so start and destination each take a whole row. */
+@media (max-width: 30rem) {
+  .leg-grid > .field:has(input:not([type="time"])[data-name="from"]), .leg-grid > .field:has(input:not([type="time"])[data-name="to"]) { grid-column: 1 / -1; }
+}
+@media (max-width: 22rem) {
+  .leg-tools .icon-button { width: 1.7rem; }
+  .leg-head { gap: var(--space-3); }
+  /* "From outbound" as an icon, so the fold arrow stays in the head line. */
+  .trip-journey .card-actions .button span { display: none; }
+  .trip-journey .card-actions .button { width: var(--control-height, 2.5rem); padding-inline: 0; justify-content: center; }
 }
 
 /* Sharing a trip: the QR code is always black on white, so a camera reads it in dark mode too. */
