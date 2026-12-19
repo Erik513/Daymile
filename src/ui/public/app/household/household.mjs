@@ -12,7 +12,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { amountLabel, articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { openHouseholdMenu, renderHouseholdMenu } from './household-manage.mjs';
-import { chosenPeople, hasPeople, isShown, memberName, personChips, personFilterBar, personTags } from './household-people.mjs';
+import { chosenPeople, hasPeople, isShown, memberName, personChips, personFilter, personFilterBar, personTags } from './household-people.mjs';
 import { openArticleEditor, stockActions, stockModeSwitch, stockPage } from './household-stock.mjs';
 import { areaBar, cardHead, countBadge, emptyState, restoreButton, segmented } from '../ui/blocks.mjs';
 export { stockProgress } from './household-stock.mjs';
@@ -93,7 +93,7 @@ function shoppingPage(data) {
   const add = html`<form autocomplete="off" class="card shopping-add" data-household-form="add">
     <label class="sr-only" for="shopping-input">${t('Add to the list', 'Zur Liste hinzufügen')}</label>
     <input id="shopping-input" name="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 2 milk, 500 g mince', 'z. B. 2 Milch, 500 g Hack')}">
-    ${raw(hasPeople(data) ? html`<label class="shopping-for">${raw(icon('users'))}<span class="sr-only">${t('For', 'Für')}</span><select name="forId" title="${t('For whom', 'Für wen')}"><option value="">${t('Everyone', 'Alle')}</option>${raw(data.members.map((member) => html`<option value="${member.id}">${memberName(member)}</option>`).join(''))}</select></label>` : '')}
+    ${raw(hasPeople(data) ? html`<label class="shopping-for">${raw(icon('users'))}<span class="sr-only">${t('For', 'Für')}</span><select name="forId" title="${t('For whom', 'Für wen')}"><option value="">${t('Everyone', 'Alle')}</option>${raw(data.members.map((member) => html`<option value="${member.id}"${flag('selected', member.id === personFilter(data))}>${memberName(member)}</option>`).join(''))}</select></label>` : '')}
     <button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add', 'Hinzufügen')}</span></button>
     ${raw(hasPeople(data) ? '' : html`<button type="button" class="button ghost small shopping-people-link" data-action="household-people">${raw(icon('users'))}<span>${t('Add people to share who needs what', 'Personen anlegen: wer braucht was')}</span></button>`)}
   </form>`;
@@ -106,7 +106,8 @@ function shoppingPage(data) {
     <header class="section-title"><span class="tone-dot"></span><h2>${t('In the cart', 'Im Wagen')}</h2><span class="count">${data.counts.inCart}</span><span class="hint">${t('Ticked while shopping', 'Beim Einkaufen abgehakt')}</span></header>
     ${raw(cart.length ? '<ul class="rows">' + cart.map((entry) => itemRow(data, entry)).join('') + '</ul>' : '')}
     <div class="shopping-finish"><button type="button" class="button primary" data-action="shopping-finish">${raw(icon('check'))}<span>${t('Finish shopping', 'Einkauf abschließen')}</span></button>
-      <p class="hint">${t('Clears the ticked entries from the list.', 'Entfernt die abgehakten Einträge von der Liste.')}</p></div>
+      <p class="hint">${t('Clears the ticked entries from the list.', 'Entfernt die abgehakten Einträge von der Liste.')}${raw(data.counts.inCart > cart.length + waiting.filter((entry) => entry.checkedAt).length ?
+        ' ' + t('Also those of other people, which the filter hides.', 'Auch die anderer Personen, die der Filter ausblendet.') : '')}</p></div>
   </section>` : '';
   return add + list + cartSection;
 }

@@ -20,7 +20,7 @@ import { conflict, invalid } from '../errors.mjs';
 import { ARTICLE_NAME_MAX, articleFields, articleOf, checkUnit, dropSecond, entryOf, gone, GROUP_LISTS, groupId, HOUSEHOLD_NAME_MAX, oneOf, optionalAmount, setStockAt, stockAt, syncLow, touch, validGroupName } from './articles.mjs';
 import { addBasics, BASICS, isUnusedBasic } from './basics.mjs';
 import { guessCategoryKey } from './guess-category.mjs';
-import { memberCommands, personIds, setPersons, takeMentions } from './members.mjs';
+import { memberCommands, personIds, takeMentions, assignPersons } from './members.mjs';
 import { convert, parseItemInput, sameName } from './units.mjs';
 import { newId } from '../ids.mjs';
 
@@ -62,12 +62,12 @@ const commands = {
         waiting.unit = waiting.unit ?? unit;
       }
       // Added again for someone: the line is then for them as well.
-      if (persons && waiting.forIds) setPersons(waiting, personIds(content, [...new Set([...waiting.forIds, ...persons])]));
-      else if (persons) setPersons(waiting, undefined);
+      if (persons) assignPersons(content, article, waiting.forIds && personIds(content, [...new Set([...waiting.forIds, ...persons])]), stamp);
       waiting.source = 'manual';
       waiting.changedAt = stamp;
       return;
     }
+    if (persons) assignPersons(content, article, persons, stamp);
     content.shopping.push({
       id: newId(), articleId: article.id, ...(parsed.quantity ? { quantity: parsed.quantity, unit } : {}),
       ...(forIds ? { forIds: [...forIds] } : {}),
@@ -90,7 +90,7 @@ const commands = {
         entry.unit = unit;
       }
     }
-    if (Object.hasOwn(command, 'forIds')) setPersons(entry, personIds(content, command.forIds ?? []));
+    if (Object.hasOwn(command, 'forIds')) assignPersons(content, articleOf(content, entry.articleId), personIds(content, command.forIds ?? []), stamp);
     entry.source = 'manual';
     entry.changedAt = stamp;
   },
@@ -150,6 +150,7 @@ const commands = {
     const next = articleFields(content, command.fields, article, stamp);
     if (article) content.articles[content.articles.indexOf(article)] = next;
     else content.articles.push(next);
+    if (Object.hasOwn(command.fields, 'forIds')) assignPersons(content, next, next.forIds, stamp);
     syncLow(content, next, stamp);
   },
 

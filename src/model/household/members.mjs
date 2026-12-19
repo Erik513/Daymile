@@ -25,6 +25,18 @@ export function setPersons(record, ids) {
   else delete record.forIds;
 }
 
+/**
+ * Who something is for belongs to the article: the stock and every line of the shopping list show the same persons,
+ * so a change on either side goes to both.
+ */
+export function assignPersons(content, article, ids, stamp) {
+  for (const record of [article, ...content.shopping.filter((entry) => entry.articleId === article.id)]) {
+    if ((record.forIds ?? []).join() === (ids ?? []).join()) continue;
+    setPersons(record, ids && [...ids]);
+    record.changedAt = stamp;
+  }
+}
+
 function memberOf(content, id) {
   const member = content.members.find((entry) => entry.id === id);
   if (!member) throw notFound('This person has already been removed.', 'Diese Person wurde bereits entfernt.');

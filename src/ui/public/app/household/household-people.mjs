@@ -30,10 +30,10 @@ export function personFilter(data = household.data) {
 /** More than one person: only then the pages show persons at all. */
 export const hasPeople = (data = household.data) => (data?.members.length ?? 0) > 1;
 
-/** True if something for `forIds` (none = everyone) shows under the current filter: for that person or for everyone. */
+/** True if something for `forIds` (none = everyone) shows under the current filter: with a person chosen only what is assigned to them. */
 export const isShown = (forIds, data = household.data) => {
   const person = personFilter(data);
-  return !person || !forIds?.length || forIds.includes(person);
+  return !person || Boolean(forIds?.includes(person));
 };
 
 /** The filter at the top of a page: one compact drop-down, so it takes the same room for any number of people. Empty while there is only one person. */

@@ -245,10 +245,11 @@ describeApp('Household in the browser', () => {
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 3`);
       const titles = () => page.eval(`return [...document.querySelectorAll('.shopping-list .entry-title')].map((title) => title.textContent).sort().join(',');`);
       assert.equal(await page.eval(`return [...document.querySelectorAll('.shopping-row')].filter((row) => row.querySelector('.person-tag')).length;`), 2, 'only entries for someone carry a tag');
-      // The filter shows what is for the person and what is for everyone.
+      // The filter shows only what is assigned to the person, and new things are for them by default.
       await page.eval(`const select = document.querySelector('[data-person-filter]'); select.value = [...select.options].find((option) => option.text === 'Anna').value; select.dispatchEvent(new Event('change', { bubbles: true }));`);
-      await page.waitFor(`document.querySelectorAll('.shopping-row').length === 2`);
-      assert.equal(await titles(), 'Brot,Rasierer');
+      await page.waitFor(`document.querySelectorAll('.shopping-row').length === 1`);
+      assert.equal(await titles(), 'Rasierer');
+      assert.equal(await page.eval(`const select = document.querySelector('.shopping-for select'); return select.options[select.selectedIndex].text;`), 'Anna');
       await page.eval(`const select = document.querySelector('[data-person-filter]'); select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true }));`);
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 3`);
       // The dialog of an entry: both people, then back to everyone, saved with one button.

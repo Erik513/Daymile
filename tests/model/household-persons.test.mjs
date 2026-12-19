@@ -42,9 +42,9 @@ test('an entry is for everyone unless it is given persons: command, @Name or the
   assert.deepEqual(entryOf(data, 'Rasierer').forIds, [anna]);
   assert.deepEqual(byName(data, 'Rasierer').forIds, [anna], 'a new article keeps who it was first bought for');
   assert.equal(entryOf(data, 'Rasierer').quantity, 2000);
-  // A known article keeps its own persons; for a one-off the entry can name others without changing the article.
+  // Who it is for belongs to the article: naming someone for a known one changes it too.
   data = await change({ action: 'addItem', text: 'Zahnpasta @anna' });
-  assert.equal(byName(data, 'Zahnpasta').forIds, undefined, 'a known article is not changed by one entry');
+  assert.deepEqual(byName(data, 'Zahnpasta').forIds, [anna], 'list and stock show the same persons');
   data = await change({ action: 'addItem', text: 'Käse', forIds: [me] });
   assert.deepEqual(entryOf(data, 'Käse').forIds, [me]);
   // An unknown @word stays in the name; everyone chosen is stored as no list.
@@ -101,6 +101,19 @@ test('@Name also finds the first word of a longer name, but only when it is uniq
   data = await change({ action: 'addItem', text: 'Rasierer @max' });
   assert.deepEqual(data.shopping.find((entry) => entry.articleId === byName(data, 'Rasierer')?.id)?.forIds, [memberId(data, 'Max Mustermann')]);
   data = await change({ action: 'addMember', name: 'Max Meier' });
-  data = await change({ action: 'addItem', text: 'Shampoo @max' });
-  assert.ok(byName(data, 'Shampoo @max'), 'two people start with Max: nothing is guessed');
+  data = await change({ action: 'addItem', text: 'Duschschwamm @max' });
+  assert.ok(byName(data, 'Duschschwamm @max'), 'two people start with Max: nothing is guessed');
+});
+
+test('persons are the same in the stock and on the shopping list, whichever side they are changed on', async () => {
+  const { change, anna, me } = await withAnna();
+  let data = await change({ action: 'saveArticle', fields: { name: 'Duschschwamm', stockMode: 'level', level: 'low' } });
+  const id = byName(data, 'Duschschwamm').id;
+  const both = () => [byName(data, 'Duschschwamm').forIds, entryOf(data, 'Duschschwamm').forIds];
+  data = await change({ action: 'saveArticle', id, fields: { forIds: [anna] } });
+  assert.deepEqual(both(), [[anna], [anna]], 'set in the stock, seen on the list');
+  data = await change({ action: 'updateItem', id: entryOf(data, 'Duschschwamm').id, forIds: [me] });
+  assert.deepEqual(both(), [[me], [me]], 'set on the list, seen in the stock');
+  data = await change({ action: 'updateItem', id: entryOf(data, 'Duschschwamm').id, forIds: [] });
+  assert.deepEqual(both(), [undefined, undefined]);
 });
