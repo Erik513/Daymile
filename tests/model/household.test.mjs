@@ -323,3 +323,10 @@ test('the basic stock: kept by level and in stock, quick input, have and should 
   assert.equal(data.name, 'Mein Zimmer');
   assert.ok(isHouseholdContent(householdContentFromSnapshot(JSON.parse(JSON.stringify(data)))));
 });
+
+test('several things typed at once become several entries', async () => {
+  const { change } = setup();
+  const data = await change({ action: 'addItem', text: '2 Milch, Eier, Mehl 405, Saft 1,5 l' });
+  assert.deepEqual(data.shopping.map((entry) => [data.articles.find(({ id }) => id === entry.articleId).name, entry.quantity ?? null]),
+    [['Milch', 2000], ['Eier', null], ['Mehl 405', null], ['Saft', 1500]]);
+});

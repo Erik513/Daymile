@@ -29,6 +29,52 @@ const listOf = (command) => {
   return command.list;
 };
 
+/** One thing for the shopping list, from its part of the quick input. */
+function addOne(content, command, mentioned, { stamp }) {
+  // An article that is called exactly like the input keeps its number ("Cola 3" stays "Cola 3").
+  const known = content.articles.find((entry) => sameName(entry.name, mentioned.text));
+  const parsed = known ? { name: known.name, quantity: null, unit: null } : parseItemInput(mentioned.text);
+  const name = field.text(parsed.name, ARTICLE_NAME_MAX, ['The name', 'Der Name'], true);
+  const named = mentioned.ids.length || mentioned.all;
+  const persons = personIds(content, named ? (mentioned.ids.length ? mentioned.ids : undefined) : command.forIds);
+  const all = named ? mentioned.all : command.forAll === true;
+  let article = content.articles.find((entry) => sameName(entry.name, name));
+  if (!article) {
+    const basic = BASICS.find(([, german, english]) => sameName(german, name) || sameName(english, name));
+    const categoryKey = basic?.[3] ?? guessCategoryKey(name);
+    const categoryId = groupId(content, 'categories', command.categoryId) || content.categories.find(({ key }) => categoryKey && key === categoryKey)?.id || '';
+    article = { id: newId(), name, categoryId, locationId: '', unit: parsed.unit ?? 'piece', stockMode: 'none', notes: '', changedAt: stamp };
+    if (persons) setPersons(article, persons, all);
+    content.articles.push(article);
+  }
+  const unit = parsed.quantity ? parsed.unit ?? article.unit : null;
+  checkUnit(article, unit);
+  const forIds = persons ?? article.forIds;
+  const forAll = persons ? all : all || article.forAll;
+  // The same article already waiting on the list gets the amount added instead of a second line.
+  const waiting = content.shopping.find((entry) => entry.articleId === article.id && !entry.checkedAt);
+  if (waiting && (!parsed.quantity || !waiting.quantity || convert(parsed.quantity, unit, waiting.unit) !== null)) {
+    if (parsed.quantity) {
+      waiting.quantity = waiting.quantity ? waiting.quantity + convert(parsed.quantity, unit, waiting.unit) : parsed.quantity;
+      waiting.unit = waiting.unit ?? unit;
+    }
+    // Added again for someone: the line is then for them as well; a line for everyone stays for everyone on top.
+    if (persons || (all && waiting.forIds)) {
+      const ids = personIds(content, [...new Set([...waiting.forIds ?? [], ...persons ?? []])]);
+      assignPersons(content, article, ids, all || Boolean(waiting.forAll) || !waiting.forIds, stamp);
+    }
+    waiting.source = 'manual';
+    waiting.changedAt = stamp;
+    return;
+  }
+  if (persons || (all && article.forIds)) assignPersons(content, article, forIds, forAll, stamp);
+  content.shopping.push({
+    id: newId(), articleId: article.id, ...(parsed.quantity ? { quantity: parsed.quantity, unit } : {}),
+    ...(forIds ? { forIds: [...forIds], ...(forAll ? { forAll: true } : {}) } : {}),
+    source: 'manual', addedBy: content.members[0].id, changedAt: stamp
+  });
+}
+
 const commands = {
   ...memberCommands,
 
@@ -37,52 +83,13 @@ const commands = {
    * unit and persons; a new one gets the category of a basic article or a guess from its name. `@Name`/`@alle` (or else
    * `command.forIds`/`forAll`) say who it is for; without them the entry is for whoever the article is for, else for everyone.
    */
-  addItem(content, command, { stamp }) {
+  addItem(content, command, context) {
     const mentioned = takeMentions(content, command.text);
-    // An article that is called exactly like the input keeps its number ("Cola 3" stays "Cola 3").
-    const known = content.articles.find((entry) => sameName(entry.name, mentioned.text));
-    const parsed = known ? { name: known.name, quantity: null, unit: null } : parseItemInput(mentioned.text);
-    const name = field.text(parsed.name, ARTICLE_NAME_MAX, ['The name', 'Der Name'], true);
-    const named = mentioned.ids.length || mentioned.all;
-    const persons = personIds(content, named ? (mentioned.ids.length ? mentioned.ids : undefined) : command.forIds);
-    const all = named ? mentioned.all : command.forAll === true;
-    let article = content.articles.find((entry) => sameName(entry.name, name));
-    if (!article) {
-      const basic = BASICS.find(([, german, english]) => sameName(german, name) || sameName(english, name));
-      const categoryKey = basic?.[3] ?? guessCategoryKey(name);
-      const categoryId = groupId(content, 'categories', command.categoryId) || content.categories.find(({ key }) => categoryKey && key === categoryKey)?.id || '';
-      article = { id: newId(), name, categoryId, locationId: '', unit: parsed.unit ?? 'piece', stockMode: 'none', notes: '', changedAt: stamp };
-      if (persons) setPersons(article, persons, all);
-      content.articles.push(article);
-    }
-    const unit = parsed.quantity ? parsed.unit ?? article.unit : null;
-    checkUnit(article, unit);
-    const forIds = persons ?? article.forIds;
-    const forAll = persons ? all : all || article.forAll;
-    // The same article already waiting on the list gets the amount added instead of a second line.
-    const waiting = content.shopping.find((entry) => entry.articleId === article.id && !entry.checkedAt);
-    if (waiting && (!parsed.quantity || !waiting.quantity || convert(parsed.quantity, unit, waiting.unit) !== null)) {
-      if (parsed.quantity) {
-        waiting.quantity = waiting.quantity ? waiting.quantity + convert(parsed.quantity, unit, waiting.unit) : parsed.quantity;
-        waiting.unit = waiting.unit ?? unit;
-      }
-      // Added again for someone: the line is then for them as well; a line for everyone stays for everyone on top.
-      if (persons || (all && waiting.forIds)) {
-        const ids = personIds(content, [...new Set([...waiting.forIds ?? [], ...persons ?? []])]);
-        assignPersons(content, article, ids, all || Boolean(waiting.forAll) || !waiting.forIds, stamp);
-      }
-      waiting.source = 'manual';
-      waiting.changedAt = stamp;
-      return;
-    }
-    if (persons || (all && article.forIds)) assignPersons(content, article, forIds, forAll, stamp);
-    content.shopping.push({
-      id: newId(), articleId: article.id, ...(parsed.quantity ? { quantity: parsed.quantity, unit } : {}),
-      ...(forIds ? { forIds: [...forIds], ...(forAll ? { forAll: true } : {}) } : {}),
-      source: 'manual', addedBy: content.members[0].id, changedAt: stamp
-    });
+    // "Milch, Eier, Brot" (or one per line) are three things; "Milch 1,5" and an article with a comma in its name are one.
+    const known = content.articles.some((entry) => sameName(entry.name, mentioned.text));
+    const parts = known ? [] : mentioned.text.split(/,\s+|;|\n/).map((part) => part.trim().replace(/,$/, '')).filter(Boolean);
+    for (const text of parts.length ? parts : [mentioned.text]) addOne(content, command, { ...mentioned, text }, context);
   },
-
   /** Changes the amount of a shopping entry ('' for none) and/or who it is for (`forIds`, none for everyone; `forAll` for everyone on top); only what is given changes. */
   updateItem(content, command, { stamp }) {
     const entry = entryOf(content, command.id);

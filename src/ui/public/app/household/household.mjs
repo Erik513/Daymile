@@ -68,7 +68,7 @@ function itemRow(data, entry) {
   const low = stateBadge(article, state);
   return html`<li class="row shopping-row${raw(checked ? ' is-done' : '')}" data-stock="${state}">
     <button type="button" class="check${raw(checked ? ' is-done' : '')}" data-action="shopping-check" data-id="${entry.id}" aria-pressed="${checked}" aria-label="${articleName(article)}"><span class="check-box">${raw(checked ? icon('check') : '')}</span></button>
-    <div class="row-body"><button type="button" class="row-main" data-action="shopping-menu" data-id="${entry.id}" aria-haspopup="dialog" title="${t('Amount, category, for whom, delete …', 'Menge, Kategorie, für wen, löschen …')}"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(data, entry))}${raw(low)}</span></button></div>
+    <div class="row-body"><button type="button" class="row-main" data-action="shopping-menu" data-id="${entry.id}" aria-haspopup="dialog" title="${t('Amount, category, for whom, delete …', 'Menge, Kategorie, für wen, löschen …')}"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(data, entry))}${raw(low)}</span>${raw(article.notes ? html`<span class="shopping-note">${article.notes}</span>` : '')}</button></div>
     <span class="shopping-amount">${amount}</span>
     <button type="button" class="icon-button" data-action="shopping-menu" data-id="${entry.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + articleName(article)}" title="${t('Amount, category, for whom, delete …', 'Menge, Kategorie, für wen, löschen …')}">${raw(icon('more'))}</button>
   </li>`;
@@ -113,7 +113,7 @@ function shoppingPage(data) {
   const cart = visible.filter(inCart).sort((a, b) => placed('shopping', a).checkedAt.localeCompare(placed('shopping', b).checkedAt));
   const add = html`<form autocomplete="off" class="card shopping-add" data-household-form="add">
     <label class="sr-only" for="shopping-input">${t('Add to the list', 'Zur Liste hinzufügen')}</label>
-    <input id="shopping-input" name="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 2 milk', 'z. B. 2 Milch')}">
+    <input id="shopping-input" name="text" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 2 milk', 'z. B. 2 Milch')}">
     ${raw(hasPeople(data) ? quickPeople(data) : '')}
     <button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add', 'Hinzufügen')}</span></button>
     ${raw(hasPeople(data) ? '' : html`<button type="button" class="button ghost small shopping-people-link" data-action="household-people">${raw(icon('users'))}<span>${t('Add people to share who needs what', 'Personen anlegen: wer braucht was')}</span></button>`)}
@@ -183,6 +183,8 @@ function renderItemDialog() {
         <span class="hint">${t('Applies to ', 'Gilt für ') + '„' + articleName(article) + '“' + t(' from now on.', ' ab jetzt immer.')}</span></label>
       ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, entry))}
         <span class="hint">${t('Applies to the article: in the stock and on the list. “Everyone” and a person together: for all, and extra for them.', 'Gilt für den Artikel: im Vorrat und auf der Liste. „Alle“ und eine Person zusammen: für alle, und für sie zusätzlich.')}</span></div>` : '')}
+      <label class="field">${t('Note', 'Notiz')} <span class="optional">${t('optional', 'optional')}</span>
+        <input name="notes" maxlength="1000" autocomplete="off" value="${article.notes}" placeholder="${t('e.g. the lactose-free one', 'z. B. die laktosefreie')}"></label>
     </form>`;
   dialog.querySelector('#household-item-footer').innerHTML = html`<div class="action-more"><button type="button" class="button secondary danger" data-item-action="remove">${raw(icon('remove'))}<span>${t('Remove', 'Entfernen')}</span></button>
       <button type="button" class="button ghost" data-item-action="article">${raw(icon('edit'))}<span>${t('Edit article', 'Artikel bearbeiten')}</span></button></div>
@@ -223,9 +225,13 @@ dialog.addEventListener('submit', async (event) => {
     const command = { action: 'updateItem', id: openEntryId, quantity, unit: form.elements.unit.value };
     if (hasPeople(household.data)) Object.assign(command, chosenPeople(form));
     await changeHousehold(command, true);
-    if (categoryId !== (article.categoryId ?? '')) {
-      await changeHousehold({ action: 'saveArticle', id: entry.articleId, fields: { categoryId } }, true);
-    }
+    // Category and note belong to the article; only what was changed is written.
+    const fields = {};
+    if (categoryId !== (article.categoryId ?? '')) fields.categoryId = categoryId;
+    const notes = form.elements.notes.value.trim();
+    // A longer note from the article editor keeps its lines while this field is left alone.
+    if (form.elements.notes.value !== form.elements.notes.defaultValue) fields.notes = notes;
+    if (Object.keys(fields).length) await changeHousehold({ action: 'saveArticle', id: entry.articleId, fields }, true);
     dialog.close();
     notify(t('Saved', 'Gespeichert'));
   } catch (error) {
