@@ -15,22 +15,55 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   }
 }
 
+/**
+ * A normal browser tab cannot see that the app is installed, so this device remembers it: from the installed app itself
+ * (on Android and computers it shares its storage with the browser) or from the installation.
+ */
+const INSTALLED_KEY = 'daymile.installed';
+let installed = false;
+
+const notify = () => { for (const listener of listeners) listener(); };
+
+function remember(value) {
+  installed = value;
+  try {
+    if (value) localStorage.setItem(INSTALLED_KEY, '1');
+    else localStorage.removeItem(INSTALLED_KEY);
+  } catch { /* Without storage it only holds until the page closes. */ }
+  notify();
+}
+
+/** The window display modes of an installed app. */
+const APP_MODES = ['standalone', 'minimal-ui', 'window-controls-overlay'].map((mode) => matchMedia('(display-mode: ' + mode + ')'));
+const runsAsApp = () => navigator.standalone === true || APP_MODES.some((mode) => mode.matches);
+
+try { installed = localStorage.getItem(INSTALLED_KEY) === '1'; } catch { /* See above. */ }
+if (runsAsApp()) remember(true);
+// "Open in app" moves a tab into the app window without loading it again.
+for (const mode of APP_MODES) mode.addEventListener('change', () => (runsAsApp() ? remember(true) : notify()));
+window.addEventListener('storage', (event) => {
+  if (event.key === INSTALLED_KEY) { installed = event.newValue === '1'; notify(); }
+});
+// Chromium browsers can also say so themselves, for an installation made before Daymile remembered it.
+navigator.getInstalledRelatedApps?.().then((apps) => { if (apps.length) remember(true); }).catch(() => {});
+
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferredPrompt = event;
-  for (const listener of listeners) listener();
+  // The browser only offers to install what is not installed: the app has been removed again.
+  remember(false);
 });
 
 window.addEventListener('appinstalled', () => {
   deferredPrompt = undefined;
-  for (const listener of listeners) listener();
+  remember(true);
 });
 
 export const onInstallChange = (listener) => listeners.add(listener);
 
 /** 'installed' | 'available' (the browser offers a prompt) | 'manual' (use the browser menu). */
 export function installState() {
-  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return 'installed';
+  if (installed || runsAsApp()) return 'installed';
   return deferredPrompt ? 'available' : 'manual';
 }
 
