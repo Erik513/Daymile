@@ -328,3 +328,7 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
 .changed-dates { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .changed-dates li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .changed-dates .button { flex: none; }
+.times-per-week { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+/* The seven weekdays on one row, however narrow the screen. */
+.chips.week-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); }
+.week-row .chip > span { justify-content: center; width: 100%; padding-inline: 0; }

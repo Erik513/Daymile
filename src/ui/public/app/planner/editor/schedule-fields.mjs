@@ -85,8 +85,12 @@ export function cadenceFields(entry) {
       <div class="field" id="routine-count">
         <span class="input-unit"><span id="every-prefix">${everyPrefixWord(everyUnit(cadence))}</span><input name="every" type="number" min="1" max="365" inputmode="numeric" required value="${every}" aria-label="${t('Rhythm', 'Rhythmus')}"><span id="every-unit">${everyUnitWord(everyUnit(cadence), every)}</span></span></div>
     </div>
+    <div class="times-per-week"${part('weeks', cadence === 'weeks')}>
+      <span class="hint">${t('Several times a week, on any days?', 'Mehrmals pro Woche, egal an welchen Tagen?')}</span>
+      <button type="button" class="add-row" data-times-per-week>${raw(icon('plus'))}${t('Count the times', 'Anzahl mitzählen')}</button>
+    </div>
     <fieldset class="field"${part('weekdays', cadence === 'weekdays')}><legend>${t('Weekdays', 'Wochentage')}</legend>
-      <div class="chips">${raw(weekdayChips)}</div></fieldset>
+      <div class="chips week-row">${raw(weekdayChips)}</div></fieldset>
     <fieldset class="field"${part('monthdays', cadence === 'monthdays')}><legend>${t('Days of the month', 'Tage im Monat')}</legend>
       <div class="chips month-days">${raw(dayChips)}</div>
       <span class="hint">${t('Days that a month does not have fall on its last day.', 'Tage, die ein Monat nicht hat, fallen auf seinen letzten Tag.')}</span></fieldset>
@@ -109,12 +113,28 @@ export function cadenceFields(entry) {
 }
 
 /** Shows the fields that belong to the chosen cadence and repeat mode. */
+/** "3 times a week": counts the times of each week, set up as an amount that only needs the number. */
+export function countTimesPerWeek() {
+  const active = form.elements.trackQuantity;
+  if (!active.checked) {
+    active.checked = true;
+    form.elements.targetAmount.value = '3';
+    form.elements.stepAmount.value = '1';
+    form.elements.measurementUnit.value = t('times', 'mal');
+    active.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  form.elements.every.value = '1';
+  active.closest('details').open = true;
+  form.elements.targetAmount.focus();
+  form.elements.targetAmount.select();
+}
+
 export function applyCadence() {
   const cadence = form.elements.cadence.value;
   const interval = INTERVAL_CADENCES.includes(cadence);
   const fixed = form.querySelector('input[name="repeat"][value="fixed"]').checked;
   const shown = { weekdays: cadence === 'weekdays', monthdays: cadence === 'monthdays', monthweekday: cadence === 'monthweekday',
-    interval, due: interval && fixed };
+    weeks: cadence === 'weeks', interval, due: interval && fixed };
   for (const element of dialog.querySelectorAll('[data-cadence-part]')) toggleFields(element, shown[element.dataset.cadencePart]);
   const every = form.elements.every;
   every.max = cadence === 'weekdays' ? 52 : ['monthdays', 'monthweekday'].includes(cadence) ? 12 : 365;
@@ -249,6 +269,8 @@ export function eventDateFields(entry) {
       <label class="field">${t('To', 'Bis')}${raw(optional())}<input name="endTime" type="time" value="${entry?.endTime ?? ''}"${flag('disabled', allDay)}></label>
     </div>
     <label class="field">${t('Repeat', 'Wiederholung')}<select name="recurrence">${raw(repeat('', t('Never', 'Nie')) + repeat('weekly', t('Every week', 'Jede Woche')) + repeat('monthly', t('Every month', 'Jeden Monat')) + repeat('yearly', t('Every year', 'Jedes Jahr')))}</select></label>
+    <fieldset class="field" id="event-weekdays"${flag('hidden', recurrence !== 'weekly')}><legend>${t('On', 'Am')}</legend>
+      <div class="chips week-row">${raw(orderedWeekdays(preferences().weekStart).map((day) => html`<label class="chip"><input type="checkbox" name="weekdays" value="${day}"${flag('checked', entry?.weekdays ? entry.weekdays.includes(day) : day === isoWeekday(date))}><span>${weekdayName(day)}</span></label>`).join(''))}</div></fieldset>
     <label class="field" id="event-monthly"${flag('hidden', recurrence !== 'monthly')}>${t('On', 'Am')}
       <select name="monthlyBy">${raw(monthlyOptions(date, entry?.monthlyBy ?? ''))}</select></label>
     <div class="grid-pair" id="event-repeat"${flag('hidden', !recurrence)}>
@@ -274,6 +296,14 @@ function monthlyOptions(date, chosen) {
 
 const ordinal = (number) => number + (['th', 'st', 'nd', 'rd'][number % 100 > 10 && number % 100 < 14 ? 0 : number % 10] ?? 'th');
 
+/** The weekday of the first date is one of the days; while only one day is ticked it moves with the date. */
+export function applyEventWeekday() {
+  const boxes = [...dialog.querySelectorAll('#event-weekdays input')];
+  const date = form.elements.date.value;
+  if (!date || boxes.filter((box) => box.checked).length > 1) return;
+  for (const box of boxes) box.checked = Number(box.value) === isoWeekday(date);
+}
+
 /** The monthly choices follow the chosen date. */
 export function applyMonthlyChoice() {
   const select = form.elements.monthlyBy;
@@ -286,6 +316,7 @@ export function applyMonthlyChoice() {
 export function applyEventRepeat() {
   const recurrence = form.elements.recurrence.value;
   toggleFields(dialog.querySelector('#event-repeat'), Boolean(recurrence));
+  dialog.querySelector('#event-weekdays').hidden = recurrence !== 'weekly';
   dialog.querySelector('#event-monthly').hidden = recurrence !== 'monthly';
   form.elements.every.max = recurrence === 'weekly' ? 52 : 12;
   updateEventUnit();

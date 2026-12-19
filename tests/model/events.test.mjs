@@ -101,3 +101,12 @@ test('a monthly event can follow the weekday, and single dates can be cancelled 
   assert.deepEqual([changed.skips, changed.moves], [undefined, undefined]);
   await assert.rejects(run({ action: 'skip', occurrence: '2026-12-22', skip: true }), /no such date/);
 });
+
+test('a weekly event can take place on several weekdays', async () => {
+  const { planner, save } = await eventSetup('2026-12-19');
+  const data = await save({ title: 'Course', date: '2026-12-21', recurrence: 'weekly', weekdays: [3], until: '2027-01-06' });
+  const course = data.events.at(-1);
+  assert.deepEqual(course.weekdays, [1, 3], 'the day of the first date belongs to them');
+  assert.deepEqual(eventOccurrences(course, '2026-12-19', '2027-01-31').map(({ start }) => start),
+    ['2026-12-21', '2026-12-23', '2026-12-28', '2026-12-30', '2027-01-04', '2027-01-06']);
+});

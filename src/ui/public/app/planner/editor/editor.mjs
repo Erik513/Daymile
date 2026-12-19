@@ -14,7 +14,7 @@ import { checklistRow, fieldsFor, templateValues, updateStepMoves } from './entr
 import { milestoneRow } from './goal-fields.mjs';
 import { dialog, errorText, fieldsContainer, form, state, toggleFields } from './parts.mjs';
 import { readFields } from './read-fields.mjs';
-import { applyCadence, applyEventRepeat, applyMonthlyChoice, applyOnDay, pauseRow, timeRow, updateEventUnit, updateEveryUnit } from './schedule-fields.mjs';
+import { applyCadence, applyEventRepeat, countTimesPerWeek, applyEventWeekday, applyMonthlyChoice, applyOnDay, pauseRow, timeRow, updateEventUnit, updateEveryUnit } from './schedule-fields.mjs';
 import { updateSummaries } from './summaries.mjs';
 import { addLabel } from '../entry-parts.mjs';
 import { deleteWithUndo, notify, showError } from '../../ui/dialogs.mjs';
@@ -84,6 +84,7 @@ const changeHandlers = {
     for (const radio of form.querySelectorAll('[name="onDay"]')) radio.disabled = !target.value;
     if (form.elements.fromTime) form.elements.fromTime.disabled = !target.value;
     applyMonthlyChoice();
+    if (state.editing.kind === 'event') applyEventWeekday();
     if (form.elements.endDate) form.elements.endDate.min = target.value;
   },
   onDay(target) { applyOnDay(target.value === '1'); },
@@ -111,6 +112,7 @@ dialog.addEventListener('change', (event) => {
 });
 
 dialog.addEventListener('click', (event) => {
+  if (event.target.closest('[data-times-per-week]')) countTimesPerWeek();
   // Adding or removing rows changes the option summaries.
   queueMicrotask(updateSummaries);
   const newCategory = event.target.closest('[data-new-category]');

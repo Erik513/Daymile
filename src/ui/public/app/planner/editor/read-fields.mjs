@@ -32,7 +32,10 @@ export function readFields(kind) {
     if (fields.onDay) fields.startTime = fields.fromTime ?? '';
     delete fields.fromTime;
   }
-  if (kind === 'event') fields.allDay = formData.has('allDay');
+  if (kind === 'event') {
+    fields.allDay = formData.has('allDay');
+    fields.weekdays = fields.recurrence === 'weekly' ? formData.getAll('weekdays').map(Number) : null;
+  }
   if (kind === 'goal' && form.elements.fitnessSource) fields.fitnessSource = formData.get('fitnessSource') ? JSON.parse(formData.get('fitnessSource')) : null;
   if (kind === 'goal') fields.linkedRoutineId = formData.get('linkedRoutineId') ?? '';
   if (kind === 'task' || kind === 'routine') {

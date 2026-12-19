@@ -268,6 +268,7 @@ function postponeDated(entry, { days }) {
   if (entry.endDate) entry.endDate = addDays(entry.endDate, days);
   // A series moves as a whole, also its last day.
   if (entry.until) entry.until = addDays(entry.until, days);
+  if (entry.weekdays) entry.weekdays = entry.weekdays.map((day) => ((day - 1 + days) % 7 + 7) % 7 + 1).sort((a, b) => a - b);
   if (entry.monthlyBy) entry.monthlyBy = monthRule(entry.date, entry.monthlyBy);
   if (entry.recurrence) keepExceptions(entry);
 }

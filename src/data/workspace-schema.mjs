@@ -99,6 +99,7 @@ const isEvent = (entry) => isEntry(entry) && isDate(entry.date) && optional(isDa
   ['startTime', 'endTime'].every((key) => optional(isTime)(entry[key])) &&
   (entry.location === undefined || typeof entry.location === 'string') &&
   (entry.recurrence === undefined || ['weekly', 'monthly', 'yearly'].includes(entry.recurrence)) &&
+  (entry.weekdays === undefined || (Array.isArray(entry.weekdays) && entry.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7))) &&
   (entry.monthlyBy === undefined || ['weekday', 'lastWeekday'].includes(entry.monthlyBy)) &&
   (entry.skips === undefined || (Array.isArray(entry.skips) && entry.skips.every(isDate))) &&
   (entry.moves === undefined || (Array.isArray(entry.moves) && entry.moves.every((move) => isDate(move?.from) && isDate(move.to)))) &&

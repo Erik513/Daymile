@@ -6,6 +6,7 @@
  *
  * `endDate` only for events over several days; without `startTime` the event lasts all day.
  * `every` (2 and more) repeats every second, third … week, month or year; `until` is the last day an occurrence may start on.
+ * A weekly event can take place on several weekdays (`weekdays`, 1 = Monday, including that of `date`).
  * A monthly event repeats on the same day of the month, or with `monthlyBy` on the same weekday ('weekday': the 2nd
  * Tuesday; 'lastWeekday': the last one). Single dates of a repeating event can be cancelled (`skips: [date]`) or moved
  * (`moves: [{ from, to }]`); `from` is always the date the rule gives.
@@ -39,11 +40,16 @@ export function eventFields(common, input, entry) {
   const until = recurrence ? field.date(input.until ?? '', ['The last day', 'Der letzte Tag']) : '';
   if (until && until < date) throw new PlannerError('The repetition must not end before the first date.', 'Die Wiederholung darf nicht vor dem ersten Termin enden.');
   const location = field.text(input.location ?? '', 110, ['The place', 'Der Ort']);
+  // Several days of the week ("Monday and Wednesday"); the first date's own day always belongs to them.
+  const chosen = recurrence === 'weekly' && !(endDate && endDate !== date) ?
+    field.weekdays((Object.hasOwn(input, 'weekdays') ? input.weekdays : entry?.weekdays) ?? null) : null;
+  const weekdays = chosen && [...new Set([...chosen, isoWeekday(date)])].sort((a, b) => a - b);
   const monthlyBy = recurrence === 'monthly' ? monthRule(date, Object.hasOwn(input, 'monthlyBy') ? input.monthlyBy : entry?.monthlyBy) : '';
   return keepExceptions({
     ...(entry?.skips ? { skips: entry.skips } : {}),
     ...(entry?.moves ? { moves: entry.moves } : {}),
     ...(monthlyBy ? { monthlyBy } : {}),
+    ...(weekdays?.length > 1 ? { weekdays } : {}),
     ...common, date,
     ...(endDate && endDate !== date ? { endDate } : {}),
     ...(startTime ? { startTime } : {}),
@@ -140,6 +146,16 @@ export function moveEventDate(event, { occurrence, to }) {
 
 /** The occurrences as the rule alone gives them. */
 function ruledOccurrences(event, from, to) {
+  if (event.weekdays) {
+    // One weekly series per weekday, each starting with the first such day from `date` on.
+    const { weekdays, ...series } = event;
+    const monday = addDays(event.date, 1 - isoWeekday(event.date));
+    return weekdays.flatMap((day) => {
+      let first = addDays(monday, day - 1);
+      if (first < event.date) first = addDays(first, 7 * (event.every ?? 1));
+      return ruledOccurrences({ ...series, date: first }, from, to);
+    }).sort((a, b) => a.start.localeCompare(b.start));
+  }
   const length = event.endDate ? daysBetween(event.date, event.endDate) : 0;
   const occurrence = (start) => ({ start, end: addDays(start, length) });
   if (!event.recurrence) {
