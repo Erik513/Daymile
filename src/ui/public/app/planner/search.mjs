@@ -1,4 +1,4 @@
-/** Search across tasks, routines, goals, fitness plans and household articles (opened from the sidebar, with "/" or Ctrl+K). */
+/** Search across tasks, routines, goals, fitness plans, household articles, notes and trips (opened from the sidebar, with "/" or Ctrl+K). */
 import { openActions } from './actions.mjs';
 import { openNote } from '../notes/notes.mjs';
 import { formatDate, html, intervalLabel, raw } from '../core/format.mjs';
@@ -11,6 +11,8 @@ import { preferences } from '../core/preferences.mjs';
 import { store } from '../core/store.mjs';
 import { searchBadge } from './entry-rows.mjs';
 import { emptyState } from '../ui/blocks.mjs';
+import { itemTitle, tripName } from '../trips/names.mjs';
+import { openTrip, trips } from '../trips/trips-store.mjs';
 
 const dialog = document.querySelector('#search-dialog');
 const input = dialog.querySelector('#global-search');
@@ -52,6 +54,13 @@ function findMatches(data, query) {
     const groups = [groupOf(home.categories, article.categoryId), groupOf(home.locations, article.locationId), groupOf(home.locations, article.otherLocationId)].filter(Boolean).map(groupName);
     consider('article', article, articleName(article), (article.notes ?? '') + ' ' + groups.join(' '), '');
   }
+  // Trips with everything written in them: where, how to get there and back, booking notes, lists (only while the area is on).
+  for (const trip of preferences().pageTrips ? trips.data?.trips ?? [] : []) {
+    const journeys = [trip.outbound, trip.return].flatMap((journey) => [journey.meet?.place,
+      ...journey.legs.flatMap((leg) => [leg.from, leg.to, leg.mode, leg.note, leg.stop?.place])]);
+    const items = [...trip.todos, ...trip.shopping, ...trip.packing.flatMap((category) => category.items)].map(itemTitle);
+    consider('trip', trip, tripName(trip), [trip.lodging, trip.address, trip.notes, ...journeys, ...items].filter(Boolean).join(' '), '');
+  }
   return found.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title)).slice(0, MAX_RESULTS);
 }
 
@@ -66,6 +75,7 @@ function articleMeta(article) {
 
 function meta(data, { kind, entry }) {
   if (kind === 'article') return articleMeta(entry);
+  if (kind === 'trip') return [t('Trip', 'Reise'), entry.outbound.date ? formatDate(entry.outbound.date) : ''].filter(Boolean).join(' · ');
   if (kind === 'note') return [t('Note', 'Notiz'), data.noteFolders.find(({ id }) => id === entry.folderId)?.name].filter(Boolean).join(' · ');
   if (kind === 'fitness') return t('Training plan', 'Trainingsplan') + ' · ' + entry.days.map((day) => day.name).join(', ');
   if (kind === 'routine') return intervalLabel(entry);
@@ -74,7 +84,7 @@ function meta(data, { kind, entry }) {
   return (kind === 'goal' ? t('By ', 'Bis ') : '') + formatDate(entry.date);
 }
 
-const kindName = (kind) => ({ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), goal: t('Goal', 'Ziel'), event: t('Event', 'Termin'), fitness: 'Fitness', article: t('Article', 'Artikel'), note: t('Note', 'Notiz') })[kind];
+const kindName = (kind) => ({ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), goal: t('Goal', 'Ziel'), event: t('Event', 'Termin'), fitness: 'Fitness', article: t('Article', 'Artikel'), trip: t('Trip', 'Reise'), note: t('Note', 'Notiz') })[kind];
 const kindSymbol = (kind) => ({ fitness: 'dumbbell', article: 'box' })[kind] ?? kind;
 
 function render() {
@@ -93,7 +103,7 @@ function render() {
       <button type="button" class="search-hit" data-search-kind="${match.kind}" data-search-id="${match.entry.id}">
         <span class="kind-icon ${kindSymbol(match.kind)}" title="${kindName(match.kind)}">${raw(icon(kindSymbol(match.kind)))}</span>
         <span class="search-copy"><span class="entry-title">${match.title}</span>
-          <span class="row-meta">${raw(['fitness', 'article', 'note'].includes(match.kind) ? '' : searchBadge(data, match.entry, match.kind))}<span class="row-text">${meta(data, match)}</span></span></span>
+          <span class="row-meta">${raw(['fitness', 'article', 'note', 'trip'].includes(match.kind) ? '' : searchBadge(data, match.entry, match.kind))}<span class="row-text">${meta(data, match)}</span></span></span>
       </button></li>`).join('') + '</ul>' :
     emptyState('empty', t('Nothing found for “' + query + '”.', 'Nichts gefunden für „' + query + '“.'));
 }
@@ -103,6 +113,12 @@ function open(kind, id) {
   if (kind === 'fitness') {
     dialog.close();
     location.hash = '#fitness';
+    return;
+  }
+  if (kind === 'trip') {
+    dialog.close();
+    location.hash = '#trips';
+    openTrip(id);
     return;
   }
   if (kind === 'note') {

@@ -141,3 +141,4 @@
 
 /* Sharing a trip: the QR code is always black on white, so a camera reads it in dark mode too. */
 .qr-box { display: grid; justify-items: center; }
+.kind-icon.trip { background: var(--blue-soft); color: var(--blue); }
