@@ -25,7 +25,7 @@ function deadlineStatus(now, from, deadline, calendar) {
 function datedStatus(entry, done, now, calendar, days) {
   if (done) return 'done';
   if (!entry.date) return 'open';
-  return deadlineStatus(now, addDays(entry.date, -days), calendar.deadline(entry.date, entry.dueTime), calendar);
+  return deadlineStatus(now, entry.onDay ? null : addDays(entry.date, -days), calendar.deadline(entry.date, entry.dueTime), calendar);
 }
 
 function routineStatus(routine, schedule, now, calendar, days) {

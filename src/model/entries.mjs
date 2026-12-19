@@ -63,11 +63,16 @@ export function updateTaskCompletion(task, today) {
 }
 
 function taskFields(common, input, entry, today, calendar) {
+  // "Only on this day" (a call that works on Mondays) instead of "by this day": nothing to do or to warn of before.
+  const onDay = Object.hasOwn(input, 'onDay') ? input.onDay : Boolean(entry?.onDay);
+  if (typeof onDay !== 'boolean') throw new PlannerError('Choose whether the task is only for that day.', 'Wähle, ob die Aufgabe nur an dem Tag dran ist.');
+  const only = onDay && Boolean(input.date);
   const task = {
     ...common,
-    ...dateWindow(input, entry, calendar, ['The due date', 'Das Fälligkeitsdatum']),
+    ...dateWindow(only ? { ...input, start: '', startTime: '' } : input, entry, calendar, ['The due date', 'Das Fälligkeitsdatum']),
     completedOn: entry?.completedOn ?? null
   };
+  if (only) task.onDay = true;
   const previous = entry?.measurement;
   const config = measurementConfig(input, previous);
   const checklist = checklistItems(input, entry);

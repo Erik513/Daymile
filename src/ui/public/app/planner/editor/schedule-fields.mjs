@@ -157,17 +157,31 @@ export function dueFields(kind, entry) {
         <input name="date" type="date" value="${date}"></label>
       <label class="field">${t('Time', 'Uhrzeit')}${raw(optional())}
         <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${flag('disabled', !date)}></label>
+    </div>${raw(kind === 'task' ? onDayChoice(entry, date) : '')}`;
+}
+
+/** "By this day" (may be done earlier) or "only on this day". */
+function onDayChoice(entry, date) {
+  const choice = (value, label, isChecked) => html`<label><input type="radio" name="onDay" value="${value}"${flag('checked', isChecked)}${flag('disabled', !date)}><span>${label}</span></label>`;
+  return html`<div class="field">
+      <div class="segmented choice-switch" role="group" aria-label="${t('When is it due?', 'Wann ist es dran?')}">
+        ${raw(choice('', t('By that day', 'Bis zu dem Tag'), !entry?.onDay))}
+        ${raw(choice('1', t('Only that day', 'Nur an dem Tag'), Boolean(entry?.onDay)))}
+      </div>
+      <span class="hint">${t('“Only that day” is for things that cannot be done earlier, e.g. a phone call on Monday.', '„Nur an dem Tag“ ist für Dinge, die nicht früher gehen, z.\u00a0B. ein Anruf am Montag.')}</span>
     </div>`;
 }
 
 export function startOption(entry) {
   const start = entry ? entry.start ?? '' : store.data.today;
-  return optionRow('start', 'calendar', t('Due soon from', 'Bald fällig ab'), html`
+  const row = optionRow('start', 'calendar', t('Due soon from', 'Bald fällig ab'), html`
     <p class="hint">${t('From this day the entry is shown under “Due soon”, before the day it is due.', 'Ab diesem Tag steht der Eintrag unter „Bald fällig“, noch vor dem Tag, an dem er fällig ist.')}</p>
     <div class="grid-pair">
       <label class="field">${t('Date', 'Datum')}<input name="start" type="date" value="${start}"></label>
       <label class="field">${t('Time', 'Uhrzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${flag('disabled', !start)}></label>
     </div>`);
+  // A task for one day only has no run-up to it.
+  return entry?.onDay ? row.replace('<details ', '<details hidden ') : row;
 }
 
 export function routineDateFields(entry) {

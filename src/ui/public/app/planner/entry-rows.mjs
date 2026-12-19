@@ -148,14 +148,18 @@ function listRow(data, entry, kind, { due = '', meta, notes = '', done, checkabl
 
 function taskDate(data, task) {
   if (!task.date) return t('No due date', 'Ohne Termin');
-  const date = task.date === todayOf(data, task) ? t('Today', 'Heute') : formatDate(task.date);
-  return date + (task.dueTime ? t(' at ', ' um ') + task.dueTime : '');
+  const today = todayOf(data, task);
+  const date = task.date === today ? t('Today', 'Heute') : formatDate(task.date);
+  const time = task.dueTime ? t(' at ', ' um ') + task.dueTime : '';
+  // Says which of the two the date is: the deadline, or the one day.
+  if (!task.onDay) return (task.date > today ? t('By ', 'Bis ') : '') + date + time;
+  return (task.date < today ? t('Was for ', 'War für ') : t('Only ', 'Nur ')) + date + time;
 }
 
 export function taskRow(data, entry, showKind = false) {
   const task = displayEntry(entry);
   const dueToday = isDueToday(data, task, 'task');
-  const when = dueToday ? '' : taskDate(data, task);
+  const when = !dueToday ? taskDate(data, task) : task.onDay ? t('Only today', 'Nur heute') : '';
   // The note goes on its own line below; with an amount or steps it is in the details that open.
   return listRow(data, task, 'task', { meta: when, notes: task.measurement || task.checklist?.length ? '' : task.notes, done: Boolean(task.completedOn), showKind, due: task.date,
     dueToday, dueTime: task.dueTime });

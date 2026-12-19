@@ -81,8 +81,10 @@ const changeHandlers = {
   date(target) {
     if (state.editing.kind === 'event') { if (form.elements.until) form.elements.until.min = target.value; }
     if (form.elements.dueTime) form.elements.dueTime.disabled = !target.value;
+    for (const radio of form.querySelectorAll('[name="onDay"]')) radio.disabled = !target.value;
     if (form.elements.endDate) form.elements.endDate.min = target.value;
   },
+  onDay(target) { dialog.querySelector('[data-option="start"]').hidden = target.value === '1'; },
   allDay(target) { toggleFields(dialog.querySelector('#event-times'), !target.checked); }
 };
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { plannerService } from '../../src/model/planner.mjs';
 import { applyChange } from '../../src/model/commands.mjs';
+import { groupToday } from '../../src/model/today.mjs';
 import { plannerOn, routineSetup, taskSetup } from '../helpers/planner.mjs';
 
 test('measured tasks keep amounts across days and derive completion and status from the target', async () => {
@@ -162,4 +163,22 @@ test('editing steps keeps ticked ones and rejects mixing with an amount', async 
   await assert.rejects(planner.change('me', { action: 'save', kind: 'task', fields: { title: 'x', date: '',
     checklist: [{ title: 'a' }], measurement: { target: 2, step: 1, unit: '' } } }), { status: 400 });
   await assert.rejects(planner.change('me', { action: 'save', kind: 'task', fields: { title: 'x', date: '', checklist: [{ title: ' ' }] } }), { status: 400 });
+});
+
+test('a task only for one day is not announced before it, is due that day and overdue afterwards', async () => {
+  const { open, setDay } = await plannerOn();
+  const planner = open();
+  setDay('2026-10-19');
+  await planner.change('me', { action: 'clearExamples' });
+  const fields = { title: 'Call the health insurance', date: '2026-10-21', start: '2026-10-19', onDay: true };
+  const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task', fields });
+  assert.deepEqual([task.onDay, task.start, task.status], [true, '', 'open'], 'no run-up: not due soon two days before');
+  setDay('2026-10-21');
+  assert.equal(groupToday(await planner.read('me')).now.length, 1);
+  setDay('2026-10-22');
+  assert.equal((await planner.read('me')).tasks[0].status, 'overdue', 'a missed day is not lost');
+  // Changed back to "by that day" it warns ahead again.
+  setDay('2026-10-19');
+  const changed = await planner.change('me', { action: 'save', kind: 'task', id: task.id, fields: { ...fields, onDay: false } });
+  assert.deepEqual([changed.tasks[0].onDay, changed.tasks[0].status], [undefined, 'dueSoon']);
 });

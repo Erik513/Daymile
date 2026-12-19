@@ -50,7 +50,7 @@ const isCategory = (category) => hasId(category) && typeof category.name === 'st
 const isChecklist = (value) => value === undefined || (Array.isArray(value) && value.every((item) =>
   hasId(item) && typeof item.title === 'string' && typeof item.done === 'boolean'));
 
-const isTask = (entry) => isEntry(entry) && isMeasurement(entry.measurement) && isChecklist(entry.checklist);
+const isTask = (entry) => isEntry(entry) && (entry.onDay === undefined || typeof entry.onDay === 'boolean') && isMeasurement(entry.measurement) && isChecklist(entry.checklist);
 
 const isDateList = (value) => value === undefined || (Array.isArray(value) && value.every(isDate));
 const isRange = (key1, key2) => (value) => value && isDate(value[key1]) && isDate(value[key2]);
