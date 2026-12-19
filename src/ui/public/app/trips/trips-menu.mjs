@@ -42,7 +42,7 @@ export function renderTripsMenu() {
         <button type="button" class="button secondary" data-trip-import-file>${raw(icon('upload'))}<span>${t('Import from file', 'Aus Datei importieren')}</span></button>
         <input type="file" id="trip-import-file" accept=".json,application/json,text/plain" hidden>
       </div>
-      <details><summary>${t('Paste text instead', 'Stattdessen Text einfügen')}</summary>
+      <details class="paste-import"><summary>${t('Paste text instead', 'Stattdessen Text einfügen')}</summary>
         <label class="field"><span class="sr-only">${t('Exported trip', 'Exportierte Reise')}</span><textarea id="trip-import-text" rows="3" maxlength="400000" placeholder="{ … }"></textarea></label>
         <div class="form-footer"><button type="button" class="button primary" data-trip-import-text>${t('Import', 'Importieren')}</button></div></details>
       <p class="hint">${t('Files from Daymile and from the former trip planner can be imported. Ticks are not shared.', 'Dateien aus Daymile und aus dem früheren Reiseplaner lassen sich importieren. Abhaken wird nicht mitgeteilt.')}</p>

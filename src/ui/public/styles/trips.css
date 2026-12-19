@@ -134,5 +134,10 @@
   .trip-journey .card-actions .button { width: var(--control-height, 2.5rem); padding-inline: 0; justify-content: center; }
 }
 
+/* "Paste text instead" reads as something to open, and its field keeps away from the button. */
+.paste-import > summary { min-height: 2.3rem; align-content: center; color: var(--accent-text); font-weight: 650; cursor: pointer; }
+.paste-import .field { display: block; margin-bottom: var(--space-4); }
+.paste-import textarea { width: 100%; }
+
 /* Sharing a trip: the QR code is always black on white, so a camera reads it in dark mode too. */
 .qr-box { display: grid; justify-items: center; }

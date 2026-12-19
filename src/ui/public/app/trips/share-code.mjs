@@ -14,7 +14,10 @@ async function pipe(bytes, stream) {
 /** The trip as a short text ("TRIP2:" = compressed, "TRIP-B:" = plain where the browser cannot compress). */
 async function tripCode(trip) {
   const { progress, start, end, ...stored } = trip;
-  const bytes = new TextEncoder().encode(JSON.stringify({ daymile: 'trip', version: 1, trip: stored }));
+  // The long random ids would not compress and soon overflow a QR code; inside one trip a counter is enough.
+  let count = 0;
+  const short = (key, value) => (key === 'id' && typeof value === 'string' ? (++count).toString(36) : value);
+  const bytes = new TextEncoder().encode(JSON.stringify({ daymile: 'trip', version: 1, trip: stored }, short));
   if (canDeflate) {
     try { return 'TRIP2:' + toBase64Url(await pipe(bytes, new CompressionStream('deflate-raw'))); } catch { /* fall through */ }
   }

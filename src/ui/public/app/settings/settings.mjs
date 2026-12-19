@@ -238,8 +238,15 @@ panels.addEventListener('click', (event) => {
     return;
   }
   if ('resetPreferences' in target.dataset) {
-    resetPreferences();
-    notify(t('Device settings reset', 'Geräteeinstellungen zurückgesetzt'));
+    // It also hides areas that are off by default, so it asks first.
+    confirmAction({
+      apply: async () => { resetPreferences(); return true; },
+      title: t('Reset this device?', 'Gerät zurücksetzen?'),
+      text: t('Language, appearance, start page and navigation go back to their defaults, so areas such as Fitness and Trips are hidden again. Your entries are kept.',
+        'Sprache, Darstellung, Startseite und Navigation werden auf den Anfang gesetzt, Bereiche wie Fitness und Reisen sind dann wieder ausgeblendet. Deine Einträge bleiben erhalten.'),
+      confirmLabel: t('Reset', 'Zurücksetzen'),
+      done: t('Device settings reset', 'Geräteeinstellungen zurückgesetzt')
+    });
   }
 });
 

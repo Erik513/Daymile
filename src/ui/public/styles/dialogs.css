@@ -129,7 +129,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   /* A notice never blocks what lies under it; only its own button ("Undo") takes taps. */
   pointer-events: none;
 }
-.toast-action { pointer-events: auto; margin-left: auto; padding: .2rem .6rem; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: var(--radius-sm); background: transparent; color: inherit; font-weight: 700; }
+.toast-action { flex: none; white-space: nowrap; pointer-events: auto; margin-left: auto; padding: .2rem .6rem; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: var(--radius-sm); background: transparent; color: inherit; font-weight: 700; }
 .toast[data-tone="error"] { background: var(--red); color: var(--on-solid); }
 
 @media (max-width: 52rem) {
@@ -214,7 +214,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 /* ----- Install guide ----- */
 .install-guide p { color: var(--text-muted); }
 .install-tabs { width: 100%; }
-.install-tabs button { flex: 1; justify-content: center; }
+.install-tabs button { flex: 1 1 auto; justify-content: center; padding-inline: .4rem; white-space: nowrap; }
 .install-auto { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
 .install-steps { display: grid; gap: var(--space-5); margin: 0; padding-inline-start: 1.4rem; }
 .install-steps li { padding-left: .2rem; }
