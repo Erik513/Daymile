@@ -154,6 +154,8 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .action-section h3 .icon { width: 1rem; height: 1rem; color: var(--accent); }
 .action-section > .button { justify-self: start; }
 .action-section.inline { grid-template-columns: minmax(0, 1fr) auto; align-items: center; background: var(--surface-sunken); }
+/* On a very narrow phone the button goes below, so the words are not squeezed into a column. */
+@media (max-width: 22rem) { .action-section.inline { grid-template-columns: minmax(0, 1fr); } }
 
 /* Quick actions: notes first; the buttons stay at the bottom: the smaller actions side by side in equal
    columns, the main action below over the full width. */
@@ -174,8 +176,12 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 }
 
 /* The days share one row equally, the date takes the whole width below them. */
-.day-choices .chip { flex: 1 1 4.3rem; }
-.day-choices .date-chip { flex-basis: 100%; }
+/* Three days side by side; "a week" shares the next row with the date, else the date has that row to itself. */
+.day-choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.day-choices .chip { grid-column: span 2; }
+.day-choices .chip span { padding-inline: .25rem; white-space: nowrap; }
+.day-choices .date-chip { grid-column: 1 / -1; }
+.day-choices .chip:nth-child(4):not(.date-chip) + .date-chip { grid-column: span 4; }
 
 /* The date chip is the date field: it lies invisibly over the chip, so a tap opens the calendar. */
 .date-chip span { display: flex; align-items: center; justify-content: center; gap: var(--space-3); font-variant-numeric: tabular-nums; }

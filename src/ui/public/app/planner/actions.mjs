@@ -33,7 +33,7 @@ function routineMode(routine) {
  */
 function dayChoices(from, options = [1, 2, 3, 7], instant = false) {
   return html`<div class="chips day-choices" role="radiogroup" aria-label="${t('Days', 'Tage')}">${raw(options.map((days, index) =>
-    html`<label class="chip"><input type="radio" name="days" value="${days}"${flag('checked', !instant && index === 0)}><span>${days === 7 ? t('1 week', '1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
+    html`<label class="chip"><input type="radio" name="days" value="${days}"${flag('checked', !instant && index === 0)}><span>${days === 7 ? t('+1 week', '+1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
     <label class="chip date-chip"><input type="date" name="daysDate" value="${from}" aria-label="${t('Move to a date', 'Auf ein Datum verschieben')}"><span>${raw(icon('calendar'))}<b>${t('Choose a date', 'Datum wählen')}</b></span></label>
   </div>`;
 }

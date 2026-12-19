@@ -19,8 +19,8 @@ const SUMMARIES = {
   goaltimes: () => [form.elements.startTime?.value, form.elements.dueTime?.value].some(Boolean) ?
     (form.elements.startTime.value || '–') + ' → ' + (form.elements.dueTime.value || '–') : t('None', 'Keine'),
   start: () => form.elements.start?.value ? formatDate(form.elements.start.value) + (form.elements.startTime.value ? ' ' + form.elements.startTime.value : '') : t('None', 'Keins'),
-  fitness: () => form.elements.fitnessSource?.value ? fitnessSourceLabel(store.data, JSON.parse(form.elements.fitnessSource.value)) : t('Myself', 'Selbst eintragen'),
-  link: () => form.elements.linkedRoutineId?.value ? form.elements.linkedRoutineId.selectedOptions[0].textContent : t('Myself', 'Selbst eintragen'),
+  fitness: () => form.elements.fitnessSource?.value ? fitnessSourceLabel(store.data, JSON.parse(form.elements.fitnessSource.value)) : t('Myself', 'Selbst'),
+  link: () => form.elements.linkedRoutineId?.value ? form.elements.linkedRoutineId.selectedOptions[0].textContent : t('Myself', 'Selbst'),
   notes: () => form.elements.notes?.value.trim() || t('None', 'Keine')
 };
 const list = (inputs, value) => [...inputs].map(value).filter(Boolean).join(', ');
@@ -32,6 +32,6 @@ export function updateSummaries() {
     const summary = SUMMARIES[option.dataset.option]?.() ?? '';
     const element = option.querySelector('.option-summary');
     element.textContent = summary;
-    element.classList.toggle('is-off', [t('Off', 'Aus'), t('None', 'Keine'), t('None', 'Keins'), t('Myself', 'Selbst eintragen')].includes(summary));
+    element.classList.toggle('is-off', [t('Off', 'Aus'), t('None', 'Keine'), t('None', 'Keins'), t('Myself', 'Selbst')].includes(summary));
   }
 }

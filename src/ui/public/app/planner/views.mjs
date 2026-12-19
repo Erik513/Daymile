@@ -29,7 +29,7 @@ function tasksPage(data) {
   const tasks = data.tasks.filter(matchesFilters)
     .filter((task) => filter === 'all' || Boolean(placed('task', task).completedOn) === (filter === 'done'))
     .sort((a, b) => Number(Boolean(placed('task', a).completedOn)) - Number(Boolean(placed('task', b).completedOn)) || (manualOrder('task') ? 0 : byImportance(a, b) ||
-      (a.date || '9999').localeCompare(b.date || '9999') || (a.dueTime || '99').localeCompare(b.dueTime || '99')));
+      (a.date || '9999').localeCompare(b.date || '9999') || (a.dueTime || '99').localeCompare(b.dueTime || '99') || a.title.localeCompare(b.title)));
   const counts = { open: data.tasks.filter((task) => !task.completedOn).length, done: data.tasks.filter((task) => task.completedOn).length };
   counts.all = data.tasks.length;
   const labels = { open: t('Open', 'Offen'), done: t('Done', 'Erledigt'), all: t('All', 'Alle') };
@@ -45,7 +45,7 @@ function tasksPage(data) {
 function routinesPage(data) {
   const dueKey = (routine) => routine.schedule.dueOn ?? routine.schedule.next ?? '9999';
   const routines = data.routines.filter((routine) => !followsFitness('routine', routine) && matchesFilters(routine))
-    .sort((a, b) => manualOrder('routine') ? 0 : byImportance(a, b) || dueKey(placed('routine', a)).localeCompare(dueKey(placed('routine', b))));
+    .sort((a, b) => manualOrder('routine') ? 0 : byImportance(a, b) || dueKey(placed('routine', a)).localeCompare(dueKey(placed('routine', b))) || a.title.localeCompare(b.title));
   const daily = routines.filter(({ every, unit, weekdays }) => !weekdays?.length && every === 1 && unit === 'days');
   const other = routines.filter((entry) => !daily.includes(entry));
   const filtered = view.search || view.categoryFilter || view.importantOnly;
@@ -60,7 +60,7 @@ function routinesPage(data) {
 
 function goalsPage(data) {
   const goals = data.goals.filter((goal) => !followsFitness('goal', goal) && matchesFilters(goal))
-    .sort((a, b) => manualOrder('goal') ? 0 : byImportance(a, b) || (a.date || '9999').localeCompare(b.date || '9999'));
+    .sort((a, b) => manualOrder('goal') ? 0 : byImportance(a, b) || (a.date || '9999').localeCompare(b.date || '9999') || a.title.localeCompare(b.title));
   const filtered = view.search || view.categoryFilter || view.importantOnly;
   return toolbar(data, 'goal') + (goals.length ?
     '<div class="goal-grid">' + withReorder('goal', goals, () => goals.map((goal) => goalCard(data, goal)).join('')) + '</div>' :
