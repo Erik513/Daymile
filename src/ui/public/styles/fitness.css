@@ -37,18 +37,22 @@
 .exercise-main { display: grid; min-width: 0; }
 .exercise-name { font-weight: 650; overflow-wrap: break-word; hyphens: auto; }
 .exercise-actions { display: flex; gap: var(--space-1); }
-.exercise-form { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: var(--space-5); align-items: end; padding: .4rem 0 .5rem; }
+/* Two classes: the plans sit in a sheet, whose rule for dialog forms would stack these fields. */
+.exercise .exercise-form { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: var(--space-5); align-items: end; padding: .4rem 0 .5rem; }
 .exercise-form .goal-chart, .exercise-form .hint { grid-column: 1 / -1; }
 .exercise-form .button { min-height: 2.5rem; }
 
 @media (max-width: 30rem) {
-  .exercise-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .exercise .exercise-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .exercise-form .button { grid-column: 1 / -1; }
 }
 .plan-sheet { width: min(44rem, 100vw - 2rem); }
 .plan-days { display: grid; gap: var(--space-7); }
 .plan-day { display: grid; gap: var(--space-6); margin: 0; padding: .9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); min-width: 0; }
 .plan-day-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); align-items: end; }
+/* The weekdays of a training day: one row of equal buttons, on every screen. */
+.plan-day .chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); }
+.plan-day .chips .chip > span { justify-content: center; width: 100%; min-width: 0; padding-inline: 0; }
 .plan-exercises { display: grid; gap: var(--space-5); }
 .plan-exercise { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); padding: .6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .plan-exercise .ex-numbers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
@@ -66,7 +70,7 @@
 .wd-controls { flex-wrap: wrap; align-items: flex-start; justify-content: space-between; display: grid; gap: var(--space-5); }
 .wd-add { position: relative; }
 .wd-add > summary { justify-content: center; width: 100%; }
-.wd-add-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: end; margin-top: .6rem; padding: .85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); min-width: min(22rem, 80vw); }
+.wd-add .wd-add-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: end; margin-top: .6rem; padding: .85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); min-width: min(22rem, 80vw); }
 .wd-add-form .button, .wd-add-form .hint { grid-column: 1 / -1; }
 .wd-add[open] { flex: 1 1 100%; }
 .wd-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: var(--space-5); }
@@ -177,7 +181,7 @@
 .wd-marks .mark-badge { margin-right: .2rem; }
 .weight-list .row-tools { display: inline-flex; gap: var(--space-1); margin-left: .2rem; }
 .weight-list.goals li > span:first-child { flex: 1; min-width: 0; }
-.wd-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); width: 100%; }
+.wd-tools { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: var(--space-3); width: 100%; }
 .wd-add-marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 .figure[data-tone="mark-trained"] strong { color: var(--mark-trained); }
 .figure[data-tone="mark-alcohol"] strong { color: var(--mark-alcohol); }
@@ -316,6 +320,9 @@
 .mark-slot { display: flex; align-items: center; justify-content: center; min-height: 1.5rem; }
 .mark-slot > .mark-badge { width: 100%; justify-content: center; }
 .wd-month-facts > .wd-range, .wd-month-facts > .wd-count, .wd-month-facts > .wd-change-slot { text-align: right; white-space: nowrap; }
+@media (max-width: 22rem) {
+  .wd-month .wd-month-facts { grid-template-columns: minmax(0, 1fr) repeat(3, 1.8rem) 3.6rem; }
+}
 .wd-month-facts > .wd-avg { text-align: left; }
 .wd-table td.wd-marks { width: 1%; }
 .wd-edit-marks, .wd-add-marks { display: grid; grid-template-columns: repeat(var(--marks, 3), 4.4rem); gap: var(--space-3); }
@@ -354,7 +361,13 @@
 .today-entry .weight-form input { width: 100%; box-sizing: border-box; min-width: 0; }
 .today-plans .button, .training-actions .button, .fitness-link { white-space: normal; text-align: left; max-width: 100%; }
 
+/* Phones: the three symbols stay beside the name, narrower; only very small screens put them below. */
 @media (max-width: 30rem) {
+  .exercise { padding-inline: .7rem .35rem; }
+  .exercise-actions { gap: 0; }
+  .exercise-actions .icon-button { width: 2rem; }
+}
+@media (max-width: 22rem) {
   .exercise { grid-template-columns: minmax(0, 1fr); }
   .exercise-actions { justify-self: end; margin-top: -.15rem; }
 }

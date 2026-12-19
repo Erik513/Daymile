@@ -140,8 +140,8 @@ export const weightView = {
     return [title, remaining === 0 ? t('Reached', 'Erreicht') : (remaining > 0 ? '+' : '−') + kg(Math.abs(remaining)),
       t('to ', 'bis ') + kg(target) + (date ? ' · ' + t('at this trend ', 'bei diesem Trend ') + shortDay(date) : ''), 'goal'];
   }),
-  mainHint: (alcohol) => alcohol ? t('Every weight, the average of the last 7 days, your goals, and trainings, alcohol and sick days. Point at the chart for exact values.', 'Jedes Körpergewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings, Alkohol- und Krankheitstage. Fahre über das Diagramm für genaue Werte.') :
-    t('Every weight, the average of the last 7 days, your goals, and trainings and sick days. Point at the chart for exact values.', 'Jedes Körpergewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings und Krankheitstage. Fahre über das Diagramm für genaue Werte.'),
+  mainHint: (alcohol) => alcohol ? t('Every weight, the average of the last 7 days, your goals, and trainings, alcohol and sick days. Tap or point at the chart for exact values.', 'Jedes Körpergewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings, Alkohol- und Krankheitstage. Für genaue Werte das Diagramm antippen oder mit der Maus darüberfahren.') :
+    t('Every weight, the average of the last 7 days, your goals, and trainings and sick days. Tap or point at the chart for exact values.', 'Jedes Körpergewicht, der Durchschnitt der letzten 7 Tage, deine Ziele sowie Trainings und Krankheitstage. Für genaue Werte das Diagramm antippen oder mit der Maus darüberfahren.'),
   weekHint: () => t('Average of a week compared with the week before. Green: lighter, amber: heavier.', 'Durchschnitt einer Woche gegenüber der Woche davor. Grün: leichter, gelb: schwerer.'),
   drawMain: mainChart,
   /** The main chart gets its tooltip. */

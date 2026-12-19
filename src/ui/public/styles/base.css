@@ -67,7 +67,8 @@ main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min
 .ring circle { fill: none; stroke: var(--surface-hover); stroke-width: 3.5; }
 .ring .ring-value { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .4s ease; }
 .ring[data-complete="true"] .ring-value { stroke: var(--green); }
-.ring span { font-size: var(--size-2xs); font-weight: 700; }
+/* Positioned, so the ring (drawn after it in the layers) never covers a digit of "100 %". */
+.ring span { position: relative; font-size: var(--size-2xs); font-weight: 700; white-space: nowrap; }
 .view-scroll { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; outline: none; overscroll-behavior-y: contain; }
 .view-content { max-width: calc(var(--content-width) + 2 * var(--gutter)); margin-inline: auto; padding: 0 var(--gutter) 3rem; display: grid; gap: var(--space-8); align-content: start; grid-template-columns: minmax(0, 1fr); }
 

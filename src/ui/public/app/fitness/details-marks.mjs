@@ -82,6 +82,8 @@ function activityChart(width, { marks, first, data }) {
   const frame = chartFrame(width, 220);
   const top = Math.max(1, ...visible.flatMap((week) => shown.map((mark) => week[mark])));
   const { ticks, min, max } = axisTicks(0, top * 1.25 + 0.5, 4);
+  // Days are counted, so the axis has whole numbers only.
+  const wholeTicks = ticks.filter((tick) => Number.isInteger(tick));
   const y = verticalScale(frame, min, max);
   const slot = frame.innerWidth / visible.length;
   const groupWidth = Math.min(48, Math.max(5, slot * 0.78));
@@ -95,7 +97,7 @@ function activityChart(width, { marks, first, data }) {
       (value && slot >= 60 ? `<text class="chart-value" x="${(x + barWidth / 2).toFixed(1)}" y="${Math.max(13, y(value) - 4).toFixed(1)}" text-anchor="middle">${value}</text>` : '');
   }).join('') + '</g>').join('');
   return html`<svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${t('Marks per week', 'Markierungen pro Woche')}">
-    ${raw(yAxis(frame, ticks, y))}${raw(xLabels(frame, visible.map((week, index) => ({ x: centre(index), label: shortDay(week.from) })), 52))}${raw(bars)}</svg>
+    ${raw(yAxis(frame, wholeTicks, y))}${raw(xLabels(frame, visible.map((week, index) => ({ x: centre(index), label: shortDay(week.from) })), 52))}${raw(bars)}</svg>
     <div class="chart-legend">${raw(shown.map((mark) => '<span><i class="swatch activity ' + mark + '"></i>' + escapeHtml(labels[mark]) + '</span>').join(''))}</div>`;
 }
 
