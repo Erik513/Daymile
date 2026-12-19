@@ -1,6 +1,6 @@
 /**
- * Reloading the app. An installed app has no reload button, so Daymile offers
- * pull-to-refresh at the top of a page and a reload button in the settings.
+ * Reloading the app. An installed app has no reload button of the browser, so Daymile has its own beside search and
+ * settings, on computers and phones alike; on touch screens pulling down at the top of a page does the same.
  * The service worker fetches pages from the network first, so a reload also
  * brings the latest version when the device is online.
  */

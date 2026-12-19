@@ -14,6 +14,7 @@
 }
 .settings-button:hover { background: var(--surface-hover); }
 .settings-copy { display: grid; min-width: 0; }
+#reload-button.loading svg { animation: pull-spin .8s linear infinite; }
 .settings-copy strong { font-size: var(--size-l); font-weight: 650; }
 
 /* ----- Dialogs ----- */

@@ -62,8 +62,6 @@ export function aboutPanel() {
   return html`<div class="about-brand"><img src="./mark.svg" width="48" height="48" alt=""><div><strong>Daymile</strong>
       <p class="hint">${t('Personal planner for tasks, routines, goals and events.', 'Persönlicher Planer für Aufgaben, Routinen, Ziele und Termine.')}</p></div></div>
     ${raw(installRow())}
-    ${raw(settingRow(t('Reload app', 'App neu laden'), t('Loads the latest version. You can also pull down at the top of a page.', 'Lädt die neueste Version. Du kannst auch oben auf einer Seite nach unten ziehen.'),
-      html`<button type="button" class="button secondary" data-reload-app>${raw(icon('refresh'))}${t('Reload', 'Neu laden')}</button>`))}
     ${raw(examples ? settingRow(t('Example entries', 'Beispieleinträge'), t('Remove the built-in examples. Edited examples are kept.', 'Entfernt die mitgelieferten Beispiele. Bearbeitete bleiben erhalten.'),
       html`<button type="button" class="button secondary" data-clear-examples>${t('Remove examples', 'Beispiele entfernen')}</button>`) : '')}
     ${raw(settingRow(t('Reset this device', 'Gerät zurücksetzen'), t('Restore language, appearance and layout defaults in this browser.', 'Setzt Sprache, Darstellung und Layout in diesem Browser zurück.'),

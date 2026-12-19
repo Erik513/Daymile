@@ -30,7 +30,7 @@ import { celebrate } from './app/ui/celebrate.mjs';
 import { setupAutogrow } from './app/ui/autogrow.mjs';
 import { setupDialogs } from './app/ui/dialogs.mjs';
 import { setupMotion } from './app/ui/motion.mjs';
-import { setupPullToRefresh } from './app/ui/refresh.mjs';
+import { reloadApp, setupPullToRefresh } from './app/ui/refresh.mjs';
 
 setupAutogrow();
 setupActions();
@@ -75,6 +75,10 @@ document.querySelector('#settings-button').addEventListener('click', () => {
   // The settings open at the section of the current area (Fitness → Fitness settings).
   const area = areaOf(currentPage());
   openSettings({ plan: 'planner', fitness: 'fitness', household: 'household', notes: 'notes', trips: 'trips', today: 'today' }[area]);
+});
+document.querySelector('#reload-button').addEventListener('click', (event) => {
+  event.currentTarget.classList.add('loading');
+  reloadApp();
 });
 document.querySelector('#search-button').addEventListener('click', () => store.data && openSearch());
 const installButton = document.querySelector('#install-button');
@@ -177,6 +181,7 @@ onPreferenceChange((_preferences, key) => {
 document.querySelector('#settings-button .icon-slot').innerHTML = icon('settings');
 document.querySelector('#search-button .icon-slot').innerHTML = icon('search');
 document.querySelector('#install-button .icon-slot').innerHTML = icon('download');
+document.querySelector('#reload-button .icon-slot').innerHTML = icon('refresh');
 setupDialogs();
 setupMotion();
 // Feels like an app: no web context menu (long press) except in text fields.

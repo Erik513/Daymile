@@ -22,7 +22,6 @@ import { plannerPanel } from './planner-panels.mjs';
 import { openTripsMenu } from '../trips/trips-menu.mjs';
 import { confirmAction, deferWhileEditing, notify, showError } from '../ui/dialogs.mjs';
 import { enter } from '../ui/motion.mjs';
-import { reloadApp } from '../ui/refresh.mjs';
 
 /** One section for what applies everywhere, one per area (each with its own settings), then data and about. */
 const sections = () => [
@@ -231,10 +230,6 @@ panels.addEventListener('click', (event) => {
   }
   if ('clearExamples' in target.dataset) {
     removeExamples();
-    return;
-  }
-  if ('reloadApp' in target.dataset) {
-    reloadApp();
     return;
   }
   if ('resetPreferences' in target.dataset) {
