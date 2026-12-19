@@ -51,7 +51,7 @@ test('an entry is for everyone unless it is given persons: command, @Name or the
   data = await change({ action: 'addItem', text: 'Salat @niemand' });
   assert.ok(byName(data, 'Salat @niemand'));
   data = await change({ action: 'addItem', text: 'Eier', forIds: [me, anna] });
-  assert.equal(entryOf(data, 'Eier').forIds, undefined);
+  assert.deepEqual(entryOf(data, 'Eier').forIds, [me, anna], 'all members chosen stay assigned to each');
   await assert.rejects(change({ action: 'addItem', text: 'Tee', forIds: ['nobody'] }));
   assert.equal(start.members.length, 2);
 });
@@ -116,4 +116,23 @@ test('persons are the same in the stock and on the shopping list, whichever side
   assert.deepEqual(both(), [[me], [me]], 'set on the list, seen in the stock');
   data = await change({ action: 'updateItem', id: entryOf(data, 'Duschschwamm').id, forIds: [] });
   assert.deepEqual(both(), [undefined, undefined]);
+});
+
+test('for everyone and on top for one person: by choice, by @alle and by adding for someone what everyone already waits for', async () => {
+  const { change, anna, me } = await withAnna();
+  const both = (data, name) => [[entryOf(data, name).forIds, entryOf(data, name).forAll], [byName(data, name).forIds, byName(data, name).forAll]];
+  let data = await change({ action: 'addItem', text: '2 Hafermilch' });
+  data = await change({ action: 'addItem', text: 'Hafermilch @anna' });
+  assert.deepEqual(both(data, 'Hafermilch'), [[[anna], true], [[anna], true]]);
+  data = await change({ action: 'addItem', text: 'Saft @anna @alle' });
+  assert.deepEqual(both(data, 'Saft'), [[[anna], true], [[anna], true]]);
+  data = await change({ action: 'addItem', text: 'Nüsse @anna' });
+  data = await change({ action: 'addItem', text: 'Nüsse @all' });
+  assert.deepEqual(both(data, 'Nüsse'), [[[anna], true], [[anna], true]]);
+  data = await change({ action: 'updateItem', id: entryOf(data, 'Nüsse').id, forIds: [me], forAll: false });
+  assert.deepEqual(both(data, 'Nüsse'), [[[me], undefined], [[me], undefined]]);
+  data = await change({ action: 'updateItem', id: entryOf(data, 'Nüsse').id, forIds: [], forAll: true });
+  assert.deepEqual(both(data, 'Nüsse'), [[undefined, undefined], [undefined, undefined]], '"and everyone" alone is just everyone');
+  data = await change({ action: 'removeMember', id: anna });
+  assert.deepEqual(both(data, 'Saft'), [[undefined, undefined], [undefined, undefined]]);
 });

@@ -12,7 +12,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { amountLabel, articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
 import { openHouseholdMenu, renderHouseholdMenu } from './household-manage.mjs';
-import { chosenPeople, hasPeople, isShown, memberName, personChips, personFilter, personFilterBar, personTags } from './household-people.mjs';
+import { chosenPeople, hasPeople, isShown, personChips, personFilter, personFilterBar, personSummary, personTags } from './household-people.mjs';
 import { openArticleEditor, stockActions, stockModeSwitch, stockPage } from './household-stock.mjs';
 import { areaBar, cardHead, countBadge, emptyState, restoreButton, segmented } from '../ui/blocks.mjs';
 export { stockProgress } from './household-stock.mjs';
@@ -68,7 +68,7 @@ function itemRow(data, entry) {
   const low = stateBadge(article, state);
   return html`<li class="row shopping-row${raw(checked ? ' is-done' : '')}" data-stock="${state}">
     <button type="button" class="check${raw(checked ? ' is-done' : '')}" data-action="shopping-check" data-id="${entry.id}" aria-pressed="${checked}" aria-label="${articleName(article)}"><span class="check-box">${raw(checked ? icon('check') : '')}</span></button>
-    <div class="row-body"><button type="button" class="row-main" data-action="shopping-menu" data-id="${entry.id}" aria-haspopup="dialog" title="${t('Amount, category, for whom, delete …', 'Menge, Kategorie, für wen, löschen …')}"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(data, entry.forIds))}${raw(low)}</span></button></div>
+    <div class="row-body"><button type="button" class="row-main" data-action="shopping-menu" data-id="${entry.id}" aria-haspopup="dialog" title="${t('Amount, category, for whom, delete …', 'Menge, Kategorie, für wen, löschen …')}"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(data, entry))}${raw(low)}</span></button></div>
     <span class="shopping-amount">${amount}</span>
     <button type="button" class="icon-button" data-action="shopping-menu" data-id="${entry.id}" aria-haspopup="dialog" aria-label="${t('Actions for ', 'Aktionen für ') + articleName(article)}" title="${t('Amount, category, for whom, delete …', 'Menge, Kategorie, für wen, löschen …')}">${raw(icon('more'))}</button>
   </li>`;
@@ -84,6 +84,27 @@ function groupedRows(data, entries) {
     <ul class="rows">${raw(rows.map((entry) => itemRow(data, entry)).join(''))}</ul>`).join('');
 }
 
+/** "For whom" next to the quick input: a button that opens the chips; a filtered view starts with its person. */
+function quickPeople(data) {
+  const forIds = personFilter(data) ? [personFilter(data)] : [];
+  return html`<details class="shopping-for"><summary title="${t('For whom', 'Für wen')}">${raw(icon('users'))}<span class="sr-only">${t('For', 'Für')}</span><span data-for-summary>${personSummary(data, forIds)}</span></summary>
+    <div class="shopping-for-panel">${raw(personChips(data, { forIds }))}</div></details>`;
+}
+
+/** The button says what is chosen; a tap elsewhere or Escape closes the chips. */
+document.addEventListener('change', (event) => {
+  const box = event.target.closest?.('.shopping-for');
+  if (!box) return;
+  const { forIds, forAll } = chosenPeople(box);
+  box.querySelector('[data-for-summary]').textContent = personSummary(household.data, forIds, forAll);
+});
+for (const type of ['click', 'keydown']) {
+  document.addEventListener(type, (event) => {
+    if (type === 'keydown' && event.key !== 'Escape') return;
+    for (const box of document.querySelectorAll('.shopping-for[open]')) if (type === 'keydown' || !box.contains(event.target)) box.open = false;
+  });
+}
+
 function shoppingPage(data) {
   // A just ticked entry keeps its place for a while (as in the planner), so the next tap does not hit the entry that moved up.
   const inCart = (entry) => Boolean(placed('shopping', entry).checkedAt);
@@ -92,8 +113,8 @@ function shoppingPage(data) {
   const cart = visible.filter(inCart).sort((a, b) => placed('shopping', a).checkedAt.localeCompare(placed('shopping', b).checkedAt));
   const add = html`<form autocomplete="off" class="card shopping-add" data-household-form="add">
     <label class="sr-only" for="shopping-input">${t('Add to the list', 'Zur Liste hinzufügen')}</label>
-    <input id="shopping-input" name="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 2 milk, 500 g mince', 'z. B. 2 Milch, 500 g Hack')}">
-    ${raw(hasPeople(data) ? html`<label class="shopping-for">${raw(icon('users'))}<span class="sr-only">${t('For', 'Für')}</span><select name="forId" title="${t('For whom', 'Für wen')}"><option value="">${t('Everyone', 'Alle')}</option>${raw(data.members.map((member) => html`<option value="${member.id}"${flag('selected', member.id === personFilter(data))}>${memberName(member)}</option>`).join(''))}</select></label>` : '')}
+    <input id="shopping-input" name="text" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${t('e.g. 2 milk', 'z. B. 2 Milch')}">
+    ${raw(hasPeople(data) ? quickPeople(data) : '')}
     <button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add', 'Hinzufügen')}</span></button>
     ${raw(hasPeople(data) ? '' : html`<button type="button" class="button ghost small shopping-people-link" data-action="household-people">${raw(icon('users'))}<span>${t('Add people to share who needs what', 'Personen anlegen: wer braucht was')}</span></button>`)}
   </form>`;
@@ -160,8 +181,8 @@ function renderItemDialog() {
       <label class="field">${t('Category', 'Kategorie')}
         <select name="categoryId">${raw(groupOptions(data.categories, article.categoryId, t('No category', 'Ohne Kategorie')))}</select>
         <span class="hint">${t('Applies to ', 'Gilt für ') + '„' + articleName(article) + '“' + t(' from now on.', ' ab jetzt immer.')}</span></label>
-      ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, entry.forIds))}
-        <span class="hint">${t('Only for this purchase. The usual persons of an article are set in the article.', 'Nur für diesen Einkauf. Wer es sonst bekommt, legst du im Artikel fest.')}</span></div>` : '')}
+      ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, entry))}
+        <span class="hint">${t('Applies to the article: in the stock and on the list. “Everyone” and a person together: for all, and extra for them.', 'Gilt für den Artikel: im Vorrat und auf der Liste. „Alle“ und eine Person zusammen: für alle, und für sie zusätzlich.')}</span></div>` : '')}
     </form>`;
   dialog.querySelector('#household-item-footer').innerHTML = html`<div class="action-more"><button type="button" class="button secondary danger" data-item-action="remove">${raw(icon('remove'))}<span>${t('Remove', 'Entfernen')}</span></button>
       <button type="button" class="button ghost" data-item-action="article">${raw(icon('edit'))}<span>${t('Edit article', 'Artikel bearbeiten')}</span></button></div>
@@ -200,7 +221,7 @@ dialog.addEventListener('submit', async (event) => {
     const article = articleOf(household.data, entry);
     const categoryId = form.elements.categoryId.value;
     const command = { action: 'updateItem', id: openEntryId, quantity, unit: form.elements.unit.value };
-    if (hasPeople(household.data)) command.forIds = chosenPeople(form);
+    if (hasPeople(household.data)) Object.assign(command, chosenPeople(form));
     await changeHousehold(command, true);
     if (categoryId !== (article.categoryId ?? '')) {
       await changeHousehold({ action: 'saveArticle', id: entry.articleId, fields: { categoryId } }, true);
@@ -267,8 +288,8 @@ export async function submitHouseholdForm(form, event) {
     return true;
   }
   try {
-    const forId = form.elements.forId?.value;
-    if (await changeHousehold({ action: 'addItem', text, ...(forId ? { forIds: [forId] } : {}) }, true)) {
+    const people = form.querySelector('[data-persons]') ? chosenPeople(form) : {};
+    if (await changeHousehold({ action: 'addItem', text, ...(people.forIds?.length ? people : {}) }, true)) {
       const field = document.querySelector('#shopping-input');
       if (field) {
         field.value = '';

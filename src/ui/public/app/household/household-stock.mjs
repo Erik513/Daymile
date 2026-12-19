@@ -104,7 +104,7 @@ function targetControl(article) {
 
 function stockRow(article, location) {
   return html`<li class="row stock-row" data-low="${article.low}" data-stock="${stockState(article)}">
-    <div class="row-body"><button type="button" class="row-main" data-action="stock-edit" data-id="${article.id}" aria-haspopup="dialog"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(household.data, article.forIds))}</span>${raw(stateLine(article))}</button></div>
+    <div class="row-body"><button type="button" class="row-main" data-action="stock-edit" data-id="${article.id}" aria-haspopup="dialog"><span class="shopping-title"><span class="entry-title">${articleName(article)}</span>${raw(personTags(household.data, article))}</span>${raw(stateLine(article))}</button></div>
     ${raw(targeting ? targetControl(article) : stockControl(article, location))}
     ${raw(editButton(article))}
   </li>`;
@@ -239,8 +239,8 @@ function articleFields(article, presetLocation = '') {
       <label class="field">${t('Location', 'Lagerort')}<select name="locationId">${raw(groupOptions(data.locations, article ? article.locationId : presetLocation, t('No location', 'Ohne Lagerort')))}</select></label>
       <label class="field">${t('Category', 'Kategorie')} <span class="optional">${t('for the list', 'für die Liste')}</span><select name="categoryId">${raw(groupOptions(data.categories, article?.categoryId, t('No category', 'Ohne Kategorie')))}</select></label>
     </div>
-    ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, article?.forIds))}
-      <span class="hint">${t('Who usually needs it. New entries on the shopping list are for them; “Everyone” is the default.', 'Wer es normalerweise braucht. Neue Einträge auf der Einkaufsliste sind für sie; „Alle“ ist der Standard.')}</span></div>` : '')}
+    ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, article))}
+      <span class="hint">${t('Also shown on the shopping list. “Everyone” and a person together: for all, and extra for them.', 'Gilt auch auf der Einkaufsliste. „Alle“ und eine Person zusammen: für alle, und für sie zusätzlich.')}</span></div>` : '')}
     <details class="article-more"${flag('open', Boolean(article?.otherLocationId || article?.notes))}><summary>${t('More options', 'Mehr Optionen')}</summary>
       <div class="stack">
       <label class="field">${t('2nd location', '2. Lagerort')} <span class="optional">${t('optional', 'optional')}</span><select name="otherLocationId">${raw(groupOptions(data.locations, article?.otherLocationId, t('None', 'Keiner')))}</select></label>
@@ -307,7 +307,7 @@ form.addEventListener('submit', async (event) => {
     stockMode: mode, unit: elements.unit.value, notes: elements.notes.value
   };
   if (mode === 'level') fields.level = elements.level.value;
-  if (hasPeople(household.data)) fields.forIds = chosenPeople(form);
+  if (hasPeople(household.data)) Object.assign(fields, chosenPeople(form));
   // What you have and should have, only when typed (an unchanged value follows a change of the unit by itself).
   if (mode === 'amount') {
     for (const name of ['stock', 'otherStock', 'minStock']) {

@@ -111,7 +111,7 @@ export function syncLow(content, article, stamp) {
     if (listed) return;
     const quantity = missingAmount(article);
     content.shopping.push({
-      id: newId(), articleId: article.id, ...(quantity ? { quantity, unit: article.unit } : {}), ...(article.forIds ? { forIds: [...article.forIds] } : {}),
+      id: newId(), articleId: article.id, ...(quantity ? { quantity, unit: article.unit } : {}), ...(article.forIds ? { forIds: [...article.forIds], ...(article.forAll ? { forAll: true } : {}) } : {}),
       source: 'lowStock', addedBy: content.members[0].id, changedAt: stamp
     });
   } else if (listed && listed.source === 'lowStock' && !listed.checkedAt) {
@@ -138,8 +138,8 @@ export function articleFields(content, input, article, stamp) {
     notes: field.text(value('notes') ?? '', NOTES_MAX, ['The note', 'Die Notiz']),
     changedAt: stamp
   };
-  if (Object.hasOwn(input, 'forIds')) setPersons(next, personIds(content, input.forIds ?? []));
-  else if (article?.forIds) setPersons(next, personIds(content, article.forIds.filter((id) => content.members.some((member) => member.id === id))));
+  if (Object.hasOwn(input, 'forIds')) setPersons(next, personIds(content, input.forIds ?? []), input.forAll === true);
+  else if (article?.forIds) setPersons(next, personIds(content, article.forIds.filter((id) => content.members.some((member) => member.id === id))), article.forAll);
   let second = groupId(content, 'locations', value('otherLocationId'));
   if (second && !next.locationId) next.locationId = second;
   if (second === next.locationId) second = '';

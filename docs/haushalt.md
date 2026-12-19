@@ -8,7 +8,7 @@ Einkaufsliste und Vorrat als eigener Bereich in Daymile. Diese Datei beschreibt,
 - **Vorrat:** nach Lagerort gruppiert, mit Suche und Filtern. Ein Artikel kann an einem zweiten Lagerort liegen.
 - **Führung je Artikel:** nach Füllstand (Da / Knapp / Leer), nach Menge mit Soll, oder gar nicht (nur für die Liste).
 - **Ist und Soll** werden in getrennten Ansichten mit − / + geändert.
-- **Personen:** Im Haushalt-Menü legst du Personen an (die erste, „Ich“, ist der Besitzer). Artikel und Listeneinträge können für eine oder mehrere Personen sein; ohne Auswahl sind sie **für alle** (Standard). „Zahnpasta @Anna“ in der Schnelleingabe oder die Auswahl „Für“ neben dem Feld setzt es gleich; die Zuordnung gehört zum Artikel: Änderst du sie im Vorrat oder auf der Einkaufsliste, gilt sie an beiden Stellen. Einkaufsliste und Vorrat lassen sich nach Person filtern (dann nur, was ihr zugeordnet ist; Neues ist in dieser Ansicht gleich für sie). Mit nur einer Person erscheint davon nichts. Eine entfernte Person macht ihre Dinge wieder zu „für alle“.
+- **Personen:** Im Haushalt-Menü legst du Personen an (die erste, „Ich“, ist der Besitzer). Artikel und Listeneinträge können für eine oder mehrere Personen sein; ohne Auswahl sind sie **für alle** (Standard). „Alle“ und eine Person zusammen heißt: für alle und für diese Person zusätzlich (eine Zeile, eine Menge; in der Schnelleingabe auch „@alle @Anna“, oder für eine Person hinzufügen, was schon für alle auf der Liste steht). „Zahnpasta @Anna“ in der Schnelleingabe oder die Auswahl „Für“ neben dem Feld setzt es gleich; die Zuordnung gehört zum Artikel: Änderst du sie im Vorrat oder auf der Einkaufsliste, gilt sie an beiden Stellen. Einkaufsliste und Vorrat lassen sich nach Person filtern (dann nur, was ihr zugeordnet ist; Neues ist in dieser Ansicht gleich für sie). Mit nur einer Person erscheint davon nichts. Eine entfernte Person macht ihre Dinge wieder zu „für alle“.
 - **Kategorie wird erraten:** Ein neuer Artikel der Schnelleingabe landet im passenden Ladenbereich (Grundartikel nach ihrer Kategorie, sonst nach Stichwörtern wie „Äpfel“, „Hack“, „Spülmittel“); ein unbekanntes Wort bleibt ohne Kategorie.
 - **Mehrere Haushalte**, jeder mit eigenen Kategorien, Lagerorten und Artikeln. Ein neuer startet mit einer Grundausstattung üblicher Artikel.
 - **Private Lagerorte** sind vorbereitet und wirken erst beim Teilen.
@@ -33,7 +33,7 @@ Gespeichert wird in `localStorage`: `daymile-household`, weitere unter `daymile-
 
 ## Vorbereitet für das Teilen
 
-Der Haushalt ist ein eigenes Dokument mit eigener `id`, getrennt vom persönlichen Planer. Jeder Artikel und Eintrag hat `id` und `changedAt` und kann in einer Datenbank eine eigene Zeile werden. Alle Änderungen laufen über Befehle, die sich offline sammeln und nachsenden lassen. `members` (mit Rolle) sind die Personen; `forIds` an Artikel und Eintrag nennt ihre Ids, so lässt sich später jede Person mit einem Konto verknüpfen, ohne die Artikel anzufassen.
+Der Haushalt ist ein eigenes Dokument mit eigener `id`, getrennt vom persönlichen Planer. Jeder Artikel und Eintrag hat `id` und `changedAt` und kann in einer Datenbank eine eigene Zeile werden. Alle Änderungen laufen über Befehle, die sich offline sammeln und nachsenden lassen. `members` (mit Rolle) sind die Personen; `forIds` an Artikel und Eintrag nennt ihre Ids (`forAll`: zusätzlich für alle), so lässt sich später jede Person mit einem Konto verknüpfen, ohne die Artikel anzufassen.
 
 ## Noch offen
 

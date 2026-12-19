@@ -20,7 +20,7 @@ import { conflict, invalid } from '../errors.mjs';
 import { ARTICLE_NAME_MAX, articleFields, articleOf, checkUnit, dropSecond, entryOf, gone, GROUP_LISTS, groupId, HOUSEHOLD_NAME_MAX, oneOf, optionalAmount, setStockAt, stockAt, syncLow, touch, validGroupName } from './articles.mjs';
 import { addBasics, BASICS, isUnusedBasic } from './basics.mjs';
 import { guessCategoryKey } from './guess-category.mjs';
-import { memberCommands, personIds, takeMentions, assignPersons } from './members.mjs';
+import { memberCommands, personIds, setPersons, takeMentions, assignPersons } from './members.mjs';
 import { convert, parseItemInput, sameName } from './units.mjs';
 import { newId } from '../ids.mjs';
 
@@ -34,26 +34,29 @@ const commands = {
 
   /**
    * Quick input of the shopping list: "2 Milch", "500 g Hack", "Zahnpasta @Anna". A known article keeps its category,
-   * unit and persons; a new one gets the category of a basic article or a guess from its name. `command.forIds` (or
-   * `@Name`) says who it is for; without it the entry is for whoever the article is for, else for everyone.
+   * unit and persons; a new one gets the category of a basic article or a guess from its name. `@Name`/`@alle` (or else
+   * `command.forIds`/`forAll`) say who it is for; without them the entry is for whoever the article is for, else for everyone.
    */
   addItem(content, command, { stamp }) {
     const mentioned = takeMentions(content, command.text);
     const parsed = parseItemInput(mentioned.text);
     const name = field.text(parsed.name, ARTICLE_NAME_MAX, ['The name', 'Der Name'], true);
-    const persons = personIds(content, command.forIds ?? (mentioned.ids.length ? mentioned.ids : undefined));
+    const named = mentioned.ids.length || mentioned.all;
+    const persons = personIds(content, named ? (mentioned.ids.length ? mentioned.ids : undefined) : command.forIds);
+    const all = named ? mentioned.all : command.forAll === true;
     let article = content.articles.find((entry) => sameName(entry.name, name));
     if (!article) {
       const basic = BASICS.find(([, german, english]) => sameName(german, name) || sameName(english, name));
       const categoryKey = basic?.[3] ?? guessCategoryKey(name);
       const categoryId = groupId(content, 'categories', command.categoryId) || content.categories.find(({ key }) => categoryKey && key === categoryKey)?.id || '';
       article = { id: newId(), name, categoryId, locationId: '', unit: parsed.unit ?? 'piece', stockMode: 'none', notes: '', changedAt: stamp };
-      if (persons) article.forIds = persons;
+      if (persons) setPersons(article, persons, all);
       content.articles.push(article);
     }
     const unit = parsed.quantity ? parsed.unit ?? article.unit : null;
     checkUnit(article, unit);
     const forIds = persons ?? article.forIds;
+    const forAll = persons ? all : all || article.forAll;
     // The same article already waiting on the list gets the amount added instead of a second line.
     const waiting = content.shopping.find((entry) => entry.articleId === article.id && !entry.checkedAt);
     if (waiting && (!parsed.quantity || !waiting.quantity || convert(parsed.quantity, unit, waiting.unit) !== null)) {
@@ -61,21 +64,24 @@ const commands = {
         waiting.quantity = waiting.quantity ? waiting.quantity + convert(parsed.quantity, unit, waiting.unit) : parsed.quantity;
         waiting.unit = waiting.unit ?? unit;
       }
-      // Added again for someone: the line is then for them as well.
-      if (persons) assignPersons(content, article, waiting.forIds && personIds(content, [...new Set([...waiting.forIds, ...persons])]), stamp);
+      // Added again for someone: the line is then for them as well; a line for everyone stays for everyone on top.
+      if (persons || (all && waiting.forIds)) {
+        const ids = personIds(content, [...new Set([...waiting.forIds ?? [], ...persons ?? []])]);
+        assignPersons(content, article, ids, all || Boolean(waiting.forAll) || !waiting.forIds, stamp);
+      }
       waiting.source = 'manual';
       waiting.changedAt = stamp;
       return;
     }
-    if (persons) assignPersons(content, article, persons, stamp);
+    if (persons || (all && article.forIds)) assignPersons(content, article, forIds, forAll, stamp);
     content.shopping.push({
       id: newId(), articleId: article.id, ...(parsed.quantity ? { quantity: parsed.quantity, unit } : {}),
-      ...(forIds ? { forIds: [...forIds] } : {}),
+      ...(forIds ? { forIds: [...forIds], ...(forAll ? { forAll: true } : {}) } : {}),
       source: 'manual', addedBy: content.members[0].id, changedAt: stamp
     });
   },
 
-  /** Changes the amount of a shopping entry ('' for none) and/or who it is for (`forIds`, none for everyone); only what is given changes. */
+  /** Changes the amount of a shopping entry ('' for none) and/or who it is for (`forIds`, none for everyone; `forAll` for everyone on top); only what is given changes. */
   updateItem(content, command, { stamp }) {
     const entry = entryOf(content, command.id);
     if (Object.hasOwn(command, 'quantity')) {
@@ -90,7 +96,7 @@ const commands = {
         entry.unit = unit;
       }
     }
-    if (Object.hasOwn(command, 'forIds')) assignPersons(content, articleOf(content, entry.articleId), personIds(content, command.forIds ?? []), stamp);
+    if (Object.hasOwn(command, 'forIds')) assignPersons(content, articleOf(content, entry.articleId), personIds(content, command.forIds ?? []), command.forAll === true, stamp);
     entry.source = 'manual';
     entry.changedAt = stamp;
   },
@@ -150,7 +156,7 @@ const commands = {
     const next = articleFields(content, command.fields, article, stamp);
     if (article) content.articles[content.articles.indexOf(article)] = next;
     else content.articles.push(next);
-    if (Object.hasOwn(command.fields, 'forIds')) assignPersons(content, next, next.forIds, stamp);
+    if (Object.hasOwn(command.fields, 'forIds')) assignPersons(content, next, next.forIds, next.forAll, stamp);
     syncLow(content, next, stamp);
   },
 

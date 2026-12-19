@@ -5,10 +5,9 @@
 
 /* ----- Household: shopping list ----- */
 .tile-icon.household { background: var(--green-soft); color: var(--green); }
-.shopping-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-5); padding: .75rem; }
-.shopping-add input { min-height: var(--control-height, 2.5rem); }
+.shopping-add { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-5); padding: .75rem; }
+.shopping-add > input { min-height: var(--control-height, 2.5rem); }
 .shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) auto; }
-.shopping-for select { width: 100%; min-height: var(--control-height, 2.5rem); text-overflow: ellipsis; }
 .shopping-list .card-title .count { margin-left: .1rem; }
 
 /* Category headings inside the list: the same small caps as the groups on Fitness */
@@ -47,7 +46,7 @@
 
 @media (max-width: 30rem) {
   .shopping-add { padding: .6rem; }
-  .shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) auto; }
+  .shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 6.875rem) auto; }
   .shopping-add .button:not(.shopping-people-link) span { display: none; }
 }
 
@@ -200,9 +199,15 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 @media (max-width: 30rem) { .stock-intro { flex-direction: column; align-items: stretch; } }
 @media (max-width: 30rem) { .shopping-add .button.shopping-people-link { width: auto; padding: 0 .6rem; } }
 
-.shopping-for { position: relative; display: block; }
-.shopping-for > .icon { position: absolute; left: .6rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%); color: var(--text-subtle); pointer-events: none; }
-.shopping-for select { padding-left: 2rem; }
+.shopping-for { display: block; min-width: 0; }
+.shopping-for summary { display: flex; align-items: center; gap: .4rem; height: 100%; min-height: var(--control-height, 2.5rem); padding: 0 .6rem; border: 1px solid var(--border-strong);
+  border-radius: var(--radius); background: var(--surface); cursor: pointer; list-style: none; white-space: nowrap; }
+.shopping-for summary::-webkit-details-marker { display: none; }
+.shopping-for summary > .icon { flex: none; width: 1rem; height: 1rem; color: var(--text-subtle); }
+.shopping-for [data-for-summary] { overflow: hidden; text-overflow: ellipsis; }
+.shopping-for[open] summary { border-color: var(--accent); }
+/* The chips open below the whole input row, so there is room for long names. */
+.shopping-for-panel { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); padding: .75rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
 
 /* The household name and the person filter share one slim row. */
 .household-line .select-field { flex: 0 1 9.5rem; min-width: 0; }

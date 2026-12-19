@@ -236,7 +236,7 @@ describeApp('Household in the browser', () => {
       await page.eval(`document.querySelector('#household-menu').close();`);
       await page.waitFor(`document.querySelector('.shopping-for')`);
       const add = (text, forName = '') => page.eval(`const input = document.querySelector('#shopping-input'); input.value = ${JSON.stringify(text)};
-        const select = input.form.elements.forId; select.value = [...select.options].find((option) => option.text === ${JSON.stringify(forName)})?.value ?? ''; input.form.requestSubmit();`);
+        const chip = [...input.form.querySelectorAll('[data-persons] label')].find((label) => label.textContent.trim() === ${JSON.stringify(forName)}); chip?.querySelector('input').click(); input.form.requestSubmit();`);
       await add('Brot');
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 1`);
       await add('Rasierer', 'Anna');
@@ -249,7 +249,7 @@ describeApp('Household in the browser', () => {
       await page.eval(`const select = document.querySelector('[data-person-filter]'); select.value = [...select.options].find((option) => option.text === 'Anna').value; select.dispatchEvent(new Event('change', { bubbles: true }));`);
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 1`);
       assert.equal(await titles(), 'Rasierer');
-      assert.equal(await page.eval(`const select = document.querySelector('.shopping-for select'); return select.options[select.selectedIndex].text;`), 'Anna');
+      assert.equal(await page.eval(`return document.querySelector('[data-for-summary]').textContent;`), 'Anna');
       await page.eval(`const select = document.querySelector('[data-person-filter]'); select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true }));`);
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 3`);
       // The dialog of an entry: both people, then back to everyone, saved with one button.
