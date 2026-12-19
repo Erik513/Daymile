@@ -180,7 +180,7 @@ function renderItemDialog() {
       </div>
       <label class="field">${t('Category', 'Kategorie')}
         <select name="categoryId">${raw(groupOptions(data.categories, article.categoryId, t('No category', 'Ohne Kategorie')))}</select>
-        <span class="hint">${t('Applies to ', 'Gilt für ') + '„' + articleName(article) + '“' + t(' from now on.', ' ab jetzt immer.')}</span></label>
+        <span class="hint">${t('Applies to ', 'Gilt für ') + t('“', '„') + articleName(article) + '“' + t(' from now on.', ' ab jetzt immer.')}</span></label>
       ${raw(hasPeople(data) ? html`<div class="field"><span class="label">${t('For', 'Für')}</span>${raw(personChips(data, entry))}
         <span class="hint">${t('Applies to the article: in the stock and on the list. “Everyone” and a person together: for all, and extra for them.', 'Gilt für den Artikel: im Vorrat und auf der Liste. „Alle“ und eine Person zusammen: für alle, und für sie zusätzlich.')}</span></div>` : '')}
       <label class="field">${t('Note', 'Notiz')} <span class="optional">${t('optional', 'optional')}</span>

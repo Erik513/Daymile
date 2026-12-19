@@ -62,7 +62,7 @@ export const orderedWeekdays = (weekStart) => weekStart === 7 ? [7, 1, 2, 3, 4, 
 
 /** "1st", "15th" / "1.", "15." */
 const englishSuffix = (day) => day % 100 >= 11 && day % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[day % 10] ?? 'th';
-const ordinal = (day) => t(day + englishSuffix(day), day + '.');
+export const ordinal = (day) => t(day + englishSuffix(day), day + '.');
 
 /** "every 2 weeks: " / "every 3 months " prefix for day rules repeating less often than every week/month. */
 function everyPrefix(routine, unit) {

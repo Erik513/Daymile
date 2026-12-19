@@ -2,7 +2,7 @@
 import { addDays, daysBetween } from '../../../../model/calendar.mjs';
 import { eventOccurrences } from '../../../../model/events.mjs';
 import { todayOf } from '../../../../model/today.mjs';
-import { DECIMAL_PATTERN, flag, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName, weekdayOf } from '../core/format.mjs';
+import { DECIMAL_PATTERN, flag, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName, weekdayOf, ordinal } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { actionAttributes, categoryBadge, expandedAttributes, isExpanded, moveButtons, statusBadge } from './entry-parts.mjs';
@@ -181,7 +181,7 @@ function repetitionLabel(event) {
   const every = event.every ?? 1;
   const unit = { weekly: ['week', 'weeks', 'Woche', 'Wochen'], monthly: ['month', 'months', 'Monat', 'Monate'], yearly: ['year', 'years', 'Jahr', 'Jahre'] }[event.recurrence];
   const base = every === 1 ? RECURRENCE_LABELS()[event.recurrence] : t('Every ' + every + ' ' + unit[1], 'Alle ' + every + ' ' + unit[3]);
-  const rule = !event.monthlyBy ? '' : ' ' + (event.monthlyBy === 'lastWeekday' ? t('on the last ', 'am letzten ') : t('on the ' + Math.ceil(Number(event.date.slice(8)) / 7) + '. ', 'am ' + Math.ceil(Number(event.date.slice(8)) / 7) + '. ')) + weekdayOf(event.date, 'long');
+  const rule = !event.monthlyBy ? '' : ' ' + (event.monthlyBy === 'lastWeekday' ? t('on the last ', 'am letzten ') : t('on the ', 'am ') + ordinal(Math.ceil(Number(event.date.slice(8)) / 7)) + ' ') + weekdayOf(event.date, 'long');
   const days = event.weekdays ? ' ' + event.weekdays.map((day) => weekdayName(day)).join(' + ') : '';
   return base + days + rule + (event.until ? ' ' + t('until ', 'bis ') + formatDate(event.until) : '');
 }
