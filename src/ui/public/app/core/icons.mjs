@@ -40,6 +40,7 @@ const paths = {
   indent: '<path d="M4 5h16M12 10h8M12 15h8M4 20h16"/><path d="m4 9 3 3-3 3z"/>',
   outdent: '<path d="M4 5h16M12 10h8M12 15h8M4 20h16"/><path d="m7 9-3 3 3 3z"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
   note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M9 9h6M9 13h3"/>',
   flag: '<path d="M5 21V4m0 0h11l-2 4 2 4H5"/>',

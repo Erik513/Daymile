@@ -61,8 +61,9 @@ const check = (note, item) => html`<li><button type="button" class="check small$
 /** Folded, every card has the same size; "Show more" unfolds the whole note (the button shows only where something is hidden). */
 function noteCard(data, note) {
   const name = noteName(note);
-  // Without a title the first line is the heading; do not show it twice.
-  const text = note.title ? note.text : note.text.split('\n').slice(1).join('\n');
+  // Without a title the first line is the heading; do not show it twice, unless the heading cannot hold all of it.
+  const [firstLine = '', ...restLines] = note.text.split('\n');
+  const text = note.title || firstLine.length > 40 ? note.text : restLines.join('\n');
   const open = unfolded.has(note.id);
   // Folded, only the open points show; the ticked ones are counted ("Show more" has them all).
   const all = [...note.items].sort((a, b) => a.done - b.done);
@@ -110,9 +111,9 @@ export function notesPage(data) {
     title: t('Title A–Z', 'Titel A–Z') }, noteView.sort !== 'changed');
   const toolbar = html`<div class="toolbar note-toolbar">
     <div class="note-toolbar-main">${raw(searchField({ id: 'note-search', label: t('Search notes', 'Notizen durchsuchen'), value: noteView.search }))}
+      <button type="button" class="button secondary note-folders-button" data-action="note-folders" aria-label="${t('Folders', 'Ordner')}" title="${t('Folders', 'Ordner')}">${raw(icon('folder'))}<span>${t('Folders', 'Ordner')}</span></button>
       <button type="button" class="button primary" data-action="note-new">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button></div>
     ${raw(filter + shows + sorts)}
-    <button type="button" class="button secondary" data-action="note-folders">${raw(icon('list'))}<span>${t('Folders', 'Ordner')}</span></button>
   </div>`;
   const notes = shownNotes(data);
   if (!notes.length) {

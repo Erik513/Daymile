@@ -73,7 +73,8 @@ function renderHeader(key) {
     progress = html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>`;
   }
   if (store.data && key === 'notes') {
-    const count = store.data.notes.length;
+    // Archived notes and templates are not on the page by default, so they are not counted here.
+    const count = store.data.notes.filter((note) => !note.archived && !note.template).length;
     const message = t(count + (count === 1 ? ' note' : ' notes'), count + (count === 1 ? ' Notiz' : ' Notizen'));
     status = html`<p class="header-status" aria-hidden="true">${message}</p>`;
     progress = html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>`;
