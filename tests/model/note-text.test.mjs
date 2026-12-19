@@ -25,3 +25,9 @@ test('indented points are lists inside lists, of either kind', () => {
 test('the editor holds every line as a block of its own, headings and lists as such', () => {
   assert.equal(noteTextHtml('# Titel\nZeile\n\n• A\n  • B', true), '<h4>Titel</h4><div>Zeile</div><div><br></div><ul><li>A<ul><li>B</li></ul></li></ul>');
 });
+
+test('web addresses are links in the finished note, plain words in the editor', () => {
+  const text = 'Recipe: https://example.org/a?b=1&c=2.';
+  assert.match(noteTextHtml(text), /<a href="https:\/\/example\.org\/a\?b=1&amp;c=2" [^>]*>[^<]+<\/a>\./);
+  assert.doesNotMatch(noteTextHtml(text, true), /<a /);
+});

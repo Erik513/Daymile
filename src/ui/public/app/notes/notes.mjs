@@ -11,7 +11,7 @@ import { cardHead, emptyState, searchField, selectField, toggle } from '../ui/bl
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
 import { NOTE_COLORS, NOTE_LIMITS, NOTE_LINK_KINDS } from '../../../../model/notes.mjs';
-import { markupFromEditor, noteTextHtml, plainLine } from './note-text.mjs';
+import { markupFromEditor, noteTextHtml, plainLine, withoutSign } from './note-text.mjs';
 
 /** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open', 'reminders', 'templates' or 'archive'), their order and what is searched for. */
 export const noteView = { folder: remembered('noteFolder', ''), show: remembered('noteShow', 'all'), sort: remembered('noteSort', 'changed'), search: '' };
@@ -311,6 +311,21 @@ editor.querySelector('.note-tools').addEventListener('mousedown', (event) => eve
 textBox.addEventListener('paste', (event) => {
   event.preventDefault();
   document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+});
+
+// Several lines pasted into a point of the list become one point each, without their list signs.
+itemList.addEventListener('paste', (event) => {
+  const field = event.target.closest('input[type="text"]');
+  const lines = (event.clipboardData?.getData('text/plain') ?? '').split(/\r?\n/).map((line) => withoutSign(line).trim()).filter(Boolean);
+  if (!field || lines.length < 2) return;
+  event.preventDefault();
+  field.setRangeText(lines.shift(), field.selectionStart, field.selectionEnd, 'end');
+  let row = field.closest('li');
+  for (const line of lines.slice(0, NOTE_LIMITS.items - itemList.children.length)) {
+    addItem(row);
+    row = row.nextElementSibling;
+    row.querySelector('input[type="text"]').value = line.slice(0, NOTE_LIMITS.item);
+  }
 });
 
 const clearButton = editor.querySelector('[data-note-clear-done]');

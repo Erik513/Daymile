@@ -151,3 +151,5 @@
 .note-text u { text-underline-offset: 2px; }
 .field > .note-tools + .note-rich { margin-top: .35rem; }
 .note-tool[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+/* A web address in a note opens by itself; the rest of the card still opens the note. */
+.note-text a { position: relative; z-index: 1; color: var(--accent-text); overflow-wrap: anywhere; text-decoration: underline; }

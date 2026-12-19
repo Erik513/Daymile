@@ -17,6 +17,9 @@ export const plainLine = (line) => withoutSign(line).replace(HEADING, '$1').repl
 
 /** **bold**, ~~italic~~ and __underlined__ words (these marks are never shown: the editor shows the formatting itself). */
 const inline = (text) => escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/~~(.+?)~~/g, '<em>$1</em>').replace(/__(.+?)__/g, '<u>$1</u>');
+/** Web addresses in the finished text can be tapped (only http and https; the editor keeps plain words). */
+const withLinks = (markup) => markup.replace(/\bhttps?:\/\/[^\s<]*[^\s<.,;:!?)\]'"]/g,
+  (url) => '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + '</a>');
 const depthOf = (indent) => Math.min(MAX_DEPTH, Math.floor(indent.replaceAll('\t', INDENT).length / INDENT.length));
 
 /**
@@ -24,13 +27,14 @@ const depthOf = (indent) => Math.min(MAX_DEPTH, Math.floor(indent.replaceAll('\t
  * the way a text box that can be edited holds it, and empty lines stay.
  */
 export function noteTextHtml(text, editor = false) {
+  const show = editor ? inline : (line) => withLinks(inline(line));
   const out = [];
   const stack = [];
   let paragraph = [];
   const closeTo = (count) => { while (stack.length > count) out.push('</li></' + stack.pop() + '>'); };
   const endParagraph = () => {
     const joined = paragraph.join('\n').trim();
-    if (joined) out.push('<p>' + inline(joined) + '</p>');
+    if (joined) out.push('<p>' + show(joined) + '</p>');
     paragraph = [];
   };
   for (const line of text.split('\n').filter((each) => !EMPTY_ITEM.test(each))) {
@@ -40,7 +44,7 @@ export function noteTextHtml(text, editor = false) {
       closeTo(0);
       if (heading) {
         endParagraph();
-        out.push('<h4>' + inline(heading[1]) + '</h4>');
+        out.push('<h4>' + show(heading[1]) + '</h4>');
       } else if (editor) out.push('<div>' + (inline(line) || '<br>') + '</div>');
       else paragraph.push(line);
       continue;
@@ -57,7 +61,7 @@ export function noteTextHtml(text, editor = false) {
       out.push('<' + kind + (kind === 'ol' && item[3] !== '1' ? ' start="' + Number(item[3]) + '"' : '') + '>');
       stack.push(kind);
     }
-    out.push('<li>' + inline(item[4]));
+    out.push('<li>' + show(item[4]));
   }
   closeTo(0);
   endParagraph();
