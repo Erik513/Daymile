@@ -1,6 +1,6 @@
 /** The page Today: what is due now, the week ahead and the welcome card. */
 import { followsFitness } from '../../../../model/fitness/fitness.mjs';
-import { groupToday } from '../../../../model/today.mjs';
+import { byImportance, groupToday } from '../../../../model/today.mjs';
 import { flag, formatDate, html, intervalLabel, raw, weekdayOf } from '../core/format.mjs';
 import { placed } from '../core/hold.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
@@ -102,6 +102,8 @@ function goalDeadlineRow(data, entry) {
   </li>`;
 }
 
+const timeOf = (entry) => entry.startTime || entry.dueTime || '99:99';
+
 /** The cards of the agenda days `offsets` (0 = today): what is due, by tasks, routines and goal dates. */
 function agendaDays(data, offsets) {
   const byId = (list) => new Map(data[list].map((entry) => [entry.id, entry]));
@@ -111,10 +113,15 @@ function agendaDays(data, offsets) {
   const events = byId('events');
   return '<div class="week">' + offsets.map((offset) => {
     const day = data.agenda[offset];
+    // Today holds exactly what the day view holds, overdue entries and order included; later days sort the same way.
+    const now = offset === 0 && todayEntries(data);
+    const later = () => day.tasks.map((id) => ({ kind: 'task', entry: tasks.get(id) }))
+      .concat(day.routines.map((id) => ({ kind: 'routine', entry: routines.get(id) })).filter(({ entry }) => !followsFitness('routine', entry)))
+      .sort((a, b) => byImportance(a.entry, b.entry) || timeOf(a.entry).localeCompare(timeOf(b.entry)) || a.entry.title.localeCompare(b.entry.title))
+      .map(({ kind, entry }) => kind === 'task' ? taskRow(data, entry, true) : upcomingRoutineRow(data, entry));
     const rows = [
       ...day.events.map((id) => events.get(id)).filter(Boolean).sort(byEventTime).map((event) => eventRow(data, event, day.date, true)),
-      ...day.tasks.map((id) => taskRow(data, tasks.get(id), true)),
-      ...day.routines.filter((id) => !followsFitness('routine', routines.get(id))).map((id) => offset === 0 ? routineRow(data, routines.get(id), false, true) : upcomingRoutineRow(data, routines.get(id))),
+      ...(now ? now.now.concat(preferences().showCompletedToday ? now.done : []).map((item) => todayRow(data, item)) : later()),
       ...day.goals.map((id) => goalDeadlineRow(data, goals.get(id)))
     ];
     return html`<section class="card week-day${raw(offset === 0 ? ' is-today' : '')}${raw(rows.length ? '' : ' is-empty')}">

@@ -224,7 +224,7 @@ export function routineRow(data, entry, upcoming = false, showKind = false) {
   else if (schedule.ended) date = t('Ended ', 'Beendet am ') + formatDate(schedule.endedOn ?? routine.end);
   else if (upcoming) date = formatDate(schedule.next);
   else if (schedule.done) {
-    date = schedule.completedOn === today ? t('Done today', 'Heute erledigt') :
+    date = schedule.completedOn === today ? '' : // the badge says it
       schedule.dueOn === today ? t('Done on ', 'Erledigt am ') + formatDate(schedule.completedOn) :
         schedule.nextDueOn ? t('Next due ', 'Nächste Fälligkeit ') + formatDate(schedule.nextDueOn) :
         schedule.next ? t('Next ', 'Nächster Termin ') + formatDate(schedule.next) : t('Done', 'Erledigt');

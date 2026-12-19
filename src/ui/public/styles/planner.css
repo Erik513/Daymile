@@ -75,6 +75,8 @@
   .hero-copy h2 { font-size: var(--size-2xl); }
   .hero-actions { grid-column: 1 / -1; flex-direction: row; }
   .section-title .hint { display: none; }
+  /* The date of a day is not an explanation: it stays. */
+  .week-day .section-title .hint { display: inline; }
 }
 .confetti { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; pointer-events: none; }
 .mini-progress progress { height: .35rem; min-width: 3rem; flex: 1 1 5rem; }
@@ -86,7 +88,8 @@
 /* ----- Due today ----- */
 .badge.due-today { gap: var(--space-2); background: var(--accent); color: var(--on-accent); padding-inline: .5rem; }
 .badge.due-today .icon { width: .8rem; height: .8rem; stroke-width: 2.2; }
-.today-section[data-tone="now"] .badge.due-today:not(.has-time), .today-section[data-tone="now"] .due-label { display: none; }
+.today-section[data-tone="now"] .badge.due-today:not(.has-time), .today-section[data-tone="now"] .due-label,
+.week-day.is-today .badge.due-today:not(.has-time), .week-day.is-today .due-label { display: none; }
 .row.is-due-today .entry-title { font-weight: 650; }
 .row.is-due-today .check-box { border-color: var(--accent); border-width: 2px; }
 .hero-fraction { font: 700 var(--size-l)/1 var(--font-display); font-variant-numeric: tabular-nums; }
@@ -171,7 +174,7 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
 
 @media (max-width: 30rem) {
   .review-list:has(.history-days) { grid-template-columns: minmax(0, 1fr) auto; }
-  .review-row .history-days { grid-column: 1 / -1; grid-row: 2; }
+  .review-row .history-days { grid-column: 1 / -1; grid-row: 2; max-width: 9rem; }
 }
 
 /* The welcome on Today while the examples are there */

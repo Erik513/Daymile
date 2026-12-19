@@ -118,7 +118,13 @@ describeApp('Planning in the browser', () => {
     await page.reload();
     await page.eval(`location.hash = '#today';`);
     await page.waitFor(`document.querySelector('[data-action="today-mode"][data-mode="week"]')`);
+    const titles = (scope) => page.eval(`return [...document.querySelectorAll('${scope} .entry-title')].map((title) => title.textContent).join('|');`);
+    await click('[data-action="today-mode"][data-mode="day"]');
+    await page.waitFor(`document.querySelector('.today-section[data-tone="now"]')`);
+    const dayOrder = await titles('.today-section[data-tone="now"]');
     await click('[data-action="today-mode"][data-mode="week"]');
+    await page.waitFor(`document.querySelector('.week-day.is-today')`);
+    assert.ok((await titles('.week-day.is-today')).includes(dayOrder), 'today in the week holds the same entries in the same order as the day');
     await page.waitFor(`document.querySelector('.week-review')?.textContent.includes('UI-Test erledigt')`);
     await click('[data-action="review-week"][data-offset="-1"]');
     await page.waitFor(`document.querySelector('.week-review .review-nav span').textContent.length > 0 && document.querySelector('[data-action="review-week"][data-offset="0"]')`);
