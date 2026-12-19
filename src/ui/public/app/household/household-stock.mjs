@@ -151,7 +151,7 @@ function filterBar(data, kept) {
 
 /** Have or should have: the same two buttons stay in the bar at the top, so there is no "Done" to scroll back to. */
 export const stockModeSwitch = () => segmented({ label: t('What the − / + change', 'Was − / + ändern'), action: 'stock-mode', key: 'mode', className: 'stock-mode',
-  active: targeting ? 'should' : 'have', options: [['have', t('Stock now', 'Ist-Bestand')], ['should', t('Target stock', 'Soll-Bestand')]] });
+  active: targeting ? 'should' : 'have', options: [['have', t('Now', 'Ist')], ['should', t('Target', 'Soll')]] });
 
 export function stockPage(data) {
   // A deleted location or category no longer filters.
@@ -195,8 +195,8 @@ export function stockPage(data) {
   </details>` : '';
   // Shown once: how the stock works, for someone who sees 50 articles on "Full" for the first time.
   const intro = !introSeen && !targeting && kept.length ? html`<aside class="card stock-intro" role="note">
-    <p><strong>${t('How it works', 'So funktioniert es')}</strong><br>${t('Everything starts on “Full”. Tap “Low” or “Empty” when something runs out and it lands on the shopping list. Tap an article to change it; “Target stock” lets you set how much you want at home.',
-      'Alles startet auf „Da“. Tippe auf „Knapp“ oder „Leer“, wenn etwas zur Neige geht, dann steht es auf der Einkaufsliste. Tippe einen Artikel an, um ihn zu ändern; mit „Soll-Bestand“ legst du fest, wie viel du zu Hause haben willst.')}</p>
+    <p><strong>${t('How it works', 'So funktioniert es')}</strong><br>${t('Everything starts on “Full”. Tap “Low” or “Empty” when something runs out and it lands on the shopping list. Tap an article to change it; “Target” lets you set how much you want at home.',
+      'Alles startet auf „Da“. Tippe auf „Knapp“ oder „Leer“, wenn etwas zur Neige geht, dann steht es auf der Einkaufsliste. Tippe einen Artikel an, um ihn zu ändern; mit „Soll“ legst du fest, wie viel du zu Hause haben willst.')}</p>
     <button type="button" class="button secondary small" data-action="stock-intro-close">${t('Got it', 'Verstanden')}</button></aside>` : '';
   return filterBar(data, kept) + intro + hint + list + tidy + listOnly;
 }

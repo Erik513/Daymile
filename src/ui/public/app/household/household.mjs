@@ -141,7 +141,7 @@ function householdSwitch(active, data) {
   const titles = { shopping: t('Shopping list', 'Einkaufsliste'), stock: t('Stock', 'Vorrat') };
   return areaBar(segmented({ label: t('Household', 'Haushalt'), action: 'plan-page', key: 'page', active, className: 'plan-switch',
     options: HOUSEHOLD_PAGES.map((key) => [key, titles[key]]) }) + html`
-    <div class="household-line"><button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Manage household', 'Haushalt verwalten')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button>${raw(active === 'stock' ? stockModeSwitch() : personFilterBar(data))}</div>${raw(active === 'stock' ? personFilterBar(data) : '')}`, 'household-bar');
+    <div class="household-line"><button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Manage household', 'Haushalt verwalten')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button>${raw(personFilterBar(data))}${raw(active === 'stock' ? stockModeSwitch() : '')}</div>`, 'household-bar');
 }
 
 /** The household page `key`, or a loading state until the household is read. */

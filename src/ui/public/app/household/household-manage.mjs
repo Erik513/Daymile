@@ -55,8 +55,8 @@ function peopleSection(data) {
         <button type="button" class="icon-button danger" data-person-delete="${member.id}" aria-label="${t('Remove ', 'Entfernen: ') + name}"${flag('disabled', member.role === 'owner')}>${raw(icon('remove'))}</button></span>
     </li>`;
   }).join('');
-  return html`<p class="hint">${t('Who things are for. On the shopping list and in the stock you can filter by person; what is for no one in particular stays for everyone.',
-    'Für wen Dinge sind. In Einkaufsliste und Vorrat kannst du nach Person filtern; was für niemand Bestimmten ist, bleibt für alle.')}</p>
+  return html`<p class="hint">${t('Who things are for. On the shopping list and in the stock you can filter by person; then you only see what is assigned to them.',
+    'Für wen Dinge sind. In Einkaufsliste und Vorrat kannst du nach Person filtern; dann siehst du nur, was ihr zugeordnet ist.')}</p>
     <form autocomplete="off" class="panel stack" data-household-person-form>
       <label class="field">${current ? t('Rename person', 'Person umbenennen') : t('New person', 'Neue Person')}
         <input name="name" required maxlength="40" autocomplete="off" value="${current ? memberName(current) : ''}" placeholder="${t('e.g. Anna', 'z. B. Anna')}"></label>
@@ -109,8 +109,8 @@ function householdsSection(data) {
     </form>
     <form autocomplete="off" class="panel stack" data-household-new-form>
       <label class="field">${t('New household', 'Neuer Haushalt')}<input name="name" required maxlength="40" autocomplete="off" placeholder="${t('e.g. Holiday flat', 'z. B. Ferienwohnung')}"></label>
-      <p class="hint">${t('It starts with the usual basic stock, all at 0. Remove what you do not need under “Set targets”.',
-        'Er startet mit der üblichen Grundausstattung, alles auf 0. Was du nicht brauchst, entfernst du unter „Soll festlegen“.')}</p>
+      <p class="hint">${t('It starts with the usual basic stock, all at 0. Remove what you do not need in the stock under “Target”.',
+        'Er startet mit der üblichen Grundausstattung, alles auf 0. Was du nicht brauchst, entfernst du im Vorrat unter „Soll“.')}</p>
       <p class="form-error" role="alert" hidden></p>
       <div class="form-footer"><button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add household', 'Haushalt anlegen')}</span></button></div>
     </form>`;
