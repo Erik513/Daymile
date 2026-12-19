@@ -105,7 +105,20 @@ test('the quick input understands an amount and a unit in front of the name', ()
     '2 Packungen Kaffee': ['Kaffee', 2000, 'pack'],
     '2 rote Paprika': ['rote Paprika', 2000, null],
     '  3   Eier ': ['Eier', 3000, null],
-    '7up': ['7up', null, null]
+    '7up': ['7up', null, null],
+    'Milch 2': ['Milch', 2000, null],
+    'Milch x2': ['Milch', 2000, 'piece'],
+    'Milch 2x': ['Milch', 2000, 'piece'],
+    'Hack 500 g': ['Hack', 500000, 'g'],
+    'Wasser 1,5l': ['Wasser', 1500, 'l'],
+    '2 Cola 1 l': ['Cola 1 l', 2000, null],
+    'Milch 1,5': ['Milch 1,5', null, null],
+    'Mehl 405': ['Mehl 405', null, null],
+    'Mehl Type 45': ['Mehl Type 45', null, null],
+    'Omega 3': ['Omega 3', null, null],
+    'Vitamin B 12': ['Vitamin B 12', null, null],
+    'Cola 6 Dosen': ['Cola 6 Dosen', null, null],
+    'Vitamin D3': ['Vitamin D3', null, null]
   };
   for (const [input, [name, quantity, unit]] of Object.entries(cases)) {
     assert.deepEqual(parseItemInput(input), { name, quantity, unit }, input);
@@ -130,6 +143,10 @@ test('adding to the list reuses a known article and adds up amounts instead of a
   // An amount in a unit the stock cannot take is refused with a hint.
   await assert.rejects(change({ action: 'addItem', text: '2 Packungen Milch' }), /kept in stock in l/);
   await assert.rejects(change({ action: 'addItem', text: '   ' }), /name/);
+  // A known article whose name ends in a number is not split into name and amount.
+  await change({ action: 'saveArticle', fields: { name: 'Pflegestufe 3', stockMode: 'none' } });
+  data = await change({ action: 'addItem', text: 'pflegestufe 3' });
+  assert.equal(entryFor(data, 'Pflegestufe 3').quantity, undefined);
 });
 
 test('an article below its minimum goes on the list once; a removed entry stays off until the stock changes', async () => {

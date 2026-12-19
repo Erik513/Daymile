@@ -39,7 +39,9 @@ const commands = {
    */
   addItem(content, command, { stamp }) {
     const mentioned = takeMentions(content, command.text);
-    const parsed = parseItemInput(mentioned.text);
+    // An article that is called exactly like the input keeps its number ("Cola 3" stays "Cola 3").
+    const known = content.articles.find((entry) => sameName(entry.name, mentioned.text));
+    const parsed = known ? { name: known.name, quantity: null, unit: null } : parseItemInput(mentioned.text);
     const name = field.text(parsed.name, ARTICLE_NAME_MAX, ['The name', 'Der Name'], true);
     const named = mentioned.ids.length || mentioned.all;
     const persons = personIds(content, named ? (mentioned.ids.length ? mentioned.ids : undefined) : command.forIds);

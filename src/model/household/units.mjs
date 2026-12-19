@@ -30,12 +30,13 @@ const UNIT_OF_WORD = new Map(Object.entries(UNIT_WORDS).flatMap(([unit, words]) 
 /**
  * Splits a quick input into a name and an optional quantity and unit.
  * A leading number is the quantity ("2 Milch", "2x Milch"); a unit word may follow it ("500 g Hack").
+ * Without a leading one, a number at the end counts too ("Milch 2", "Milch x2", "Hack 500 g").
  * Returns `{ name, quantity, unit }` with `quantity` in thousandths, or null for both when none is given.
  */
 export function parseItemInput(text) {
   const input = String(text ?? '').trim().replace(/\s+/g, ' ');
   const match = /^(\d{1,9}(?:[.,]\d{1,3})?)(\s*)(?:([a-zäöüß×.]+)\s+)?(.+)$/i.exec(input);
-  if (!match) return { name: input, quantity: null, unit: null };
+  if (!match) return trailingAmount(input);
   const [, number, gap, word, rest] = match;
   const unit = word ? UNIT_OF_WORD.get(word.toLowerCase()) : null;
   // A number stuck to letters is only an amount when a unit follows ("500g Hack", "2x Milch"), not in a name like "7up".
@@ -45,6 +46,25 @@ export function parseItemInput(text) {
   const quantity = Math.round(Number(number.replace(',', '.')) * QUANTITY_SCALE);
   if (!(quantity > 0)) return { name: input, quantity: null, unit: null };
   return { name: name.trim(), quantity, unit: unit ?? null };
+}
+
+/** Words after which a number belongs to the name ("Mehl Type 405", "Omega 3", "Vitamin B 12"). */
+const NUMBERED_NAME = /(?:^|\s)(?:type|typ|nr\.?|no\.?|gr\.?|größe|size|vitamin|omega|\p{L})$/iu;
+
+/**
+ * The amount written after the name. With a unit any number counts ("Hack 500 g"); without one only a whole number
+ * up to 99, so that "Milch 1,5" (fat) or "Mehl 405" (type) keep their number.
+ */
+function trailingAmount(input) {
+  const none = { name: input, quantity: null, unit: null };
+  const match = /^(.*\p{L}.*?)\s+([x×]\s*)?(\d{1,9}(?:[.,]\d{1,3})?)(?:\s*([a-zäöüß×.]+))?$/iu.exec(input);
+  if (!match) return none;
+  const [, name, times, number, word] = match;
+  const unit = word ? UNIT_OF_WORD.get(word.toLowerCase()) : times ? 'piece' : null;
+  if (word && (!unit || times)) return none;
+  if (!unit && (!/^\d{1,2}$/.test(number) || NUMBERED_NAME.test(name))) return none;
+  const quantity = Math.round(Number(number.replace(',', '.')) * QUANTITY_SCALE);
+  return quantity > 0 ? { name, quantity, unit } : none;
 }
 
 /** The same name, ignoring case and spaces at the ends: articles are matched by it. */
