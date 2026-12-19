@@ -163,3 +163,11 @@ test('a delay moves the following times along, but never a time typed by hand', 
   legs = (await change({ action: 'updateLeg', tripId: 'trip', journey: 'outbound', legId: 'a', fields: { duration: 60 } })).trips[0].outbound.legs;
   assert.deepEqual([legs[0].stop.from, legs[1].time, legs[2].time], ['09:00', '09:30', '14:00'], 'the taxi booked for 14:00 stays');
 });
+
+test('a leg can carry a note, e.g. the booking number', async () => {
+  const { change } = await withTrip();
+  let data = await change({ action: 'addLeg', tripId: 'trip', journey: 'outbound' });
+  const legId = data.trips[0].outbound.legs[0].id;
+  data = await change({ action: 'updateLeg', tripId: 'trip', journey: 'outbound', legId, fields: { note: 'Seat 42' } });
+  assert.equal(data.trips[0].outbound.legs[0].note, 'Seat 42');
+});

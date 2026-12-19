@@ -28,7 +28,7 @@ const isMeet = (meet) => meet === null || (Boolean(meet) && typeof meet === 'obj
   isDuration(meet.duration) && typeof meet.done === 'boolean');
 
 const isLeg = (leg) => hasId(leg) && isText(leg.mode) && isText(leg.from) && isText(leg.to) && isTime(leg.time) &&
-  isDuration(leg.duration) && typeof leg.done === 'boolean' && isStop(leg.stop);
+  isDuration(leg.duration) && typeof leg.done === 'boolean' && optionalText(leg.note) && isStop(leg.stop);
 
 const isJourney = (journey) => Boolean(journey) && typeof journey === 'object' && isDay(journey.date) && isMeet(journey.meet) && listOf(isLeg)(journey.legs);
 

@@ -103,8 +103,10 @@ function legBlock(name, journey, leg, index, arrival) {
       ${raw(field(t('From', 'Start'), input({ ...base, name: 'from', value: leg.from, label: t('Start of ', 'Start von ') + label })))}
       ${raw(field(t('To', 'Ziel'), input({ ...base, name: 'to', value: leg.to, label: t('Destination of ', 'Ziel von ') + label })))}
       ${raw(field(t('Departure', 'Abfahrt'), input({ ...base, name: 'time', type: 'time', value: leg.time, label: t('Departure of ', 'Abfahrt von ') + label })))}
+      ${raw(field(t('Arrival', 'Ankunft'), input({ ...base, name: 'arrival', type: 'time', value: arrival === null ? '' : clockOf(arrival).time, label: t('Arrival of ', 'Ankunft von ') + label })))}
       ${raw(field(t('Duration', 'Dauer'), input({ ...base, name: 'duration', type: 'duration', value: leg.duration, label: t('Duration of ', 'Dauer von ') + label })))}
-      ${raw(field(t('Transport', 'Verkehrsmittel'), input({ ...base, name: 'mode', value: leg.mode, label: t('Transport of ', 'Verkehrsmittel von ') + label, placeholder: t('e.g. train', 'z. B. Bahn'), extra: ' list="trip-modes"' }), 'wide'))}
+      ${raw(field(t('Transport', 'Verkehrsmittel'), input({ ...base, name: 'mode', value: leg.mode, label: t('Transport of ', 'Verkehrsmittel von ') + label, placeholder: t('e.g. train', 'z. B. Bahn'), extra: ' list="trip-modes"' })))}
+      ${raw(field(t('Note', 'Notiz'), input({ ...base, name: 'note', value: leg.note ?? '', label: t('Note on ', 'Notiz zu ') + label, placeholder: t('e.g. booking number, seat', 'z. B. Buchungsnummer, Platz') }), 'wide'))}
     </div>
     <div class="leg-foot"><span class="row-text" id="trip-leg-${leg.id}-arrival" data-live>${arrivalText}</span>
       ${raw(leg.from && leg.to ? mapLink(mapsRoute(leg.from, leg.to, leg.mode), t('Route on the map', 'Route auf der Karte')) : '')}

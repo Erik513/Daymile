@@ -1,6 +1,6 @@
 /** What is typed on the trip pages: fields save when left, quick inputs add to a list. */
 import { newId } from '../../../../model/ids.mjs';
-import { parseDuration } from '../../../../model/trips/journey.mjs';
+import { parseDuration, toMinutes } from '../../../../model/trips/journey.mjs';
 import { t } from '../core/i18n.mjs';
 import { packing } from './lists.mjs';
 import { activeTrip, changeTrips, openTrip, redrawTrips } from './trips-store.mjs';
@@ -34,6 +34,19 @@ export function saveTripField(element) {
   const trip = activeTrip();
   if (!kind || !trip || !Object.hasOwn(COMMANDS, kind)) return false;
   let value = element.value;
+  let { dataset } = element;
+  // Tickets name the arrival, not how long it takes: it is stored as the duration from the departure on.
+  if (dataset.name === 'arrival') {
+    const leg = trip[dataset.journey].legs.find(({ id }) => id === dataset.leg);
+    if (value && !leg?.time) {
+      notify(t('Enter the departure first.', 'Trag zuerst die Abfahrt ein.'), 'error');
+      element.value = '';
+      return true;
+    }
+    // A way over more than a day keeps its full days.
+    value = value ? (toMinutes(value) - toMinutes(leg.time) + 1440) % 1440 + Math.floor((leg.duration ?? 0) / 1440) * 1440 : null;
+    dataset = { ...dataset, name: 'duration' };
+  }
   if (element.dataset.name === 'duration') {
     value = durationOf(element.value);
     if (value === null && element.value.trim()) {
@@ -45,7 +58,7 @@ export function saveTripField(element) {
   }
   // A name or quantity typed in the list is already on screen: no redraw (it would swallow the tap that left the field).
   quietRender = kind === 'item' && element.dataset.name !== 'categoryId';
-  changeTrips(COMMANDS[kind](trip.id, element.dataset, value), true)
+  changeTrips(COMMANDS[kind](trip.id, dataset, value), true)
     // Fields save themselves when left, so say so (ticks show it on their own).
     .then((saved) => { if (saved && element.type !== 'checkbox') notify(t('Saved', 'Gespeichert')); })
     .catch((error) => { quietRender = false; notify(error.message, 'error'); redrawTrips(); })

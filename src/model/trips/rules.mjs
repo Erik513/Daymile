@@ -62,6 +62,7 @@ export const LEG_RULES = {
   mode: (value) => text(value, ['The transport', 'Das Verkehrsmittel'], 60),
   from: (value) => text(value, ['The start', 'Der Start']),
   to: (value) => text(value, ['The destination', 'Das Ziel']),
+  note: (value) => text(value, ['The note', 'Die Notiz']),
   time: (value) => time(value, ['The departure', 'Die Abfahrt']),
   duration,
   done
