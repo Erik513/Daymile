@@ -4,6 +4,7 @@
  * confirmation), plus import and export. What differs (formats and the chart over time) is in weight-details.mjs
  * and steps-details.mjs.
  */
+import { addDays } from '../../../../model/calendar.mjs';
 import { fitnessCsv, fitnessJson } from '../../../../model/fitness/export.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
 import { detailsDataset, figureStats, listedDates as modelListedDates } from '../../../../model/fitness/details.mjs';
@@ -232,11 +233,18 @@ function renderAll() {
   body.scrollTop = scrollTop;
 }
 
-export function openFitnessDetails() {
+/** `addDay` opens the form for a day that was forgotten or is wrong, with yesterday filled in. */
+export function openFitnessDetails(addDay = false) {
   if (!store.data) return;
   editing = undefined;
   if (!dialog.open) dialog.showModal();
   renderAll();
+  if (!addDay) return;
+  const box = body.querySelector('.wd-add');
+  box.open = true;
+  const date = box.querySelector('input[type="date"]');
+  date.value = addDays(fitnessData(store.data).today, -1);
+  box.scrollIntoView({ block: 'center' });
 }
 
 /** Called after every change: refresh unless a value is being typed. */

@@ -1,4 +1,5 @@
 /** What an entry measures: amounts, levels, the routine or fitness value a goal follows, and its period. */
+import { unitName } from '../../fitness/units.mjs';
 import { openWeightGoal } from '../../../../../model/goals.mjs';
 import { flag, formatWeight, html, raw } from '../../core/format.mjs';
 import { displayEntry, t } from '../../core/i18n.mjs';
@@ -88,7 +89,7 @@ function fitnessSources(current, goalId) {
     { source: { type: 'steps', metric: 'total' }, label: t('Steps (total)', 'Schritte (Summe)') },
     { source: { type: 'steps', metric: 'best' }, label: t('Steps (best day)', 'Schritte (bester Tag)') },
     ...exercises.map((exercise) => ({ source: { type: 'exercise', id: exercise.id, metric: exercise.weight > 0 ? 'weight' : 'reps' },
-      label: exercise.name + ' (' + (exercise.weight > 0 ? t('weight', 'Gewicht') : exercise.unit === 'seconds' ? t('seconds', 'Sekunden') : t('repetitions', 'Wiederholungen')) + ')' }))];
+      label: exercise.name + ' (' + (exercise.weight > 0 ? t('weight', 'Gewicht') : unitName(exercise.unit)) + ')' }))];
   const same = ({ source }) => source.type === current?.type && source.id === current?.id && (source.type !== 'steps' || source.metric === current?.metric);
   if (current && !sources.some(same)) sources.push({ source: current, label: fitnessSourceLabel(store.data, current) });
   return { sources, same };

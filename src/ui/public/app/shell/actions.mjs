@@ -112,6 +112,7 @@ const actions = {
   'fitness-weight-import': () => document.querySelector('#weight-import-file').click(),
   'fitness-tab': ({ tab }) => { view.fitnessTab = tab; render(); },
   'fitness-details': () => openFitnessDetails(),
+  'fitness-day-add': () => openFitnessDetails(true),
   restore: () => openSettings('data'),
   'open-settings': ({ section }) => openSettings(section),
   'remove-examples': () => removeExamples(),

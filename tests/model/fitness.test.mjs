@@ -1,3 +1,4 @@
+import { exerciseFields } from '../../src/model/fitness/validation.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserRepository } from '../../src/data/browser-repository.mjs';
@@ -381,4 +382,11 @@ test('the milestone streak of the steps routine counts every day with enough ste
   assert.equal(streak(data), 3, 'Tue, Wed and Thu count; today is not reached yet');
   data = await change({ action: 'logSteps', date: '2026-12-02', steps: 5000 });
   assert.equal(streak(data), 1, 'a day below the milestone breaks the streak');
+});
+
+test('an exercise can be counted in minutes or meters', () => {
+  const run = exerciseFields({ name: 'Run', sets: 1, reps: 45, unit: 'minutes' }, undefined, '2026-12-19');
+  const swim = exerciseFields({ name: 'Swim', sets: 1, reps: 1500, unit: 'meters' }, undefined, '2026-12-19');
+  assert.deepEqual([run.unit, run.reps, swim.reps], ['minutes', 45, 1500]);
+  assert.throws(() => exerciseFields({ name: 'Run', sets: 1, reps: 601, unit: 'minutes' }, undefined, '2026-12-19'));
 });

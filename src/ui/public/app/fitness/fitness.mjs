@@ -8,6 +8,8 @@ import { openWeightGoal } from '../../../../model/goals.mjs';
 import { exerciseMetric, exerciseValue } from '../../../../model/fitness/limits.mjs';
 import { latestWeight, marksOf, stepsProgress, trainedDates, weekStartOf } from '../../../../model/fitness/fitness.mjs';
 import { addDays, dayNumber, isoWeekday } from '../../../../model/calendar.mjs';
+import { EXERCISE_UNITS } from '../../../../model/fitness/limits.mjs';
+import { unitName, unitSign } from './units.mjs';
 import { lastDays, stepsRoutine } from '../../../../model/fitness/last-days.mjs';
 import { DECIMAL_PATTERN, escapeHtml, formatDate, formatDecimal, html, orderedWeekdays, raw, signedDecimal, statChip, trendOf, weekdayName, weekdayOf, formatWeight, WEIGHT_PATTERN } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
@@ -28,7 +30,7 @@ const bodyKilograms = (value) => formatWeight(value) + ' kg';
 
 /** "3 × 8 · 60 kg" or "3 × 30 s" */
 function exerciseSummary(exercise) {
-  const amount = exercise.reps + (exercise.unit === 'seconds' ? ' ' + t('s', 's') : '');
+  const amount = exercise.reps + (exercise.unit === 'reps' ? '' : ' ' + unitSign(exercise.unit));
   return exercise.sets + ' × ' + amount + (exercise.weight > 0 ? ' · ' + kilograms(exercise.weight) : '');
 }
 
@@ -222,15 +224,15 @@ function exerciseRow(plan, day, exercise) {
   const key = exercise.id;
   const open = fitnessView.expanded === key;
   const ids = html` data-plan="${plan.id}" data-day="${day.id}" data-exercise="${exercise.id}"`;
-  const unitLabel = exercise.unit === 'seconds' ? t('Seconds', 'Sekunden') : t('Repetitions', 'Wiederholungen');
+  const unitLabel = unitName(exercise.unit);
   const history = lineChart(sortedLog(exercise.log).slice(-12), t('Progress of ', 'Verlauf: ') + exercise.name);
   const form = open ? html`<form autocomplete="off" class="exercise-form" data-fitness-form="exercise"${raw(ids)}>
       <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${formatDecimal(exercise.weight)}" required></label>
-      <label class="field">${unitLabel}<input name="reps" type="number" min="1" max="${exercise.unit === 'seconds' ? 3600 : 1000}" step="1" inputmode="numeric" value="${exercise.reps}" required></label>
+      <label class="field">${unitLabel}<input name="reps" type="number" min="1" max="${EXERCISE_UNITS[exercise.unit]}" step="1" inputmode="numeric" value="${exercise.reps}" required></label>
       <button type="submit" class="button primary small">${t('Save', 'Speichern')}</button>
       ${raw(history)}
       <p class="hint">${exercise.weight > 0 ? t('Goals from this exercise follow its weight.', 'Ziele aus dieser Übung folgen ihrem Gewicht.') :
-        t('Without a weight, goals from this exercise follow the ', 'Ohne Gewicht folgen Ziele aus dieser Übung den ') + (exercise.unit === 'seconds' ? t('seconds.', 'Sekunden.') : t('repetitions.', 'Wiederholungen.'))}</p>
+        t('Without a weight, goals from this exercise follow this number.', 'Ohne Gewicht folgen Ziele aus dieser Übung dieser Zahl.')}</p>
     </form>` : '';
   const button = (action, symbol, label) => html`<button type="button" class="icon-button" data-action="${action}"${raw(ids)} aria-label="${label + ': ' + exercise.name}" title="${label}">${raw(icon(symbol))}</button>`;
   return html`<li class="exercise${raw(open ? ' is-open' : '')}">
@@ -369,6 +371,7 @@ function lastDaysCard(data) {
       ${raw(statChip(MARK_LABELS().trained, String(trainings)))}${raw(preferences().fitnessAlcohol ? statChip(MARK_LABELS().alcohol, String(alcohol)) : '')}${raw(statChip(MARK_LABELS().sick, String(sick)))}
     </div>
     <table class="wd-table last-days-table"><thead><tr><th>${t('Day', 'Tag')}</th><th class="num">${t('Weight', 'Körper\u00adgewicht')}</th><th class="num">${t('Change', 'Änderung')}</th><th class="num">${t('Steps', 'Schritte')}</th><th>${t('Marks', 'Markiert')}</th></tr></thead><tbody>${raw(rows)}</tbody></table>
+    <button type="button" class="add-row" data-action="fitness-day-add">${raw(icon('plus'))}${t('Add or correct a day', 'Tag nachtragen oder ändern')}</button>
   </section>`;
 }
 
@@ -444,11 +447,12 @@ export function weightGoalPrefill(data) {
 export function exerciseGoalPrefill(exercise) {
   const metric = exerciseMetric(exercise);
   const value = exerciseValue(exercise);
-  const seconds = exercise.unit === 'seconds';
-  const target = metric === 'weight' ? roundToStep(value + Math.max(5, value * 0.15), 2.5) : value + (seconds ? 15 : 5);
-  const unit = metric === 'weight' ? 'kg' : seconds ? t('s', 's') : t('reps', 'Wdh.');
+  // How much more a new goal asks for, and in which steps it is ticked.
+  const [more, stepBy] = { reps: [5, 1], seconds: [15, 5], minutes: [5, 1], meters: [500, 100] }[exercise.unit];
+  const target = metric === 'weight' ? roundToStep(value + Math.max(5, value * 0.15), 2.5) : value + more;
+  const unit = metric === 'weight' ? 'kg' : unitSign(exercise.unit);
   return { title: exercise.name + ': ' + formatDecimal(target) + ' ' + unit, direction: 'increase', progress: value, target,
-    unit, step: metric === 'weight' ? 2.5 : seconds ? 5 : 1, fitnessSource: { type: 'exercise', id: exercise.id, metric } };
+    unit, step: metric === 'weight' ? 2.5 : stepBy, fitnessSource: { type: 'exercise', id: exercise.id, metric } };
 }
 
 const weeklyOn = (day) => day.weekdays?.length ? { weekdays: day.weekdays, every: 1, unit: 'days' } : { every: 1, unit: 'days' };
@@ -461,7 +465,7 @@ export function dayRoutinePrefill(plan, day, today) {
 /** A routine that tracks the sets × repetitions of an exercise each day (amounts in thousandths). */
 export function exerciseRoutinePrefill(exercise, day, today) {
   const total = exercise.sets * exercise.reps;
-  const unit = exercise.unit === 'seconds' ? t('s', 's') : t('reps', 'Wdh.');
+  const unit = unitSign(exercise.unit);
   return { title: exercise.name, start: today, ...weeklyOn(day),
     measurement: { target: total * 1000, step: exercise.reps * 1000, unit, amount: 0 }, notes: exerciseSummary(exercise) };
 }

@@ -106,7 +106,7 @@ const isEvent = (entry) => isEntry(entry) && isDate(entry.date) && optional(isDa
   (entry.every === undefined || (Number.isInteger(entry.every) && entry.every >= 1 && entry.every <= 52)) && optional(isDate)(entry.until);
 
 const isExercise = (value) => hasId(value) && typeof value.name === 'string' && Number.isInteger(value.sets) && value.sets > 0 &&
-  Number.isInteger(value.reps) && value.reps > 0 && ['reps', 'seconds'].includes(value.unit) && isAmount(value.weight) && isLog(value.log);
+  Number.isInteger(value.reps) && value.reps > 0 && ['reps', 'seconds', 'minutes', 'meters'].includes(value.unit) && isAmount(value.weight) && isLog(value.log);
 
 const isTrainingDay = (value) => hasId(value) && typeof value.name === 'string' && Array.isArray(value.exercises) && value.exercises.every(isExercise) &&
   (value.weekdays === undefined || (Array.isArray(value.weekdays) && value.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7)));

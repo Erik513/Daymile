@@ -21,4 +21,7 @@ export const MAX_TRAININGS = 9;
 export const exerciseMetric = (exercise) => exercise.weight > 0 ? 'weight' : 'reps';
 export const exerciseValue = (exercise) => exercise.weight > 0 ? exercise.weight : exercise.reps;
 
+/** What a set counts, with its highest value: repetitions, a held or running time, or a distance. */
+export const EXERCISE_UNITS = Object.freeze({ reps: 1000, seconds: 3600, minutes: 600, meters: 100000 });
+
 export const allExercises = (plan) => plan.days.flatMap((day) => day.exercises);

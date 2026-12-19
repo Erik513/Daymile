@@ -1,4 +1,6 @@
 /** Dialog to create and edit a training plan: its days (with weekdays) and exercises. */
+import { EXERCISE_UNITS } from '../../../../model/fitness/limits.mjs';
+import { unitName } from './units.mjs';
 import { confirmAction, notify, showError } from '../ui/dialogs.mjs';
 import { DECIMAL_PATTERN, decimalInputValue, flag, html, orderedWeekdays, parseDecimal, raw, weekdayName } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
@@ -20,8 +22,8 @@ function exerciseRow(exercise) {
     <button type="button" class="icon-button" data-remove-exercise aria-label="${t('Remove exercise', 'Übung entfernen')}">${raw(icon('remove'))}</button>
     <div class="ex-numbers">
       <label class="field">${t('Sets', 'Sätze')}<input class="ex-sets" type="number" min="1" max="20" step="1" inputmode="numeric" required value="${exercise?.sets ?? 3}"></label>
-      <label class="field"><span class="ex-reps-label">${unit === 'seconds' ? t('Seconds', 'Sekunden') : t('Reps', 'Wdh.')}</span><input class="ex-reps" type="number" min="1" max="${unit === 'seconds' ? 3600 : 1000}" step="1" inputmode="numeric" required value="${exercise?.reps ?? 10}"></label>
-      <label class="field">${t('Unit', 'Einheit')}<select class="ex-unit"><option value="reps"${flag('selected', unit === 'reps')}>${t('Reps', 'Wdh.')}</option><option value="seconds"${flag('selected', unit === 'seconds')}>${t('Seconds', 'Sek.')}</option></select></label>
+      <label class="field"><span class="ex-reps-label">${unit === 'reps' ? t('Reps', 'Wdh.') : unitName(unit)}</span><input class="ex-reps" type="number" min="1" max="${EXERCISE_UNITS[unit]}" step="1" inputmode="numeric" required value="${exercise?.reps ?? 10}"></label>
+      <label class="field">${t('Unit', 'Einheit')}<select class="ex-unit">${raw(Object.keys(EXERCISE_UNITS).map((key) => html`<option value="${key}"${flag('selected', unit === key)}>${key === 'reps' ? t('Reps', 'Wdh.') : unitName(key)}</option>`).join(''))}</select></label>
       <label class="field">${t('Weight (kg)', 'Gewicht (kg)')}<input class="ex-weight" type="text" inputmode="decimal" pattern="${DECIMAL_PATTERN}" value="${decimalInputValue(exercise?.weight ?? 0)}" required></label>
     </div>
   </div>`;
@@ -94,13 +96,13 @@ fields.addEventListener('click', (event) => {
   }
 });
 
-// Seconds and repetitions differ in label and limit.
+// What a set counts decides the label and the limit.
 fields.addEventListener('change', (event) => {
   if (!event.target.matches('.ex-unit')) return;
   const row = event.target.closest('.plan-exercise');
-  const seconds = event.target.value === 'seconds';
-  row.querySelector('.ex-reps-label').textContent = seconds ? t('Seconds', 'Sekunden') : t('Reps', 'Wdh.');
-  row.querySelector('.ex-reps').max = seconds ? 3600 : 1000;
+  const unit = event.target.value;
+  row.querySelector('.ex-reps-label').textContent = unit === 'reps' ? t('Reps', 'Wdh.') : unitName(unit);
+  row.querySelector('.ex-reps').max = EXERCISE_UNITS[unit];
 });
 
 form.addEventListener('submit', async (event) => {

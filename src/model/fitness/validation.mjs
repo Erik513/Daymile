@@ -1,7 +1,7 @@
 /** Checks what Fitness commands receive: the source of a goal, weights, exercises, days, plans, marks and steps. */
 import * as field from '../fields.mjs';
 import { notFound, PlannerError } from '../errors.mjs';
-import { allExercises, exerciseMetric, exerciseValue, MARKS, MAX_BODY_WEIGHT, MAX_DAYS, MAX_EXERCISES, MAX_STEPS, MAX_TRAININGS, MIN_BODY_WEIGHT, WEIGHT_LIMIT } from './limits.mjs';
+import { allExercises, EXERCISE_UNITS, exerciseMetric, exerciseValue, MARKS, MAX_BODY_WEIGHT, MAX_DAYS, MAX_EXERCISES, MAX_STEPS, MAX_TRAININGS, MIN_BODY_WEIGHT, WEIGHT_LIMIT } from './limits.mjs';
 import { writeLog } from '../history.mjs';
 import { newId } from '../ids.mjs';
 
@@ -35,12 +35,14 @@ export function weightValue(value) {
 
 export function exerciseFields(input, previous, today) {
   const unit = input?.unit ?? 'reps';
-  if (!['reps', 'seconds'].includes(unit)) throw new PlannerError('Choose repetitions or seconds.', 'Wähle Wiederholungen oder Sekunden.');
+  if (!Object.hasOwn(EXERCISE_UNITS, unit)) throw new PlannerError('Choose what a set counts.', 'Wähle, was ein Satz zählt.');
   const exercise = {
     id: previous?.id ?? newId(),
     name: field.text(input?.name, 60, ['The exercise name', 'Der Name der Übung'], true),
     sets: field.integer(input?.sets, 1, 20, ['The number of sets', 'Die Anzahl der Sätze']),
-    reps: field.integer(input?.reps, 1, unit === 'seconds' ? 3600 : 1000, [unit === 'seconds' ? 'The seconds' : 'The repetitions', unit === 'seconds' ? 'Die Sekunden' : 'Die Wiederholungen']),
+    reps: field.integer(input?.reps, 1, EXERCISE_UNITS[unit], {
+      reps: ['The repetitions', 'Die Wiederholungen'], seconds: ['The seconds', 'Die Sekunden'],
+      minutes: ['The minutes', 'Die Minuten'], meters: ['The meters', 'Die Meter'] }[unit]),
     unit,
     weight: field.decimal(input?.weight ?? 0, ['The weight', 'Das Gewicht'], 0),
     log: previous?.log ?? {}
