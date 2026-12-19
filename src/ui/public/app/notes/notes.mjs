@@ -32,6 +32,8 @@ const folderBody = folderDialog.querySelector('.dialog-body');
 
 const folderName = (data, id) => data.noteFolders.find((folder) => folder.id === id)?.name ?? '';
 const noteName = (note) => note.title || plainLine(note.text.split('\n')[0]) || note.items[0]?.title || '';
+/** For messages: an untitled note is named by its first line, which can be a whole paragraph. */
+const shortName = (note) => noteName(note).length > 40 ? noteName(note).slice(0, 39).trimEnd() + '…' : noteName(note);
 
 const sorters = {
   changed: (a, b) => b.changedAt.localeCompare(a.changedAt),
@@ -398,7 +400,7 @@ deleteButton.addEventListener('click', async () => {
   try {
     if (!await change({ action: 'deleteNote', id: backup.id })) return;
     close();
-    notifyUndo(t('“' + noteName(backup) + '” deleted', '„' + noteName(backup) + '“ gelöscht'),
+    notifyUndo(t('“' + shortName(backup) + '” deleted', '„' + shortName(backup) + '“ gelöscht'),
       () => change({ action: 'restoreNote', note: backup, index }, true));
   } catch (error) {
     showError(errorText, error);
@@ -497,7 +499,7 @@ export const noteActions = {
     if (!note) return;
     const archived = !note.archived;
     return change({ action: 'archiveNote', id, archived }, true).then((changed) => {
-      if (changed) notifyUndo(archived ? t('“' + noteName(note) + '” archived', '„' + noteName(note) + '“ archiviert') : t('“' + noteName(note) + '” restored', '„' + noteName(note) + '“ zurückgeholt'),
+      if (changed) notifyUndo(archived ? t('“' + shortName(note) + '” archived', '„' + shortName(note) + '“ archiviert') : t('“' + shortName(note) + '” restored', '„' + shortName(note) + '“ zurückgeholt'),
         () => change({ action: 'archiveNote', id, archived: !archived }, true));
     });
   },

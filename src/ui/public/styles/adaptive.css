@@ -22,6 +22,9 @@
   .stats { gap: var(--space-5); }
   .setting-row { grid-template-columns: minmax(0, 1fr); }
   .setting-control { justify-items: start; }
+  /* A switch is small enough to stay beside its text. */
+  .setting-row:has(> .setting-control > .switch) { grid-template-columns: minmax(0, 1fr) auto; }
+  .setting-row:has(> .setting-control > .switch) > .setting-control { justify-items: end; }
   .entry-details { grid-column: 1 / -1; }
 }
 

@@ -137,7 +137,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 
   /* The eight sections as two rows of four equal tiles: icon above the name, nothing scrolls sideways. */
-  .settings-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; padding: .5rem; border-right: 0; border-bottom: 1px solid var(--border); }
+  .settings-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; padding: .5rem; border-right: 0; border-bottom: 1px solid var(--border); }
   .settings-nav button { flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 3.1rem; padding: .3rem .15rem; font-size: var(--size-xs); text-align: center; }
   .settings-nav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .settings-panels { padding-inline: 1rem; }
