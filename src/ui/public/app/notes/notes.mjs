@@ -351,7 +351,10 @@ form.addEventListener('click', (event) => {
     for (const row of [...itemList.children]) if (row.querySelector('input[type="checkbox"]').checked) row.remove();
     syncClearButton();
   } else if (event.target.closest('[data-note-add-item]')) addItem();
-  else if (event.target.closest('[data-note-remove-item]')) event.target.closest('li').remove();
+  else if (event.target.closest('[data-note-remove-item]')) {
+    event.target.closest('li').remove();
+    syncClearButton();
+  }
 });
 
 form.addEventListener('submit', async (event) => {

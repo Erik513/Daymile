@@ -144,6 +144,12 @@ describeApp('The app in the browser', () => {
     assert.equal(await page.eval(`return document.querySelector('[data-note-clear-done]').hidden;`), true);
     await page.eval(`const box = document.querySelector('.note-editor-item input[type="checkbox"]'); box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true }));`);
     assert.equal(await page.eval(`return document.querySelector('[data-note-clear-done]').hidden;`), false);
+    // Removing the ticked point by hand hides the button again.
+    assert.equal(await page.eval(`document.querySelector('[data-note-add-item]').click(); const row = document.querySelector('.note-editor-item:last-child');
+      row.querySelector('input[type="checkbox"]').click(); const shown = !document.querySelector('[data-note-clear-done]').hidden;
+      document.querySelector('.note-editor-item input:checked').checked = false; row.querySelector('input[type="checkbox"]').dispatchEvent(new Event('change', { bubbles: true }));
+      row.querySelector('[data-note-remove-item]').click(); return shown && document.querySelector('[data-note-clear-done]').hidden;`), true);
+    await page.eval(`const box = document.querySelector('.note-editor-item input[type="checkbox"]'); box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true }));`);
     await click('#note-editor [type="submit"]');
     const card = `[...document.querySelectorAll('.note-card')].find((each) => each.textContent.includes('Packen'))`;
     await page.waitFor(`${card} && ${card}.querySelectorAll('.note-items li').length === 2 && ${card}.querySelector('.note-done-count')`);

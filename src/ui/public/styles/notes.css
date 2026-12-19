@@ -56,10 +56,12 @@
 .note-text-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .note-text-head label { margin-right: auto; }
 .field > .note-text-head + textarea { margin-top: .35rem; font-weight: 400; }
-#note-editor-items { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+#note-editor-items { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin: .35rem 0 0; padding: 0; list-style: none; }
 .note-editor-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); }
-.note-checklist > .button { justify-self: start; }
-.note-checklist-tools { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.note-editor-item input[type="checkbox"] { width: 1.25rem; height: 1.25rem; }
+.note-editor-item input[type="text"] { font-weight: 400; }
+/* The buttons stand apart from the last point, so a tap on it does not hit them. */
+.note-checklist-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-6); }
 .note-done-count { display: flex; align-items: center; gap: var(--space-3); padding-left: .2rem; color: var(--text-subtle); font-size: var(--size-m); }
 .note-done-count .icon { width: .95rem; height: .95rem; }
 
