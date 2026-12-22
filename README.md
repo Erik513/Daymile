@@ -144,7 +144,7 @@ The code is split into three layers. Each layer only depends on the one below it
 | --- | --- | --- |
 | UI | `src/ui/public/` | Browser app: pages, entry editor, quick actions, settings |
 | Model | `src/model/` | Rules, one folder per area (`planner`, `notes`, `fitness`, `household`, `trips`) and `shared` for what they all use |
-| Data | `src/data/` | Browser storage (localStorage) behind a small repository contract; `documents.mjs` names every stored document |
+| Data | `src/data/` | Browser storage (localStorage) behind a small repository contract; `documents.mjs` names every stored document; what changed when is kept for a later sync ([docs/sync.md](docs/sync.md)) |
 
 **Data** – `repository.mjs` documents the contract (`find`, `create`, `update`, `import`). Every write passes the revision it read, so concurrent edits are detected and retried by the model. `browser-repository.mjs` keeps the workspace as one JSON document in localStorage, which also protects against two open tabs overwriting each other. `workspace-schema.mjs` validates stored documents and backups.
 

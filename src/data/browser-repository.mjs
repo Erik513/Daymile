@@ -3,9 +3,11 @@
  * default, or another area such as the household. Every browser and device
  * keeps its own data; nothing is sent to a server.
  *
- * The document is saved as `{ revision, content }` under one key. The
- * revision check also protects against two open tabs overwriting each other.
+ * The document is saved as `{ revision, content, marks }` under one key. The
+ * revision check also protects against two open tabs overwriting each other;
+ * `marks` says what changed when (see changes.mjs).
  */
+import { markChanges } from './changes.mjs';
 import { WORKSPACE_EXISTS } from './repository.mjs';
 import { isWorkspaceContent } from './workspace-schema.mjs';
 
@@ -13,11 +15,11 @@ export const STORAGE_KEY = 'daymile-workspace';
 
 /**
  * @param {Storage} storage  The browser's `localStorage` (the UI hands it in), or any object with getItem/setItem (tests).
- * @param {{ key?: string, isContent?: (content: object) => boolean }} [options]
- *   The storage key and the check of the stored content (the planner workspace by default).
+ * @param {{ key?: string, isContent?: (content: object) => boolean, now?: () => Date }} [options]
+ *   The storage key and the check of the stored content (the planner workspace by default), and the clock.
  * @returns {import('./repository.mjs').WorkspaceRepository}
  */
-export function browserRepository(storage, { key = STORAGE_KEY, isContent = isWorkspaceContent } = {}) {
+export function browserRepository(storage, { key = STORAGE_KEY, isContent = isWorkspaceContent, now = () => new Date() } = {}) {
   function read() {
     const text = storage.getItem(key);
     if (text === null) return null;
@@ -29,9 +31,12 @@ export function browserRepository(storage, { key = STORAGE_KEY, isContent = isWo
     return workspace;
   }
 
-  function write(revision, content) {
+  /** The marks after what is stored (`previous`) is replaced by `content`. */
+  const marksFor = (previous, content) => previous ? markChanges(previous.content, content, previous.marks, now().toISOString()) : undefined;
+
+  function write(revision, content, marks) {
     try {
-      storage.setItem(key, JSON.stringify({ revision, content }));
+      storage.setItem(key, JSON.stringify({ revision, content, marks }));
     } catch {
       throw new Error('storage_full');
     }
@@ -49,7 +54,7 @@ export function browserRepository(storage, { key = STORAGE_KEY, isContent = isWo
     async update(_userId, revision, content) {
       const current = read();
       if (!current || current.revision !== revision) return false;
-      write(revision + 1, content);
+      write(revision + 1, content, marksFor(current, content));
       return true;
     },
     async import(_userId, content) {
@@ -58,9 +63,9 @@ export function browserRepository(storage, { key = STORAGE_KEY, isContent = isWo
     },
     /** Replaces the whole workspace, e.g. when restoring a backup. */
     async replace(content) {
-      let revision = 0;
-      try { revision = read()?.revision ?? 0; } catch { /* Damaged data is overwritten by the backup. */ }
-      write(revision + 1, content);
+      let current = null;
+      try { current = read(); } catch { /* Damaged data is overwritten by the backup. */ }
+      write((current?.revision ?? 0) + 1, content, marksFor(current, content));
     }
   };
 }
