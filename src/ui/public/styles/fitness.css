@@ -109,7 +109,7 @@
 .swatch.average { border-top: 3px solid var(--accent); }
 .swatch.target { border-top: 2px dashed var(--green); }
 .chart-value.tight { font-size: var(--size-2xs); stroke-width: 2px; }
-.swatch.day-steps { display: inline-block; width: .75rem; height: .75rem; border: 0; border-radius: var(--radius-xs); background: var(--accent); box-shadow: none; }
+.swatch.day-dots { display: inline-block; width: .6rem; height: .6rem; border: 0; border-radius: 50%; background: var(--accent); box-shadow: none; }
 .swatch.day-average { display: inline-block; width: 1.1rem; height: 0; border: 0; border-top: 2px solid var(--text); border-radius: 0; background: none; box-shadow: none; }
 .month-bar rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
 .month-bar line { stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
@@ -431,8 +431,8 @@
 /* Steps in detail */
 /* The tick has a slot of its own, with or without a tick, so the figures of the column line up. */
 .steps-reached { display: inline-block; width: 1.25em; text-align: right; color: var(--green); font-weight: 700; }
-.chart .day-bar rect { fill: var(--accent); }
-.chart .day-bar[data-reached="false"] rect { opacity: .5; }
+.chart .day-dot circle { fill: var(--accent); }
+.chart .day-dot[data-reached="false"] circle { opacity: .45; }
 .chart .avg-line { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; }
 .chart .target-line { fill: none; stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .chart .target-label { fill: var(--green); font-weight: 650; }

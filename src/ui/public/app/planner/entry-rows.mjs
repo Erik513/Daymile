@@ -111,7 +111,7 @@ function isDueToday(data, entry, kind) {
 }
 
 /** The badge of an entry: "Due today" (filled) for an open entry due today, otherwise its status. */
-function entryBadge(data, entry, kind, { done = false, dueToday = isDueToday(data, entry, kind), dueTime = kind === 'routine' ? routineTime(entry) : entry.dueTime } = {}) {
+function entryBadge(data, entry, kind, { done = false, dueToday = isDueToday(data, entry, kind), dueTime = routineTime(entry) } = {}) {
   return dueToday && !done && entry.status !== 'overdue' ? dueTodayBadge(dueTime, todayOf(data, entry) > data.today) : statusBadge(entry.status);
 }
 export const searchBadge = (data, entry, kind) => entryBadge(data, displayEntry(entry), kind, { done: Boolean(entry.completedOn) });
@@ -150,9 +150,12 @@ function taskDate(data, task) {
   if (!task.date) return t('No due date', 'Ohne Termin');
   const today = todayOf(data, task);
   const date = task.date === today ? t('Today', 'Heute') : formatDate(task.date);
-  const time = !task.onDay || !task.startTime ? (task.dueTime ? t(' at ', ' um ') + task.dueTime : '') : ' · ' + routineTime(task);
+  // A deadline reads "By Mon, 21 Dec, 12:00" or "Today by 12:00", never "at".
+  const lead = !task.onDay && task.date > today;
+  const time = task.onDay ? (routineTime(task) ? ' · ' + routineTime(task) : '') :
+    task.dueTime ? (lead ? ', ' : t(' by ', ' bis ')) + task.dueTime : '';
   // Says which of the two the date is: the deadline, or the one day.
-  if (!task.onDay) return (task.date > today ? t('By ', 'Bis ') : '') + date + time;
+  if (!task.onDay) return (lead ? t('By ', 'Bis ') : '') + date + time;
   return (task.date < today ? t('Was for ', 'War für ') : t('Only ', 'Nur ')) + date + time;
 }
 
@@ -163,7 +166,7 @@ export function taskRow(data, entry, showKind = false) {
   const when = !dueToday ? taskDate(data, task) : task.onDay ? t('Only today', 'Nur heute') + window : '';
   // The note goes on its own line below; with an amount or steps it is in the details that open.
   return listRow(data, task, 'task', { meta: when, notes: task.measurement || task.checklist?.length ? '' : task.notes, done: Boolean(task.completedOn), showKind, due: task.date,
-    dueToday, dueTime: task.dueTime });
+    dueToday, dueTime: window ? '' : routineTime({ dueTime: task.dueTime }) });
 }
 
 /** "Today", "Tomorrow" or the date. */
@@ -188,7 +191,7 @@ function repetitionLabel(event) {
 
 /** The time of day of a routine: a window "12:00–16:00", "from 12:00", or just its deadline. */
 export const routineTime = (routine) => routine.startTime && routine.dueTime ? routine.startTime + '–' + routine.dueTime :
-  routine.startTime ? t('from ', 'ab ') + routine.startTime : routine.dueTime ?? '';
+  routine.startTime ? t('from ', 'ab ') + routine.startTime : routine.dueTime ? t('by ', 'bis ') + routine.dueTime : '';
 
 /** When an event takes place: on a page of days only the time (and until when it runs), in lists also the date. */
 function eventWhen(data, event, day) {

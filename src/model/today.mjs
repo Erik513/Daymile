@@ -17,7 +17,7 @@ export const byImportance = (a, b) => Number(Boolean(b.important)) - Number(Bool
  *           starts at midnight, see day-window.mjs); kept apart and not counted for the planner day that still runs
  * `placed(kind, entry)` gives the entry as it counts for placing (the state before a held change; `entry` itself is shown).
  */
-export function groupToday(data, placed = (kind, entry) => entry) {
+export function groupToday(data, placed = (kind, entry) => entry, { keepPlace = false } = {}) {
   const { today } = data;
   const items = [];
   for (const task of data.tasks) {
@@ -52,7 +52,11 @@ export function groupToday(data, placed = (kind, entry) => entry) {
   const done = items.filter((item) => item.doneToday && item.placedDone && !item.newDay);
   const nextDone = items.filter((item) => item.doneToday && item.placedDone && item.newDay);
   const remaining = now.filter((item) => !item.done);
+  const overdue = remaining.filter(isOverdue).length;
+  // Ticked entries stay where they are: the order then uses nothing that ticking changes (status and due date do).
+  const inPlace = (list) => list.sort((a, b) => byImportance(a.entry, b.entry) || a.time.localeCompare(b.time) || a.entry.title.localeCompare(b.entry.title));
   const doneCount = items.filter((item) => item.doneToday && !item.newDay).length;
   const nextDate = items.find((item) => item.newDay)?.entry.today;
-  return { now, soon, later, upcoming, done, next, nextDone, nextDate, remaining: remaining.length, doneCount, overdue: remaining.filter(isOverdue).length, total: doneCount + remaining.length };
+  const shown = keepPlace ? { now: inPlace(now.concat(done)), done: [], next: inPlace(next.concat(nextDone)), nextDone: [] } : { now, done, next, nextDone };
+  return { ...shown, soon, later, upcoming, nextDate, remaining: remaining.length, nextOpen: next.length, doneCount, overdue, total: doneCount + remaining.length };
 }

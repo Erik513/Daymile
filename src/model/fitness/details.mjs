@@ -22,6 +22,12 @@ export function listedDates(fitness, values, order) {
   return [...new Set([...Object.keys(values), ...marked])].sort();
 }
 
+/** Every day from the first one with anything to `today`, so a day without an entry can be seen and filled in. */
+export function everyDate(fitness, values, order, today) {
+  const [first] = listedDates(fitness, values, order);
+  return first ? Array.from({ length: daysBetween(first, today) + 1 }, (_, index) => addDays(first, index)) : [];
+}
+
 /**
  * Everything the detail view needs for the last `range` days (0 or null = all entries) of `values` (date → value):
  * the points of the range, the 7-day average per date, the marks and the number of days (`span`).

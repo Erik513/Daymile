@@ -1,4 +1,5 @@
 /** The figures behind the detail view of weight and steps (no browser needed). */
+import { everyDate } from '../../src/model/fitness/details.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { detailsDataset, figureStats, listedDates, markCounts } from '../../src/model/fitness/details.mjs';
@@ -43,4 +44,9 @@ test('without entries there are no statistics', () => {
   assert.equal(figures.stats, null);
   assert.equal(figures.trend, null);
   assert.equal(markCounts([], ORDER).trained, 0);
+});
+
+test('the day tables list every day, also those without an entry', () => {
+  const fitness = { weights: {}, steps: { '2026-12-19': 100 }, days: {} };
+  assert.deepEqual(everyDate(fitness, fitness.steps, ['sick', 'trained'], '2026-12-22'), ['2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22']);
 });

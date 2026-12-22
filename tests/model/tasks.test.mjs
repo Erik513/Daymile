@@ -193,3 +193,12 @@ test('a task for one day can have a window of time', async () => {
   assert.deepEqual([task.startTime, task.dueTime, task.start], ['09:00', '12:00', '']);
   await assert.rejects(planner.change('me', { action: 'save', kind: 'task', fields: { ...fields, startTime: '13:00' } }), /after the “from”/);
 });
+
+test('ticked entries can keep their place on Today', () => {
+  const task = (id, completedOn) => ({ id, title: id, date: '2026-12-22', completedOn, important: false, status: completedOn ? 'done' : 'open', dueTime: '' });
+  const data = { today: '2026-12-22', tasks: [task('a', null), task('b', '2026-12-22'), task('c', null)], routines: [] };
+  assert.deepEqual(groupToday(data).now.map(({ entry }) => entry.id), ['a', 'c']);
+  const kept = groupToday(data, undefined, { keepPlace: true });
+  assert.deepEqual(kept.now.map(({ entry }) => entry.id), ['a', 'b', 'c']);
+  assert.deepEqual([kept.done.length, kept.remaining, kept.total], [0, 2, 3]);
+});

@@ -6,6 +6,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { setPreference } from '../core/preferences.mjs';
 import { change, entryOf, KIND_LIST, refresh, store } from '../core/store.mjs';
+import { openDayEditor } from '../fitness/day-editor.mjs';
 import { openFitnessDetails } from '../fitness/fitness-details.mjs';
 import { dayRoutinePrefill, exerciseGoalPrefill, exerciseRoutinePrefill, fitnessView, presetPlans, stepsGoalPrefill, stepsRoutinePrefill, weightGoalPrefill } from '../fitness/fitness.mjs';
 import { openPlanEditor } from '../fitness/plan-editor.mjs';
@@ -112,7 +113,7 @@ const actions = {
   'fitness-weight-import': () => document.querySelector('#weight-import-file').click(),
   'fitness-tab': ({ tab }) => { view.fitnessTab = tab; render(); },
   'fitness-details': () => openFitnessDetails(),
-  'fitness-day-add': () => openFitnessDetails(true),
+  'fitness-day-add': () => openDayEditor(),
   restore: () => openSettings('data'),
   'open-settings': ({ section }) => openSettings(section),
   'remove-examples': () => removeExamples(),

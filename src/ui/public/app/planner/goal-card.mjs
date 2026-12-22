@@ -42,7 +42,7 @@ export function goalCard(data, entry) {
   const source = goal.linkedRoutineId && data.routines.find(({ id }) => id === goal.linkedRoutineId);
   const linked = source ? html`<span class="linked-source" title="${t('Progress comes from this routine', 'Der Fortschritt kommt aus dieser Routine')}">${raw(icon('routine'))}${displayEntry(source).title}</span>` : '';
   const fitnessSource = goal.fitnessSource ? html`<span class="linked-source" title="${t('Progress comes from Fitness', 'Der Fortschritt kommt aus Fitness')}">${raw(icon('dumbbell'))}${fitnessSourceLabel(data, goal.fitnessSource)}</span>` : '';
-  const due = goal.date ? html`<span class="row-text">${t('By ', 'Bis ') + formatDate(goal.date) + (goal.dueTime ? t(' at ', ' um ') + goal.dueTime : '')}</span>${raw(goal.status === 'done' ? '' : daysChip(data, goal, goal.date))}` : '';
+  const due = goal.date ? html`<span class="row-text">${t('By ', 'Bis ') + formatDate(goal.date) + (goal.dueTime ? ', ' + goal.dueTime : '')}</span>${raw(goal.status === 'done' ? '' : daysChip(data, goal, goal.date))}` : '';
   return html`<article class="card goal-card${raw(goal.status === 'done' ? ' is-done' : '')}">
     <header class="goal-head">
       <span class="tile-icon goal">${raw(icon('goal'))}</span>

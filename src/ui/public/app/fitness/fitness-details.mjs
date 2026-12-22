@@ -4,10 +4,9 @@
  * confirmation), plus import and export. What differs (formats and the chart over time) is in weight-details.mjs
  * and steps-details.mjs.
  */
-import { addDays } from '../../../../model/calendar.mjs';
 import { fitnessCsv, fitnessJson } from '../../../../model/fitness/export.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
-import { detailsDataset, figureStats, listedDates as modelListedDates } from '../../../../model/fitness/details.mjs';
+import { detailsDataset, figureStats, everyDate, listedDates as modelListedDates } from '../../../../model/fitness/details.mjs';
 import { monthlySummary } from '../../../../model/fitness/weight-stats.mjs';
 import { downloadTextFile } from '../ui/download.mjs';
 import { changeChart, dayActions, dayLabel, editActions, monthChart, monthName, rangeLabel, RANGES, shortDay, weekdayChart } from './chart-parts.mjs';
@@ -143,7 +142,7 @@ function entryRow({ date, value, set, delta, average, digits, data }) {
 
   return html`<tr><td>${raw(day)}</td><td class="num">${raw(hasValue ? view.valueCell(value, digits, date, data) : view.emptyCell ?? '–')}</td>
     <td class="num" data-direction="${tone}">${delta === null ? '–' : view.deltaCell(delta, digits)}</td><td class="num wd-optional">${average === undefined ? '–' : view.averageCell(average, digits)}</td>
-    <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(dayActions(date))}</td></tr>`;
+    <td class="wd-marks">${raw(markSlots(set, false, true))}</td><td class="wd-actions">${raw(dayActions(date, hasValue || markOrder().some((mark) => set[mark])))}</td></tr>`;
 }
 
 /**
@@ -176,7 +175,7 @@ function openMonths(newest) {
 
 function renderTables() {
   const { data, fitness, values, all, average } = dataset();
-  const dates = listedDates(fitness);
+  const dates = everyDate(fitness, values, markOrder(), data.today);
   if (!dates.length) {
     tables.innerHTML = html`<p class="hint">${t('Nothing logged yet. Add the first day above.', 'Noch nichts eingetragen. Trage oben den ersten Tag ein.')}</p>`;
     return;
@@ -233,18 +232,11 @@ function renderAll() {
   body.scrollTop = scrollTop;
 }
 
-/** `addDay` opens the form for a day that was forgotten or is wrong, with yesterday filled in. */
-export function openFitnessDetails(addDay = false) {
+export function openFitnessDetails() {
   if (!store.data) return;
   editing = undefined;
   if (!dialog.open) dialog.showModal();
   renderAll();
-  if (!addDay) return;
-  const box = body.querySelector('.wd-add');
-  box.open = true;
-  const date = box.querySelector('input[type="date"]');
-  date.value = addDays(fitnessData(store.data).today, -1);
-  box.scrollIntoView({ block: 'center' });
 }
 
 /** Called after every change: refresh unless a value is being typed. */

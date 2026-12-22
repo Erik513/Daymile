@@ -34,8 +34,10 @@ export function todayPanel() {
         preferenceSelect('todayGoals', { 0: t('None', 'Keine'), 1: '1', 2: '2', 3: '3', 4: '4', 6: '6' }), 'pref-todayGoals') +
       settingRow(t('Show “Up next”', '„Als Nächstes“ anzeigen'), t('Preview the next upcoming routine.', 'Zeigt die nächste anstehende Routine.'),
         preferenceSwitch('showUpcoming')) +
-      settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Finished entries stay at the bottom of “Do today”.', 'Erledigtes bleibt unten in „Heute erledigen“.'),
+      settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Finished entries stay visible in “Do today”.', 'Erledigtes bleibt in „Heute erledigen“ sichtbar.'),
         preferenceSwitch('showCompletedToday')) +
+      settingRow(t('Move finished entries down', 'Erledigtes nach unten'), t('Ticked entries slide below the open ones; off: they stay where they are.', 'Abgehaktes rutscht unter das Offene; aus: es bleibt an seinem Platz.'),
+        preferenceSwitch('sinkCompleted', !preferences().showCompletedToday)) +
       settingRow(t('Celebrate a finished day', 'Erledigten Tag feiern'), t('Confetti when everything for today is done.', 'Konfetti, wenn alles für heute erledigt ist.'),
         preferenceSwitch('celebrate')), { first: true }) +
     settingsGroup('reminders', t('Reminders', 'Erinnerungen'),

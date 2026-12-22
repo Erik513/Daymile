@@ -121,6 +121,21 @@
     </form>
   </dialog>
 
+  <dialog id="day-editor" class="sheet" aria-labelledby="day-editor-title">
+    <form autocomplete="off">
+      <header class="dialog-head">
+        <h2 id="day-editor-title" data-de="Tag nachtragen oder ändern">Add or change a day</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close" data-de-aria="Schließen"></button>
+      </header>
+      <div class="dialog-body" id="day-editor-fields"></div>
+      <footer class="dialog-foot">
+        <p class="form-error" id="day-editor-error" role="alert" hidden></p>
+        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
+        <button type="submit" class="button primary" data-de="Speichern">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
   <dialog id="search-dialog" class="sheet search-sheet" aria-labelledby="search-title">
     <div class="sheet-frame">
       <header class="dialog-head">

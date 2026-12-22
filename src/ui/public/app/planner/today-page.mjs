@@ -20,7 +20,8 @@ import { areaBar, segmented } from '../ui/blocks.mjs';
 /* ----- Pages ----- */
 
 /** The groups of the page (see model/today.mjs); a just-changed entry keeps its place for a while (core/hold.mjs). */
-export const todayEntries = (data) => groupToday(data, placed);
+export const todayEntries = (data) => groupToday(data, placed,
+  { keepPlace: preferences().showCompletedToday && !preferences().sinkCompleted });
 
 const todayRow = (data, { kind, entry }) => kind === 'task' ? taskRow(data, entry, true) : routineRow(data, entry, false, true);
 
@@ -97,7 +98,7 @@ function goalDeadlineRow(data, entry) {
   return html`<li class="row agenda-row">
     <span class="check placeholder">${raw(icon('goal'))}</span>
     <div class="row-body"><span class="entry-title">${goal.title}</span>
-      <div class="row-meta">${raw(statusBadge(goal.status))}<span class="row-text">${t('Target date', 'Zieldatum') + (goal.dueTime ? ' · ' + goal.dueTime : '')}</span></div></div>
+      <div class="row-meta">${raw(statusBadge(goal.status))}<span class="row-text">${t('Target date', 'Zieldatum') + (goal.dueTime ? ' · ' + routineTime({ dueTime: goal.dueTime }) : '')}</span></div></div>
     ${raw(editButton(goal, 'goal'))}
   </li>`;
 }
@@ -182,7 +183,7 @@ export function todayPage(data) {
       prefs.showCompletedToday && entries.doneCount ? entries.doneCount + '/' + entries.total : entries.remaining) +
     // From midnight until the planner day changes: what already belongs to the new date.
     todaySection('next', t('New day', 'Neuer Tag'), t('From midnight', 'Ab 0 Uhr') + ' · ' + (entries.nextDate ? formatDate(entries.nextDate) : ''),
-      rows(entries.next).concat(prefs.showCompletedToday ? rows(entries.nextDone) : []), entries.next.length) +
+      rows(entries.next).concat(prefs.showCompletedToday ? rows(entries.nextDone) : []), entries.nextOpen) +
     todaySection('soon', t('Due soon', 'Bald fällig'), t('Not today, but soon', 'Nicht heute, aber bald'), rows(entries.soon)) +
     todayDisclosure('later', t('Later', 'Später'), laterRows) +
     goals;

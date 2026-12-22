@@ -1,6 +1,6 @@
 /** Pieces shared by the detail views of the body weight and the steps: formatting, ranges and the frame, axes and labels of a chart. */
 import { axisTicks, monthlySummary, roundTo, weekdayDeviation, weeklySummary } from '../../../../model/fitness/weight-stats.mjs';
-import { escapeHtml, formatDate, formatDecimal, html, raw, signedDecimal, trendOf, weekdayName, weekdayOf } from '../core/format.mjs';
+import { flag, escapeHtml, formatDate, formatDecimal, html, raw, signedDecimal, trendOf, weekdayName, weekdayOf } from '../core/format.mjs';
 import { icon } from '../core/icons.mjs';
 import { locale, t } from '../core/i18n.mjs';
 import { preferences } from '../core/preferences.mjs';
@@ -110,6 +110,6 @@ export function weekdayChart(width, points, { number, signed, short = signed, un
 /** "Mo 5." in the first column of a day. */
 export const dayLabel = (date) => html`<span class="wd-weekday">${weekdayOf(date)}</span> ${Number(date.slice(8)) + '.'}`;
 /** Correct and delete for a day. */
-export const dayActions = (date) => html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}" aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
+export const dayActions = (date, deletable = true) => html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}"${flag('disabled', !deletable)} aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
 /** Save and cancel of a day being corrected. */
 export const editActions = () => html`<span class="wd-actions"><button type="submit" form="wd-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-wd-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button></span>`;
