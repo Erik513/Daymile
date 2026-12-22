@@ -178,6 +178,14 @@ img, svg, a { -webkit-user-drag: none; }
   .area-bar > .plan-switch, .household-bar > .plan-switch { display: inline-flex; width: auto; }
   .household-bar > .plan-switch button { flex: none; }
 
+  /* Switches and the buttons of a hint are as wide as their words, not as the page. */
+  .stock-filter > .stock-show { justify-self: start; display: inline-flex; width: auto; }
+  .stock-filter > .stock-show button { flex: none; }
+  .welcome-card .button-row { justify-content: flex-start; }
+  .welcome-card .button-row .button { flex: 0 0 auto; }
+  .list-filters > .segmented { flex: none; display: inline-flex; width: auto; }
+  .list-filters > .segmented button { flex: none; }
+
   /* The stay beside the way there and back; to-dos beside shopping. */
   body[data-page="trips"] .trip-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); align-items: start; }
   body[data-page="trips"] .trip-page > :first-child { grid-row: span 2; }

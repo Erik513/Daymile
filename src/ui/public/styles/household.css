@@ -216,4 +216,6 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .settings-buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 /* Search, filters and "what to show" belong together, closer than the cards below. */
 .stock-filter { display: grid; gap: var(--space-3); }
-.stock-filter > * { margin: 0; }
+/* The toolbar keeps its side margin: it cancels the toolbar's own padding, so the search starts where everything does. */
+.stock-filter > :not(.toolbar) { margin: 0; }
+.stock-filter > .toolbar { margin-block: 0; }
