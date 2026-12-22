@@ -33,6 +33,9 @@ const rangeSwitch = dialog.querySelector('[data-details="ranges"]');
 const body = dialog.querySelector('#fitness-details-body');
 const controls = body.querySelector('.wd-controls');
 const figures = body.querySelector('.wd-figures');
+const mainChart = body.querySelector('.wd-main');
+const menu = dialog.querySelector('.wd-menu');
+menu.querySelector('summary').innerHTML = icon('more');
 const charts = body.querySelector('.wd-charts');
 const tables = body.querySelector('.wd-tables');
 
@@ -146,9 +149,12 @@ function renderCharts() {
   if (!store.data) return;
   const context = dataset();
   const cards = chartCards();
-  charts.innerHTML = markToolbar(context.counts) + cards.map(([key, title, description]) => html`<section class="chart-card" data-card="${key}"><h3>${title}</h3><p class="hint">${description}</p><div class="chart-slot" data-slot="${key}"></div></section>`).join('');
+  const card = ([key, title, description]) => html`<section class="chart-card" data-card="${key}"><h3>${title}</h3><p class="hint">${description}</p><div class="chart-slot" data-slot="${key}"></div></section>`;
+  // The chart over time comes first, above the figures; the others follow below.
+  mainChart.innerHTML = card(cards[0]) + markToolbar(context.counts);
+  charts.innerHTML = cards.slice(1).map(card).join('');
   for (const [key, , , draw] of cards) {
-    const slot = charts.querySelector('[data-slot="' + key + '"]');
+    const slot = body.querySelector('[data-slot="' + key + '"]');
     const width = Math.max(240, Math.floor(slot.clientWidth) || 600);
     slot.innerHTML = draw(width, context);
     if (key === 'main') view.drawn(slot, width, context);
@@ -260,11 +266,12 @@ function renderControls() {
   const { fitness, today } = fitnessData(store.data);
   viewSwitch.innerHTML = VIEWS.map((each) => html`<button type="button" data-wd-view="${each.key}" aria-pressed="${each === view}">${each.name()}</button>`).join('');
   rangeSwitch.innerHTML = rangeControls(today);
-  controls.innerHTML = html`<div class="wd-tools">
-      <button type="button" class="button ghost small" data-action="fitness-weight-import">${raw(icon('upload'))}${t('Import', 'Importieren')}</button>
-      <button type="button" class="button ghost small" data-wd-export="csv" title="${t('A table for spreadsheets that Daymile can import again', 'Eine Tabelle für Tabellenkalkulationen, die Daymile wieder importieren kann')}">${raw(icon('download'))}CSV</button>
-      <button type="button" class="button ghost small" data-wd-export="json" title="${t('Everything of the fitness area, including plans', 'Alles aus dem Fitness-Bereich, auch die Pläne')}">${raw(icon('download'))}JSON</button></div>
-    <details class="wd-add"${raw(listedDates(fitness).length ? '' : ' open')}><summary class="button secondary small">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</summary>
+  menu.querySelector('.wd-menu-list').innerHTML = html`<button type="button" class="action-row" data-action="fitness-weight-import">${raw(icon('upload'))}${t('Import', 'Importieren')}</button>
+    <button type="button" class="action-row" data-wd-export="csv" title="${t('A table for spreadsheets that Daymile can import again', 'Eine Tabelle für Tabellenkalkulationen, die Daymile wieder importieren kann')}">${raw(icon('download'))}${t('Export as CSV', 'Als CSV exportieren')}</button>
+    <button type="button" class="action-row" data-wd-export="json" title="${t('Everything of the fitness area, including plans', 'Alles aus dem Fitness-Bereich, auch die Pläne')}">${raw(icon('download'))}${t('Export as JSON', 'Als JSON exportieren')}</button>`;
+  // With nothing logged yet, adding the first day comes first.
+  body.classList.toggle('is-empty', !listedDates(fitness).length);
+  controls.innerHTML = html`<details class="wd-add"${raw(listedDates(fitness).length ? '' : ' open')}><summary class="button secondary small">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</summary>
       <form autocomplete="off" class="wd-add-form" data-wd-form="add">
         <div class="field"><span>${t('Date', 'Datum')}</span>${raw(dateInput({ name: 'date', value: today, max: today, label: t('Date', 'Datum'), required: true }))}</div>
         <label class="field">${view.inputLabel()} <span class="optional">${t('optional', 'optional')}</span>${raw(view.addInput())}</label>
@@ -288,6 +295,7 @@ function renderAll() {
 export function openFitnessDetails() {
   if (!store.data) return;
   editing = undefined;
+  menu.open = false;
   if (!dialog.open) dialog.showModal();
   renderAll();
 }
@@ -340,6 +348,8 @@ function deleteDay(date) {
 }
 
 dialog.addEventListener('click', (event) => {
+  // The menu closes with any tap, on one of its entries or beside it.
+  if (!event.target.closest('.wd-menu > summary')) menu.open = false;
   const target = event.target.closest('button');
   if (!target) return;
   const { wdView, periodStep, wdOverlay, wdEdit, wdDelete, wdExport } = target.dataset;

@@ -82,7 +82,6 @@
 .wd-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 
 @media (min-width: 60rem) {
-  .wd-charts .chart-card:first-child { grid-column: 1 / -1; }
   .wd-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .chart-card { display: grid; gap: var(--space-3); align-content: start; min-width: 0; padding: .85rem 1rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -159,7 +158,6 @@
 .details-head .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
 .details-head .segmented button { min-width: 0; white-space: nowrap; padding-inline: .1rem; }
 /* The days shown: the choice, beside it the month or year to step through; two dates take a line of their own. */
-.wd-chart-area { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 /* It stays in sight while the charts below it are scrolled through. */
 .details-range { position: sticky; top: -1.25rem; z-index: 2; padding-block: var(--space-4); background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .details-range > select { flex: 1 1 6rem; min-width: 0; }
@@ -191,7 +189,6 @@
 .wd-marks .mark-badge { margin-right: .2rem; }
 .weight-list .row-tools { display: inline-flex; gap: var(--space-1); margin-left: .2rem; }
 .weight-list.goals li > span:first-child { flex: 1; min-width: 0; }
-.wd-tools { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: var(--space-3); width: 100%; }
 .wd-add-marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 .figure[data-tone="mark-trained"] strong { color: var(--mark-trained); }
 .figure[data-tone="mark-alcohol"] strong { color: var(--mark-alcohol); }
@@ -357,8 +354,6 @@
   .last-days .mark-slot > .mark-badge { padding-inline: .1rem; font-size: var(--size-2xs); }
 }
 
-@media (max-width: 52rem) {
-}
 
 @media (max-width: 24rem) {
   /* The smallest phones (320 px): the change column of the last days gives way, notes wrap below their field */
@@ -500,8 +495,12 @@
 .today-plans .button { height: auto; justify-content: flex-start; }
 
 /* The three file buttons are equally wide and keep their words whole, also on narrow phones. */
-.wd-tools .button { min-width: 0; padding-inline: .3rem; gap: var(--space-2); white-space: nowrap; justify-content: center; }
 
-@media (max-width: 24rem) {
-  .wd-tools .button { font-size: var(--size-s); padding-inline: .15rem; gap: var(--space-2); }
-}
+
+/* Import and export behind one button in the head of the details. */
+.wd-menu { position: relative; margin-left: auto; }
+.wd-menu > summary { list-style: none; cursor: pointer; }
+.wd-menu > summary::-webkit-details-marker { display: none; }
+.wd-menu-list { position: absolute; top: calc(100% + .25rem); right: 0; z-index: 5; display: grid; gap: var(--space-2); width: max-content; max-width: 80vw; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: 0 8px 24px -8px rgb(0 0 0 / .3); }
+.wd-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+.weight-details-body.is-empty .wd-controls { order: -1; }
