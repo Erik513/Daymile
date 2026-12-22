@@ -67,12 +67,9 @@
 .wide-sheet { width: min(66rem, 100vw - 2rem); height: min(100dvh - 2rem, 62rem); }
 .wide-sheet .sheet-frame { height: 100%; max-height: none; }
 .weight-details-body { flex: 1; min-height: 0; align-content: start; gap: var(--space-6); position: relative; }
-.wd-controls { flex-wrap: wrap; align-items: flex-start; justify-content: space-between; display: grid; gap: var(--space-5); }
-.wd-add { position: relative; }
-.wd-add > summary { justify-content: center; width: 100%; }
-.wd-add .wd-add-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: end; margin-top: .6rem; padding: .85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); min-width: min(22rem, 80vw); }
+.wd-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.wd-add .wd-add-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: end; padding: .25rem .85rem .85rem; }
 .wd-add-form .button, .wd-add-form .hint { grid-column: 1 / -1; }
-.wd-add[open] { flex: 1 1 100%; }
 .wd-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: var(--space-5); }
 .figure { display: grid; gap: var(--space-1); align-content: start; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .figure strong { font: 700 var(--size-2xl)/1.25 var(--font-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -217,11 +214,11 @@
 .plans-view-body { align-content: start; gap: var(--space-7); }
 
 /* Compact figures and the chart toolbar */
-.wd-stats { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: clip; }
-.wd-stats > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-7); padding: .55rem .85rem; }
-.wd-stats > summary::after { content: ''; order: 1; margin-left: auto; width: .45rem; height: .45rem; border-right: 2px solid var(--text-subtle); border-bottom: 2px solid var(--text-subtle); transform: rotate(-45deg); transition: transform .15s; }
-.wd-stats[open] > summary::after { transform: rotate(45deg); }
-.wd-stats > summary:hover { background: var(--surface-hover); }
+.wd-stats, .wd-add { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: clip; }
+.wd-stats > summary, .wd-add > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-7); padding: .55rem .85rem; }
+.wd-stats > summary::after, .wd-add > summary::after { content: ''; order: 1; margin-left: auto; width: .45rem; height: .45rem; border-right: 2px solid var(--text-subtle); border-bottom: 2px solid var(--text-subtle); transform: rotate(-45deg); transition: transform .15s; }
+.wd-stats[open] > summary::after, .wd-add[open] > summary::after { transform: rotate(45deg); }
+.wd-stats > summary:hover, .wd-add > summary:hover { background: var(--surface-hover); }
 .wd-stats-title { display: inline-flex; align-items: center; gap: var(--space-4); font-weight: 650; }
 .wd-stats-headline { order: 2; flex-basis: 100%; color: var(--text-muted); font-size: var(--size-m); font-variant-numeric: tabular-nums; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--space-3); padding: .25rem .6rem .7rem; }
@@ -383,7 +380,7 @@
 .goal-track.has-upper { margin-top: 2.2rem; }
 .save-note[data-saved="error"] { color: var(--red); font-weight: 650; white-space: normal; }
 .save-note[data-saved="error"] .icon { display: none; }
-.disclosure-card > summary:hover, .wd-add > summary:hover { color: var(--accent-text); }
+.disclosure-card > summary:hover { color: var(--accent-text); }
 
 /* ----- Last days: fixed columns, so adding or removing a mark never moves anything ----- */
 .last-days-table { table-layout: fixed; width: 100%; }

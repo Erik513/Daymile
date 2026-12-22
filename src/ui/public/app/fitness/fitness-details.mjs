@@ -271,7 +271,7 @@ function renderControls() {
     <button type="button" class="action-row" data-wd-export="json" title="${t('Everything of the fitness area, including plans', 'Alles aus dem Fitness-Bereich, auch die Pläne')}">${raw(icon('download'))}${t('Export as JSON', 'Als JSON exportieren')}</button>`;
   // With nothing logged yet, adding the first day comes first.
   body.classList.toggle('is-empty', !listedDates(fitness).length);
-  controls.innerHTML = html`<details class="wd-add"${raw(listedDates(fitness).length ? '' : ' open')}><summary class="button secondary small">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</summary>
+  controls.innerHTML = html`<details class="wd-add"${raw(listedDates(fitness).length ? '' : ' open')}><summary><span class="wd-stats-title">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</span></summary>
       <form autocomplete="off" class="wd-add-form" data-wd-form="add">
         <div class="field"><span>${t('Date', 'Datum')}</span>${raw(dateInput({ name: 'date', value: today, max: today, label: t('Date', 'Datum'), required: true }))}</div>
         <label class="field">${view.inputLabel()} <span class="optional">${t('optional', 'optional')}</span>${raw(view.addInput())}</label>
