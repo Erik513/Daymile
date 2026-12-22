@@ -3,17 +3,17 @@
  * document next to the planner (see docs/haushalt.md), stored in this browser's
  * localStorage; one of them is open at a time. Views subscribe with `onHouseholdChange`.
  */
-import { browserRepository } from '../../../../data/browser-repository.mjs';
-import { isHouseholdContent } from '../../../../data/household-schema.mjs';
-import { HOUSEHOLD_KEY, householdIndex } from '../../../../data/household-index.mjs';
+import { HOUSEHOLD_KEY } from '../../../../data/household-index.mjs';
 import { newId } from '../../../../model/ids.mjs';
 import { householdService } from '../../../../model/household/service.mjs';
+import { documentStore } from '../core/document-store.mjs';
+import { householdDocuments } from '../core/documents.mjs';
 import { t } from '../core/i18n.mjs';
 
 const OWNER = 'owner';
 
-const storedIndex = householdIndex(globalThis.localStorage);
-const repositoryOf = (key) => browserRepository(globalThis.localStorage, { key, isContent: isHouseholdContent });
+const storedIndex = householdDocuments.index;
+const repositoryOf = householdDocuments.repository;
 const writeIndex = () => storedIndex.write({ active: activeKey, keys });
 
 let { keys, active: activeKey } = storedIndex.read();
@@ -29,26 +29,12 @@ export const household = {
   list: []
 };
 
-const listeners = new Set();
-export const onHouseholdChange = (listener) => listeners.add(listener);
-const emit = () => { for (const listener of listeners) listener(household); };
-/** Draws the household pages again without a change (e.g. after a filter was switched). */
-export const redrawHousehold = emit;
-
 /** The article or shopping list entry with `id` in the open household. */
 export const articleById = (id) => household.data?.articles.find((article) => article.id === id);
 export const shoppingEntryById = (id) => household.data?.shopping.find((entry) => entry.id === id);
 
 /** The name as shown: the untouched default names in the language of the app. */
 export const householdName = (name) => ({ Zuhause: t('Home', 'Zuhause'), Haushalt: t('Household', 'Haushalt') })[name] ?? name;
-
-function message(error) {
-  if (error.name === 'PlannerError') return t(error.message, error.germanMessage);
-  return {
-    invalid_workspace: t('The saved household data is damaged.', 'Die gespeicherten Haushaltsdaten sind beschädigt.'),
-    storage_full: t('The browser storage is full.', 'Der Browser-Speicher ist voll.')
-  }[error.message] ?? t('Something went wrong. Please try again.', 'Etwas ist schiefgelaufen. Bitte versuche es erneut.');
-}
 
 /** The names of all households (read from storage; a damaged one keeps a placeholder). */
 async function readList() {
@@ -62,45 +48,23 @@ async function readList() {
   }));
 }
 
-/** Loads the open household (creating it with the usual categories and locations on first use). */
-export async function refreshHousehold() {
-  if (household.pending) return;
-  try {
-    const next = await service.read(OWNER);
-    if (household.pending || (next.revision === household.data?.revision && next.id === household.data?.id)) return;
-    household.data = next;
-    household.loadError = undefined;
-  } catch (error) {
-    household.data = undefined;
-    household.loadError = message(error);
-  }
-  await readList();
-  emit();
-}
-
-/**
- * Applies a household command. Returns `false` if another change is in flight
- * (unless `queue` is set, then it waits). Throws with a user-facing message.
- */
-export async function changeHousehold(command, queue = false) {
-  if (household.pending && !queue) return false;
-  while (household.pending) await household.pending.catch(() => {});
-  household.pending = service.change(OWNER, command);
-  try {
-    household.data = await household.pending;
-    if (command.action === 'renameHousehold') await readList();
-    emit();
-    return true;
-  } catch (error) {
-    throw new Error(message(error));
-  } finally {
-    household.pending = undefined;
-  }
-}
-
-async function settle() {
-  while (household.pending) await household.pending.catch(() => {});
-}
+/** `redrawHousehold` draws the household pages again without a change (e.g. after a filter was switched). */
+const documentState = documentStore({
+  state: household,
+  load: () => service.read(OWNER),
+  save: (command) => service.change(OWNER, command),
+  errors: {
+    invalid_workspace: () => t('The saved household data is damaged.', 'Die gespeicherten Haushaltsdaten sind beschädigt.'),
+    storage_full: () => t('The browser storage is full.', 'Der Browser-Speicher ist voll.')
+  },
+  loaded: () => readList(),
+  changed: async (command) => { if (command.action === 'renameHousehold') await readList(); }
+});
+export const onHouseholdChange = documentState.onChange;
+export const redrawHousehold = documentState.emit;
+export const refreshHousehold = documentState.refresh;
+export const changeHousehold = documentState.change;
+const settle = documentState.settle;
 
 function open(key, options = {}) {
   activeKey = key;
@@ -172,5 +136,5 @@ window.addEventListener('storage', (event) => {
     return;
   }
   if (event.key === activeKey) refreshHousehold();
-  else if (keys.includes(event.key)) readList().then(emit);
+  else if (keys.includes(event.key)) readList().then(redrawHousehold);
 });

@@ -186,6 +186,13 @@ test('src/data and src/model do not touch the browser (document, window, localSt
   assert.deepEqual(found, []);
 });
 
+test('app/core knows no area of the app: it imports only from itself, the model and the data', () => {
+  const core = 'ui/public/app/core/';
+  const wrong = [...readSources()].filter(([name]) => name.startsWith(core)).flatMap(([name, source]) =>
+    importsOf(name, source).filter((target) => !target.startsWith(core) && layerOf(target) === 'ui').map((target) => name + ' → ' + target));
+  assert.deepEqual(wrong, []);
+});
+
 test('no module imports itself, directly or through others, in all of src', () => {
   const graph = new Map([...readSources()].map(([name, source]) => [name, importsOf(name, source)]));
   assert.deepEqual(cyclesIn(graph), []);

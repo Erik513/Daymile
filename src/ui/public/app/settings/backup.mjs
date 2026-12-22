@@ -3,13 +3,16 @@
  * browser, so Daymile nudges you to download a copy every few days.
  */
 import { addDays } from '../../../../model/calendar.mjs';
+import { householdContentFromSnapshot } from '../../../../model/household/snapshot.mjs';
+import { contentFromSnapshot } from '../../../../model/snapshot.mjs';
+import { tripsContentFromSnapshot } from '../../../../model/trips/snapshot.mjs';
 import { formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
-import { preferences } from '../core/preferences.mjs';
-import { allHouseholds } from '../household/household-store.mjs';
-import { tripsForBackup } from '../trips/trips-store.mjs';
-import { store } from '../core/store.mjs';
+import { preferences, restorePreferences } from '../core/preferences.mjs';
+import { allHouseholds, replaceHouseholds } from '../household/household-store.mjs';
+import { replaceTrips, tripsForBackup } from '../trips/trips-store.mjs';
+import { refresh, replacePlanner, store } from '../core/store.mjs';
 
 const LAST_BACKUP = 'daymile-last-backup';
 const FIRST_SEEN = 'daymile-first-seen';
@@ -110,4 +113,32 @@ export async function shareBackup() {
   }
   write(LAST_BACKUP, store.data.today);
   return true;
+}
+
+/**
+ * Replaces all data in this browser with a downloaded backup. The households and trips come along when the
+ * backup has them, and so do the device settings; older backups without them leave them as they are.
+ */
+export async function restoreBackup(file) {
+  let content;
+  let households = [];
+  let trips = null;
+  let settings = null;
+  try {
+    // Far more than a browser can store; a long history makes a backup of several megabytes.
+    if (file.size > 25_000_000) throw new Error();
+    const snapshot = JSON.parse(await file.text());
+    content = contentFromSnapshot(snapshot);
+    const stored = Array.isArray(snapshot.households) ? snapshot.households : snapshot.household ? [snapshot.household] : [];
+    households = stored.map(householdContentFromSnapshot);
+    if (snapshot.trips) trips = tripsContentFromSnapshot(snapshot.trips);
+    if (snapshot.preferences && typeof snapshot.preferences === 'object') settings = snapshot.preferences;
+  } catch {
+    throw new Error(t('This file is not a valid Daymile backup.', 'Diese Datei ist keine gültige Daymile-Sicherung.'));
+  }
+  await replacePlanner(content);
+  if (households.length) await replaceHouseholds(households);
+  if (trips) await replaceTrips(trips);
+  if (settings) restorePreferences(settings);
+  await refresh();
 }
