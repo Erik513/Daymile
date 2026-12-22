@@ -8,7 +8,7 @@ import { preferences } from '../../core/preferences.mjs';
 import { store } from '../../core/store.mjs';
 import { dialog, form, optional, optionRow, toggleFields } from './parts.mjs';
 import { toggle } from '../../ui/blocks.mjs';
-import { dateFields, pauseDates } from '../../ui/date-dialog.mjs';
+import { dateFields, pauseDates, dateInput } from '../../ui/date-dialog.mjs';
 import { datePicker, paintDates } from '../../ui/date-picker.mjs';
 
 export const INTERVAL_CADENCES = ['days', 'weeks', 'months', 'years'];
@@ -261,7 +261,7 @@ export function eventDateFields(entry) {
     <div class="grid-pair" id="event-repeat"${flag('hidden', !recurrence)}>
       <div class="field"><span class="field-label">${t('Every', 'Alle')}</span>
         <span class="input-unit"><input name="every" type="number" min="1" max="${recurrence === 'weekly' || !recurrence ? 52 : 12}" inputmode="numeric" value="${every}" aria-label="${t('Interval', 'Abstand')}"${flag('disabled', !recurrence)}><span id="event-every-unit">${eventUnit(recurrence, every)}</span></span></div>
-      <label class="field">${t('Until', 'Bis')}${raw(optional())}<input name="until" type="date" min="${date}" value="${entry?.until ?? ''}"${flag('disabled', !recurrence)}></label>
+      <div class="field"><span>${t('Until', 'Bis')}${raw(optional())}</span>${raw(dateInput({ name: 'until', value: entry?.until ?? '', min: date, label: t('Until', 'Bis'), empty: t('No end', 'Ohne Ende'), disabled: !recurrence }))}</div>
       <span class="hint pair-hint">${t('Without “Until” the event repeats for ever.', 'Ohne „Bis“ wiederholt sich der Termin für immer.')}</span>
     </div>
     <label class="field">${t('Place', 'Ort')}${raw(optional())}<input name="location" maxlength="110" placeholder="${t('e.g. Main Street 5', 'z. B. Hauptstraße 5')}" value="${entry?.location ?? ''}"></label>`;

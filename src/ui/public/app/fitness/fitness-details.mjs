@@ -24,6 +24,7 @@ import { stepsView } from './steps-details.mjs';
 import { change, store } from '../core/store.mjs';
 import { weightView } from './weight-details.mjs';
 import { enter } from '../ui/motion.mjs';
+import { dateInput } from '../ui/date-dialog.mjs';
 
 const dialog = document.querySelector('#fitness-details');
 const heading = dialog.querySelector('#fitness-details-title');
@@ -265,7 +266,7 @@ function renderControls() {
       <button type="button" class="button ghost small" data-wd-export="json" title="${t('Everything of the fitness area, including plans', 'Alles aus dem Fitness-Bereich, auch die Pläne')}">${raw(icon('download'))}JSON</button></div>
     <details class="wd-add"${raw(listedDates(fitness).length ? '' : ' open')}><summary class="button secondary small">${raw(icon('plus'))}${t('Add or correct a day', 'Tag hinzufügen oder nachtragen')}</summary>
       <form autocomplete="off" class="wd-add-form" data-wd-form="add">
-        <label class="field">${t('Date', 'Datum')}<input name="date" type="date" max="${today}" value="${today}" required></label>
+        <div class="field"><span>${t('Date', 'Datum')}</span>${raw(dateInput({ name: 'date', value: today, max: today, label: t('Date', 'Datum'), required: true }))}</div>
         <label class="field">${view.inputLabel()} <span class="optional">${t('optional', 'optional')}</span>${raw(view.addInput())}</label>
         <div class="wd-add-marks">${raw(markEditors({ trained: 0, alcohol: false, sick: false }))}</div>
         <button type="submit" class="button primary">${t('Save', 'Speichern')}</button>

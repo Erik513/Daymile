@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f6f7f9">
   <meta name="description" content="Your personal planner for tasks, routines and goals.">
@@ -68,7 +68,6 @@
       <footer class="dialog-foot">
         <p class="form-error" id="editor-error" role="alert" hidden></p>
         <button type="button" id="delete-entry" class="button danger" data-de="Löschen" hidden>Delete</button>
-        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
         <button type="submit" class="button primary" data-de="Speichern">Save</button>
       </footer>
     </form>
@@ -117,7 +116,6 @@
       <footer class="dialog-foot">
         <p class="form-error" id="plan-editor-error" role="alert" hidden></p>
         <button type="button" id="delete-plan" class="button danger" data-de="Löschen" hidden>Delete</button>
-        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
         <button type="submit" class="button primary" data-de="Speichern">Save</button>
       </footer>
     </form>
@@ -131,7 +129,6 @@
       </header>
       <div class="dialog-body"></div>
       <footer class="dialog-foot">
-        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
         <button type="submit" class="button primary" data-de="Übernehmen">Apply</button>
       </footer>
     </form>
@@ -146,7 +143,6 @@
       <div class="dialog-body" id="day-editor-fields"></div>
       <footer class="dialog-foot">
         <p class="form-error" id="day-editor-error" role="alert" hidden></p>
-        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
         <button type="submit" class="button primary" data-de="Speichern">Save</button>
       </footer>
     </form>
@@ -188,7 +184,6 @@
       <footer class="dialog-foot">
         <p class="form-error" id="household-article-error" role="alert" hidden></p>
         <button type="button" id="delete-article" class="button danger" data-de="Löschen" hidden>Delete</button>
-        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
         <button type="submit" class="button primary" data-de="Speichern">Save</button>
       </footer>
     </form>
@@ -234,7 +229,7 @@
         <label class="field"><span data-de="Verknüpft mit (optional)">Linked to (optional)</span><select name="link"></select></label>
         <div class="field"><span class="label" data-de="Farbe">Colour</span><div id="note-editor-color" class="color-choices" role="radiogroup"></div></div>
         <div class="grid-2">
-          <label class="field"><span data-de="Erinnerung am">Remind me on</span><input name="remindOn" type="date"></label>
+          <div class="field"><span data-de="Erinnerung am">Remind me on</span><span class="date-input"><input type="hidden" name="remindOn"><button type="button" class="date-button" data-date-single><span></span></button></span></div>
           <label class="field"><span data-de="Uhrzeit (optional)">Time (optional)</span><input name="remindAt" type="time"></label>
         </div>
         <div id="note-editor-pinned"></div>
@@ -244,7 +239,6 @@
         <p class="form-error" id="note-editor-error" role="alert" hidden></p>
         <button type="button" id="note-delete" class="button danger" data-de="Löschen" hidden>Delete</button>
         <button type="button" id="note-copy" class="button secondary" data-de="Duplizieren" hidden>Duplicate</button>
-        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
         <button type="submit" class="button primary" data-de="Speichern">Save</button>
       </footer>
     </form>
@@ -270,7 +264,6 @@
       <footer class="dialog-foot">
         <p class="form-error" id="trip-edit-error" role="alert" hidden></p>
         <button type="button" id="trip-edit-delete" class="button danger" data-de="Löschen" hidden>Delete</button>
-        <button type="button" class="button ghost" data-close data-de="Abbrechen">Cancel</button>
         <button type="submit" class="button primary" data-de="Speichern">Save</button>
       </footer>
     </form>

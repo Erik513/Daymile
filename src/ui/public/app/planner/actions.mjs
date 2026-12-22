@@ -13,6 +13,7 @@ import { openEditor } from './editor/editor.mjs';
 import { correctSection, goalHistorySection, routineHistorySection, setAmountRange } from './history.mjs';
 import { pauseDates } from '../ui/date-dialog.mjs';
 import { toggle } from '../ui/blocks.mjs';
+import { chooseDate, dateInput } from '../ui/date-dialog.mjs';
 
 const dialog = document.querySelector('#actions');
 const body = dialog.querySelector('.dialog-body');
@@ -36,7 +37,7 @@ function routineMode(routine) {
 function dayChoices(from, options = [1, 2, 3, 7], instant = false) {
   return html`<div class="chips day-choices" role="radiogroup" aria-label="${t('Days', 'Tage')}">${raw(options.map((days, index) =>
     html`<label class="chip"><input type="radio" name="days" value="${days}"${flag('checked', !instant && index === 0)}><span>${days === 7 ? t('+1 week', '+1 Woche') : '+' + days + ' ' + (days === 1 ? t('day', 'Tag') : t('days', 'Tage'))}</span></label>`).join(''))}
-    <label class="chip date-chip"><input type="date" name="daysDate" value="${from}" aria-label="${t('Move to a date', 'Auf ein Datum verschieben')}"><span>${raw(icon('calendar'))}<b>${t('Choose a date', 'Datum wählen')}</b></span></label>
+    <span class="chip date-chip"><input type="hidden" name="daysDate" value="${from}"><button type="button" data-days-date aria-label="${t('Move to a date', 'Auf ein Datum verschieben')}"><span>${raw(icon('calendar'))}<b>${t('Choose a date', 'Datum wählen')}</b></span></button></span>
   </div>`;
 }
 
@@ -110,7 +111,7 @@ function singleDateSection(event) {
     <h3>${raw(icon('event'))}${t('Only one date', 'Nur ein einzelner Termin')}</h3>
     ${raw(dates.length ? html`<label class="field">${t('Which date?', 'Welcher Termin?')}<select name="occurrence">${raw(dates.map(({ start }) => html`<option value="${start}">${dayText(start)}</option>`).join(''))}</select></label>
       <div class="single-date">
-        <label class="field">${t('Move to', 'Verschieben auf')}<input type="date" name="to" required></label>
+        <div class="field"><span>${t('Move to', 'Verschieben auf')}</span>${raw(dateInput({ name: 'to', label: t('Move to', 'Verschieben auf'), required: true }))}</div>
         <button type="submit" class="button secondary">${t('Move', 'Verschieben')}</button>
       </div>
       <button type="button" class="button secondary" data-quick="cancel-date">${t('Cancel this date', 'Diesen Termin absagen')}</button>` : '')}
@@ -173,17 +174,37 @@ function render() {
     </form>`;
   const history = kind === 'routine' ? routineHistorySection(entry, store.data.today) : kind === 'goal' ? goalHistorySection(entry) : '';
   const sections = noteSection + importance + history + correctSection(kind, entry, store.data.today) + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : (kind === 'event' ? singleDateSection(entry) : '') + postponeSection(kind, entry));
-  body.innerHTML = sections || html`<p class="hint">${t('No quick actions for this entry.', 'Für diesen Eintrag gibt es keine Schnellaktionen.')}</p>`;
-  // The buttons stay at the bottom of the dialog while the sections above scroll.
-  footer.innerHTML = html`<div class="action-more">
-      <button type="button" class="button secondary danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
-      <button type="button" class="button secondary" data-quick="duplicate">${raw(icon('copy'))}${t('Duplicate', 'Duplizieren')}</button>
-      ${raw(kind === 'event' ? '' : html`<button type="button" class="button secondary" data-quick="template" title="${t('Save its settings as a template for new entries', 'Seine Einstellungen als Vorlage für neue Einträge speichern')}">${raw(icon('bookmark'))}${t('Template', 'Vorlage')}</button>`)}
-    </div>
-      <button type="button" class="button primary" data-quick="edit">${raw(icon('edit'))}${t('Edit all details', 'Alle Details bearbeiten')}</button>`;
+  const unfolded = new Set([...body.querySelectorAll('details.action-fold[open]')].map((fold) => fold.dataset.fold));
+  const row = (quick, symbol, label, title = '') => html`<button type="button" class="action-row" data-quick="${quick}" title="${title}">${raw(icon(symbol))}<span>${label}</span></button>`;
+  body.innerHTML = sections + row('duplicate', 'copy', t('Duplicate', 'Duplizieren')) +
+    (kind === 'event' ? '' : row('template', 'bookmark', t('Save as template', 'Als Vorlage speichern'), t('Save its settings as a template for new entries', 'Seine Einstellungen als Vorlage für neue Einträge speichern')));
+  fold(unfolded, Boolean(notes));
+  // Delete on the left, the editor on the right, as in every window.
+  footer.innerHTML = html`<button type="button" class="button secondary danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
+      <button type="button" class="button primary" data-quick="edit">${raw(icon('edit'))}${t('Edit', 'Bearbeiten')}</button>`;
+}
+
+/**
+ * The bigger sections become one line each that unfolds on a tap, so the window is a short list. Single switches and
+ * buttons stay as they are. A note that is there shows at once.
+ */
+function fold(unfolded, hasNotes) {
+  for (const [index, section] of [...body.querySelectorAll('.action-section:not(.inline)')].entries()) {
+    const heading = section.querySelector('h3');
+    const details = document.createElement('details');
+    details.className = 'action-fold';
+    details.dataset.fold = section.dataset.form ?? 'section-' + index;
+    details.open = unfolded.has(details.dataset.fold) || (hasNotes && section.dataset.form === 'notes');
+    const summary = document.createElement('summary');
+    summary.innerHTML = heading.innerHTML + icon('chevron');
+    heading.remove();
+    section.replaceWith(details);
+    details.append(summary, section);
+  }
 }
 
 export function openActions(kind, entry) {
+  body.innerHTML = '';
   current = { kind, id: entry.id };
   errorText.hidden = true;
   render();
@@ -274,9 +295,8 @@ function showPickedDate(form, date) {
 
 // One tap on "+1 day" etc. moves the entry, unless there is still to choose what moves. The date chip opens the calendar.
 body.addEventListener('click', (event) => {
-  if (event.target.matches('input[name="daysDate"]')) {
-    try { event.target.showPicker(); } catch { /* The field opens its calendar itself. */ }
-  }
+  const pick = event.target.closest('[data-days-date]');
+  if (pick) return chooseDate(pick.form.elements.daysDate, { label: t('Move to a date', 'Auf ein Datum verschieben'), required: true });
   const day = event.target.closest('input[name="days"]');
   if (!day || day.form.elements.scope) return;
   day.form.requestSubmit();
@@ -303,6 +323,7 @@ body.addEventListener('submit', async (event) => {
     }
     if (form.dataset.form === 'single') {
       const { occurrence, to } = form.elements;
+      if (!to.value) return showError(errorText, t('Choose the new date.', 'Wähle das neue Datum.'));
       await send({ action: 'moveOccurrence', occurrence: occurrence.value, to: to.value }, t('Moved to ', 'Verschoben auf ') + formatDate(to.value));
     }
     if (form.dataset.form === 'pause') {

@@ -64,39 +64,17 @@ function renderHeader(key) {
   const { title } = pageInfo(areaOf(key));
   const { description } = pageInfo(key);
   const date = store.data ? formatDate(store.data.today, 'full') : '';
-  let progress = '';
+  // A line below the heading only where it says what to do next: what is missing in Fitness, how far a trip list is.
   let status = '';
-  // Today shows its own summary card instead of the header ring; events have nothing to finish, only a count.
-  if (store.data && key === 'events') {
-    const soon = eventsSoon(store.data);
-    const message = soon ? t(soon + (soon === 1 ? ' event' : ' events') + ' in the next 7 days', soon + (soon === 1 ? ' Termin' : ' Termine') + ' in den nächsten 7 Tagen') :
-      t('Nothing in the next 7 days', 'Nichts in den nächsten 7 Tagen');
-    status = html`<p class="header-status" aria-hidden="true">${message}</p>`;
-    progress = html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>`;
-  }
-  if (store.data && key === 'notes') {
-    // Archived notes and templates are not on the page by default, so they are not counted here.
-    const count = store.data.notes.filter((note) => !note.archived && !note.template).length;
-    const message = t(count + (count === 1 ? ' note' : ' notes'), count + (count === 1 ? ' Notiz' : ' Notizen'));
-    status = html`<p class="header-status" aria-hidden="true">${message}</p>`;
-    progress = html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>`;
-  }
-  // The household pages need no ring: the lists themselves show what is missing, and every line counts on a phone.
-  if (store.data && !['today', 'events', 'notes', 'shopping', 'stock'].includes(key)) {
-    const { done, total, articles } = pageProgress(key, store.data);
-    const ratio = total ? done / total : 0;
+  if (store.data && (key === 'fitness' || TRIP_PAGES.includes(key))) {
+    const { done, total } = pageProgress(key, store.data);
     const message = key === 'fitness' && fitnessToday(store.data).total ? fitnessMessage(fitnessToday(store.data).missing) :
-      !total ? (TRIP_PAGES.includes(key) ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
-      done === total ? t('All done', 'Alles erledigt') :
+      !total ? '' : done === total ? t('All done', 'Alles erledigt') :
       key === 'fitness' ? t(done + ' of ' + total + ' trainings this week', done + ' von ' + total + ' Trainings diese Woche') :
       t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
-    progress = !total ? html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>` : html`<div class="header-progress">
-      <div class="ring" data-complete="${total > 0 && done === total}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100"/>${raw(total ? html`<circle class="ring-value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${Math.round(ratio * 100)} 100"/>` : '')}</svg><span>${total ? formatPercent(ratio) : '–'}</span></div>
-      <span class="header-progress-text">${message}</span></div>`;
-    // On a phone the same words stand under the heading, the ring alone on the right.
-    status = html`<p class="header-status" aria-hidden="true">${message}</p>`;
+    if (message) status = html`<p class="header-status"><span class="header-progress-text">${message}</span></p>`;
   }
-  header.innerHTML = html`<div class="header-copy"><p class="eyebrow">${date}</p><h1 id="page-title">${title}</h1><p class="header-description">${description}</p>${raw(status)}</div>${raw(progress)}`;
+  header.innerHTML = html`<div class="header-copy"><p class="eyebrow">${date}</p><h1 id="page-title">${title}</h1><p class="header-description">${description}</p>${raw(status)}</div>`;
 }
 
 /** Keeps focus, scroll position and unsaved amount input across a re-render. */

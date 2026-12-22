@@ -36,6 +36,7 @@ describeApp('The app in the browser', () => {
     await page.metrics(360, 780);
     await page.eval(`location.hash = '#tasks';`);
     await page.waitFor(`document.querySelector('.sort-mode')`);
+    await page.eval(`document.querySelector('[data-filters]').click();`);
     const cut = await page.eval(`const canvas = document.createElement('canvas').getContext('2d');
       return [...document.querySelectorAll('.toolbar select')].filter((select) => { const style = getComputedStyle(select);
         canvas.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
@@ -128,7 +129,7 @@ describeApp('The app in the browser', () => {
     await page.eval(`const select = document.querySelector('#note-show'); select.value = 'archive'; select.dispatchEvent(new Event('change', { bubbles: true }));`);
     await page.waitFor(`${card} && !${card}.querySelector('.note-pin')`);
     await click('[data-action="note-archive"]');
-    await page.waitFor(`document.querySelector('.note-toolbar + .card .empty')?.textContent.includes('Archiv')`);
+    await page.waitFor(`document.querySelector('.list-toolbar + .card .empty')?.textContent.includes('Archiv')`);
     await page.eval(`const show = document.querySelector('#note-show'); show.value = 'all'; show.dispatchEvent(new Event('change', { bubbles: true }));`);
     await page.waitFor(`${card}`);
     await page.eval(`const sort = document.querySelector('#note-sort'); sort.value = 'title'; sort.dispatchEvent(new Event('change', { bubbles: true }));`);

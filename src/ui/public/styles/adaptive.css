@@ -30,18 +30,10 @@
 
 @media (max-width: 30rem) {
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
-  .header-progress { padding: .35rem; }
-  .header-progress-text { display: none; }
-  .header-progress.is-text { display: none; }
-  .header-status { display: block; }
   /* The same height on every page (with or without a status line), so the controls below never sit lower or higher. */
   .page-header { min-height: 3.7rem; align-content: center; padding-block: .25rem .45rem; }
   .page-header .eyebrow { display: none; }
   .page-header h1 { margin-top: 0; font-size: var(--size-2xl); }
-  .header-status { margin-top: 0; }
-  .header-progress .ring { width: 2.1rem; height: 2.1rem; }
-  .header-progress .ring span { font-size: .55rem; }
-  .header-progress { padding: .2rem; }
   .brand { padding-top: calc(.4rem + env(safe-area-inset-top, 0px)); padding-bottom: .05rem; }
   .area-bar { padding-top: 0; padding-bottom: .35rem; }
   .amount-form { margin-left: 0; }
@@ -127,15 +119,40 @@ img, svg, a { -webkit-user-drag: none; }
 
 @media (max-width: 30rem) {
   /* Category and order show their choice in full: no icons beside them, "Important" is its flag alone. */
-  .toolbar:not(.stock-toolbar):not(.stock-selects) > .select-field.compact { flex: 1 1 8.5rem; }
-  .toolbar:not(.stock-toolbar):not(.stock-selects) > .select-field.compact > .icon { display: none; }
-  .toolbar:not(.stock-toolbar):not(.stock-selects) > .select-field.compact select { padding-left: .6rem; padding-right: 1.6rem; }
   .grid-auto.tight select { padding-left: .6rem; padding-right: 1.7rem; }
-  .toolbar > .filter-chip { padding-inline: .7rem; }
-  .toolbar > .filter-chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* A switch keeps its words on one line; where there is no room beside its neighbour it takes a line of its own. */
 .household-line { flex-wrap: wrap; }
 .segmented.small button { white-space: nowrap; }
 .amount-head { flex-wrap: wrap; }
+
+/* One toolbar on every list page: search, filter button, "+ New"; the filters below. */
+.list-toolbar { display: grid; gap: var(--space-4); }
+.list-toolbar > .segmented { justify-self: start; }
+.list-toolbar-main { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.list-toolbar-main > .search-field { flex: 1 1 auto; min-width: 0; max-width: 28rem; }
+.list-toolbar-main > .button { flex: none; white-space: nowrap; }
+.list-toolbar-main > .button.primary { margin-left: auto; }
+.filter-button { position: relative; flex: none; width: var(--control-height); height: var(--control-height); border: 1px solid var(--border-strong); background: var(--surface); }
+.filter-button.is-active, .filter-button[aria-expanded="true"] { color: var(--accent-text); border-color: var(--accent); }
+.filter-count { position: absolute; top: -.35rem; right: -.35rem; min-width: 1.1rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: var(--size-2xs); font-weight: 700; line-height: 1.1rem; text-align: center; }
+.list-filters { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.list-filters[hidden] { display: none; }
+.list-filters > * { flex: 1 1 10rem; max-width: 18rem; margin: 0; }
+.list-filters .select-field.compact select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
+.list-filters > .filter-chip, .list-filters > .button { justify-content: center; min-height: var(--control-height); }
+@media (max-width: 30rem) {
+  .list-toolbar > .segmented { justify-self: stretch; }
+  .list-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .list-filters > * { max-width: none; }
+}
+
+/* A phone: windows rise from the lower edge, where the thumb is. */
+@media (max-width: 30rem) {
+  dialog.sheet:not(.settings):not(.wide-sheet) { width: 100%; max-width: 100%; margin: auto auto 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; border-inline: 0; border-bottom: 0; max-height: calc(100dvh - 1.5rem); }
+  dialog.sheet:not(.settings):not(.wide-sheet) :is(form, .sheet-frame) { max-height: calc(100dvh - 1.5rem - 1px); }
+  dialog.sheet:not(.settings):not(.wide-sheet) :is(.dialog-foot) { padding-bottom: calc(.85rem + env(safe-area-inset-bottom, 0px)); }
+}
+/* On a touch phone pulling the page refreshes; refresh and install are in the settings. */
+@media (max-width: 52rem) and (pointer: coarse) { #reload-button, #install-button { display: none; } }

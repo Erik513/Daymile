@@ -1,6 +1,6 @@
-/** The calendar in its own sheet, and the pair of date buttons that open it in a form. */
+/** The calendar in its own sheet, and the date buttons that open it in a form: one day, or from and to. */
 import { datePicker, datesComplete, paintDates, pickedDates } from './date-picker.mjs';
-import { formatDate, html, raw } from '../core/format.mjs';
+import { flag, formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 
@@ -56,6 +56,43 @@ export const pauseDates = ({ names, start, end, min }) => {
   const side = (label) => ({ label, required: true, empty: t('Choose', 'Wählen') });
   return dateFields({ title: t('Pause', 'Pause'), names, start, end, min, className: 'date-pair', sides: [side(t('From', 'Von')), side(t('To', 'Bis'))] });
 };
+
+/**
+ * One date of a form. The value is kept in a hidden field (with the usual `min` and `max`), shown on a button that
+ * opens the calendar. `empty` is what the button says without a date; a `required` one cannot be cleared.
+ */
+export function dateInput({ name, value = '', min = '', max = '', label, empty = t('Choose', 'Wählen'), required = false, disabled = false }) {
+  return html`<span class="date-input"><input type="hidden" name="${name}" value="${value}" min="${min}" max="${max}"${flag('disabled', disabled)}>
+    <button type="button" class="date-button" data-date-single data-label="${label}" data-empty="${empty}"${flag('data-required', required)} aria-label="${label + ': ' + (value ? formatDate(value) : empty)}">
+      ${raw(icon('calendar'))}<span>${value ? formatDate(value) : empty}</span></button></span>`;
+}
+
+/** After the value was set in code: the button says it. */
+export function syncDateInput(input) {
+  const button = input.parentElement.querySelector('[data-date-single]');
+  const words = input.value ? formatDate(input.value) : button.dataset.empty;
+  button.querySelector('span').textContent = words;
+  button.setAttribute('aria-label', button.dataset.label + ': ' + words);
+}
+
+/** Opens the calendar for `input` and announces a new date like a date field does. */
+export function chooseDate(input, { label, required }) {
+  openDateDialog({
+    title: label, single: true, required, min: input.min, max: input.max, start: input.value,
+    onSave(date) {
+      if (input.value === date) return;
+      input.value = date;
+      if (input.parentElement.querySelector('[data-date-single]')) syncDateInput(input);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+}
+
+document.addEventListener('click', (event) => {
+  const single = event.target.closest?.('[data-date-single]');
+  if (single) chooseDate(single.parentElement.querySelector('input'), { label: single.dataset.label, required: 'required' in single.dataset });
+});
 
 document.addEventListener('click', (event) => {
   const button = event.target.closest?.('[data-date-open]');

@@ -20,6 +20,11 @@ export function generalPanel() {
     settingRow(t('First day of the week', 'Erster Wochentag'), '',
       preferenceSegments('weekStart', { 1: t('Monday', 'Montag'), 7: t('Sunday', 'Sonntag') })), { first: true }) +
     navigationGroup() +
+    settingsGroup('app', t('App', 'App'),
+      settingRow(t('Refresh', 'Aktualisieren'), t('Loads the newest version and data; pulling the page down does the same.', 'Lädt die neueste Version und Daten; die Seite nach unten ziehen tut dasselbe.'),
+        html`<button type="button" class="button secondary" data-header-button="reload-button">${t('Refresh', 'Aktualisieren')}</button>`) +
+      (document.querySelector('#install-button').hidden ? '' : settingRow(t('Install', 'Installieren'), t('Daymile as an app on this device.', 'Daymile als App auf diesem Gerät.'),
+        html`<button type="button" class="button secondary" data-header-button="install-button">${t('Install', 'Installieren')}</button>`))) +
     settingsGroup('appearance', t('Appearance', 'Darstellung'),
       settingRow(t('Theme', 'Farbschema'), '', preferenceSegments('theme', { system: t('System', 'System'), light: t('Light', 'Hell'), dark: t('Dark', 'Dunkel') })) +
       settingRow(t('Accent color', 'Akzentfarbe'), '', html`<div class="swatches" role="radiogroup">${raw(accents)}</div>`) +

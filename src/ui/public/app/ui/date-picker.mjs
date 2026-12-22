@@ -28,11 +28,11 @@ function monthDays(month) {
  * day; `required` leaves out "No date"), or two dates with their own `sides` ({ label, required, empty }): a tap sets
  * the `active` one ('start' or 'end'). Days before `min` cannot be chosen.
  */
-export function datePicker({ start = '', end = '', names, main = 'start', required = false, sides, active = 'start', min = '' }) {
+export function datePicker({ start = '', end = '', names, main = 'start', required = false, sides, active = 'start', min = '', max = '', single = false }) {
   const month = ((active === 'end' ? end || start : start || end) || store.data.today).slice(0, 7);
   const arrow = (step, label) => html`<button type="button" class="icon-button date-step" data-month-step="${step}" aria-label="${label}">${raw(icon('chevron'))}</button>`;
   const side = (which, { label }) => html`<button type="button" data-side="${which}"><small>${label}</small><span></span></button>`;
-  return html`<div class="date-picker" data-date-picker data-month="${month}" data-main="${main}" data-min="${min}"${flag('data-required', required)}
+  return html`<div class="date-picker" data-date-picker data-month="${month}" data-main="${main}" data-min="${min}" data-max="${max}"${flag('data-required', required)}${flag('data-single', single)}
       data-active="${sides ? active : ''}" data-sides="${sides ? JSON.stringify(sides) : ''}">
     <input type="hidden" name="${names[0]}" data-role="start" value="${start}"><input type="hidden" name="${names[1]}" data-role="end" value="${end}">
     ${raw(sides ? html`<div class="segmented date-sides">${raw(side('start', sides[0]) + side('end', sides[1]))}</div>` : '')}
@@ -67,7 +67,7 @@ export function paintDates(picker) {
     button.classList.toggle('is-chosen', chosen);
     button.classList.toggle('is-between', day > first && day < last);
     button.classList.toggle('is-today', day === store.data.today);
-    button.disabled = Boolean(picker.dataset.min) && day < picker.dataset.min;
+    button.disabled = Boolean(picker.dataset.min) && day < picker.dataset.min || Boolean(picker.dataset.max) && day > picker.dataset.max;
     button.setAttribute('aria-pressed', String(chosen));
   }
   const sides = sidesOf(picker);
@@ -125,6 +125,9 @@ document.addEventListener('click', (event) => {
     if (start.value && end.value && start.value > end.value) rest.value = '';
     if (day && !atEnd) picker.dataset.active = 'end';
     changed = field;
+  } else if ('single' in picker.dataset) {
+    start.value = day ?? '';
+    end.value = '';
   } else if (!day) {
     start.value = end.value = '';
     delete picker.dataset.picking;

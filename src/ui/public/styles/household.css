@@ -110,12 +110,6 @@ button.shopping-amount .icon { width: 1.1rem; height: 1.1rem; }
 .stock-level[data-state="low"] { background: var(--orange-soft); color: var(--orange); }
 .stock-level[data-state="empty"] { background: var(--red-soft); color: var(--red); }
 
-.stock-toolbar { display: flex; align-items: center; gap: var(--space-3); }
-.stock-toolbar .search-field { flex: 1; max-width: none; min-width: 0; }
-.stock-filter-button { flex: none; width: var(--control-height); height: var(--control-height); border: 1px solid var(--border-strong); background: var(--surface); }
-.stock-filter-button.is-active, .stock-filter-button[aria-expanded="true"] { color: var(--accent-text); border-color: var(--accent); }
-.stock-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.stock-selects .select-field.compact, .stock-selects select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
 .stock-show button { justify-content: center; white-space: nowrap; }
 .stock-start { display: flex; justify-content: center; padding-bottom: var(--space-4); }
 
@@ -223,6 +217,3 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 /* Search, filters and "what to show" belong together, closer than the cards below. */
 .stock-filter { display: grid; gap: var(--space-3); }
 .stock-filter > * { margin: 0; }
-.stock-filter .stock-toolbar .search-field { order: -1; }
-.stock-selects > * { justify-self: stretch; margin: 0; }
-.stock-filter > .toolbar { padding: 0; }

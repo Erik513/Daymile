@@ -137,6 +137,11 @@ panels.addEventListener('click', (event) => {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
     return;
   }
+  if (target.dataset.headerButton) {
+    dialog.close();
+    document.getElementById(target.dataset.headerButton).click();
+    return;
+  }
   if (target.dataset.openHousehold) {
     // Its window opens on top of the settings; closing it leads back here.
     openHouseholdMenu(target.dataset.openHousehold);

@@ -7,11 +7,12 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { remember, remembered } from '../core/remember.mjs';
 import { change, store } from '../core/store.mjs';
-import { cardHead, emptyState, searchField, selectField, toggle } from '../ui/blocks.mjs';
+import { cardHead, emptyState, listToolbar, searchField, selectField, toggle } from '../ui/blocks.mjs';
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
 import { NOTE_COLORS, NOTE_LIMITS, NOTE_LINK_KINDS } from '../../../../model/notes.mjs';
 import { markupFromEditor, noteTextHtml, plainLine, withoutSign } from './note-text.mjs';
+import { syncDateInput } from '../ui/date-dialog.mjs';
 
 /** UI-only state: the folder shown ('' all, 'none' without one), which notes ('all', 'lists', 'open', 'reminders', 'templates' or 'archive'), their order and what is searched for. */
 export const noteView = { folder: remembered('noteFolder', ''), show: remembered('noteShow', 'all'), sort: remembered('noteSort', 'changed'), search: '' };
@@ -111,12 +112,14 @@ export function notesPage(data) {
     open: t('With open points', 'Mit offenen Punkten'), reminders: t('With reminder', 'Mit Erinnerung'), templates: t('Templates', 'Vorlagen'), archive: t('Archive', 'Archiv') }, noteView.show !== 'all');
   const sorts = choice('note-sort', t('Order', 'Reihenfolge'), SORT, { changed: t('Last changed', 'Zuletzt geändert'), created: t('Newest first', 'Neueste zuerst'),
     title: t('Title A–Z', 'Titel A–Z') }, noteView.sort !== 'changed');
-  const toolbar = html`<div class="toolbar note-toolbar">
-    <div class="note-toolbar-main">${raw(searchField({ id: 'note-search', label: t('Search notes', 'Notizen durchsuchen'), value: noteView.search }))}
-      <button type="button" class="button secondary note-folders-button" data-action="note-folders" aria-label="${t('Folders', 'Ordner')}" title="${t('Folders', 'Ordner')}">${raw(icon('folder'))}<span>${t('Folders', 'Ordner')}</span></button>
-      <button type="button" class="button primary" data-action="note-new">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button></div>
-    ${raw(filter + shows + sorts)}
-  </div>`;
+  const folderButton = html`<button type="button" class="button secondary note-folders-button" data-action="note-folders">${raw(icon('folder'))}<span>${t('Manage folders', 'Ordner verwalten')}</span></button>`;
+  const toolbar = listToolbar({
+    key: 'notes',
+    search: data.notes.length ? searchField({ id: 'note-search', label: t('Search notes', 'Notizen durchsuchen'), value: noteView.search }) : '',
+    filters: filter + (data.notes.length ? shows + sorts : '') + folderButton,
+    count: Number(Boolean(noteView.folder)) + Number(noteView.show !== 'all'),
+    add: html`<button type="button" class="button primary" data-action="note-new">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button>`
+  });
   const notes = shownNotes(data);
   if (!notes.length) {
     const message = noteView.show === 'archive' && !noteView.search && !noteView.folder ? t('The archive is empty.', 'Das Archiv ist leer.') :
@@ -227,6 +230,10 @@ export function openNote(id) {
   form.elements.folderId.innerHTML = option('', t('Without folder', 'Ohne Ordner')) + data.noteFolders.map(({ id: folder, name }) => option(folder, name)).join('');
   editor.querySelector('#note-editor-color').innerHTML = colorChoices(note.color ?? '');
   form.elements.remindOn.value = note.remindOn ?? '';
+  const remindButton = form.elements.remindOn.parentElement.querySelector('button');
+  Object.assign(remindButton.dataset, { label: t('Remind me on', 'Erinnerung am'), empty: t('No reminder', 'Keine Erinnerung') });
+  remindButton.innerHTML = icon('calendar') + '<span></span>';
+  syncDateInput(form.elements.remindOn);
   form.elements.remindAt.value = note.remindAt ?? '';
   form.elements.title.value = note.title;
   textBox.innerHTML = noteTextHtml(note.text, true) || '<div><br></div>';

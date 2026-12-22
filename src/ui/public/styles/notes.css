@@ -1,7 +1,5 @@
 /* Notes: cards of one size, the editor's list and the toolbar. */
 .kind-icon.note { background: var(--orange-soft); color: var(--orange); }
-.note-toolbar > .search-field { flex: 1 1 9rem; }
-.note-toolbar .select-field.compact select { padding-left: .7rem; }
 /* On the phone the folders are an icon next to "New", so the filters need no third row. */
 @media (max-width: 30rem) {
   .note-folders-button { width: var(--control-height, 2.5rem); padding: 0; justify-content: center; }
@@ -46,17 +44,8 @@
 .note-folder { overflow: hidden; text-overflow: ellipsis; }
 
 /* On a phone, as on the planner pages: the search with "New" in the first row, the rest below in pairs. */
-.note-toolbar-main { display: flex; align-items: center; gap: var(--space-5); flex: 1 1 9rem; min-width: 0; }
-.note-toolbar-main > .search-field { flex: 1 1 auto; min-width: 0; max-width: none; }
-.note-toolbar-main > .button { flex: none; white-space: nowrap; }
 @media (max-width: 52rem) {
-  .note-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .note-toolbar > .note-toolbar-main { grid-column: 1 / -1; }
-  .note-toolbar > .select-field.compact { width: 100%; }
-  .note-toolbar > .select-field.compact select { width: 100%; max-width: none; }
-  .note-toolbar > .select-field.compact { order: 1; }
   /* A third filter fills its row. */
-  .note-toolbar > .select-field.compact:nth-child(4) { grid-column: 1 / -1; }
 }
 }
 
@@ -74,12 +63,6 @@
 .note-done-count .icon { width: .95rem; height: .95rem; }
 
 /* On a phone the four buttons of the editor stand in two equal rows: delete and copy, cancel and save. */
-@media (max-width: 40rem) {
-  .note-sheet .dialog-foot { display: grid; grid-template-columns: 1fr 1fr; }
-  .note-sheet .dialog-foot .form-error { grid-column: 1 / -1; }
-  .note-sheet .dialog-foot .danger { margin-right: 0; }
-}
-
 /* ----- Colour and reminder ----- */
 .note-card[data-color] { border-left: 4px solid var(--note-color); }
 .note-card[data-color="red"], .swatch[data-color="red"] { --note-color: var(--red); }

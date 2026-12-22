@@ -69,7 +69,6 @@
 .save-note .icon { width: .9rem; height: .9rem; }
 
 @media (max-width: 52rem) {
-  .toolbar .select-field.compact select { width: 100%; max-width: none; }
 }
 
 @media (max-width: 24rem) {

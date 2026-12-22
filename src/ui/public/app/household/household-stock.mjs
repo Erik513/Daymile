@@ -15,13 +15,11 @@ import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
 import { holdEntry, placed } from '../core/hold.mjs';
 import { remember, remembered } from '../core/remember.mjs';
-import { cardHead, countBadge, emptyState, searchField, segmented, selectField, toggle } from '../ui/blocks.mjs';
+import { cardHead, countBadge, emptyState, listToolbar, searchField, segmented, selectField, toggle } from '../ui/blocks.mjs';
 
 /** The filters of the page (kept across visits): what to show, storage location and category; the search is not kept. */
 let filters = { state: '', location: '', category: '', ...remembered('stockFilters', {}) };
 if (!['', 'missing', 'listed'].includes(filters.state)) filters.state = '';
-/** Whether the selects for location and category are shown. */
-let filtersOpen = Boolean(filters.location || filters.category);
 /** Which groups are open (by location id, '' for no location, 'list-only' for the shopping-list articles), on this device. */
 const folds = remembered('stockFolds', {});
 const isOpen = (key, fallback) => folds[key] ?? fallback;
@@ -123,12 +121,11 @@ function filterBar(data, kept) {
     option('', label + ': ' + t('all', 'alle'), !filters[name]) + data[list].map((group) => option(group.id, groupName(group), filters[name] === group.id)).join('') +
     option('none', none, filters[name] === 'none'))}</select>` });
   const missing = kept.filter(isMissing).length;
-  const active = Boolean(filters.location || filters.category);
-  return html`<div class="stock-filter"><div class="toolbar stock-toolbar">
-    ${raw(searchField({ id: 'stock-search', label: t('Search the stock', 'Vorrat durchsuchen'), value: search }))}
-    <button type="button" class="icon-button stock-filter-button${raw(active ? ' is-active' : '')}" data-action="stock-filters" aria-expanded="${filtersOpen}" aria-label="${t('Filter by location and category', 'Nach Lagerort und Kategorie filtern')}" title="${t('Filter', 'Filtern')}">${raw(icon('filter'))}</button>
-  </div>
-  ${raw(filtersOpen ? html`<div class="toolbar stock-selects">${raw(select('location', t('Location', 'Lagerort'), 'locations', t('No location', 'Ohne Lagerort')))}${raw(select('category', t('Category', 'Kategorie'), 'categories', t('No category', 'Ohne Kategorie')))}</div>` : '')}
+  return html`<div class="stock-filter">${raw(listToolbar({
+    key: 'stock', search: searchField({ id: 'stock-search', label: t('Search the stock', 'Vorrat durchsuchen'), value: search }),
+    filters: select('location', t('Location', 'Lagerort'), 'locations', t('No location', 'Ohne Lagerort')) + select('category', t('Category', 'Kategorie'), 'categories', t('No category', 'Ohne Kategorie')),
+    count: Number(Boolean(filters.location)) + Number(Boolean(filters.category))
+  }))}
   ${raw(segmented({ label: t('Show', 'Anzeigen'), action: 'stock-show', key: 'show', className: 'stock-show', active: filters.state || 'all',
     options: [['all', t('All', 'Alle')], ['missing', t('Missing', 'Fehlt') + (missing ? ' (' + missing + ')' : '')], ['listed', t('On the list', 'Auf der Liste')]] }))}</div>`;
 }
@@ -338,13 +335,6 @@ export const stockActions = {
   'stock-edit': ({ id }) => openArticleEditor(id),
   'stock-new': ({ location }) => household.data && openArticleEditor(undefined, location),
   'stock-show': ({ show }) => setFilter('state', show === 'all' ? '' : show),
-  'stock-filters': () => {
-    filtersOpen = !filtersOpen;
-    // Closing the filters also takes them off, so nothing filters unseen.
-    if (!filtersOpen) filters = { ...filters, location: '', category: '' };
-    remember('stockFilters', filters);
-    redrawHousehold();
-  },
   'stock-intro-close': () => {
     introSeen = true;
     remember('stockIntroSeen', true);

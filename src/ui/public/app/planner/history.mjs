@@ -7,6 +7,7 @@ import { locale, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
 import { remember, remembered } from '../core/remember.mjs';
+import { dateInput } from '../ui/date-dialog.mjs';
 
 const STATE_LABELS = () => ({
   done: t('done', 'erledigt'), partial: t('partly done', 'teilweise'), missed: t('missed', 'verpasst'),
@@ -69,7 +70,7 @@ export function correctSection(kind, entry, today) {
     html`<label class="field">${(kind === 'goal' ? t('Value', 'Stand') : t('Amount', 'Menge')) + (unit ? ' (' + unit + ')' : '')}<input name="value" type="text" inputmode="decimal" autocomplete="off" required></label>`;
   return html`<form autocomplete="off" class="action-section" data-form="past">
     <h3>${raw(icon('edit'))}${t('Add or correct', 'Nachtragen & korrigieren')}</h3>
-    <div class="past-fields"><label class="field">${label}<input name="date" type="date" required max="${latest}" value="${kind === 'task' ? entry.completedOn ?? latest : latest}"${raw(kind === 'routine' ? ' min="' + entry.start + '"' : '')}></label>${raw(value)}</div>
+    <div class="past-fields"><div class="field"><span>${label}</span>${raw(dateInput({ name: 'date', value: kind === 'task' ? entry.completedOn ?? latest : latest, max: latest, min: kind === 'routine' ? entry.start : '', label, required: true }))}</div>${raw(value)}</div>
     <button type="submit" class="button secondary">${t('Save', 'Speichern')}</button>
   </form>`;
 }

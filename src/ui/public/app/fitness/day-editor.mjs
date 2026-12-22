@@ -7,6 +7,7 @@ import { formatDecimal, html, parseDecimal, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { change, store } from '../core/store.mjs';
 import { notify, showError } from '../ui/dialogs.mjs';
+import { dateInput } from '../ui/date-dialog.mjs';
 
 const dialog = document.querySelector('#day-editor');
 const form = dialog.querySelector('form');
@@ -19,7 +20,7 @@ function show(date) {
   const weight = fitness.weights[date];
   const steps = fitness.steps[date];
   fields.innerHTML = html`<div class="stack">
-    <label class="field">${t('Date', 'Datum')}<input name="date" type="date" max="${today}" value="${date}" required></label>
+    <div class="field"><span>${t('Date', 'Datum')}</span>${raw(dateInput({ name: 'date', value: date, max: today, label: t('Date', 'Datum'), required: true }))}</div>
     <div class="grid-2">
       <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" autocomplete="off" value="${weight === undefined ? '' : formatDecimal(weight)}"></label>
       <label class="field">${t('Steps', 'Schritte')}<input name="steps" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" value="${steps ?? ''}"></label>

@@ -40,6 +40,33 @@ export const selectField = ({ iconName, label, control, active }) =>
   html`<label class="select-field compact${raw(active ? ' is-active' : '')}">${raw(iconName ? icon(iconName) : '')}<span class="sr-only">${label}</span>
     ${raw(control)}</label>`;
 
+/** Which toolbars have their filters open. */
+const openFilters = new Set();
+
+/**
+ * The bar above a list, the same on every page: search, a button for the filters, "+ New". The filters unfold
+ * below it; the button shows how many are set. `search` and `add` are HTML (empty to leave them out).
+ */
+export function listToolbar({ key, search = '', filters = '', count = 0, add = '', before = '' }) {
+  const open = openFilters.has(key);
+  const label = t('Filter and order', 'Filtern und sortieren');
+  return html`<div class="toolbar list-toolbar">${raw(before)}
+    <div class="list-toolbar-main">${raw(search)}${raw(filters ? html`<button type="button" class="icon-button filter-button${raw(count ? ' is-active' : '')}" data-filters="${key}" aria-expanded="${open}" aria-label="${label + (count ? ' (' + count + ')' : '')}" title="${label}">${raw(icon('filter'))}${raw(count ? html`<span class="filter-count">${count}</span>` : '')}</button>` : '')}${raw(add)}</div>
+    ${raw(filters ? html`<div class="list-filters"${flag('hidden', !open)}>${raw(filters)}</div>` : '')}
+  </div>`;
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest?.('[data-filters]');
+  if (!button) return;
+  const { filters: key } = button.dataset;
+  const open = !openFilters.has(key);
+  if (open) openFilters.add(key);
+  else openFilters.delete(key);
+  button.setAttribute('aria-expanded', String(open));
+  button.closest('.list-toolbar').querySelector('.list-filters').hidden = !open;
+});
+
 /** The field that filters the list below it. */
 export const searchField = ({ id, label, value }) =>
   html`<label class="search-field"><span class="sr-only">${label}</span>

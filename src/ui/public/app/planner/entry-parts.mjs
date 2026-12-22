@@ -4,7 +4,7 @@ import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
 import { view } from '../shell/areas.mjs';
-import { emptyState, searchField, selectField } from '../ui/blocks.mjs';
+import { emptyState, searchField, listToolbar, selectField } from '../ui/blocks.mjs';
 
 export const isExpanded = (kind, id) => view.expanded?.kind === kind && view.expanded.id === id;
 export const actionAttributes = (action, kind, id) => raw(html` data-action="${action}" data-kind="${kind}" data-id="${id}"`);
@@ -58,21 +58,23 @@ export function matchesFilters(entry) {
 }
 
 export function toolbar(data, kind, extra = '') {
-  const categories = data.categories.length ? html`
-    ${raw(selectField({ iconName: 'filter', label: t('Category', 'Kategorie'), control: html`<select id="category-filter">
+  const categories = data.categories.length ? selectField({ iconName: 'filter', label: t('Category', 'Kategorie'), active: Boolean(view.categoryFilter), control: html`<select id="category-filter">
         <option value="">${t('All categories', 'Alle Kategorien')}</option>
         <option value="uncategorized"${flag('selected', view.categoryFilter === 'uncategorized')}>${t('Uncategorized', 'Ohne Kategorie')}</option>
         ${raw(sortedCategories(data).map((category) => html`<option value="${category.id}"${flag('selected', category.id === view.categoryFilter)}>${category.name}</option>`).join(''))}
-      </select>` }))}` : '';
-  return html`<div class="toolbar">
-    ${raw(extra)}
-    ${raw(searchField({ id: 'search', label: t('Search', 'Suchen'), value: view.search }))}
-    ${raw(categories)}
-    <button type="button" class="filter-chip" data-action="toggle-important" aria-pressed="${view.importantOnly}" title="${t('Show only important entries', 'Nur wichtige Einträge zeigen')}">${raw(icon('flag'))}<span>${t('Important', 'Wichtig')}</span></button>
-    ${raw(sortSelect(kind))}
-    ${raw(newButton('button primary', kind))}
-  </div>`;
+      </select>` }) : '';
+  const important = html`<button type="button" class="filter-chip" data-action="toggle-important" aria-pressed="${view.importantOnly}" title="${t('Show only important entries', 'Nur wichtige Einträge zeigen')}">${raw(icon('flag'))}<span>${t('Important only', 'Nur wichtige')}</span></button>`;
+  // Nothing to search or filter yet: only "+ New".
+  const filled = data[LIST_OF[kind]].length > 0;
+  return listToolbar({
+    key: kind, before: extra, add: newButton('button primary', kind),
+    search: filled ? searchField({ id: 'search', label: t('Search', 'Suchen'), value: view.search }) : '',
+    filters: filled ? categories + important + sortSelect(kind) : '',
+    count: Number(Boolean(view.categoryFilter)) + Number(view.importantOnly)
+  });
 }
+
+const LIST_OF = { task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' };
 
 const SORT_PREFERENCE = { task: 'sortTasks', routine: 'sortRoutines', goal: 'sortGoals' };
 export const manualOrder = (kind) => preferences()[SORT_PREFERENCE[kind]] === 'manual';

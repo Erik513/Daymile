@@ -163,12 +163,17 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 /* On a very narrow phone the button goes below, so the words are not squeezed into a column. */
 @media (max-width: 22rem) { .action-section.inline { grid-template-columns: minmax(0, 1fr); } }
 
-/* Quick actions: notes first; the buttons stay at the bottom: the smaller actions side by side in equal
-   columns, the main action below over the full width. */
-.action-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
-.action-more { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-4); }
-.action-footer .button { justify-content: center; white-space: nowrap; }
-.action-more .danger { margin-right: 0; }
+/* Quick actions: a short list. A line unfolds its section; single switches and buttons stay as they are. */
+.action-footer { justify-content: space-between; flex-wrap: nowrap; }
+.action-fold, .action-row { border: 1px solid var(--border); border-radius: var(--radius); }
+.action-fold > summary, .action-row { display: flex; align-items: center; gap: var(--space-4); min-height: 3rem; padding: .4rem 1rem; font-size: var(--size-l); font-weight: 650; cursor: pointer; list-style: none; }
+.action-fold > summary::-webkit-details-marker { display: none; }
+.action-fold > summary > .icon, .action-row > .icon { width: 1rem; height: 1rem; color: var(--accent); }
+.action-fold > summary > .icon:last-child { margin-left: auto; color: var(--text-subtle); transition: transform .15s; }
+.action-fold[open] > summary > .icon:last-child { transform: rotate(180deg); }
+.action-fold > .action-section { border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.action-row { width: 100%; background: none; color: var(--text); text-align: left; }
+.action-row:hover { background: var(--surface-hover); }
 
 /* Pause: from, to and the button in one row; on phones the button goes below. */
 .pause-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-5); }
@@ -190,12 +195,11 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 
 /* The date chip is the date field: it lies invisibly over the chip, so a tap opens the calendar. */
 .date-chip span { display: flex; align-items: center; justify-content: center; gap: var(--space-3); font-variant-numeric: tabular-nums; }
-.date-chip input { min-height: 0; }
+.date-chip button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .date-chip .icon { width: .95rem; height: .95rem; }
 .date-chip b { font: inherit; }
-.date-chip input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; }
 .chip.date-chip.is-picked span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.date-chip:hover input + span { background: var(--surface-hover); color: var(--text); border-color: var(--text-subtle); }
+.date-chip:hover button > span { background: var(--surface-hover); color: var(--text); border-color: var(--text-subtle); }
 .chip.date-chip.is-picked:hover span { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 .choice input { flex: none; margin-top: .2rem; min-height: 0; width: auto; accent-color: var(--accent); }
 .choice strong { display: block; font-size: var(--size-l); }
@@ -315,3 +319,5 @@ textarea.auto-grow { display: block; width: 100%; min-height: 3rem; }
 @media (max-width: 48rem) {
   dialog[open] { margin-top: 1rem; margin-bottom: auto; }
 }
+.date-input { display: block; }
+.date-input .date-button { margin-top: .35rem; }

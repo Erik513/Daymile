@@ -57,18 +57,7 @@ main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min
 .eyebrow { color: var(--text-subtle); font-size: var(--size-s); font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
 .page-header h1 { margin-top: .15rem; font: 700 var(--size-4xl)/1.2 var(--font-display); letter-spacing: -.025em; }
 .header-description { margin-top: .2rem; color: var(--text-muted); }
-.header-status { display: none; margin-top: .15rem; color: var(--text-muted); font-size: var(--size-m); font-weight: 550; }
-.header-progress { display: flex; align-items: center; gap: var(--space-6); padding: .5rem .9rem .5rem .5rem;
-  border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm); }
-.header-progress-text { color: var(--text-muted); font-size: var(--size-m); font-weight: 550; white-space: nowrap; }
-.header-progress.is-text { padding-left: .9rem; min-height: 3.6rem; }
-.ring { position: relative; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; }
-.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke: var(--surface-hover); stroke-width: 3.5; }
-.ring .ring-value { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .4s ease; }
-.ring[data-complete="true"] .ring-value { stroke: var(--green); }
-/* Positioned, so the ring (drawn after it in the layers) never covers a digit of "100 %". */
-.ring span { position: relative; font-size: var(--size-2xs); font-weight: 700; white-space: nowrap; }
+.header-status { margin-top: .15rem; color: var(--text-muted); font-size: var(--size-m); font-weight: 550; }
 .view-scroll { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; outline: none; overscroll-behavior-y: contain; }
 .view-content { max-width: calc(var(--content-width) + 2 * var(--gutter)); margin-inline: auto; padding: 0 var(--gutter) 3rem; display: grid; gap: var(--space-8); align-content: start; grid-template-columns: minmax(0, 1fr); }
 
