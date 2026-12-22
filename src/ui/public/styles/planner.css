@@ -321,7 +321,9 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
 .past-check input { width: 1.4rem; height: 1.4rem; }
 
 /* A task for one day only: the date on its own row, "from" and "until" side by side below it. */
-.due-grid.is-on-day > .due-date { grid-column: 1 / -1; }
+.due-grid:not([data-mode="range"]) > .from-date, .due-grid[data-mode=""] > .from-time { display: none; }
+/* On one day the day takes the first row, "from" and "until" stand below it. */
+.due-grid[data-mode="1"] > .due-date { order: -1; grid-column: 1 / -1; }
 
 /* One date of a repeating event: move or cancel it; changed dates are listed below. */
 .single-date { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-4); }

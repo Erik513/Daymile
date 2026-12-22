@@ -28,9 +28,12 @@ export function readFields(kind) {
   }
   fields.important = formData.has('important');
   if (kind === 'task') {
-    fields.onDay = fields.onDay === '1';
-    if (fields.onDay) fields.startTime = fields.fromTime ?? '';
+    const mode = fields.onDay;
+    fields.onDay = Boolean(mode);
+    fields.start = mode === 'range' ? fields.fromDate : '';
+    fields.startTime = mode ? fields.fromTime : '';
     delete fields.fromTime;
+    delete fields.fromDate;
   }
   if (kind === 'event') {
     fields.allDay = formData.has('allDay');

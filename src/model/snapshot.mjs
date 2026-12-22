@@ -25,7 +25,10 @@ function deadlineStatus(now, from, deadline, calendar) {
 function datedStatus(entry, done, now, calendar, days) {
   if (done) return 'done';
   if (!entry.date) return 'open';
-  return deadlineStatus(now, entry.onDay ? null : addDays(entry.date, -days), calendar.deadline(entry.date, entry.dueTime), calendar);
+  const deadline = calendar.deadline(entry.date, entry.dueTime);
+  // A task for a day or a range does not warn ahead; in a range it is "due soon" once the first day has come.
+  if (entry.onDay) return now >= deadline ? 'overdue' : entry.start && now >= calendar.inPlannerDay(entry.start, entry.startTime || calendar.dayStart) ? 'dueSoon' : 'open';
+  return deadlineStatus(now, addDays(entry.date, -days), deadline, calendar);
 }
 
 function routineStatus(routine, schedule, now, calendar, days) {

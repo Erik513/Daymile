@@ -174,47 +174,54 @@ export function pauseOption(entry) {
 
 export function dueFields(kind, entry) {
   const date = entry?.date ?? (kind === 'task' ? store.data.today : '');
-  const onDay = kind === 'task' && Boolean(entry?.onDay);
-  return html`<div class="grid-pair due-grid${raw(onDay ? ' is-on-day' : '')}">
-      <label class="field due-date">${kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am')}${raw(optional())}
-        <input name="date" type="date" value="${date}"></label>
-      ${raw(kind === 'task' ? html`<label class="field"${flag('hidden', !onDay)} data-from-time>${t('From', 'Von')}${raw(optional())}
-        <input name="fromTime" type="time" value="${onDay ? entry.startTime ?? '' : ''}"${flag('disabled', !date)}></label>` : '')}
-      <label class="field"><span data-due-label>${onDay ? t('Until', 'Bis') : t('Time', 'Uhrzeit')}</span>${raw(optional())}
+  const mode = kind !== 'task' || !entry?.onDay ? '' : entry.start ? 'range' : '1';
+  const field = (label, name, type, value, extra = '') => html`<label class="field${raw(extra ? ' ' + extra : '')}"><span data-label="${name}">${label}</span>
+      <input name="${name}" type="${type}" value="${value}"></label>`;
+  // The order in the page is the one of a range: from date and time, then until date and time.
+  return html`${raw(kind === 'task' ? modeChoice(mode) : '')}<div class="grid-pair due-grid" data-mode="${mode}">
+      ${raw(kind === 'task' ? field(t('From', 'Von'), 'fromDate', 'date', mode === 'range' ? entry.start : '', 'from-date') +
+        field(t('Time', 'Uhrzeit'), 'fromTime', 'time', mode ? entry.startTime ?? '' : '', 'from-time') : '')}
+      ${raw(field(kind === 'goal' ? t('Target date', 'Zieldatum') : t('Due date', 'Fällig am'), 'date', 'date', date, 'due-date'))}
+      <label class="field"><span data-label="dueTime">${t('Time', 'Uhrzeit')}</span>
         <input name="dueTime" type="time" value="${entry?.dueTime ?? ''}"${flag('disabled', !date)}></label>
-    </div>${raw(kind === 'task' ? onDayChoice(entry, date) : '')}`;
-}
-
-/** A task for one day has a window of time: the date takes the whole row, "from" and "until" stand below it. */
-export function applyOnDay(onDay) {
-  dialog.querySelector('.due-grid').classList.toggle('is-on-day', onDay);
-  dialog.querySelector('[data-from-time]').hidden = !onDay;
-  dialog.querySelector('[data-due-label]').textContent = onDay ? t('Until', 'Bis') : t('Time', 'Uhrzeit');
-  dialog.querySelector('[data-option="start"]').hidden = onDay;
-}
-
-/** "By this day" (may be done earlier) or "only on this day". */
-function onDayChoice(entry, date) {
-  const choice = (value, label, isChecked) => html`<label><input type="radio" name="onDay" value="${value}"${flag('checked', isChecked)}${flag('disabled', !date)}><span>${label}</span></label>`;
-  return html`<div class="field">
-      <div class="segmented choice-switch" role="group" aria-label="${t('When is it due?', 'Wann ist es dran?')}">
-        ${raw(choice('', t('By that day', 'Bis zu dem Tag'), !entry?.onDay))}
-        ${raw(choice('1', t('Only that day', 'Nur an dem Tag'), Boolean(entry?.onDay)))}
-      </div>
-      <span class="hint">${t('“Only that day” is for things that cannot be done earlier, e.g. a phone call on Monday.', '„Nur an dem Tag“ ist für Dinge, die nicht früher gehen, z.\u00a0B. ein Anruf am Montag.')}</span>
     </div>`;
 }
 
-export function startOption(entry) {
-  const start = entry ? entry.start ?? '' : store.data.today;
-  const row = optionRow('start', 'calendar', t('Due soon from', 'Bald fällig ab'), html`
-    <p class="hint">${t('From this day the entry is shown under “Due soon”, before the day it is due.', 'Ab diesem Tag steht der Eintrag unter „Bald fällig“, noch vor dem Tag, an dem er fällig ist.')}</p>
-    <div class="grid-pair">
-      <label class="field">${t('Date', 'Datum')}<input name="start" type="date" value="${start}"></label>
-      <label class="field">${t('Time', 'Uhrzeit')}${raw(optional())}<input name="startTime" type="time" value="${entry?.startTime ?? ''}"${flag('disabled', !start)}></label>
-    </div>`);
-  // A task for one day only has no run-up to it.
-  return entry?.onDay ? row.replace('<details ', '<details hidden ') : row;
+/** Labels and shown fields of the chosen kind of date: by a day, on one day, or from a day to a day. */
+export function applyDueMode(mode) {
+  const grid = dialog.querySelector('.due-grid');
+  grid.dataset.mode = mode;
+  dialog.querySelector('[data-mode-hint]').textContent = modeHint(mode);
+  const names = {
+    '': { date: t('Due date', 'Fällig am'), dueTime: t('Time', 'Uhrzeit') },
+    1: { date: t('Day', 'Tag'), fromTime: t('From', 'Von'), dueTime: t('Until', 'Bis') },
+    range: { fromDate: t('From', 'Von'), fromTime: t('Time', 'Uhrzeit'), date: t('Until', 'Bis'), dueTime: t('Time', 'Uhrzeit') }
+  }[mode];
+  for (const [name, text] of Object.entries(names)) grid.querySelector('[data-label="' + name + '"]').textContent = text;
+  const { date, fromDate, dueTime } = dialog.querySelector('form').elements;
+  if (mode && !date.value) date.value = store.data.today;
+  if (mode === 'range' && !fromDate.value) fromDate.value = store.data.today < date.value ? store.data.today : date.value;
+  date.required = Boolean(mode);
+  fromDate.required = mode === 'range';
+  dueTime.disabled = !date.value;
+}
+
+const modeHint = (mode) => ({
+  '': t('Can also be done before that.', 'Geht auch schon vorher.'),
+  1: t('Only on that day, e.g. a phone call.', 'Geht nur an dem Tag, z.\u00a0B. ein Anruf.'),
+  range: t('From the first to the last day, not before.', 'Vom ersten bis zum letzten Tag, nicht vorher.')
+})[mode];
+
+function modeChoice(mode) {
+  const choice = (value, label) => html`<label><input type="radio" name="onDay" value="${value}"${flag('checked', value === mode)}><span>${label}</span></label>`;
+  return html`<div class="field">
+      <div class="segmented choice-switch" role="group" aria-label="${t('When is it due?', 'Wann ist es dran?')}">
+        ${raw(choice('', t('Deadline', 'Frist')))}
+        ${raw(choice('1', t('One day', 'Ein Tag')))}
+        ${raw(choice('range', t('Period', 'Zeitraum')))}
+      </div>
+      <span class="hint" data-mode-hint>${modeHint(mode)}</span>
+    </div>`;
 }
 
 export function routineDateFields(entry) {

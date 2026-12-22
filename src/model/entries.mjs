@@ -16,14 +16,14 @@ export const MAX_ENTRIES_PER_KIND = 1000;
 function dateWindow(input, entry, calendar, dateLabel) {
   const date = field.date(input.date, dateLabel);
   const start = field.date(field.entered(input, entry, 'start'), ['The start date', 'Das Startdatum']);
-  // A task for one day has no start date, but may have a time from which it can be done.
+  // A task that waits for its day or its first day may have a time from which it can be done.
   const startTime = start || input.onDay ? field.time(field.entered(input, entry, 'startTime'), ['The start time', 'Die Startzeit']) : '';
   const dueTime = date ? field.time(field.entered(input, entry, 'dueTime'), ['The due time', 'Die Fälligkeitszeit']) : '';
   if (start && date && (start > date ||
       calendar.inPlannerDay(start, startTime || calendar.dayStart) >= calendar.deadline(date, dueTime))) {
     throw new PlannerError('The deadline must be after the start.', 'Die Fälligkeit muss nach dem Start liegen.');
   }
-  if (input.onDay && startTime && dueTime && startTime >= dueTime) {
+  if (input.onDay && !start && startTime && dueTime && startTime >= dueTime) {
     throw new PlannerError('The “until” time must be after the “from” time.', 'Die Uhrzeit „bis“ muss nach „von“ liegen.');
   }
   return { date, start, startTime, dueTime };
@@ -68,13 +68,15 @@ export function updateTaskCompletion(task, today) {
 }
 
 function taskFields(common, input, entry, today, calendar) {
-  // "Only on this day" (a call that works on Mondays) instead of "by this day": nothing to do or to warn of before.
+  // "Only on this day" (a call that works on Mondays), or from a first day `start` to the date, instead of "by this
+  // day": nothing to do or to warn of before.
   const onDay = Object.hasOwn(input, 'onDay') ? input.onDay : Boolean(entry?.onDay);
   if (typeof onDay !== 'boolean') throw new PlannerError('Choose whether the task is only for that day.', 'Wähle, ob die Aufgabe nur an dem Tag dran ist.');
   const only = onDay && Boolean(input.date);
   const task = {
     ...common,
-    ...dateWindow(only ? { ...input, start: '', onDay: true } : { ...input, onDay: false }, entry, calendar, ['The due date', 'Das Fälligkeitsdatum']),
+    // A range of one day is that one day.
+    ...dateWindow(only ? { ...input, onDay: true, ...(input.start === input.date ? { start: '' } : {}) } : { ...input, onDay: false }, entry, calendar, ['The due date', 'Das Fälligkeitsdatum']),
     completedOn: entry?.completedOn ?? null
   };
   if (only) task.onDay = true;

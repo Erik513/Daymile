@@ -170,7 +170,7 @@ test('a task only for one day is not announced before it, is due that day and ov
   const planner = open();
   setDay('2026-10-19');
   await planner.change('me', { action: 'clearExamples' });
-  const fields = { title: 'Call the health insurance', date: '2026-10-21', start: '2026-10-19', onDay: true };
+  const fields = { title: 'Call the health insurance', date: '2026-10-21', start: '', onDay: true };
   const { tasks: [task] } = await planner.change('me', { action: 'save', kind: 'task', fields });
   assert.deepEqual([task.onDay, task.start, task.status], [true, '', 'open'], 'no run-up: not due soon two days before');
   setDay('2026-10-21');
@@ -202,3 +202,19 @@ test('ticked entries can keep their place on Today', () => {
   assert.deepEqual(kept.now.map(({ entry }) => entry.id), ['a', 'b', 'c']);
   assert.deepEqual([kept.done.length, kept.remaining, kept.total], [0, 2, 3]);
 });
+
+test('a task can be for a range of days: due soon once it has begun, overdue after the last day', async () => {
+  const { repository } = await plannerOn();
+  let time = new Date('2026-10-18T10:00:00Z');
+  const planner = plannerService(repository, () => time);
+  const fields = { title: 'Return the form', onDay: true, start: '2026-10-19', date: '2026-10-23', startTime: '14:00', dueTime: '10:00' };
+  const { tasks } = await planner.change('me', { action: 'save', kind: 'task', fields });
+  const read = async (iso) => { time = new Date(iso); return (await planner.read('me')).tasks.at(-1).status; };
+  assert.equal(tasks.at(-1).status, 'open');
+  assert.equal(await read('2026-10-19T11:00:00Z'), 'open');
+  assert.equal(await read('2026-10-19T12:30:00Z'), 'dueSoon');
+  assert.equal(await read('2026-10-23T09:00:00Z'), 'overdue');
+  const same = await planner.change('me', { action: 'save', kind: 'task', fields: { ...fields, start: '2026-10-23', startTime: '08:00' } });
+  assert.equal(same.tasks.at(-1).start, '', 'a range of one day is that day');
+});
+

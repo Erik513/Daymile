@@ -24,7 +24,7 @@ export function groupToday(data, placed = (kind, entry) => entry, { keepPlace = 
     const at = placed('task', task);
     const own = todayOf(data, task);
     items.push({ kind: 'task', entry: task, at, done: Boolean(task.completedOn), doneToday: task.completedOn === own, placedDone: Boolean(at.completedOn),
-      due: at.date || '9999-12-31', time: (at.onDay && at.startTime) || at.dueTime || '99:99', dueToday: at.date === own, newDay: own > today });
+      due: at.date || '9999-12-31', time: (at.onDay && !at.start && at.startTime) || at.dueTime || '99:99', dueToday: at.date === own, newDay: own > today });
   }
   for (const routine of data.routines) {
     if (followsFitness('routine', routine)) continue;

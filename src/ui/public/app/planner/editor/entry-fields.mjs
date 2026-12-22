@@ -5,7 +5,7 @@ import { icon } from '../../core/icons.mjs';
 import { store } from '../../core/store.mjs';
 import { fitnessOption, goalNumber, goalPeriodFields, goalTimesOption, goalValueFields, levelsOf, linkedRoutineOption, measurementOption, milestoneBody, routineMeasurement } from './goal-fields.mjs';
 import { dialog, optional, optionList, optionRow, state } from './parts.mjs';
-import { cadenceFields, dayWindowOption, dueFields, eventDateFields, pauseOption, routineDateFields, startOption, timesOption } from './schedule-fields.mjs';
+import { cadenceFields, dayWindowOption, dueFields, eventDateFields, pauseOption, routineDateFields, timesOption } from './schedule-fields.mjs';
 import { sortedCategories } from '../entry-parts.mjs';
 
 function titleField(kind, entry) {
@@ -93,7 +93,7 @@ export function fieldsFor(kind, entry) {
   if (kind === 'event') return head + eventDateFields(entry) + category + optionList([notesOption(entry)]);
   if (kind === 'task') {
     return head + dueFields(kind, entry) + stepsField(entry, kind) + category +
-      optionList([startOption(entry), measurementOption(entry?.measurement), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
+      optionList([measurementOption(entry?.measurement), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
   }
   return head + goalPeriodFields(entry) + goalValueFields(entry) + category +
     optionList([fitnessOption(entry), linkedRoutineOption(entry), optionRow('milestones', 'goal', t('Levels', 'Stufen'), milestoneBody(levelsOf(entry, entry?.target ?? 1), false, goalNumber(entry))), goalTimesOption(entry), notesOption(entry)]);

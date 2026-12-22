@@ -150,6 +150,11 @@ function taskDate(data, task) {
   if (!task.date) return t('No due date', 'Ohne Termin');
   const today = todayOf(data, task);
   const date = task.date === today ? t('Today', 'Heute') : formatDate(task.date);
+  if (task.onDay && task.start) {
+    const at = (time) => time ? ' ' + time : '';
+    return (task.date < today ? t('Was from ', 'War von ') : t('From ', 'Von ')) + formatDate(task.start) + at(task.startTime) +
+      t(' to ', ' bis ') + (task.date === today ? t('today', 'heute') : date) + at(task.dueTime);
+  }
   // A deadline reads "By Mon, 21 Dec, 12:00" or "Today by 12:00", never "at".
   const lead = !task.onDay && task.date > today;
   const time = task.onDay ? (routineTime(task) ? ' · ' + routineTime(task) : '') :
@@ -162,8 +167,8 @@ function taskDate(data, task) {
 export function taskRow(data, entry, showKind = false) {
   const task = displayEntry(entry);
   const dueToday = isDueToday(data, task, 'task');
-  const window = task.onDay && task.startTime ? ' · ' + routineTime(task) : '';
-  const when = !dueToday ? taskDate(data, task) : task.onDay ? t('Only today', 'Nur heute') + window : '';
+  const window = task.onDay && !task.start && task.startTime ? ' · ' + routineTime(task) : '';
+  const when = !dueToday || (task.onDay && task.start) ? taskDate(data, task) : task.onDay ? t('Only today', 'Nur heute') + window : '';
   // The note goes on its own line below; with an amount or steps it is in the details that open.
   return listRow(data, task, 'task', { meta: when, notes: task.measurement || task.checklist?.length ? '' : task.notes, done: Boolean(task.completedOn), showKind, due: task.date,
     dueToday, dueTime: window ? '' : routineTime({ dueTime: task.dueTime }) });
