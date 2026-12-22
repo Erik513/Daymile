@@ -17,7 +17,6 @@ function durationOf(text) {
 
 const COMMANDS = {
   field: (tripId, { name }, value) => ({ action: 'setField', tripId, field: name, value }),
-  'journey-date': (tripId, { journey }, value) => ({ action: 'setJourneyDate', tripId, journey, date: value }),
   meet: (tripId, { journey, name }, value) => ({ action: 'updateMeet', tripId, journey, fields: { [name]: value } }),
   leg: (tripId, { journey, leg, name }, value) => ({ action: 'updateLeg', tripId, journey, legId: leg, fields: { [name]: value } }),
   item: (tripId, { journey, leg, name }, value) => ({ action: 'updateItem', tripId, list: journey, itemId: leg, fields: { [name]: value } }),

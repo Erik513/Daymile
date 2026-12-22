@@ -179,7 +179,7 @@ export function dueFields(entry) {
   const from = entry?.onDay ? entry.start ?? '' : '';
   const time = (name, value) => html`<label class="field" data-time="${name}"><span data-label="${name}"></span>
     <input name="${name}" type="time" value="${value}"></label>`;
-  return html`${raw(datePicker({ from, to: date }))}
+  return html`${raw(datePicker({ start: from, end: date, names: ['fromDate', 'date'], main: 'end' }))}
     <div data-early>${raw(toggle({ attributes: 'name="early"', checked: !entry?.onDay, text: t('Can be done earlier', 'Geht auch schon vorher') }))}</div>
     <div class="grid-pair due-times">${raw(time('fromTime', entry?.onDay ? entry.startTime ?? '' : ''))}${raw(time('dueTime', entry?.dueTime ?? ''))}</div>`;
 }
@@ -193,6 +193,8 @@ export function applyDates() {
   if (!picker) return;
   paintDates(picker);
   const { date, fromDate, early, fromTime, dueTime } = dialog.querySelector('form').elements;
+  // An event's calendar has no times of its own to sort out.
+  if (!early) return;
   const range = Boolean(fromDate.value);
   const fixed = range || !early.checked;
   dialog.querySelector('[data-early]').hidden = range || !date.value;
@@ -245,10 +247,7 @@ export function eventDateFields(entry) {
   const recurrence = entry?.recurrence ?? '';
   const every = entry?.every ?? 1;
   const repeat = (value, label) => html`<option value="${value}"${flag('selected', recurrence === value)}>${label}</option>`;
-  return html`<div class="grid-pair">
-      <label class="field">${t('Date', 'Datum')}<input name="date" type="date" required value="${date}"></label>
-      <label class="field">${t('Ends', 'Endet am')}${raw(optional())}<input name="endDate" type="date" min="${date}" value="${entry?.endDate ?? ''}"></label>
-    </div>
+  return html`${raw(datePicker({ start: date, end: entry?.endDate ?? '', names: ['date', 'endDate'], required: true }))}
     ${raw(toggle({ attributes: 'name="allDay"', checked: allDay, text: t('All day', 'Ganztägig') }))}
     <div class="grid-pair" id="event-times"${flag('hidden', allDay)}>
       <label class="field">${t('From', 'Von')}<input name="startTime" type="time" required value="${entry?.startTime ?? ''}"${flag('disabled', allDay)}></label>

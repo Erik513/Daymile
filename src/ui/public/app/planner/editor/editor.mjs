@@ -84,7 +84,6 @@ const changeHandlers = {
     if (form.elements.dueTime) form.elements.dueTime.disabled = !target.value;
     applyMonthlyChoice();
     if (state.editing.kind === 'event') applyEventWeekday();
-    if (form.elements.endDate) form.elements.endDate.min = target.value;
     applyDates();
   },
   early: () => applyDates(),

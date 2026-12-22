@@ -2,7 +2,7 @@
 import { daysBetween } from '../../../../model/calendar.mjs';
 import { TRAVEL_MODES } from '../../../../model/trips/defaults.mjs';
 import { arrivals, clockOf, journeySummary, meetEnd, stopUntil } from '../../../../model/trips/journey.mjs';
-import { flag, html, raw } from '../core/format.mjs';
+import { flag, formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { JOURNEY_TITLES } from './names.mjs';
@@ -35,12 +35,20 @@ function infoCard(trip, today) {
           ${raw(link ? html`<a class="icon-button" href="${link}" target="_blank" rel="noopener noreferrer" aria-label="${t('Open the link', 'Link öffnen')}" title="${t('Open the link', 'Link öffnen')}">${raw(icon('external'))}</a>` : '')}</div></div>
       <div class="field wide"><label for="trip-field-address">${t('Address', 'Adresse')}</label>
         <div class="trip-with-button">${raw(f('address', t('Address', 'Adresse')))}${raw(trip.address ? mapLink(mapsSearch(trip.address), t('Show on the map', 'Auf der Karte zeigen')) : '')}</div></div>
-      <div class="field"><span>${t('Check-in', 'Check-in')}</span><div class="trip-pair">${raw(f('checkin', t('Check-in date', 'Check-in-Datum'), { type: 'date' }))}${raw(f('checkinTime', t('Check-in time', 'Check-in-Uhrzeit'), { type: 'time' }))}</div></div>
-      <div class="field"><span>${t('Check-out', 'Check-out')}</span><div class="trip-pair">${raw(f('checkout', t('Check-out date', 'Check-out-Datum'), { type: 'date' }))}${raw(f('checkoutTime', t('Check-out time', 'Check-out-Uhrzeit'), { type: 'time' }))}</div></div>
+      <div class="field wide"><span>${t('Check-in and check-out', 'Check-in und Check-out')}</span>${raw(dateButton('trip-stay-dates',
+        t('Check-in and check-out date', 'Datum von Check-in und Check-out'), period(trip.checkin, trip.checkout)))}</div>
+      <div class="grid-pair wide">${raw(field(t('Check-in from', 'Check-in ab'), f('checkinTime', t('Check-in time', 'Check-in-Uhrzeit'), { type: 'time' })))}
+        ${raw(field(t('Check-out by', 'Check-out bis'), f('checkoutTime', t('Check-out time', 'Check-out-Uhrzeit'), { type: 'time' })))}</div>
       <p class="form-error wide" id="trip-stay-warning" data-live role="status"${flag('hidden', !stayWarning)}>${stayWarning ? t('Check-out is before check-in.', 'Der Check-out liegt vor dem Check-in.') : ''}</p>
       ${raw(field(t('Notes', 'Notizen'), f('notes', t('Notes', 'Notizen'), { type: 'textarea' }), 'wide'))}
     </div>`);
 }
+
+/** A date (or period) as a button that opens the calendar. */
+const dateButton = (action, label, text, journey = '') => html`<button type="button" class="date-button" data-action="${action}" data-journey="${journey}" aria-label="${label}">
+  ${raw(icon('calendar'))}<span>${text || t('Choose a date', 'Datum wählen')}</span></button>`;
+
+const period = (first, last) => [first, last].filter(Boolean).map((date) => formatDate(date)).join(' – ');
 
 /** "08:15 – about 15:00 (6 h 45 min)", or the travel time when departures are missing. */
 function summaryText(journey) {
@@ -128,7 +136,8 @@ function journeyCard(trip, name) {
   const head = html`<div class="card-title"><span class="tile-icon trip">${raw(icon(name === 'outbound' ? 'right' : 'left'))}</span><h2>${JOURNEY_TITLES()[name]}</h2></div>
       <div class="card-actions">${raw(reverse)}</div>`;
   return foldCard(name, 'trip-card trip-journey', head, html`<p class="row-text trip-summary" id="trip-summary-${name}" data-live>${summaryText(journey)}</p>
-    <div class="trip-fields">${raw(field(t('Date', 'Datum'), input({ kind: 'journey-date', name: 'date', journey: name, type: 'date', value: journey.date, label: t('Date of the ', 'Datum der ') + JOURNEY_TITLES()[name] })))}
+    <div class="trip-fields"><div class="field wide"><span>${t('Date', 'Datum')}</span>${raw(dateButton('trip-dates',
+        t('Date of the ', 'Datum der ') + JOURNEY_TITLES()[name], journey.date ? formatDate(journey.date) : '', name))}</div>
       <p class="form-error" id="trip-${name}-warning" data-live role="status"${flag('hidden', !backwards)}>${backwards ? t('The return is before the outbound journey.', 'Die Rückfahrt liegt vor der Hinfahrt.') : ''}</p></div>
     ${raw(empty)}
     ${raw(journey.meet ? meetBlock(trip, name, journey.meet) : '')}

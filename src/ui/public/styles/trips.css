@@ -142,3 +142,6 @@
 /* Sharing a trip: the QR code is always black on white, so a camera reads it in dark mode too. */
 .qr-box { display: grid; justify-items: center; }
 .kind-icon.trip { background: var(--blue-soft); color: var(--blue); }
+.date-button { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: var(--control-height); margin-top: .35rem; padding: .4rem .6rem;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.date-button .icon { flex: none; width: 1rem; height: 1rem; color: var(--text-subtle); }

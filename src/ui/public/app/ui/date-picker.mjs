@@ -1,7 +1,7 @@
 /**
  * A month calendar for one day or a period, as on travel sites: the first tap chooses a day, a second tap on a
- * later day makes it a period. The choice is kept in two hidden fields, `fromDate` (empty for one day) and `date`,
- * and announced by a `change` event on `date`.
+ * later day makes it a period. The choice is kept in two hidden fields named by the caller; for one day only the
+ * `main` one is filled. A tap is announced by a `change` event on the main field.
  */
 import { addDays, addMonths, isoWeekday } from '../../../../model/calendar.mjs';
 import { flag, formatDate, html, orderedWeekdays, raw, weekdayName } from '../core/format.mjs';
@@ -23,35 +23,47 @@ function monthDays(month) {
   }).join('');
 }
 
-export function datePicker({ from, to }) {
-  const month = (to || store.data.today).slice(0, 7);
+/**
+ * `names` are the fields of the first and last day. `main` ('start' or 'end') holds a single day, `required` leaves out
+ * "No date", `sameDay` lets the second tap choose the first day again, `trip` words the days as there and back.
+ */
+export function datePicker({ start = '', end = '', names, main = 'start', required = false, sameDay = false, trip = false }) {
+  const month = (start || end || store.data.today).slice(0, 7);
   const arrow = (step, label) => html`<button type="button" class="icon-button date-step" data-month-step="${step}" aria-label="${label}">${raw(icon('chevron'))}</button>`;
-  return html`<div class="date-picker" data-date-picker data-month="${month}">
-    <input type="hidden" name="fromDate" value="${from}"><input type="hidden" name="date" value="${to}">
+  return html`<div class="date-picker" data-date-picker data-month="${month}" data-main="${main}"${flag('data-same-day', sameDay)}${flag('data-trip', trip)}${flag('data-required', required)}>
+    <input type="hidden" name="${names[0]}" data-role="start" value="${start}"><input type="hidden" name="${names[1]}" data-role="end" value="${end}">
     <div class="date-head">${raw(arrow(-1, t('Previous month', 'Voriger Monat')))}<strong data-month-title>${monthTitle(month)}</strong>${raw(arrow(1, t('Next month', 'Nächster Monat')))}</div>
     <div class="date-grid date-weekdays" aria-hidden="true">${raw(orderedWeekdays(preferences().weekStart).map((day) => html`<span>${weekdayName(day, 'short')}</span>`).join(''))}</div>
     <div class="date-grid" data-month-days>${raw(monthDays(month))}</div>
-    <div class="date-chosen"><span data-chosen></span><button type="button" class="link small" data-date-clear${flag('hidden', !to)}>${t('No date', 'Ohne Datum')}</button></div>
+    <div class="date-chosen"><span data-chosen></span><button type="button" class="link small" data-date-clear>${t('No date', 'Ohne Datum')}</button></div>
   </div>`;
 }
 
+export const pickedDates = (picker) => ({
+  start: picker.querySelector('[data-role="start"]').value,
+  end: picker.querySelector('[data-role="end"]').value
+});
+
 /** Marks the chosen days and says them in words. */
 export function paintDates(picker) {
-  const from = picker.querySelector('[name="fromDate"]').value;
-  const to = picker.querySelector('[name="date"]').value;
+  const { start, end } = pickedDates(picker);
+  const first = start || end;
+  const last = end || start;
   for (const button of picker.querySelectorAll('[data-day]')) {
     const { day } = button.dataset;
-    const end = day === to || day === from;
-    button.classList.toggle('is-chosen', end);
-    button.classList.toggle('is-between', Boolean(from) && day > from && day < to);
+    const chosen = day === first || day === last;
+    button.classList.toggle('is-chosen', chosen);
+    button.classList.toggle('is-between', day > first && day < last);
     button.classList.toggle('is-today', day === store.data.today);
-    button.setAttribute('aria-pressed', String(end));
+    button.setAttribute('aria-pressed', String(chosen));
   }
-  const chosen = from ? formatDate(from) + ' – ' + formatDate(to) : to ? formatDate(to) : t('No date', 'Ohne Datum');
-  const more = picker.dataset.picking ? t(' · tap a later day for a period', ' · späteren Tag antippen für Zeitraum') : '';
-  picker.querySelector('[data-chosen]').textContent = chosen + more;
-  // Without a date the text says it already.
-  picker.querySelector('[data-date-clear]').hidden = !to;
+  const open = t('open', 'offen');
+  const words = 'trip' in picker.dataset
+    ? t('There: ', 'Hin: ') + (start ? formatDate(start) : open) + t(' · Back: ', ' · Rück: ') + (end ? formatDate(end) : open)
+    : !first ? t('No date', 'Ohne Datum') : start && end && start !== end ? formatDate(first) + ' – ' + formatDate(last) : formatDate(first);
+  const more = picker.dataset.picking ? t(' · now tap the last day for a period', ' · für Zeitraum letzten Tag antippen') : '';
+  picker.querySelector('[data-chosen]').textContent = words + more;
+  picker.querySelector('[data-date-clear]').hidden = 'required' in picker.dataset || !first;
 }
 
 document.addEventListener('click', (event) => {
@@ -65,22 +77,24 @@ document.addEventListener('click', (event) => {
     paintDates(picker);
     return;
   }
-  const from = picker.querySelector('[name="fromDate"]');
-  const to = picker.querySelector('[name="date"]');
+  const start = picker.querySelector('[data-role="start"]');
+  const end = picker.querySelector('[data-role="end"]');
+  const [main, other] = picker.dataset.main === 'end' ? [end, start] : [start, end];
   const { day } = button.dataset;
   if (!day) {
-    from.value = to.value = '';
+    start.value = end.value = '';
     delete picker.dataset.picking;
-  } else if (picker.dataset.picking && day > to.value) {
-    from.value = to.value;
-    to.value = day;
+  } else if (picker.dataset.picking && (day > main.value || ('sameDay' in picker.dataset && day === main.value))) {
+    const from = main.value;
+    start.value = from;
+    end.value = day;
     delete picker.dataset.picking;
   } else {
     // The first tap after opening (or after a period) always starts anew.
-    from.value = '';
-    to.value = day;
+    main.value = day;
+    other.value = '';
     picker.dataset.picking = 'true';
   }
   paintDates(picker);
-  to.dispatchEvent(new Event('change', { bubbles: true }));
+  main.dispatchEvent(new Event('change', { bubbles: true }));
 });

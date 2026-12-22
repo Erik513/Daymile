@@ -57,9 +57,13 @@ describeApp('Trips in the browser', () => {
 
   test('a trip that starts soon is announced on Today, and safety copies are kept', async () => {
     await page.eval(`location.hash = '#trips';`);
-    await page.waitFor(`document.querySelector('[data-trip-input="journey-date"][data-journey="outbound"]')`);
-    await page.eval(`const field = document.querySelector('[data-trip-input="journey-date"][data-journey="outbound"]');
-      field.value = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10); field.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await page.waitFor(`document.querySelector('[data-action="trip-dates"]')`);
+    await page.eval(`document.querySelector('[data-action="trip-dates"]').click();`);
+    await page.eval(`const picker = document.querySelector('#date-dialog [data-date-picker]');
+      const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+      if (!picker.querySelector('[data-day="' + day + '"]')) picker.querySelector('[data-month-step="1"]').click();
+      picker.querySelector('[data-day="' + day + '"]').click();
+      document.querySelector('#date-dialog form').requestSubmit();`);
     await page.waitFor(`document.querySelector('#trip-countdown')?.textContent.startsWith('In ')`);
     await page.eval(`location.hash = '#today';`);
     await page.waitFor(`document.querySelector('.trip-reminder')?.textContent.includes('Lissabon')`);

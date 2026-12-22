@@ -15,7 +15,8 @@ import { routePage } from './route.mjs';
 import { openTripsMenu, renderTripsMenu } from './trips-menu.mjs';
 import { activeTrip, changeTrips, trips } from './trips-store.mjs';
 import { areaBar, restoreButton, segmented } from '../ui/blocks.mjs';
-import { confirmAction } from '../ui/dialogs.mjs';
+import { openDateDialog } from '../ui/date-dialog.mjs';
+import { confirmAction, notify } from '../ui/dialogs.mjs';
 
 /** The pages of the trips area, in the order of its switch. */
 export const TRIP_PAGES = ['trips', 'trip-lists', 'trip-packing'];
@@ -86,6 +87,18 @@ function journeyLeg(trip, { journey, leg }) {
   return trip[journey]?.legs.find(({ id }) => id === leg);
 }
 
+/** Saves what the calendar changed (unchanged dates are left out). */
+async function saveDates(commands) {
+  const changed = commands.filter(Boolean);
+  if (!changed.length) return;
+  try {
+    for (const command of changed) await changeTrips(command, true);
+    notify(t('Saved', 'Gespeichert'));
+  } catch (error) {
+    notify(error.message, 'error');
+  }
+}
+
 /** Click actions of the trip pages (wired up in app.mjs together with the planner's). */
 export const tripsActions = {
   'trips-menu': openTripsMenu,
@@ -112,6 +125,24 @@ export const tripsActions = {
   'trip-clear'({ list }) {
     const trip = activeTrip();
     if (trip) return withUndo(trip, { action: 'clearList', tripId: trip.id, list }, t(LIST_TITLES()[list] + ' emptied', LIST_TITLES()[list] + ' geleert'));
+  },
+  'trip-dates'() {
+    const trip = activeTrip();
+    if (!trip) return;
+    openDateDialog({
+      title: t('Outbound and return', 'Hin- und Rückfahrt'), start: trip.outbound.date, end: trip.return.date, sameDay: true, trip: true,
+      onSave: (start, end) => saveDates([['outbound', trip.outbound.date, start], ['return', trip.return.date, end]]
+        .map(([journey, before, date]) => before !== date && { action: 'setJourneyDate', tripId: trip.id, journey, date }))
+    });
+  },
+  'trip-stay-dates'() {
+    const trip = activeTrip();
+    if (!trip) return;
+    openDateDialog({
+      title: t('Check-in and check-out', 'Check-in und Check-out'), start: trip.checkin, end: trip.checkout,
+      onSave: (start, end) => saveDates([['checkin', trip.checkin, start], ['checkout', trip.checkout, end]]
+        .map(([name, before, value]) => before !== value && { action: 'setField', tripId: trip.id, field: name, value }))
+    });
   },
   'trip-meet-add': onTrip(({ journey }) => ({ action: 'addMeet', journey })),
   'trip-meet-check': onTrip(({ journey }, trip) => ({ action: 'updateMeet', journey, fields: { done: !trip[journey].meet?.done } })),
