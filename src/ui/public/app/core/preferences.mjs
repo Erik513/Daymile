@@ -4,7 +4,17 @@
  */
 const STORAGE_KEY = 'daymile-preferences';
 
+/** The blocks of Today, in the order they come with. */
+export const TODAY_BLOCKS = Object.freeze(['summary', 'events', 'tasks', 'soon', 'trip', 'notes', 'training', 'household', 'goals']);
+
 export const PREFERENCE_OPTIONS = Object.freeze({
+  todaySummary: [true, false],
+  todayEvents: [true, false],
+  todaySoon: [true, false],
+  todayTrip: [true, false],
+  todayNotes: [true, false],
+  todayTraining: [true, false],
+  todayHousehold: [false, true],
   language: ['en', 'de'],
   theme: ['system', 'light', 'dark'],
   accent: ['blue', 'indigo', 'violet', 'teal', 'green', 'orange', 'rose', 'slate'],
@@ -49,6 +59,7 @@ function defaults() {
     language: systemLanguage(), theme: 'system', accent: 'blue', density: 'comfortable', startPage: 'today',
     weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true, sinkCompleted: true, fitnessNeedSteps: true, fitnessNeedWeight: true, fitnessAlcohol: false, celebrate: true, welcomeSeen: false,
     appBadge: true, dailySummary: true, backupReminder: 30,
+    todaySummary: true, todayEvents: true, todaySoon: true, todayTrip: true, todayNotes: true, todayTraining: true, todayHousehold: false, todayOrder: TODAY_BLOCKS,
     pageTasks: true, pageRoutines: true, pageGoals: true, pageEvents: true, pageFitness: false, pageHousehold: true, pageTrips: false, pageNotes: true,
     shoppingTapTicks: true, shoppingSuggestions: true, shoppingWakeLock: true, shoppingCartClosed: true,
     navThird: 'household', navFourth: 'notes',
@@ -77,9 +88,17 @@ function sanitize(values) {
   for (const [key, options] of Object.entries(PREFERENCE_OPTIONS)) {
     if (options.includes(values[key])) result[key] = values[key];
   }
+  result.todayOrder = blockOrder(values.todayOrder);
   // The Plan area is always there, so it needs at least one list.
   if (!result.pageTasks && !result.pageRoutines && !result.pageGoals && !result.pageEvents) result.pageTasks = true;
   return result;
+}
+
+/** The stored order of the blocks of Today, without unknown ones; a block that is missing keeps its usual place. */
+function blockOrder(stored) {
+  const order = Array.isArray(stored) ? [...new Set(stored.filter((key) => TODAY_BLOCKS.includes(key)))] : [];
+  for (const [index, key] of TODAY_BLOCKS.entries()) if (!order.includes(key)) order.splice(index, 0, key);
+  return order;
 }
 
 const listeners = new Set();
@@ -89,6 +108,20 @@ export const preferences = () => current;
 
 export function setPreference(key, value) {
   if (!PREFERENCE_OPTIONS[key]?.includes(value)) return;
+  store(key, value);
+}
+
+/** Moves a block of Today one place up (-1) or down (1). */
+export function moveTodayBlock(block, direction) {
+  const order = [...current.todayOrder];
+  const from = order.indexOf(block);
+  const to = from + direction;
+  if (from < 0 || to < 0 || to >= order.length) return;
+  [order[from], order[to]] = [order[to], order[from]];
+  store('todayOrder', order);
+}
+
+function store(key, value) {
   current = { ...current, [key]: value };
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(current)); } catch { /* Continue without persistence. */ }
   for (const listener of listeners) listener(current, key);

@@ -4,6 +4,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { PREFERENCE_OPTIONS, preferences } from '../core/preferences.mjs';
 import { store } from '../core/store.mjs';
+import { toggle } from '../ui/blocks.mjs';
 import { household } from '../household/household-store.mjs';
 import { basicsState } from '../household/household-stock.mjs';
 import { pageInfo, visiblePages } from '../shell/areas.mjs';
@@ -35,10 +36,28 @@ export function generalPanel() {
 /** The switch that shows or hides an area (its pages and its link in the navigation). */
 const areaSwitch = (key, preference) => settingRow(t('Show this area', 'Bereich anzeigen'), pageInfo(key).description, preferenceSwitch(preference));
 
+/** The blocks of Today: switch each on or off and move it up or down. */
+function blockRows() {
+  const names = {
+    summary: t('Summary of the day', 'Tagesüberblick'), events: t('Events', 'Termine'), tasks: t('Do today', 'Heute erledigen'),
+    soon: t('Due soon and later', 'Bald fällig und später'), trip: t('Upcoming trip', 'Nächste Reise'), notes: t('Note reminders', 'Notiz-Erinnerungen'),
+    training: t('Training', 'Training'), household: t('Shopping list', 'Einkaufsliste'), goals: t('Goals', 'Ziele')
+  };
+  // A block of an area that is switched off has nothing to show.
+  const area = { trip: 'pageTrips', notes: 'pageNotes', training: 'pageFitness', household: 'pageHousehold', goals: 'pageGoals' };
+  const prefs = preferences();
+  const keys = prefs.todayOrder.filter((key) => !area[key] || prefs[area[key]]);
+  const move = (key, direction, label, symbol, disabled) => html`<button type="button" class="icon-button" data-today-move="${direction}" data-block="${key}" aria-label="${label + ': ' + names[key]}" title="${label}"${flag('disabled', disabled)}>${raw(icon(symbol))}</button>`;
+  const on = (key) => key === 'tasks' || (key === 'goals' ? prefs.todayGoals > 0 : prefs['today' + key[0].toUpperCase() + key.slice(1)]);
+  return '<ul class="block-list">' + keys.map((key, index) => html`<li><span class="category-name">${names[key]}</span>
+      ${raw(move(key, -1, t('Move up', 'Nach oben'), 'up', index === 0) + move(key, 1, t('Move down', 'Nach unten'), 'down', index === keys.length - 1))}
+      ${raw(toggle({ attributes: html`data-today-block="${key}"` + (key === 'tasks' ? ' disabled' : ''), checked: on(key), hidden: names[key] }))}</li>`).join('') + '</ul>';
+}
+
 export function todayPanel() {
   return settingsGroup('page', t('Today page', 'Seite „Heute“'),
-      settingRow(t('Goals on Today', 'Ziele auf „Heute“'), t('How many goals to show below your tasks.', 'Wie viele Ziele unter den Aufgaben erscheinen.'),
-        preferenceSelect('todayGoals', { 0: t('None', 'Keine'), 1: '1', 2: '2', 3: '3', 4: '4', 6: '6' }), 'pref-todayGoals') +
+      (preferences().todayGoals ? settingRow(t('Number of goals', 'Anzahl Ziele'), '',
+        preferenceSelect('todayGoals', { 1: '1', 2: '2', 3: '3', 4: '4', 6: '6' }), 'pref-todayGoals') : '') +
       settingRow(t('Show “Up next”', '„Als Nächstes“ anzeigen'), t('Preview the next upcoming routine.', 'Zeigt die nächste anstehende Routine.'),
         preferenceSwitch('showUpcoming')) +
       settingRow(t('Show completed entries', 'Erledigte Einträge anzeigen'), t('Finished entries stay visible in “Do today”.', 'Erledigtes bleibt in „Heute erledigen“ sichtbar.'),
@@ -47,6 +66,7 @@ export function todayPanel() {
         preferenceSwitch('sinkCompleted', !preferences().showCompletedToday)) +
       settingRow(t('Celebrate a finished day', 'Erledigten Tag feiern'), t('Confetti when everything for today is done.', 'Konfetti, wenn alles für heute erledigt ist.'),
         preferenceSwitch('celebrate')), { first: true }) +
+    settingsGroup('blocks', t('What Today shows', 'Was „Heute“ zeigt'), blockRows()) +
     settingsGroup('reminders', t('Reminders', 'Erinnerungen'),
       settingRow(t('Daily summary', 'Tagesübersicht'), t('A short overview the first time you open Daymile each day.', 'Eine kurze Übersicht, wenn du Daymile am Tag zum ersten Mal öffnest.'),
         preferenceSwitch('dailySummary')) +

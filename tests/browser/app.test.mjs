@@ -226,6 +226,21 @@ describeApp('The app in the browser', () => {
     await page.reload();
   });
 
+  test('the blocks of Today can be moved and switched off in the settings', async () => {
+    const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
+    const stored = () => page.eval(`return JSON.parse(localStorage.getItem('daymile-preferences'));`);
+    await click('#settings-button');
+    await click('[data-section="today"]');
+    await page.eval(`document.querySelector('[data-group="today/blocks"]').open = true;`);
+    await click('[data-block="goals"][data-today-move="-1"]');
+    const order = (await stored()).todayOrder;
+    assert.ok(order.indexOf('goals') < order.indexOf('household'), 'goals moved past the block shown above them');
+    await page.eval(`document.querySelector('[data-today-block="summary"]').click(); document.querySelector('#settings').close(); location.hash = '#today';`);
+    await page.waitFor(`!document.querySelector('.today-hero') && document.querySelector('.today-new [data-action="new-choose"]')`);
+    await page.eval(`localStorage.setItem('daymile-preferences', ${JSON.stringify(kept)});`);
+    await page.reload();
+  });
+
   test('a fresh device shows four areas; third and fourth place can be chosen in the settings', async () => {
     const kept = await page.eval(`return localStorage.getItem('daymile-preferences');`);
     const areas = () => page.eval(`return [...document.querySelectorAll('#navigation > a')].map((link) => link.querySelector('span').textContent);`);

@@ -75,7 +75,7 @@ A note has a title, free text and a list of points to tick off, also right on it
 
 **Order.** Pin notes to the top, give them a colour, sort them into folders (deleting a folder keeps its notes). The page has a search, a folder filter, a filter for the kind (all, only lists, with open points, with reminder, templates, archive) and the order (last changed, newest, title). Finished notes go to the **archive** and can be restored; a note can be copied (points unticked) or kept as a **template** that *Use* copies.
 
-**Links, all optional.** A note can have a reminder day (and time): from that day it shows on Today with *Open*, *Tomorrow* and *Done* (there is no server, so it appears when the app is open). A note can also be linked to a task, routine, goal or event: the note shows it, and the entry shows a small badge that opens the note.
+**Links, all optional.** A note can have a reminder day (and time): from that day it shows on Today as one line with *Tomorrow* and ✓ (done), and a tap on the name opens it (there is no server, so it appears when the app is open). A note can also be linked to a task, routine, goal or event: the note shows it, and the entry shows a small badge that opens the note.
 
 Closing the editor with unsaved changes asks first, and deleting can be undone. Notes are part of the planner data and its backup.
 
@@ -196,6 +196,7 @@ Open an entry’s ⋯ menu for quick changes:
 - **Templates:** choose **Save as template** in the ⋯ menu of a task, routine or goal. When you create a new entry, **Start from a template** fills the editor with its settings (without progress and dates; routines start today). Manage them under **Settings → Plan → Templates**.
 - **Search everything:** the magnifier in the sidebar (top right on phones), <kbd>/</kbd> or <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> searches titles, notes, categories and training plans of all areas. The lists also have an **Important** filter next to the category filter.
 - **Trip reminder:** when a trip from the Trips area starts within two weeks (or is running), **Today** shows its destination, the countdown and how many to-do, shopping and packing items are still open.
+- **What Today shows:** *Settings → Today → What Today shows* switches each block on or off and moves it up or down: day summary, events, Do today (always on), due soon and later, next trip, note reminders, training, shopping list (off at first) and goals.
 - **Duplicate** any entry: the copy keeps all settings but starts without progress (no ticks, amounts or level streaks) and opens in the editor.
 - **Skip** a routine date. It counts as neither done nor missed and does not break level streaks.
 - **Pause** a routine, for example for a vacation. Nothing is due while it is paused, streaks continue afterwards, and after-completion deadlines are extended by the paused days. End a pause early from the same menu. Pauses can also be planned in the routine editor under **Pauses & vacations**.

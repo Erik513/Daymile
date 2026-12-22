@@ -7,7 +7,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { remember, remembered } from '../core/remember.mjs';
 import { change, store } from '../core/store.mjs';
-import { cardHead, emptyState, listToolbar, searchField, selectField, toggle } from '../ui/blocks.mjs';
+import { emptyState, listToolbar, searchField, selectField, toggle } from '../ui/blocks.mjs';
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { addDays } from '../../../../model/calendar.mjs';
 import { NOTE_COLORS, NOTE_LIMITS, NOTE_LINK_KINDS } from '../../../../model/notes.mjs';
@@ -160,14 +160,13 @@ export const dueNotes = (data) => data.notes.filter((note) => note.remindOn && n
 export function noteReminders(data) {
   const due = dueNotes(data);
   if (!due.length) return '';
+  // One line each: the name opens the note, then "Tomorrow" and "Done".
   const rows = due.map((note) => html`<li class="note-reminder">
-      <div class="note-reminder-text"><strong>${noteName(note)}</strong><p class="hint">${(note.remindOn < data.today ? t('Since ', 'Seit ') + formatDate(note.remindOn) : t('Today', 'Heute')) + (note.remindAt ? ' · ' + note.remindAt : '')}</p></div>
-      <span class="button-row">
-        <button type="button" class="button secondary small" data-action="note-open" data-id="${note.id}">${t('Open', 'Öffnen')}</button>
-        <button type="button" class="button secondary small" data-action="note-remind-tomorrow" data-id="${note.id}">${t('Tomorrow', 'Morgen')}</button>
-        <button type="button" class="button primary small" data-action="note-remind-done" data-id="${note.id}">${raw(icon('check'))}${t('Done', 'Erledigt')}</button></span>
+      <button type="button" class="note-reminder-text" data-action="note-open" data-id="${note.id}">${raw(icon('note'))}<strong>${noteName(note)}</strong><span class="hint">${(note.remindOn < data.today ? t('Since ', 'Seit ') + formatDate(note.remindOn) : t('Today', 'Heute')) + (note.remindAt ? ' · ' + note.remindAt : '')}</span></button>
+      <button type="button" class="button secondary small" data-action="note-remind-tomorrow" data-id="${note.id}">${t('Tomorrow', 'Morgen')}</button>
+      <button type="button" class="icon-button note-reminder-done" data-action="note-remind-done" data-id="${note.id}" aria-label="${t('Done', 'Erledigt') + ': ' + noteName(note)}" title="${t('Done', 'Erledigt')}">${raw(icon('check'))}</button>
     </li>`).join('');
-  return html`<section class="card note-reminders">${raw(cardHead({ tone: 'note', iconName: 'note', title: t('Note reminders', 'Notiz-Erinnerungen') }))}<ul>${raw(rows)}</ul></section>`;
+  return html`<section class="card note-reminders" aria-label="${t('Note reminders', 'Notiz-Erinnerungen')}"><ul>${raw(rows)}</ul></section>`;
 }
 
 /** Marks the cards that hide something, so only they offer to show more. */

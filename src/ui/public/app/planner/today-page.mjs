@@ -6,6 +6,7 @@ import { placed } from '../core/hold.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { preferences } from '../core/preferences.mjs';
+import { household } from '../household/household-store.mjs';
 import { trainingTodayCard } from '../fitness/fitness.mjs';
 import { view } from '../shell/areas.mjs';
 import { categoryBadge, newButton, nothingYet, statusBadge } from './entry-parts.mjs';
@@ -25,6 +26,7 @@ export const todayEntries = (data) => groupToday(data, placed,
 
 const todayRow = (data, { kind, entry }) => kind === 'task' ? taskRow(data, entry, true) : routineRow(data, entry, false, true);
 
+/** One slim line: how much is left, how far the day is, and "+ New". */
 function todayHero(entries) {
   const { remaining, doneCount } = entries;
   const state = remaining ? 'todo' : doneCount ? 'done' : 'empty';
@@ -34,27 +36,23 @@ function todayHero(entries) {
     done: t('Everything for today is done!', 'Alles für heute erledigt!'),
     empty: t('Nothing is due today', 'Heute steht nichts an')
   }[state];
-  const fact = (tone, count, label) => count ? html`<span class="fact" data-tone="${tone}">${count + ' ' + label}</span>` : '';
-  const facts = fact('overdue', entries.overdue, t('overdue', 'überfällig')) +
-    fact('accent', remaining - entries.overdue, t('due today', 'heute fällig')) +
-    fact('done', doneCount, t('done', 'erledigt')) +
-    fact('soon', entries.soon.length, t('due soon', 'bald fällig'));
-  const percent = entries.total ? Math.round(doneCount / entries.total * 100) : 0;
-  const progress = entries.total ? html`<div class="hero-progress">
-      <progress value="${doneCount}" max="${entries.total}" aria-label="${t('Progress today', 'Fortschritt heute')}"></progress>
-      <span class="hero-fraction">${doneCount + '/' + entries.total}</span><span class="hero-percent">${percent + ' %'}</span>
-    </div>` : '';
+  const facts = [entries.overdue ? html`<span class="fact" data-tone="overdue">${entries.overdue + ' ' + t('overdue', 'überfällig')}</span>` : '',
+    doneCount ? html`<span class="fact" data-tone="done">${doneCount + ' ' + t('done', 'erledigt')}</span>` : ''].join('');
+  const progress = entries.total ? html`<progress value="${doneCount}" max="${entries.total}" aria-label="${t('Progress today', 'Fortschritt heute')}"></progress>` : '';
   return html`<section class="today-hero" data-state="${state}">
-    <div class="hero-count" aria-hidden="true">${raw(state === 'todo' ? String(remaining) : icon(state === 'done' ? 'check' : 'today'))}</div>
     <div class="hero-copy">
-      <h2>${headline}</h2>
-      ${raw(facts ? '<div class="hero-facts">' + facts + '</div>' : '')}
+      <div class="hero-line"><h2>${headline}</h2>${raw(facts)}</div>
       ${raw(progress)}
     </div>
-    <div class="hero-actions">
-      ${raw(newButton('button secondary small'))}
-    </div>
+    ${raw(newButton('button secondary small'))}
   </section>`;
+}
+
+/** One line that says how many things wait on the shopping list; only when switched on. */
+function householdHint() {
+  const open = household.data?.counts.open;
+  if (!open) return '';
+  return html`<a class="card today-hint" href="#shopping">${raw(icon('cart'))}<span>${open === 1 ? t('1 thing on the shopping list', '1 Sache auf der Einkaufsliste') : t(open + ' things on the shopping list', open + ' Sachen auf der Einkaufsliste')}</span>${raw(icon('chevron'))}</a>`;
 }
 
 function todaySection(tone, title, hint, rows, count = rows.length) {
@@ -143,8 +141,7 @@ function welcomeCard() {
   if (preferences().welcomeSeen || !hasExamples()) return '';
   return html`<section class="card welcome-card" aria-labelledby="welcome-title">
     <h2 id="welcome-title">${t('Welcome to Daymile', 'Willkommen bei Daymile')}</h2>
-    <p class="hint">${t('The entries marked “Example” show how tasks, routines and goals look. Remove them when you want to start with your own; tap a title to open an entry, “+ New” adds one.',
-      'Die Einträge mit „Beispiel“ zeigen, wie Aufgaben, Routinen und Ziele aussehen. Entferne sie, wenn du mit deinen eigenen loslegen willst. Ein Tipp auf einen Titel öffnet den Eintrag, „+ Neu“ legt einen an.')}</p>
+    <p class="hint">${t('Entries marked “Example” only show how it works.', 'Einträge mit „Beispiel“ zeigen nur, wie es geht.')}</p>
     <div class="button-row"><button type="button" class="button primary" data-action="remove-examples">${t('Remove examples', 'Beispiele entfernen')}</button>
       <button type="button" class="button secondary" data-action="welcome-dismiss">${t('Look around first', 'Erst umschauen')}</button></div>
   </section>`;
@@ -162,29 +159,35 @@ export function todayPage(data) {
   const isDone = (goal) => placed('goal', goal).status === 'done';
   const planGoals = data.goals.filter((goal) => !followsFitness('goal', goal));
   const openGoals = planGoals.filter((goal) => !isDone(goal));
-  const goals = prefs.todayGoals ? html`<section class="section">
+  const goals = () => prefs.todayGoals ? html`<section class="section">
       <header class="section-head"><h2>${t('Goals', 'Ziele')}</h2>${raw(link('goals', t('All goals', 'Alle Ziele')))}</header>
       ${raw(planGoals.length ? '<div class="goal-grid">' + openGoals.concat(planGoals.filter(isDone))
         .slice(0, prefs.todayGoals).map((goal) => goalCard(data, goal)).join('') + '</div>' :
         '<div class="card">' + nothingYet(t('You have no goals yet.', 'Du hast noch keine Ziele.'), 'goal') + '</div>')}
     </section>` : '';
-  // The household shows what is to buy by the number on its navigation link instead of a card here.
-  const trip = prefs.pageTrips ? tripReminder(data) : '';
-  // Weight and steps are entered in Fitness only; a missing one shows as the number on Fitness in the navigation.
-  const training = prefs.pageFitness ? trainingTodayCard(data) : '';
-  const events = data.agenda[0].events.map((id) => data.events.find((event) => event.id === id)).filter(Boolean).sort(byEventTime);
-  const reminders = prefs.pageNotes ? noteReminders(data) : '';
-  return todaySwitch() + welcomeCard() + trip + reminders + todayHero(entries) + training +
-    todaySection('event', t('Events', 'Termine'), t('What takes place today', 'Was heute stattfindet'), events.map((event) => eventRow(data, event, data.today))) +
+  const events = () => data.agenda[0].events.map((id) => data.events.find((event) => event.id === id)).filter(Boolean).sort(byEventTime);
+  // Each block of the page; which show and in which order is set in the settings.
+  const blocks = {
+    summary: () => prefs.todaySummary ? todayHero(entries) : '',
+    events: () => prefs.todayEvents ? todaySection('event', t('Events', 'Termine'), t('What takes place today', 'Was heute stattfindet'), events().map((event) => eventRow(data, event, data.today))) : '',
     // Entries finished today stay in "Do today", below the open ones, so they can still be adjusted.
-    todaySection('now', t('Do today', 'Heute erledigen'),
+    tasks: () => todaySection('now', t('Do today', 'Heute erledigen'),
       entries.remaining ? t('Overdue and due today', 'Überfällig und heute fällig') : t('All done', 'Alles erledigt'),
       rows(entries.now).concat(prefs.showCompletedToday ? rows(entries.done) : []),
       prefs.showCompletedToday && entries.doneCount ? entries.doneCount + '/' + entries.total : entries.remaining) +
-    // From midnight until the planner day changes: what already belongs to the new date.
-    todaySection('next', t('New day', 'Neuer Tag'), t('From midnight', 'Ab 0 Uhr') + ' · ' + (entries.nextDate ? formatDate(entries.nextDate) : ''),
-      rows(entries.next).concat(prefs.showCompletedToday ? rows(entries.nextDone) : []), entries.nextOpen) +
-    todaySection('soon', t('Due soon', 'Bald fällig'), t('Not today, but soon', 'Nicht heute, aber bald'), rows(entries.soon)) +
-    todayDisclosure('later', t('Later', 'Später'), laterRows) +
-    goals;
+      // From midnight until the planner day changes: what already belongs to the new date.
+      todaySection('next', t('New day', 'Neuer Tag'), t('From midnight', 'Ab 0 Uhr') + ' · ' + (entries.nextDate ? formatDate(entries.nextDate) : ''),
+        rows(entries.next).concat(prefs.showCompletedToday ? rows(entries.nextDone) : []), entries.nextOpen) +
+      // Without the summary line "+ New" stays reachable here.
+      (prefs.todaySummary ? '' : html`<div class="today-new">${raw(newButton('button secondary small'))}</div>`),
+    soon: () => prefs.todaySoon ? todaySection('soon', t('Due soon', 'Bald fällig'), t('Not today, but soon', 'Nicht heute, aber bald'), rows(entries.soon)) +
+      todayDisclosure('later', t('Later', 'Später'), laterRows) : '',
+    trip: () => prefs.todayTrip && prefs.pageTrips ? tripReminder(data) : '',
+    notes: () => prefs.todayNotes && prefs.pageNotes ? noteReminders(data) : '',
+    // Weight and steps are entered in Fitness only; a missing one shows as the number on Fitness in the navigation.
+    training: () => prefs.todayTraining && prefs.pageFitness ? trainingTodayCard(data) : '',
+    household: () => prefs.todayHousehold && prefs.pageHousehold ? householdHint() : '',
+    goals
+  };
+  return todaySwitch() + welcomeCard() + prefs.todayOrder.map((key) => blocks[key]()).join('');
 }

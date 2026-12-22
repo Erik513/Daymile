@@ -21,9 +21,8 @@ export function tripReminder(data) {
   const prepare = running || !total ? '' : open ? t(open + ' of ' + total + ' items still open', open + ' von ' + total + ' Punkten noch offen') :
     t('Everything is ready', 'Alles ist vorbereitet');
   const title = trip.destination ? t('Trip to ', 'Reise nach ') + trip.destination : t('Your trip', 'Deine Reise');
-  return html`<section class="trip-reminder" role="note">
-    <span class="tile-icon trip">${raw(icon('trip'))}</span>
-    <div><strong>${title}</strong><p class="hint">${[when + (running ? '' : ' · ' + formatDate(trip.start)), prepare].filter(Boolean).join(' · ')}</p></div>
-    <button type="button" class="button secondary small" data-action="trip-open" data-id="${trip.id}">${t('Open', 'Öffnen')}</button>
-  </section>`;
+  // One line; a tap opens the trip.
+  return html`<button type="button" class="card today-hint trip-reminder" data-action="trip-open" data-id="${trip.id}">
+    ${raw(icon('trip'))}<span><strong>${title}</strong> · ${[when + (running ? '' : ' · ' + formatDate(trip.start)), prepare].filter(Boolean).join(' · ')}</span>${raw(icon('chevron'))}
+  </button>`;
 }

@@ -59,14 +59,14 @@ export function describeApp(title, body, { language = 'de' } = {}) {
 
 /** Adds an entry the way a person does: the New button asks for the kind first. */
 export const addEntry = async (kind) => {
-  await page.eval(`document.querySelector('.hero-actions [data-action="new-choose"]').click();`);
+  await page.eval(`document.querySelector('.today-hero [data-action="new-choose"]').click();`);
   await page.waitFor(`document.querySelector('#new-menu').open`);
   await page.eval(`document.querySelector('#new-menu [data-action="new-kind"][data-kind="${kind}"]').click();`);
 };
 /** Creates a task through the editor (ticked if `done`) and waits until it is listed. */
 export const addTask = async (title, done = false) => {
   await page.eval(`location.hash = '#today';`);
-  await page.waitFor(`document.querySelector('.hero-actions [data-action="new-choose"]')`);
+  await page.waitFor(`document.querySelector('.today-hero [data-action="new-choose"]')`);
   await addEntry('task');
   await page.waitFor(`document.querySelector('#editor').open`);
   await page.eval(`const form = document.querySelector('#editor form'); form.elements.title.value = ${JSON.stringify(title)}; form.requestSubmit();`);

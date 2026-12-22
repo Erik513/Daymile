@@ -63,9 +63,7 @@
   .trip-add-form.has-select .button { grid-row: 1 / span 2; align-self: start; }
 }
 .tile-icon.trip { background: var(--accent-soft); color: var(--accent); }
-.trip-reminder { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-6); padding: .8rem 1rem;
   border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
-.trip-reminder strong { font-size: var(--size-l); }
 .save-note .icon { width: .9rem; height: .9rem; }
 
 @media (max-width: 52rem) {

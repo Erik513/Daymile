@@ -413,7 +413,7 @@ export function fitnessPage(snapshot, tab = 'today') {
   return bar + body;
 }
 
-/** A compact card on Today with the training days planned for today. */
+/** One line per training day planned for today, on Today. */
 export function trainingTodayCard(snapshot) {
   const data = fitnessData(snapshot);
   const days = trainingToday(data);
@@ -421,13 +421,10 @@ export function trainingTodayCard(snapshot) {
   const rows = days.map(({ plan, day, done }) => html`<li class="row${raw(done ? ' is-done' : '')}">
       <button type="button" class="check${raw(done ? ' is-done' : '')}" data-action="fitness-session" data-plan="${plan.id}" data-day="${day.id}" data-done="${!done}" aria-pressed="${done}" aria-label="${t('Training done: ', 'Training erledigt: ') + day.name}">${raw(icon('check'))}</button>
       <div class="row-body"><span class="entry-title">${day.name}</span>
-        <div class="row-meta"><span class="kind-icon fitness">${raw(icon('dumbbell'))}</span><span class="row-text">${plan.name + ' · ' + day.exercises.length + ' ' + (day.exercises.length === 1 ? t('exercise', 'Übung') : t('exercises', 'Übungen'))}</span></div></div>
+        <div class="row-meta"><span class="kind-icon fitness">${raw(icon('dumbbell'))}</span><span class="row-text">${t('Training', 'Training') + ' · ' + plan.name}</span></div></div>
       <a class="link" href="#fitness">${t('Open', 'Öffnen')}</a>
     </li>`).join('');
-  return html`<section class="card today-section" data-tone="fitness">
-    <header class="section-title"><span class="tone-dot"></span><h2>${t('Training today', 'Training heute')}</h2></header>
-    <ul class="rows">${raw(rows)}</ul>
-  </section>`;
+  return html`<section class="card today-section" data-tone="fitness" aria-label="${t('Training today', 'Training heute')}"><ul class="rows">${raw(rows)}</ul></section>`;
 }
 
 /* ----- Starting values for the editors ----- */

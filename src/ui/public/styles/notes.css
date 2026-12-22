@@ -83,14 +83,6 @@
 .note-remind { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--size-m); }
 .note-remind .icon { width: .85rem; height: .85rem; }
 .note-remind.is-due { color: var(--red); font-weight: 650; }
-.note-reminders { display: grid; gap: var(--space-4); }
-.note-reminders { padding: .35rem 1rem 1rem; border-left: 4px solid var(--orange); }
-.note-reminders ul { display: grid; gap: var(--space-5); margin: 0; }
-.note-reminder { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--border); }
-.note-reminders li:first-child { padding-top: 0; border-top: 0; }
-.note-reminder-text strong { overflow-wrap: anywhere; }
-.note-reminder .hint { margin: 0; }
-@media (max-width: 40rem) { .note-reminder { grid-template-columns: minmax(0, 1fr); } .note-reminder .button-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .note-sheet .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tile-icon.note { background: var(--orange-soft); color: var(--orange); }
 
@@ -136,3 +128,14 @@
 .note-tool[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 /* A web address in a note opens by itself; the rest of the card still opens the note. */
 .note-text a { position: relative; z-index: 1; color: var(--accent-text); overflow-wrap: anywhere; text-decoration: underline; }
+
+/* Due reminders: one line each. */
+.note-reminders { padding: .25rem .5rem .25rem .9rem; border-left: 4px solid var(--orange); }
+.note-reminders ul { display: grid; margin: 0; }
+.note-reminder { display: flex; align-items: center; gap: var(--space-3); min-height: 2.9rem; border-top: 1px solid var(--border); }
+.note-reminder:first-child { border-top: 0; }
+.note-reminder-text { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: var(--space-3); min-width: 0; min-height: 2.9rem; padding: .25rem 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.note-reminder-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-reminder-text .hint { grid-column: 2; margin: 0; }
+.note-reminder-text .icon { grid-row: 1 / span 2; align-self: center; width: 1rem; height: 1rem; color: var(--orange); }
+.note-reminder > .button, .note-reminder > .icon-button { flex: none; }

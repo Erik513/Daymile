@@ -5,7 +5,7 @@
 import { formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
-import { PREFERENCE_OPTIONS, resetPreferences, setPreference } from '../core/preferences.mjs';
+import { PREFERENCE_OPTIONS, moveTodayBlock, preferences, resetPreferences, setPreference } from '../core/preferences.mjs';
 import { change, restoreBackup, store } from '../core/store.mjs';
 import { openHouseholdMenu } from '../household/household-manage.mjs';
 import { stockActions } from '../household/household-stock.mjs';
@@ -119,6 +119,12 @@ panels.addEventListener('toggle', (event) => {
 panels.addEventListener('change', (event) => {
   const plannerForm = event.target.closest('#planner-settings, #fitness-settings');
   if (plannerForm && event.target.name) return void savePlannerSettings(plannerForm);
+  const { todayBlock } = event.target.dataset;
+  if (todayBlock !== undefined) {
+    const shownNow = event.target.checked;
+    if (todayBlock === 'goals') return void setPreference('todayGoals', shownNow ? 2 : 0);
+    return void setPreference('today' + todayBlock[0].toUpperCase() + todayBlock.slice(1), shownNow);
+  }
   const { preference, navPlace } = event.target.dataset;
   if (navPlace !== undefined) return void placeArea(event.target.value, Number(navPlace));
   if (!preference) return;
@@ -135,6 +141,14 @@ panels.addEventListener('click', (event) => {
   const { preference, value, categoryColor, categoryEdit, categoryDelete, useDeviceZone, templateDelete, autoRestore, autoDownload } = target.dataset;
   if (preference && value !== undefined) {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
+    return;
+  }
+  if (target.dataset.todayMove) {
+    // Hidden areas are not listed, so a block moves past its visible neighbour.
+    const keys = [...panels.querySelectorAll('[data-today-move="1"]')].map((button) => button.dataset.block);
+    const { block } = target.dataset;
+    const neighbour = keys[keys.indexOf(block) + Number(target.dataset.todayMove)];
+    while (neighbour && (preferences().todayOrder.indexOf(block) - preferences().todayOrder.indexOf(neighbour)) * Number(target.dataset.todayMove) < 0) moveTodayBlock(block, Number(target.dataset.todayMove));
     return;
   }
   if (target.dataset.headerButton) {

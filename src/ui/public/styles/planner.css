@@ -31,20 +31,8 @@
 }
 
 /* ----- Today ----- */
-.today-hero {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-7);
-  padding: 1.2rem 1.35rem; border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--accent-soft), var(--surface) 70%);
-  border: 1px solid var(--border); box-shadow: var(--shadow-sm);
-}
 .today-hero[data-state="done"] { background: linear-gradient(135deg, var(--green-soft), var(--surface) 70%); }
-.hero-count .icon { stroke-width: 2.4; width: 1.1rem; height: 1.1rem; }
-.today-hero[data-state="done"] .hero-count { background: var(--green); color: var(--on-solid); box-shadow: 0 6px 16px -6px var(--green); animation: pop .5s ease-out; }
-.today-hero[data-state="empty"] .hero-count { background: var(--surface-hover); color: var(--text-muted); box-shadow: none; }
 @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
-.hero-copy progress { height: .5rem; max-width: 26rem; }
-.today-hero[data-state="done"] progress::-webkit-progress-value { background: var(--green); }
-.today-hero[data-state="done"] progress::-moz-progress-bar { background: var(--green); }
 .fact[data-tone="overdue"] { background: var(--red-soft); color: var(--red); }
 .fact[data-tone="accent"] { background: var(--accent-soft); color: var(--accent-text); }
 .fact[data-tone="done"] { background: var(--green-soft); color: var(--green); }
@@ -69,10 +57,6 @@
 .kind-icon.routine { background: var(--teal-soft); color: var(--teal); }
 
 @media (max-width: 52rem) {
-  .today-hero { grid-template-columns: auto minmax(0, 1fr); padding: 1rem; gap: var(--space-6); }
-  .hero-count { width: 3.3rem; height: 3.3rem; font-size: var(--size-4xl); }
-  .hero-copy h2 { font-size: var(--size-2xl); }
-  .hero-actions { grid-column: 1 / -1; flex-direction: row; }
   .section-title .hint { display: none; }
   /* The date of a day is not an explanation: it stays. */
   .week-day .section-title .hint { display: inline; }
@@ -91,9 +75,6 @@
 .week-day.is-today .badge.due-today:not(.has-time), .week-day.is-today .due-label { display: none; }
 .row.is-due-today .entry-title { font-weight: 650; }
 .row.is-due-today .check-box { border-color: var(--accent); border-width: 2px; }
-.hero-fraction { font: 700 var(--size-l)/1 var(--font-display); font-variant-numeric: tabular-nums; }
-.hero-percent { border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); font-size: var(--size-s); font-weight: 700; font-variant-numeric: tabular-nums; padding: 0 .4rem; }
-.today-hero[data-state="done"] .hero-percent { color: var(--green); border-color: var(--green); }
 .important-flag .icon { width: .8rem; height: .8rem; stroke-width: 2.2; }
 .linked-source .icon { width: .75rem; height: .75rem; }
 .time-slot .icon { width: .85rem; height: .85rem; color: var(--text-subtle); }
@@ -213,15 +194,7 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Today's summary: a slim strip, so the tasks get the room. */
-.today-hero, .today-hero[data-state] { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-5); padding: .5rem .75rem; }
-.hero-count { display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 var(--size-4xl)/1 var(--font-display); width: 2.1rem; height: 2.1rem; font-size: var(--size-xl); box-shadow: none; }
-.hero-copy { display: grid; min-width: 0; gap: var(--space-2); }
-.hero-facts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .fact { border-radius: 999px; font-weight: 650; background: var(--surface-hover); color: var(--text-muted); padding: 0 .45rem; font-size: var(--size-xs); }
-.hero-progress { display: flex; align-items: center; max-width: 30rem; gap: var(--space-4); }
-.hero-progress progress { flex: 1; height: .35rem; }
-.hero-fraction, .hero-percent { font-size: var(--size-xs); }
-.hero-actions { display: flex; gap: var(--space-3); grid-column: auto; flex-direction: row; }
 
 .steps-field { display: grid; gap: var(--space-4); }
 
@@ -296,7 +269,6 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
 .compare-legend .target::before, .compare-legend .previous::before { content: ''; display: inline-block; width: 3px; height: .8rem; margin-right: .4rem; vertical-align: -.1rem; border-radius: var(--radius-xs); }
 .compare-legend .target::before { background: var(--text); }
 .compare-legend .previous::before { background: var(--amber); }
-.hero-copy h2 { font: 700 var(--size-3xl)/1.25 var(--font-display); letter-spacing: -.02em; font-size: var(--size-l); }
 
 /* Days until (or since) a due date, as a small figure. */
 .days-chip { flex: none; padding: .05rem .4rem; border-radius: 999px; background: var(--surface-sunken); color: var(--text-muted); font-size: var(--size-xs); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -344,3 +316,25 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
 .date-sides small { color: var(--text-muted); font-size: var(--size-xs); }
 .date-day:disabled { opacity: .35; cursor: default; background: none; }
 .date-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); flex: 1; min-width: 0; }
+
+/* The day in one slim line: the words, the progress bar, "+ New". */
+.today-hero { display: flex; align-items: center; gap: var(--space-4); padding: .55rem .75rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.today-hero[data-state="done"] { background: var(--green-soft); border-color: transparent; }
+.hero-copy { flex: 1; display: grid; gap: var(--space-2); min-width: 0; }
+.hero-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-4); }
+.hero-line h2 { font: 700 var(--size-l)/1.3 var(--font-display); }
+.hero-copy progress { height: .35rem; max-width: 30rem; }
+.today-hero[data-state="done"] progress::-webkit-progress-value { background: var(--green); }
+.today-hero[data-state="done"] progress::-moz-progress-bar { background: var(--green); }
+.today-hero > .button { flex: none; }
+
+/* A hint in one line: icon, words, arrow; the whole line is the button. */
+.today-hint { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: 3rem; padding: .5rem .9rem; color: var(--text); font: inherit; font-size: var(--size-m); text-align: left; text-decoration: none; cursor: pointer; }
+.today-hint > span { flex: 1; min-width: 0; }
+.today-hint > .icon { flex: none; width: 1.1rem; height: 1.1rem; color: var(--accent-text); }
+.today-hint > .icon:last-child { width: .9rem; height: .9rem; color: var(--text-subtle); transform: rotate(-90deg); }
+.today-new { display: flex; justify-content: flex-end; }
+.block-list { display: grid; }
+.block-list li { display: flex; align-items: center; gap: var(--space-3); min-height: 3rem; border-top: 1px solid var(--border); }
+.block-list li:first-child { border-top: 0; }
+.block-list .category-name { flex: 1; min-width: 0; }
