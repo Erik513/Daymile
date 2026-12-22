@@ -57,7 +57,7 @@ export function matchesFilters(entry) {
   return (shown.title + ' ' + (shown.notes ?? '') + ' ' + (shown.location ?? '')).toLocaleLowerCase().includes(search.toLocaleLowerCase());
 }
 
-export function toolbar(data, kind, extra = '') {
+export function toolbar(data, kind, status = '', statusChanged = false) {
   const categories = data.categories.length ? selectField({ iconName: 'filter', label: t('Category', 'Kategorie'), active: Boolean(view.categoryFilter), control: html`<select id="category-filter">
         <option value="">${t('All categories', 'Alle Kategorien')}</option>
         <option value="uncategorized"${flag('selected', view.categoryFilter === 'uncategorized')}>${t('Uncategorized', 'Ohne Kategorie')}</option>
@@ -67,10 +67,10 @@ export function toolbar(data, kind, extra = '') {
   // Nothing to search or filter yet: only "+ New".
   const filled = data[LIST_OF[kind]].length > 0;
   return listToolbar({
-    key: kind, before: extra, add: newButton('button primary', kind),
+    key: kind, add: newButton('button primary', kind),
     search: filled ? searchField({ id: 'search', label: t('Search', 'Suchen'), value: view.search }) : '',
-    filters: filled ? categories + important + sortSelect(kind) : '',
-    count: Number(Boolean(view.categoryFilter)) + Number(view.importantOnly)
+    filters: filled ? status + categories + important + sortSelect(kind) : '',
+    count: Number(Boolean(view.categoryFilter)) + Number(view.importantOnly) + Number(statusChanged)
   });
 }
 

@@ -16,11 +16,10 @@ import { todayDisclosure, todayEntries, todayPage } from './today-page.mjs';
 import { TRIP_PAGES, tripsPage, tripsProgress } from '../trips/trips.mjs';
 import { areaBar, cardHead, segmented } from '../ui/blocks.mjs';
 
-function listCard(kind, title, link, items, empty, footer = '') {
+function listCard(kind, title, link, items) {
   return html`<section class="card list-card">
     ${raw(cardHead({ tone: kind, iconName: kind, title, tools: link }))}
-    ${raw(items.length ? '<ul class="rows">' + items.join('') + '</ul>' : nothingYet(empty))}
-    ${raw(footer)}
+    <ul class="rows">${raw(items.join(''))}</ul>
   </section>`;
 }
 
@@ -38,7 +37,8 @@ function tasksPage(data) {
   const filtered = view.search || view.categoryFilter || view.importantOnly;
   const empty = filtered ? t('No tasks match these filters.', 'Keine Aufgaben entsprechen diesen Filtern.') :
     filter === 'done' ? t('Completed tasks appear here.', 'Hier erscheinen erledigte Aufgaben.') : t('No open tasks. Nice work!', 'Keine offenen Aufgaben. Stark!');
-  return toolbar(data, 'task', tabs) + html`<section class="card list-card">${raw(tasks.length ?
+  // Which tasks are listed is said above them when it is not the usual (the choice itself sits in the filters).
+  return toolbar(data, 'task', tabs, filter !== 'open') + (filter === 'open' ? '' : html`<h2 class="list-heading">${filter === 'done' ? t('Completed tasks', 'Erledigte Aufgaben') : t('All tasks', 'Alle Aufgaben')}</h2>`) + html`<section class="card list-card">${raw(tasks.length ?
     '<ul class="rows">' + withReorder('task', tasks, () => tasks.map((task) => taskRow(data, task)).join('')) + '</ul>' : nothingYet(empty, filtered ? '' : 'task'))}</section>`;
 }
 
@@ -49,14 +49,17 @@ function routinesPage(data) {
   const daily = routines.filter(({ every, unit, weekdays }) => !weekdays?.length && every === 1 && unit === 'days');
   const other = routines.filter((entry) => !daily.includes(entry));
   const filtered = view.search || view.categoryFilter || view.importantOnly;
-  const group = (entries, title, message) => listCard('routine', title, '',
-    withReorder('routine', entries, () => entries.map((entry) => routineRow(data, entry, !entry.schedule.current))),
-    filtered ? t('No routines match these filters.', 'Keine Routinen entsprechen diesen Filtern.') : message);
-  return toolbar(data, 'routine') + html`<div class="columns">
-    ${raw(group(daily, t('Daily', 'Täglich'), t('No daily routines yet.', 'Noch keine täglichen Routinen.')))}
-    ${raw(group(other, t('Weekly & custom', 'Wöchentlich & individuell'), t('No other routines yet.', 'Noch keine weiteren Routinen.')))}
-  </div>`;
+  const group = (entries, title) => listCard('routine', title, '',
+    withReorder('routine', entries, () => entries.map((entry) => routineRow(data, entry, !entry.schedule.current))));
+  // An empty group is not shown; with none at all, one sentence and the button to add.
+  const groups = [[daily, t('Daily', 'Täglich')], [other, t('Weekly & custom', 'Wöchentlich & individuell')]].filter(([entries]) => entries.length);
+  return toolbar(data, 'routine') + (groups.length ? columns(groups.map(([entries, title]) => group(entries, title))) :
+    '<div class="card">' + nothingYet(filtered ? t('No routines match these filters.', 'Keine Routinen entsprechen diesen Filtern.') :
+      t('No routines yet.', 'Noch keine Routinen.'), filtered ? '' : 'routine') + '</div>');
 }
+
+/** Two cards stand side by side, a single one takes the whole width. */
+const columns = (cards) => cards.length > 1 ? '<div class="columns">' + cards.join('') + '</div>' : cards.join('');
 
 function goalsPage(data) {
   const goals = data.goals.filter((goal) => !followsFitness('goal', goal) && matchesFilters(goal))
@@ -81,11 +84,11 @@ function eventsPage(data) {
   const past = events.filter((event) => !event.next).sort((a, b) => (b.endDate ?? b.date).localeCompare(a.endDate ?? a.date));
   const filtered = view.search || view.categoryFilter || view.importantOnly;
   const rows = (list) => list.map((event) => eventRow(data, event));
-  const empty = filtered ? t('No events match these filters.', 'Keine Termine entsprechen diesen Filtern.') : t('Nothing planned in the next 7 days.', 'In den nächsten 7 Tagen steht nichts an.');
-  return toolbar(data, 'event') + html`<div class="columns">
-    ${raw(listCard('event', t('Next 7 days', 'Nächste 7 Tage'), '', rows(soon), empty))}
-    ${raw(listCard('event', t('Later', 'Später'), '', rows(later), filtered ? t('No events match these filters.', 'Keine Termine entsprechen diesen Filtern.') : t('No later events yet.', 'Noch keine späteren Termine.')))}
-  </div>` + (past.length ? todayDisclosure('past-events', t('Past', 'Vergangen'), rows(past)) : '');
+  const cards = [[soon, t('Next 7 days', 'Nächste 7 Tage')], [later, t('Later', 'Später')]].filter(([list]) => list.length)
+    .map(([list, title]) => listCard('event', title, '', rows(list)));
+  const none = !cards.length && !past.length ? '<div class="card">' + nothingYet(filtered ? t('No events match these filters.', 'Keine Termine entsprechen diesen Filtern.') :
+    t('No events yet.', 'Noch keine Termine.'), filtered ? '' : 'event') + '</div>' : '';
+  return toolbar(data, 'event') + columns(cards) + none + (past.length ? todayDisclosure('past-events', t('Past', 'Vergangen'), rows(past)) : '');
 }
 
 /** Switch between the lists of the Plan area (only the areas that are switched on in the settings). */

@@ -225,6 +225,7 @@
         <div class="field note-checklist"><span class="label" data-de="Häkchenliste">Checklist</span><ul id="note-editor-items"></ul>
           <div class="note-checklist-tools"><button type="button" class="button ghost small" data-note-add-item data-de="+ Punkt">+ Point</button>
             <button type="button" class="button ghost small" data-note-clear-done data-de="Erledigte entfernen" hidden>Remove ticked</button></div></div>
+        <details id="note-more" class="note-more-fields"><summary data-de="Ordner, Verknüpfung, Farbe, Erinnerung">Folder, link, colour, reminder</summary>
         <label class="field"><span data-de="Ordner">Folder</span><select name="folderId"></select></label>
         <label class="field"><span data-de="Verknüpft mit (optional)">Linked to (optional)</span><select name="link"></select></label>
         <div class="field"><span class="label" data-de="Farbe">Colour</span><div id="note-editor-color" class="color-choices" role="radiogroup"></div></div>
@@ -232,6 +233,7 @@
           <div class="field"><span data-de="Erinnerung am">Remind me on</span><span class="date-input"><input type="hidden" name="remindOn"><button type="button" class="date-button" data-date-single><span></span></button></span></div>
           <label class="field"><span data-de="Uhrzeit (optional)">Time (optional)</span><input name="remindAt" type="time"></label>
         </div>
+        </details>
         <div id="note-editor-pinned"></div>
         <div id="note-editor-template"></div>
       </div>

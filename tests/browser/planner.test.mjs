@@ -74,6 +74,24 @@ describeApp('Planning in the browser', () => {
     await page.waitFor(`${row}?.querySelector('.mini-value').textContent.startsWith('6.500/')`);
   });
 
+  test('a new task gets its day with one tap; the calendar opens only on request', async () => {
+    await page.eval(`location.hash = '#today';`);
+    await page.waitFor(`document.querySelector('.today-hero')`);
+    await addEntry('task');
+    await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#editor .date-quick')`);
+    assert.equal(await page.eval(`return document.querySelector('#editor .date-body').hidden;`), true);
+    await click('#editor [data-quick-date="tomorrow"]');
+    const [chosen, days] = await page.eval(`return [document.querySelector('#editor [name="date"]').value,
+      (new Date(document.querySelector('#editor [name="date"]').value) - new Date(document.querySelector('#editor [data-day].is-today').dataset.day)) / 86400000];`);
+    assert.ok(chosen);
+    assert.equal(days, 1);
+    await click('#editor [data-quick-date="none"]');
+    assert.equal(await page.eval(`return document.querySelector('#editor [name="date"]').value;`), '');
+    await click('#editor [data-date-calendar]');
+    assert.equal(await page.eval(`return document.querySelector('#editor .date-body').hidden;`), false);
+    await page.eval(`document.querySelector('#editor').close();`);
+  });
+
   test('deleting can be undone from the message', async () => {
     await addTask('UI-Test Aufgabe', true);
     await page.eval(`location.hash = '#tasks';`);

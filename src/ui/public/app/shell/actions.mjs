@@ -12,7 +12,7 @@ import { dayRoutinePrefill, exerciseGoalPrefill, exerciseRoutinePrefill, fitness
 import { openPlanEditor } from '../fitness/plan-editor.mjs';
 import { openPlansView, renderPlansView } from '../fitness/plans-view.mjs';
 import { householdActions } from '../household/household.mjs';
-import { noteActions, unfoldNote } from '../notes/notes.mjs';
+import { chooseNoteFolder, noteActions, unfoldNote } from '../notes/notes.mjs';
 import { openActions } from '../planner/actions.mjs';
 import { pageInfo, PLAN_PAGES, view, visiblePages } from './areas.mjs';
 import { openEditor } from '../planner/editor/editor.mjs';
@@ -52,6 +52,10 @@ function trainingOf({ plan, day, exercise }) {
 const actions = {
   ...householdActions,
   ...noteActions,
+  'note-folder'({ folder = '' }) {
+    chooseNoteFolder(folder);
+    render();
+  },
   'note-expand'({ id }) {
     unfoldNote(id);
     render();

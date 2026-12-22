@@ -338,3 +338,9 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
 .block-list li { display: flex; align-items: center; gap: var(--space-3); min-height: 3rem; border-top: 1px solid var(--border); }
 .block-list li:first-child { border-top: 0; }
 .block-list .category-name { flex: 1; min-width: 0; }
+
+.date-quick { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-3); }
+.date-quick .filter-chip { justify-content: center; min-height: var(--control-height); padding-inline: .25rem; }
+.date-body { display: flex; flex-direction: column; gap: .25rem; }
+.date-body[hidden] { display: none; }
+.list-heading { font: 700 var(--size-l)/1.3 var(--font-display); }

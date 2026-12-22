@@ -156,3 +156,5 @@ img, svg, a { -webkit-user-drag: none; }
 }
 /* On a touch phone pulling the page refreshes; refresh and install are in the settings. */
 @media (max-width: 52rem) and (pointer: coarse) { #reload-button, #install-button { display: none; } }
+.list-filters > .segmented { flex-basis: 100%; grid-column: 1 / -1; max-width: none; }
+.list-filters > .segmented button { flex: 1; justify-content: center; }

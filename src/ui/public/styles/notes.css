@@ -9,8 +9,8 @@
 
 /* Folded cards are equally high; "Show more" unfolds one. The title button covers the whole card. */
 .note-grid { align-items: start; }
-.note-card { position: relative; display: flex; flex-direction: column; gap: var(--space-3); height: 15rem; margin: 0; padding: .7rem .8rem .45rem; overflow: hidden; }
-.note-card.is-open { height: auto; min-height: 15rem; }
+.note-card { position: relative; display: flex; flex-direction: column; gap: var(--space-3); max-height: 15rem; margin: 0; padding: .7rem .8rem .45rem; overflow: hidden; }
+.note-card.is-open { max-height: none; }
 .note-card:hover { border-color: var(--accent); }
 .note-head { display: flex; align-items: center; gap: var(--space-3); }
 .note-head h3 { flex: 1; min-width: 0; margin: 0; font-size: var(--size-l); }
@@ -139,3 +139,9 @@
 .note-reminder-text .hint { grid-column: 2; margin: 0; }
 .note-reminder-text .icon { grid-row: 1 / span 2; align-self: center; width: 1rem; height: 1rem; color: var(--orange); }
 .note-reminder > .button, .note-reminder > .icon-button { flex: none; }
+
+/* Folders as chips; many of them take more lines. */
+.folder-chips { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.folder-chips > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-more-fields > summary { display: flex; align-items: center; min-height: var(--control-height); cursor: pointer; font-weight: 650; }
+.note-more-fields[open] { display: grid; gap: var(--space-6); }

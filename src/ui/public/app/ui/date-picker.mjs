@@ -28,17 +28,24 @@ function monthDays(month) {
  * day; `required` leaves out "No date"), or two dates with their own `sides` ({ label, required, empty }): a tap sets
  * the `active` one ('start' or 'end'). Days before `min` cannot be chosen.
  */
-export function datePicker({ start = '', end = '', names, main = 'start', required = false, sides, active = 'start', min = '', max = '', single = false }) {
+export function datePicker({ start = '', end = '', names, main = 'start', required = false, sides, active = 'start', min = '', max = '', single = false, quick = false }) {
   const month = ((active === 'end' ? end || start : start || end) || store.data.today).slice(0, 7);
   const arrow = (step, label) => html`<button type="button" class="icon-button date-step" data-month-step="${step}" aria-label="${label}">${raw(icon('chevron'))}</button>`;
   const side = (which, { label }) => html`<button type="button" data-side="${which}"><small>${label}</small><span></span></button>`;
+  // Quick choices first; the calendar opens only on request.
+  const chip = (value, label) => html`<button type="button" class="filter-chip" data-quick-date="${value}">${label}</button>`;
+  const quickRow = quick ? '<div class="date-quick">' + chip('today', t('Today', 'Heute')) + chip('tomorrow', t('Tomorrow', 'Morgen')) +
+    (required ? '' : chip('none', t('No date', 'Ohne'))) + html`<button type="button" class="filter-chip" data-date-calendar aria-expanded="false">${t('Calendar', 'Kalender')}</button></div>` : '';
   return html`<div class="date-picker" data-date-picker data-month="${month}" data-main="${main}" data-min="${min}" data-max="${max}"${flag('data-required', required)}${flag('data-single', single)}
       data-active="${sides ? active : ''}" data-sides="${sides ? JSON.stringify(sides) : ''}">
     <input type="hidden" name="${names[0]}" data-role="start" value="${start}"><input type="hidden" name="${names[1]}" data-role="end" value="${end}">
     ${raw(sides ? html`<div class="segmented date-sides">${raw(side('start', sides[0]) + side('end', sides[1]))}</div>` : '')}
+    ${raw(quickRow)}
+    <div class="date-body"${flag('hidden', quick)}>
     <div class="date-head">${raw(arrow(-1, t('Previous month', 'Voriger Monat')))}<strong data-month-title>${monthTitle(month)}</strong>${raw(arrow(1, t('Next month', 'Nächster Monat')))}</div>
     <div class="date-grid date-weekdays" aria-hidden="true">${raw(orderedWeekdays(preferences().weekStart).map((day) => html`<span>${weekdayName(day, 'short')}</span>`).join(''))}</div>
     <div class="date-grid" data-month-days>${raw(monthDays(month))}</div>
+    </div>
     <div class="date-chosen"><span data-chosen></span><button type="button" class="link small" data-date-clear>${sides ? t('Clear', 'Leeren') : t('No date', 'Ohne Datum')}</button></div>
   </div>`;
 }
@@ -86,7 +93,34 @@ export function paintDates(picker) {
   const words = !first ? t('No date', 'Ohne Datum') : start && end && start !== end ? formatDate(first) + ' – ' + formatDate(last) : formatDate(first);
   const more = picker.dataset.picking ? t(' · now tap the last day for a period', ' · für Zeitraum letzten Tag antippen') : '';
   picker.querySelector('[data-chosen]').textContent = words + more;
-  clear.hidden = 'required' in picker.dataset || !first;
+  const quick = picker.querySelector('.date-quick');
+  clear.hidden = Boolean(quick) || 'required' in picker.dataset || !first;
+  if (!quick) return;
+  const single = !start || !end || start === end ? first : null;
+  const days = { today: store.data.today, tomorrow: addDays(store.data.today, 1), none: '' };
+  for (const button of quick.querySelectorAll('[data-quick-date]')) button.setAttribute('aria-pressed', String(single === days[button.dataset.quickDate]));
+  quick.querySelector('[data-date-calendar]').setAttribute('aria-pressed', String(!Object.values(days).includes(single)));
+}
+
+/** "Today", "Tomorrow" or "No date" sets the day at once; "Calendar" shows or hides the month. */
+function quickChoice(chip) {
+  const picker = chip.closest('[data-date-picker]');
+  if (chip.hasAttribute('data-date-calendar')) {
+    const body = picker.querySelector('.date-body');
+    body.hidden = !body.hidden;
+    chip.setAttribute('aria-expanded', String(!body.hidden));
+    return;
+  }
+  const { quickDate } = chip.dataset;
+  const day = quickDate === 'none' ? '' : addDays(store.data.today, quickDate === 'tomorrow' ? 1 : 0);
+  const [main, other] = ['start', 'end'].map((role) => picker.querySelector('[data-role="' + role + '"]'));
+  const [field, rest] = picker.dataset.main === 'end' ? [other, main] : [main, other];
+  field.value = day;
+  rest.value = '';
+  delete picker.dataset.picking;
+  if (day) showMonth(picker, day.slice(0, 7));
+  paintDates(picker);
+  field.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 /** Shows the month of `date` (only when it is another one). */
@@ -97,6 +131,8 @@ function showMonth(picker, month) {
 }
 
 document.addEventListener('click', (event) => {
+  const chip = event.target.closest?.('[data-quick-date], [data-date-calendar]');
+  if (chip) return void quickChoice(chip);
   const button = event.target.closest?.('[data-day], [data-month-step], [data-date-clear], [data-side]');
   const picker = button?.closest('[data-date-picker]');
   if (!picker) return;

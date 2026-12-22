@@ -103,9 +103,10 @@ const section = (title, content) => html`<section class="section"><header class=
 export function notesPage(data) {
   if (noteView.folder && noteView.folder !== 'none' && !folderName(data, noteView.folder)) noteView.folder = '';
   const folders = data.noteFolders;
-  const option = (value, label) => html`<option value="${value}"${flag('selected', value === noteView.folder)}>${label}</option>`;
-  const filter = folders.length ? selectField({ label: t('Folder', 'Ordner'), active: Boolean(noteView.folder), control:
-    html`<select id="note-folder">${raw(option('', t('All folders', 'Alle Ordner')) + folders.map(({ id, name }) => option(id, name)).join('') + option('none', t('Without folder', 'Ohne Ordner')))}</select>` }) : '';
+  // The folders stand as chips below the toolbar.
+  const chip = (value, label) => html`<button type="button" class="filter-chip" data-action="note-folder" data-folder="${value}" aria-pressed="${value === noteView.folder}">${label}</button>`;
+  const chips = folders.length ? '<div class="folder-chips" role="group" aria-label="' + t('Folder', 'Ordner') + '">' + chip('', t('All', 'Alle')) +
+    folders.map(({ id, name }) => chip(id, name)).join('') + chip('none', t('Without folder', 'Ohne Ordner')) + '</div>' : '';
   const choice = (id, label, list, labels, active) => selectField({ label, active, control: html`<select id="${id}">${raw(list.map((value) =>
     html`<option value="${value}"${flag('selected', value === noteView[id.slice(5)])}>${labels[value]}</option>`).join(''))}</select>` });
   const shows = choice('note-show', t('Which notes', 'Welche Notizen'), SHOW, { all: t('All notes', 'Alle Notizen'), lists: t('Only lists', 'Nur Listen'),
@@ -116,21 +117,22 @@ export function notesPage(data) {
   const toolbar = listToolbar({
     key: 'notes',
     search: data.notes.length ? searchField({ id: 'note-search', label: t('Search notes', 'Notizen durchsuchen'), value: noteView.search }) : '',
-    filters: filter + (data.notes.length ? shows + sorts : '') + folderButton,
-    count: Number(Boolean(noteView.folder)) + Number(noteView.show !== 'all'),
+    filters: (data.notes.length ? shows + sorts : '') + folderButton,
+    count: Number(noteView.show !== 'all'),
     add: html`<button type="button" class="button primary" data-action="note-new">${raw(icon('plus'))}<span>${t('New', 'Neu')}</span></button>`
   });
   const notes = shownNotes(data);
+  const head = toolbar + chips;
   if (!notes.length) {
     const message = noteView.show === 'archive' && !noteView.search && !noteView.folder ? t('The archive is empty.', 'Das Archiv ist leer.') :
       data.notes.length ? t('No notes match.', 'Keine passenden Notizen.') : t('No notes yet.', 'Noch keine Notizen.');
-    return toolbar + '<div class="card">' + emptyState('note', message) + '</div>';
+    return head + '<div class="card">' + emptyState('note', message) + '</div>';
   }
-  if (noteView.show === 'archive') return toolbar + grid(data, notes);
+  if (noteView.show === 'archive') return head + grid(data, notes);
   const pinned = notes.filter((note) => note.pinned);
   const others = notes.filter((note) => !note.pinned);
-  if (!pinned.length) return toolbar + grid(data, others);
-  return toolbar + section(t('Pinned', 'Angeheftet'), grid(data, pinned)) + (others.length ? section(t('Others', 'Weitere'), grid(data, others)) : '');
+  if (!pinned.length) return head + grid(data, others);
+  return head + section(t('Pinned', 'Angeheftet'), grid(data, pinned)) + (others.length ? section(t('Others', 'Weitere'), grid(data, others)) : '');
 }
 
 const KIND_NAMES = { task: ['Tasks', 'Aufgaben'], routine: ['Routines', 'Routinen'], goal: ['Goals', 'Ziele'], event: ['Events', 'Termine'] };
@@ -243,6 +245,8 @@ export function openNote(id) {
   deleteButton.hidden = !editing;
   copyButton.hidden = !editing;
   errorText.hidden = true;
+  // Folder, link, colour and reminder stay folded unless one of them is set.
+  editor.querySelector('#note-more').open = Boolean(note.folderId || note.link || note.color || note.remindOn);
   opened = JSON.stringify(readNote());
   editor.showModal();
   if (!editing) form.elements.title.focus();

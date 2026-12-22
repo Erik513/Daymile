@@ -8,7 +8,7 @@ import { change, entryOf, refresh, store } from '../core/store.mjs';
 import { fitnessView } from '../fitness/fitness.mjs';
 import { renderPlansView } from '../fitness/plans-view.mjs';
 import { submitHouseholdForm } from '../household/household.mjs';
-import { chooseNoteFolder, chooseNoteList, noteView } from '../notes/notes.mjs';
+import { chooseNoteList, noteView } from '../notes/notes.mjs';
 import { view } from './areas.mjs';
 import { adjustMeasurement } from './actions.mjs';
 import { main, render, viewContent } from './render.mjs';
@@ -170,11 +170,6 @@ export function setupInputs() {
     }
     if (event.target.id === 'note-show' || event.target.id === 'note-sort') {
       chooseNoteList(event.target.id.slice(5), event.target.value);
-      render();
-      return;
-    }
-    if (event.target.id === 'note-folder') {
-      chooseNoteFolder(event.target.value);
       render();
       return;
     }
