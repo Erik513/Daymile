@@ -156,3 +156,45 @@ img, svg, a { -webkit-user-drag: none; }
 @media (max-width: 52rem) and (pointer: coarse) { #reload-button, #install-button { display: none; } }
 .list-filters > .segmented { flex-basis: 100%; grid-column: 1 / -1; max-width: none; }
 .list-filters > .segmented button { flex: 1; justify-content: center; }
+
+.shortcuts { display: none; }
+
+/* ----- On a computer ----- */
+@media (min-width: 52.01rem) {
+  /* A width that reads well; pages that stand in two columns are wider. */
+  body { --content-width: 52rem; }
+  body:is([data-page="today"], [data-page="routines"], [data-page="events"], [data-page="goals"], [data-page="notes"], [data-page="fitness"], [data-page="trips"], [data-page="trip-lists"]) { --content-width: 72rem; }
+
+  /* The buttons at the foot of the sidebar are lines like the areas above them. */
+  .sidebar-actions { gap: 2px; }
+  .sidebar-actions > button { min-height: 2.4rem; padding: .3rem .4rem; border: 0; background: none; color: var(--text-muted); }
+  .sidebar-actions > button:hover { background: var(--surface-hover); color: var(--text); }
+  .sidebar-actions .icon-slot { background: none; }
+  .sidebar-actions .settings-copy strong, .sidebar-actions .install-button { font-size: var(--size-m); font-weight: 550; }
+
+  /* The switch of an area has the same size everywhere. */
+  .household-bar { justify-items: start; }
+  .area-bar > .plan-switch, .household-bar > .plan-switch { display: inline-flex; width: auto; }
+  .household-bar > .plan-switch button { flex: none; }
+
+  /* The stay beside the way there and back; to-dos beside shopping. */
+  body[data-page="trips"] .trip-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); align-items: start; }
+  body[data-page="trips"] .trip-page > :first-child { grid-row: span 2; }
+  body[data-page="trip-lists"] .trip-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); align-items: start; }
+
+  /* A window with an entry stands at the right edge, so the list stays in sight. */
+  dialog:is(#editor, #actions, #note-editor, #trip-edit, #day-editor, #household-item, #household-article) { width: min(32rem, 100vw - 2rem); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-width: 0 0 0 1px; border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+  dialog:is(#editor, #actions, #note-editor, #trip-edit, #day-editor, #household-item, #household-article)[open] { animation-name: panel-in; }
+  dialog:is(#editor, #actions, #note-editor, #trip-edit, #day-editor, #household-item, #household-article) > :is(form, .sheet-frame) { height: 100%; max-height: 100%; }
+  dialog:is(#editor, #actions, #note-editor, #trip-edit, #day-editor, #household-item, #household-article) .dialog-body { flex: 1; align-content: start; }
+}
+@keyframes panel-in { from { opacity: 0; transform: translateX(2rem); } }
+
+@media (min-width: 52.01rem) and (pointer: fine) {
+  .shortcuts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); padding: 0 .6rem; color: var(--text-subtle); font-size: var(--size-xs); }
+  .shortcuts kbd { padding: 0 .3rem; border: 1px solid var(--border); border-radius: var(--radius-xs); font: inherit; }
+}
+@media (min-width: 75rem) {
+  .today-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-8); align-items: start; }
+  .today-columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-content: start; min-width: 0; }
+}

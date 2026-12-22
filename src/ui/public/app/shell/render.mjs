@@ -141,6 +141,8 @@ export function render() {
   if (HOUSEHOLD_PAGES.includes(key)) view.lastHousehold = key;
   if (TRIP_PAGES.includes(key)) view.lastTrip = key;
   saveView();
+  // The styles choose the width of the page by it.
+  document.body.dataset.page = key;
   const place = placeOf(key);
   const direction = shownPlace ? Math.sign(place.map((value, index) => value - shownPlace[index]).find(Boolean) ?? 0) : 0;
   const bars = keepBars(main);

@@ -22,6 +22,7 @@ import { installState, onInstallChange } from './app/settings/install.mjs';
 import { openSettings, renderSettings } from './app/settings/settings.mjs';
 import { setupActions } from './app/shell/actions.mjs';
 import { setupInputs } from './app/shell/inputs.mjs';
+import { wideScreen } from './app/planner/today-page.mjs';
 import { currentPage, main, moreMenu, render, viewContent, viewScroll } from './app/shell/render.mjs';
 import { offerSharedTrip } from './app/trips/trips-menu.mjs';
 import { activeTrip, onTripsChange, refreshTrips, setTripsDay } from './app/trips/trips-store.mjs';
@@ -44,6 +45,8 @@ main.addEventListener('keydown', (event) => {
     event.target.blur();
   }
 });
+
+wideScreen.addEventListener('change', () => render());
 
 document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && store.data && !document.querySelector('dialog[open]')) {

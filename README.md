@@ -196,6 +196,7 @@ Open an entry’s ⋯ menu for quick changes:
 - **Templates:** choose **Save as template** in the ⋯ menu of a task, routine or goal. When you create a new entry, **Start from a template** fills the editor with its settings (without progress and dates; routines start today). Manage them under **Settings → Plan → Templates**.
 - **Search everything:** the magnifier in the sidebar (top right on phones), <kbd>/</kbd> or <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> searches titles, notes, categories and training plans of all areas. The lists also have an **Important** filter next to the category filter.
 - **Trip reminder:** when a trip from the Trips area starts within two weeks (or is running), **Today** shows its destination, the countdown and how many to-do, shopping and packing items are still open.
+- **On a computer:** pages have a comfortable reading width; **Today** and **Trips** stand in two columns, entry windows open at the right edge, and the sidebar names the keyboard shortcuts.
 - **What Today shows:** *Settings → Today → What Today shows* switches each block on or off and moves it up or down: day summary, events, Do today (always on), due soon and later, next trip, note reminders, training, shopping list (off at first) and goals.
 - **Duplicate** any entry: the copy keeps all settings but starts without progress (no ticks, amounts or level streaks) and opens in the editor.
 - **Skip** a routine date. It counts as neither done nor missed and does not break level streaks.

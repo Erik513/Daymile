@@ -147,6 +147,10 @@ function welcomeCard() {
   </section>`;
 }
 
+/** Wide enough for two columns: what is to do on the left, the rest beside it. */
+export const wideScreen = matchMedia('(min-width: 75rem)');
+const ASIDE_BLOCKS = ['trip', 'notes', 'training', 'household', 'goals'];
+
 export function todayPage(data) {
   if (view.todayMode === 'week') return todaySwitch() + weekReview(data, view.reviewOffset) + agendaDays(data, [...data.agenda.keys()]);
   if (view.todayMode === 'tomorrow') return todaySwitch() + agendaDays(data, [1]);
@@ -189,5 +193,10 @@ export function todayPage(data) {
     household: () => prefs.todayHousehold && prefs.pageHousehold ? householdHint() : '',
     goals
   };
-  return todaySwitch() + welcomeCard() + prefs.todayOrder.map((key) => blocks[key]()).join('');
+  const parts = prefs.todayOrder.map((key) => [ASIDE_BLOCKS.includes(key), blocks[key]()]);
+  const column = (aside) => parts.filter(([side]) => side === aside).map(([, part]) => part).join('');
+  const [main, aside] = [column(false), column(true)];
+  // Each column keeps the chosen order of its blocks.
+  return todaySwitch() + welcomeCard() + (wideScreen.matches && main && aside ?
+    '<div class="today-columns"><div>' + main + '</div><div>' + aside + '</div></div>' : parts.map(([, part]) => part).join(''));
 }
