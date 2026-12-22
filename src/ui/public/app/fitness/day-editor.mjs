@@ -25,7 +25,7 @@ function show(date) {
       <label class="field">${t('Weight in kg', 'Gewicht in kg')}<input name="weight" type="text" inputmode="decimal" autocomplete="off" value="${weight === undefined ? '' : formatDecimal(weight)}"></label>
       <label class="field">${t('Steps', 'Schritte')}<input name="steps" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" value="${steps ?? ''}"></label>
     </div>
-    <div class="field"><span class="label">${t('Marks', 'Markiert')}</span><div class="wd-add-marks">${raw(markEditors(marksOf(fitness, date)))}</div></div>
+    <div class="field"><span class="label">${t('Marks', 'Markiert')}</span><div class="wd-add-marks">${raw(markEditors(marksOf(fitness, date), '', true))}</div></div>
   </div>`;
 }
 

@@ -105,14 +105,14 @@ function activityChart(width, { marks, first, last }) {
 export const activityCard = () => ['activity', preferences().fitnessAlcohol ? t('Trainings, alcohol and sick days', 'Training, Alkohol und Krankheit') : t('Trainings and sick days', 'Training und Krankheit'),
   t('How many days per week were marked.', 'Wie viele Tage pro Woche markiert waren.'), activityChart];
 
-/** Inputs for the marks of a day, in the usual order: tick boxes for alcohol and sick, the number of trainings (0 to 3). `formId` ties them to a form elsewhere. */
-export function markEditors(set, formId = '') {
+/** Inputs for the marks of a day, in the usual order: tick boxes for alcohol and sick, the number of trainings (0 to 3). `formId` ties them to a form elsewhere; `named` shows their names, where there is room. */
+export function markEditors(set, formId = '', named = false) {
   const labels = MARK_LABELS();
   const form = formId ? ' form="' + formId + '"' : '';
-  const options = [0, 1, 2, 3].map((count) => '<option value="' + count + '"' + (set.trained === count ? ' selected' : '') + '>' + (count ? count + '×' : '–') + '</option>').join('');
+  const options = [0, 1, 2, 3].map((count) => '<option value="' + count + '"' + (set.trained === count ? ' selected' : '') + '>' + (named ? (count ? count + '× ' + labels.trained : t('Not trained', 'Kein Training')) : (count ? count + '×' : '–')) + '</option>').join('');
   return markOrder().map((mark) => mark === 'trained' ?
     html`<label class="mark-select" data-mark="trained" title="${labels.trained}">${raw(icon(MARK_ICONS.trained))}<span class="sr-only">${labels.trained}</span><select name="trained"${raw(form)} aria-label="${labels.trained}">${raw(options)}</select></label>` :
-    html`<label class="mark-toggle" data-mark="${mark}" title="${labels[mark]}"><input type="checkbox" name="${mark}"${raw(form + (set[mark] ? ' checked' : ''))}>${raw(icon(MARK_ICONS[mark]))}<span class="sr-only">${labels[mark]}</span></label>`).join('');
+    html`<label class="mark-toggle" data-mark="${mark}" title="${labels[mark]}"><input type="checkbox" name="${mark}"${raw(form + (set[mark] ? ' checked' : ''))}>${raw(icon(MARK_ICONS[mark]))}<span class="${named ? 'mark-name' : 'sr-only'}">${labels[mark]}</span></label>`).join('');
 }
 
 export const checkedMarks = (form) => Object.fromEntries(markOrder().map((mark) => [mark, mark === 'trained' ? Number(form.elements.trained?.value || 0) : Boolean(form.elements[mark]?.checked)]));

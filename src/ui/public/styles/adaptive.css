@@ -86,8 +86,11 @@
 
 /* ----- Hover for every control in every state; pressed and filled ones get a darker fill instead of a grey one ----- */
 .mark-chip[aria-pressed="true"]:hover:not(:disabled), .overlay-toggle[aria-pressed="true"]:hover, .mark-toggle:has(input:checked):hover { filter: brightness(.92); }
-.mark-toggle:hover:not(:has(input:checked)), .mark-select:hover { background: var(--surface-hover); color: var(--text); }
-.mark-select:hover { border-color: var(--text-subtle); }
+/* Only with a mouse: on a touch screen a hover would stay after the tap. */
+@media (hover: hover) {
+  .mark-toggle:hover:not(:has(input:checked)), .mark-select:hover:not(:has(option:checked:not([value="0"]))) { background: var(--surface-hover); color: var(--text); }
+  .mark-select:hover { border-color: var(--text-subtle); }
+}
 .category-chip:hover input:checked + span { filter: brightness(.96); }
 .flag-toggle:hover input:not(:checked) + span { background: var(--surface-hover); color: var(--text); }
 .flag-toggle:hover input:checked + span { filter: brightness(.96); }

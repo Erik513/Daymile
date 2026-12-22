@@ -275,7 +275,7 @@ function renderControls() {
       <form autocomplete="off" class="wd-add-form" data-wd-form="add">
         <div class="field"><span>${t('Date', 'Datum')}</span>${raw(dateInput({ name: 'date', value: today, max: today, label: t('Date', 'Datum'), required: true }))}</div>
         <label class="field">${view.inputLabel()} <span class="optional">${t('optional', 'optional')}</span>${raw(view.addInput())}</label>
-        <div class="wd-add-marks">${raw(markEditors({ trained: 0, alcohol: false, sick: false }))}</div>
+        <div class="wd-add-marks">${raw(markEditors({ trained: 0, alcohol: false, sick: false }, '', true))}</div>
         <button type="submit" class="button primary">${t('Save', 'Speichern')}</button>
         <p class="hint">${t('A value on a day that already has one replaces it. Marks you tick are added; to remove marks, correct the day in the table.', 'Ein Wert an einem Tag, der schon einen hat, ersetzt ihn. Angekreuzte Markierungen werden ergänzt; zum Entfernen korrigiere den Tag in der Tabelle.')}</p>
       </form></details>`;

@@ -186,7 +186,10 @@
 .wd-marks .mark-badge { margin-right: .2rem; }
 .weight-list .row-tools { display: inline-flex; gap: var(--space-1); margin-left: .2rem; }
 .weight-list.goals li > span:first-child { flex: 1; min-width: 0; }
-.wd-add-marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.wd-add-marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.wd-add-marks .mark-toggle { flex: 1 1 7rem; }
+.wd-add-marks .mark-select { flex: 1 0 100%; }
+.wd-add-marks .mark-toggle, .wd-add-marks .mark-select { justify-content: center; gap: var(--space-3); min-height: 2.75rem; margin: 0; font-size: var(--size-m); }
 .figure[data-tone="mark-trained"] strong { color: var(--mark-trained); }
 .figure[data-tone="mark-alcohol"] strong { color: var(--mark-alcohol); }
 .figure[data-tone="mark-sick"] strong { color: var(--mark-sick); }
@@ -200,8 +203,14 @@
 .chart-card[data-card="main"] .chart-lane { opacity: .9; }
 .chart-slot svg, .goal-chart, .amount-chart { overflow: hidden; }
 .mark-count { margin-left: .15rem; padding: 0 .3rem; border-radius: 999px; background: rgba(255, 255, 255, .28); font-size: var(--size-xs); }
-.mark-select { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 2rem; padding: 0 .3rem 0 .55rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--mark-color); margin-right: .25rem; }
-.mark-select select { min-height: 1.6rem; width: auto; padding: 0 .35rem; border: 0; background: transparent; font-size: var(--size-m); font-weight: 650; }
+/* The number of trainings looks like the other marks (grey until set, filled when set) and shows that it opens. */
+.mark-select { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-height: 2rem; padding: 0 0 0 .55rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text-muted); font-weight: 650; margin-right: .25rem; }
+.mark-select select { min-height: 1.6rem; width: auto; padding: 0 1.35rem 0 .2rem; border: 0; background: none; color: inherit; font-size: var(--size-m); font-weight: 650; box-shadow: none; }
+.mark-select select option { background: var(--surface); color: var(--text); }
+.mark-select::after { content: ''; position: absolute; right: .6rem; top: 50%; width: .35rem; height: .35rem; margin-top: -.25rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; rotate: 45deg; pointer-events: none; }
+.mark-select:has(option:checked:not([value="0"])) { color: var(--on-solid); border-color: transparent; background: var(--mark-color); }
+.mark-select:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mark-select select:focus, .mark-select select:focus-visible { box-shadow: none; outline: none; }
 .chart-lane.trained.two { opacity: 1; stroke: var(--surface); stroke-width: .6; }
 .today-entry .weight-form .button { grid-column: auto; min-height: 2.5rem; }
 .last-days-table tr.is-today td { background: var(--accent-soft); }
@@ -329,14 +338,14 @@
 }
 .wd-month-facts > .wd-avg { text-align: left; }
 .wd-table td.wd-marks { width: 1%; }
-.wd-edit-marks, .wd-add-marks { display: grid; grid-template-columns: repeat(var(--marks, 3), 4.4rem); gap: var(--space-3); }
-.wd-edit-marks .mark-toggle, .wd-edit-marks .mark-select, .wd-add-marks .mark-toggle, .wd-add-marks .mark-select { width: 100%; justify-content: center; margin: 0; }
+.wd-edit-marks { display: grid; grid-template-columns: repeat(var(--marks, 3), 4.4rem); gap: var(--space-3); }
+.wd-edit-marks .mark-toggle, .wd-edit-marks .mark-select { width: 100%; justify-content: center; margin: 0; }
 .mark-chips .mark-chip { width: 100%; justify-content: center; }
 .mark-chip .mark-count { min-width: 1.6rem; text-align: center; }
 
 @media (max-width: 40rem) {
-  .mark-slots, .wd-edit-marks, .wd-add-marks { grid-template-columns: repeat(var(--marks, 3), 3.2rem); }
-  .wd-edit-marks, .wd-add-marks { grid-template-columns: repeat(var(--marks, 3), 4.2rem); }
+  .mark-slots, .wd-edit-marks { grid-template-columns: repeat(var(--marks, 3), 3.2rem); }
+  .wd-edit-marks { grid-template-columns: repeat(var(--marks, 3), 4.2rem); }
   .mark-slots { grid-template-columns: repeat(3, 2.3rem); gap: var(--space-2); }
   .wd-month .wd-table th:nth-child(3), .wd-month .wd-table td:nth-child(3) { display: none; }
   .mark-slot > .mark-badge { padding-inline: .15rem; gap: var(--space-1); font-size: var(--size-xs); }
