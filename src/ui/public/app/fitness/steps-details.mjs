@@ -29,11 +29,12 @@ function dailyChart(width, { data: state, points, average, marks }) {
   const slot = frame.innerWidth / span;
   const x = (date) => MARGIN.left + slot * (daysBetween(first, date) + 0.5);
   const radius = Math.min(4, Math.max(1.6, slot * 0.35));
-  const dots = points.map(({ date, value }) => `<g class="day-dot" data-reached="${!target || value >= targetOn(date)}"><title>${escapeHtml(formatDate(date) + ': ' + count(value) + (target ? ' (' + Math.round(value / targetOn(date) * 100) + ' % ' + t('of ', 'von ') + count(targetOn(date)) + ')' : ''))}</title>` +
+  const dots = points.map(({ date, value }) => `<g class="day-dot" data-reached="${value >= targetOn(date)}"><title>${escapeHtml(formatDate(date) + ': ' + count(value) + (targetOn(date) ? ' (' + Math.round(value / targetOn(date) * 100) + ' % ' + t('of ', 'von ') + count(targetOn(date)) + ')' : ''))}</title>` +
     `<circle cx="${x(date).toFixed(1)}" cy="${y(value).toFixed(1)}" r="${radius.toFixed(1)}"/></g>`).join('');
   const line = points.map(({ date }) => x(date).toFixed(1) + ',' + y(average.get(date)).toFixed(1)).join(' ');
   const levels = Array.from({ length: span }, (_, index) => [MARGIN.left + slot * index, MARGIN.left + slot * (index + 1), y(targetOn(addDays(first, index)))]);
-  const targetSteps = target ? `<polyline class="target-line" points="${levels.map(([from, to, level]) => from.toFixed(1) + ',' + level.toFixed(1) + ' ' + to.toFixed(1) + ',' + level.toFixed(1)).join(' ')}"/>` +
+  // The line starts where the target did.
+  const targetSteps = target && targetOn(points.at(-1).date) ? `<polyline class="target-line" points="${levels.filter((_, index) => targetOn(addDays(first, index))).map(([from, to, level]) => from.toFixed(1) + ',' + level.toFixed(1) + ' ' + to.toFixed(1) + ',' + level.toFixed(1)).join(' ')}"/>` +
     `<text class="chart-label target-label" x="${frame.width - MARGIN.right}" y="${(levels.at(-1)[2] - 4).toFixed(1)}" text-anchor="end">${escapeHtml(t('Target ', 'Ziel ') + count(target))}</text>` : '';
   const labels = points.filter((_, index) => index % Math.max(1, Math.round(points.length / 8)) === 0).map(({ date }) => ({ x: x(date), label: shortDay(date) }));
   return html`<svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${t('Steps per day', 'Schritte pro Tag')}">
@@ -73,8 +74,10 @@ export const stepsView = {
     const total = points.reduce((sum, { value }) => sum + value, 0);
     const cells = [[t('Total', 'Summe'), count(total), count(total / Math.max(1, stats.span) * 7) + ' ' + t('per week', 'pro Woche')]];
     if (target) {
-      const reached = points.filter(({ date, value }) => value >= stepsTargetOn(data, date)).length;
-      cells.unshift([t('Target reached', 'Ziel erreicht'), reached + ' / ' + stats.count, t('target now ', 'Ziel jetzt ') + count(target) + ' · ' + Math.round(reached / stats.count * 100) + ' %', 'goal']);
+      // Only days on which there was a target count.
+      const aimed = points.filter(({ date }) => stepsTargetOn(data, date));
+      const reached = aimed.filter(({ date, value }) => value >= stepsTargetOn(data, date)).length;
+      cells.unshift([t('Target reached', 'Ziel erreicht'), reached + ' / ' + aimed.length, t('target now ', 'Ziel jetzt ') + count(target) + (aimed.length ? ' · ' + Math.round(reached / aimed.length * 100) + ' %' : ''), 'goal']);
     }
     return cells;
   },

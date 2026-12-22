@@ -6,10 +6,13 @@ import { marksOf } from './fitness.mjs';
 /** The routine that follows the steps, if there is one. */
 export const stepsRoutine = (data) => data.routines.find((routine) => routine.fitnessSource?.type === 'steps');
 
-/** The steps that count as the daily target on `date`: the milestone of the routine that was active then, else its final target (0 without a routine). */
+/**
+ * The steps that count as the daily target on `date`: the milestone of the routine that was active then, else its final
+ * target. 0 without a routine and for days before it started: there was no target to reach then.
+ */
 export const stepsTargetOn = (data, date) => {
   const routine = stepsRoutine(data);
-  return routine ? Math.round(routineTargetOn(routine, date) / 1000) : 0;
+  return routine && !(date < routine.start) ? Math.round(routineTargetOn(routine, date) / 1000) : 0;
 };
 
 /**
@@ -34,7 +37,7 @@ export function lastDays(data, count = 7) {
     average: weighed.length ? weighed.reduce((sum, date) => sum + fitness.weights[date], 0) / weighed.length : null,
     change: weighed.length > 1 ? fitness.weights[weighed[0]] - fitness.weights[weighed.at(-1)] : null,
     stepsAverage: walkedDays.length ? walkedDays.reduce((sum, date) => sum + fitness.steps[date], 0) / walkedDays.length : null,
-    reached: stepsRoutine(data) ? walkedDays.filter((date) => fitness.steps[date] >= stepsTargetOn(data, date)).length : null,
+    reached: stepsRoutine(data) ? walkedDays.filter((date) => stepsTargetOn(data, date) && fitness.steps[date] >= stepsTargetOn(data, date)).length : null,
     trainings: rows.reduce((sum, { marks }) => sum + marks.trained, 0),
     alcohol: rows.filter(({ marks }) => marks.alcohol).length,
     sick: rows.filter(({ marks }) => marks.sick).length
