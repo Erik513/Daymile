@@ -159,7 +159,9 @@
 .details-head .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
 .details-head .segmented button { min-width: 0; white-space: nowrap; padding-inline: .1rem; }
 /* The days shown: the choice, beside it the month or year to step through; two dates take a line of their own. */
-.details-range { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.wd-chart-area { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+/* It stays in sight while the charts below it are scrolled through. */
+.details-range { position: sticky; top: -1.25rem; z-index: 2; padding-block: var(--space-4); background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .details-range > select { flex: 1 1 6rem; min-width: 0; }
 .period-step { display: flex; flex: none; align-items: center; margin-left: auto; }
 .period-step strong { min-width: 8.75rem; text-align: center; white-space: nowrap; }
