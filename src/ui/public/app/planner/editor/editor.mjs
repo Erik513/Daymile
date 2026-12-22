@@ -54,7 +54,7 @@ const changeHandlers = {
     if (form.elements.linkedRoutineId) form.elements.linkedRoutineId.value = '';
     const { fitness } = store.data;
     const exercise = source.type === 'exercise' && fitness.plans.flatMap((plan) => plan.days.flatMap((day) => day.exercises)).find(({ id }) => id === source.id);
-    const value = source.type === 'bodyweight' ? latestWeight(fitness.weights)?.weight : source.type === 'steps' ? stepsProgress(fitness.steps, source.metric) : exercise && exerciseValue(exercise);
+    const value = source.type === 'bodyweight' ? latestWeight(fitness.weights)?.weight : source.type === 'steps' ? stepsProgress(fitness.steps, source.metric, form.elements.start?.value) : exercise && exerciseValue(exercise);
     if (value !== undefined) form.elements.progress.value = decimalInputValue(source.type === 'bodyweight' ? formatWeight(value) : value);
     if (!form.elements.unit.value) form.elements.unit.value = source.type === 'bodyweight' ? 'kg' : source.type === 'steps' ? t('steps', 'Schritte') : source.metric === 'weight' ? 'kg' : '';
   },
@@ -78,6 +78,9 @@ const changeHandlers = {
     if (end) end.min = target.value;
     if (form.elements.startTime) form.elements.startTime.disabled = !target.value;
     if (state.editing.kind === 'goal' && form.elements.date) form.elements.date.min = target.value;
+    // A goal on the steps counts from its start: another start, another current value.
+    const source = form.elements.fitnessSource?.value && JSON.parse(form.elements.fitnessSource.value);
+    if (source?.type === 'steps') form.elements.progress.value = decimalInputValue(stepsProgress(store.data.fitness.steps, source.metric, target.value));
   },
   date(target) {
     if (state.editing.kind === 'event') { if (form.elements.until) form.elements.until.min = target.value; }

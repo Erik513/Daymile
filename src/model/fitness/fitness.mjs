@@ -69,26 +69,34 @@ export function latestWeight(weights) {
 
 /** Lets every goal that follows a fitness source of `type` take the value `valueFor(source)` (undefined leaves the goal alone). */
 function feedGoals(state, today, type, valueFor) {
+  let changed = false;
   for (const goal of state.goals) {
     if (goal.fitnessSource?.type !== type) continue;
-    const value = valueFor(goal.fitnessSource);
-    if (value !== undefined && goal.progress !== value) setGoalProgress(goal, value, today);
+    const value = valueFor(goal.fitnessSource, goal);
+    if (value !== undefined && goal.progress !== value) {
+      setGoalProgress(goal, value, today);
+      changed = true;
+    }
   }
+  return changed;
 }
 
 /** Goals that follow the body weight take the newest logged value. */
 const feedWeightGoals = (state, today) => feedGoals(state, today, 'bodyweight', () => latestWeight(state.fitness?.weights)?.weight);
 
-/** The value a goal that follows the steps shows: all steps ever logged (`total`) or the best day (`best`). */
-export function stepsProgress(steps, metric) {
-  const values = Object.values(steps ?? {});
+/**
+ * The value a goal that follows the steps shows: all steps (`total`) or the best day (`best`), counted from
+ * the goal's start date `from`; without one every logged day counts.
+ */
+export function stepsProgress(steps, metric, from) {
+  const values = Object.entries(steps ?? {}).filter(([date]) => !from || date >= from).map(([, value]) => value);
   const value = metric === 'best' ? Math.max(0, ...values) : values.reduce((sum, entry) => sum + entry, 0);
   // A goal's value stops at the largest amount a goal can hold.
   return Math.min(value, field.MAX_QUANTITY / field.QUANTITY_SCALE);
 }
 
-/** Goals that follow the steps take the current total (or best day). */
-export const feedStepGoals = (state, today) => feedGoals(state, today, 'steps', ({ metric }) => stepsProgress(state.fitness?.steps, metric));
+/** Goals that follow the steps take the total (or best day) since their start. Returns whether one changed. */
+export const feedStepGoals = (state, today) => feedGoals(state, today, 'steps', ({ metric }, goal) => stepsProgress(state.fitness?.steps, metric, goal.start));
 
 /** Stores the steps of one day (0 removes them) and lets the goals that follow the steps know. */
 export function writeSteps(state, day, steps, today) {

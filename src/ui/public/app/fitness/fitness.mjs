@@ -120,7 +120,8 @@ function markChips(data) {
  * (reached ones green, the current one ringed), each with its value, so they clearly belong to the goal.
  */
 function goalTrack(goal, format, kind = 'goal', unit = '', number = formatDecimal) {
-  const from = goal.startValue ?? (goal.direction === 'decrease' ? goal.progress : 0);
+  // Steps are collected from nothing since the goal's start.
+  const from = goal.fitnessSource?.type === 'steps' ? 0 : goal.startValue ?? (goal.direction === 'decrease' ? goal.progress : 0);
   const span = goal.target - from;
   const position = (value) => span === 0 ? 100 : Math.min(100, Math.max(0, (value - from) / span * 100));
   const milestones = goal.milestones ?? [];
@@ -178,11 +179,16 @@ function goalsCard(data) {
  * How many steps a day (on average, from today to the target date) a one-time goal on the total needs; empty without a
  * target date, when it is reached, when the date has passed or for a goal on the best day.
  */
+function stepsNote(goal, today) {
+  const since = goal.start ? t(goal.start > today ? 'Counts from ' : 'Counted since ', goal.start > today ? 'Zählt ab ' : 'Gezählt seit ') + formatDate(goal.start) : '';
+  return [since, stepsPace(goal, today)].filter(Boolean).join(' · ');
+}
+
 function stepsPace(goal, today) {
   if (goal.fitnessSource?.metric === 'best' || !goal.date || goal.date < today) return '';
   const remaining = (goal.currentTarget ?? goal.target) - goal.progress;
   if (remaining <= 0) return '';
-  const days = dayNumber(goal.date) - dayNumber(today) + 1;
+  const days = dayNumber(goal.date) - dayNumber(goal.start > today ? goal.start : today) + 1;
   return t('To reach it by ' + formatDate(goal.date) + ': about ' + formatDecimal(Math.ceil(remaining / days)) + ' steps a day (' + days + (days === 1 ? ' day' : ' days') + ' left).',
     'Bis ' + formatDate(goal.date) + ' nötig: durchschnittlich ' + formatDecimal(Math.ceil(remaining / days)) + ' Schritte pro Tag (noch ' + days + (days === 1 ? ' Tag' : ' Tage') + ').');
 }
@@ -199,14 +205,14 @@ function stepsGoalsCard(data) {
     id: routine.id, title: routine.title, direction: 'increase', startValue: 0, target: dailyTarget, currentTarget, progress: today, ratio: Math.min(1, today / dailyTarget),
     milestones: routine.milestones ?? [], activeMilestone: routine.schedule.activeMilestone ?? undefined
   }, steps, 'routine', formatDecimal, t('steps', 'Schritte')) : '';
-  const goals = data.goals.filter((goal) => goal.fitnessSource?.type === 'steps').map((goal) => goalPanel(goal, steps, 'goal', formatDecimal, t('steps', 'Schritte'), formatDecimal, stepsPace(goal, data.today))).join('');
+  const goals = data.goals.filter((goal) => goal.fitnessSource?.type === 'steps').map((goal) => goalPanel(goal, steps, 'goal', formatDecimal, t('steps', 'Schritte'), formatDecimal, stepsNote(goal, data.today))).join('');
   const group = (title, hint, rows) => html`<h3 class="goal-group">${title}</h3>${raw(rows ? '<ul class="weight-list goals">' + rows + '</ul>' : html`<p class="hint">${hint}</p>`)}`;
   return html`<section class="card fitness-card" id="fitness-steps-goals">
     ${raw(cardHead({ tone: 'fitness', iconName: 'goal', title: t('Step goals', 'Schrittziele'), tools: html`
       <div class="button-row">${raw(routine ? '' : html`<button type="button" class="button secondary small" data-action="fitness-steps-routine">${raw(icon('plus'))}${t('Daily target', 'Tagesziel')}</button>`)}
         <button type="button" class="button secondary small" data-action="fitness-steps-goal">${raw(icon('plus'))}${t('One-time goal', 'Einmaliges Ziel')}</button></div>` }))}
     ${raw(group(t('Every day (routine)', 'Jeden Tag (Routine)'), t('How many steps do you want to reach every day? A daily target is a routine that follows your steps.', 'Wie viele Schritte willst du jeden Tag erreichen? Ein Tagesziel ist eine Routine, die deinen Schritten folgt.'), daily))}
-    ${raw(group(t('One-time goal', 'Einmaliges Ziel'), t('E.g. 1,000,000 steps in total. A goal follows the sum of your steps.', 'Z. B. 1.000.000 Schritte insgesamt. Ein Ziel folgt der Summe deiner Schritte.'), goals))}
+    ${raw(group(t('One-time goal', 'Einmaliges Ziel'), t('E.g. 1,000,000 steps in total. A goal adds up your steps from its start date.', 'Z. B. 1.000.000 Schritte insgesamt. Ein Ziel zählt deine Schritte ab seinem Startdatum zusammen.'), goals))}
   </section>`;
 }
 
@@ -344,10 +350,10 @@ export function stepsRoutinePrefill(data) {
     measurement: { target: 10_000_000, step: 500_000, unit: t('steps', 'Schritte'), amount: 0 }, fitnessSource: { type: 'steps' } };
 }
 
-/** A goal that follows the steps: the total of all logged steps. */
+/** A goal that follows the steps: the total of the steps since its start, today unless changed. */
 export function stepsGoalPrefill(data) {
-  const value = stepsProgress(data.fitness.steps, 'total');
-  return { title: t('Collect steps', 'Schritte sammeln'), direction: 'increase', progress: value, startValue: value, target: 1_000_000,
+  const value = stepsProgress(data.fitness.steps, 'total', data.today);
+  return { title: t('Collect steps', 'Schritte sammeln'), start: data.today, direction: 'increase', progress: value, startValue: 0, target: 1_000_000,
     unit: t('steps', 'Schritte'), step: 1000, fitnessSource: { type: 'steps', metric: 'total' } };
 }
 

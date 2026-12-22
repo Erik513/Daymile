@@ -30,7 +30,7 @@ const PROGRESS_ACTIONS = new Set(['complete', 'adjustTask', 'adjustRoutine', 'ad
 const documentState = documentStore({
   state: store,
   load: async () => {
-    await planner.pruneCompletedTasks(OWNER);
+    await planner.tidy(OWNER);
     return planner.read(OWNER);
   },
   save: (command) => planner.change(OWNER, command),

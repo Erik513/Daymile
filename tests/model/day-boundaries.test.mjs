@@ -88,7 +88,7 @@ test('completed tasks expire at the configured planner-day boundary', async () =
   await complete(recent, true);
   await complete(open, true);
   await complete(open, false);
-  await planner.pruneCompletedTasks('me');
+  await planner.tidy('me');
   assert.equal((await read()).tasks.length, 3);
   assert.equal((await read()).taskRetentionDays, 0);
   await assert.rejects(retention(1.5), { status: 400 });
@@ -96,10 +96,10 @@ test('completed tasks expire at the configured planner-day boundary', async () =
   const enabled = await retention(1);
   assert.deepEqual(enabled.tasks.map(({ id }) => id), [recent.id, open.id]);
   instant = '2026-11-26T02:59:00Z';
-  await planner.pruneCompletedTasks('me');
+  await planner.tidy('me');
   assert.equal((await read()).revision, enabled.revision);
   instant = '2026-11-26T03:00:00Z';
-  await planner.pruneCompletedTasks('me');
+  await planner.tidy('me');
   const cleaned = await read();
   assert.deepEqual(cleaned.tasks.map(({ id }) => id), [open.id]);
   assert.equal(cleaned.goals[0].id, goal.goals[0].id);
@@ -108,7 +108,7 @@ test('completed tasks expire at the configured planner-day boundary', async () =
   await retention(0);
   await complete(open, true);
   instant = '2026-12-01T12:00:00Z';
-  await planner.pruneCompletedTasks('me');
+  await planner.tidy('me');
   assert.equal((await read()).tasks[0].id, open.id);
 });
 

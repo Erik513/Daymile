@@ -6,6 +6,7 @@
  */
 import { DEFAULT_TIME_ZONE, plannerCalendar } from '../shared/calendar.mjs';
 import { applyChange } from './commands.mjs';
+import { feedStepGoals } from '../fitness/fitness.mjs';
 import { conflict } from '../shared/errors.mjs';
 import { exampleContent } from './examples.mjs';
 import { saveWithRetry } from '../shared/retry.mjs';
@@ -34,11 +35,18 @@ export function plannerService(repository, now = () => new Date()) {
       return buildSnapshot(await load(userId, instant), instant);
     },
 
-    /** Permanently deletes completed tasks past the retention period. */
-    async pruneCompletedTasks(userId) {
+    /**
+     * Brings the stored planner up to date before it is read: completed tasks past the retention period are
+     * permanently deleted, and goals that follow the steps show what counts for them.
+     */
+    async tidy(userId) {
       const instant = now();
       await saveWithRetry(repository, userId, () => repository.find(userId),
-        (content) => removeExpiredTasks(content, calendarOf(content).today(instant)));
+        (content) => {
+          const today = calendarOf(content).today(instant);
+          const removed = removeExpiredTasks(content, today);
+          return feedStepGoals(content, today) || removed;
+        });
     },
 
     async change(userId, command) {
