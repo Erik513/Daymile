@@ -93,6 +93,13 @@ export function feedLinkedGoals(state, routine, delta, today) {
   }
 }
 
+/** Days before the due date from which this task or routine is "due soon"; without them the general setting applies. */
+export function setSoonDays(next, input, entry) {
+  const value = Object.hasOwn(input, 'soonDays') ? input.soonDays : entry?.soonDays;
+  if (value === undefined || value === null || value === '') return;
+  next.soonDays = field.integer(Number(value), 0, 365, ['The days for “due soon”', 'Die Tage für „Bald fällig“']);
+}
+
 /** The day of a task or routine (see day-window.mjs); the planner day needs no field. */
 export function setDayWindow(next, input, entry) {
   const value = Object.hasOwn(input, 'dayWindow') ? input.dayWindow : Object.hasOwn(input, 'dayEnd') ? ({ midnight: 'calendar', '': '', null: '' }[input.dayEnd] ?? input.dayEnd) : entry?.dayWindow ?? (entry?.dayEnd === 'midnight' ? 'calendar' : '');

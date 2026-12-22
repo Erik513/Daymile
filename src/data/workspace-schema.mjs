@@ -33,6 +33,7 @@ const isEntry = (entry) => hasId(entry) && typeof entry.title === 'string' &&
   ['startTime', 'dueTime'].every((key) => optional(isTime)(entry[key])) &&
   (entry.important === undefined || typeof entry.important === 'boolean') &&
   (entry.dayEnd === undefined || entry.dayEnd === 'midnight') &&
+  (entry.soonDays === undefined || (Number.isInteger(entry.soonDays) && entry.soonDays >= 0 && entry.soonDays <= 365)) &&
   (entry.dayWindow === undefined || ['planner', 'calendar', 'evening', 'night'].includes(entry.dayWindow)) &&
   (entry.categoryIds === undefined || (Array.isArray(entry.categoryIds) && entry.categoryIds.every((id) => typeof id === 'string')));
 

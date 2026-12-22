@@ -26,9 +26,13 @@ function datedStatus(entry, done, now, calendar, days) {
   if (done) return 'done';
   if (!entry.date) return 'open';
   const deadline = calendar.deadline(entry.date, entry.dueTime);
-  // A task for a day or a range does not warn ahead; in a range it is "due soon" once the first day has come.
-  if (entry.onDay) return now >= deadline ? 'overdue' : entry.start && now >= calendar.inPlannerDay(entry.start, entry.startTime || calendar.dayStart) ? 'dueSoon' : 'open';
-  return deadlineStatus(now, addDays(entry.date, -days), deadline, calendar);
+  // A task for a day or a range only warns ahead with days of its own; in a range it is "due soon" once the first day has come.
+  if (entry.onDay) {
+    if (now >= deadline) return 'overdue';
+    if (entry.start && now >= calendar.inPlannerDay(entry.start, entry.startTime || calendar.dayStart)) return 'dueSoon';
+    return deadlineStatus(now, entry.soonDays === undefined ? null : addDays(entry.start || entry.date, -entry.soonDays), deadline, calendar);
+  }
+  return deadlineStatus(now, addDays(entry.date, -(entry.soonDays ?? days)), deadline, calendar);
 }
 
 function routineStatus(routine, schedule, now, calendar, days) {
@@ -38,9 +42,9 @@ function routineStatus(routine, schedule, now, calendar, days) {
   if (schedule.skipped) return 'skipped';
   if (!schedule.current) return 'open';
   const time = routine.dueTime === calendar.dayStart ? '' : routine.dueTime;
-  // Only dates that span several days can come up soon; a date of a single day is simply due that day.
-  const from = addDays(schedule.dueOn, -days);
-  return deadlineStatus(now, from > schedule.current ? from : null, calendar.deadline(schedule.dueOn, time), calendar);
+  // With the general setting only dates that span several days come up soon; days of its own count as they are.
+  const from = addDays(schedule.dueOn, -(routine.soonDays ?? days));
+  return deadlineStatus(now, routine.soonDays !== undefined || from > schedule.current ? from : null, calendar.deadline(schedule.dueOn, time), calendar);
 }
 
 const AGENDA_DAYS = 7;

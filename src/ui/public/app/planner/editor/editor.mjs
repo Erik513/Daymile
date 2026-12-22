@@ -72,6 +72,7 @@ const changeHandlers = {
   recurrence: () => applyEventRepeat(),
   cadence: () => applyCadence(),
   repeat: () => applyCadence(),
+  due: () => applyCadence(),
   trackQuantity(target) { toggleFields(dialog.querySelector('#measurement-fields'), target.checked); },
   start(target) {
     const end = form.elements.end;

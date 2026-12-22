@@ -136,7 +136,7 @@ export function applyCadence() {
   const interval = INTERVAL_CADENCES.includes(cadence);
   const fixed = form.querySelector('input[name="repeat"][value="fixed"]').checked;
   const shown = { weekdays: cadence === 'weekdays', monthdays: cadence === 'monthdays', monthweekday: cadence === 'monthweekday',
-    weeks: cadence === 'weeks', interval, due: interval && fixed };
+    weeks: cadence === 'weeks', interval, due: interval && fixed, soon: interval && (!fixed || form.elements.due.value !== 'start') };
   for (const element of dialog.querySelectorAll('[data-cadence-part]')) toggleFields(element, shown[element.dataset.cadencePart]);
   const every = form.elements.every;
   every.max = cadence === 'weekdays' ? 52 : ['monthdays', 'monthweekday'].includes(cadence) ? 12 : 365;
@@ -156,6 +156,22 @@ export function timesOption(entry) {
     <p class="hint">${t('Tick each time separately, e.g. pills at 08:00 and 20:00. Done once all are ticked.', 'Jede Uhrzeit wird einzeln abgehakt, z. B. Tabletten um 08:00 und 20:00. Erledigt, wenn alle abgehakt sind.')}</p>
     <div class="time-rows">${raw(times.map(timeRow).join(''))}</div>
     <button type="button" class="add-row" data-add-time>${raw(icon('plus'))}${t('Add time', 'Uhrzeit hinzufügen')}</button>`);
+}
+
+/** From how many days before its date this entry is "due soon"; empty follows the general setting. */
+export function soonOption(entry) {
+  const general = store.data?.dueSoonDays ?? 2;
+  return optionRow('soon', 'bell', t('Due soon', 'Bald fällig'), html`<div class="field">
+      <div class="input-unit"><input name="soonDays" type="number" min="0" max="365" step="1" inputmode="numeric" value="${entry?.soonDays ?? ''}" placeholder="${general}" aria-label="${t('Days before', 'Tage vorher')}"><span>${t('days before', 'Tage vorher')}</span></div>
+      <span class="hint">${t('Empty follows the setting for all entries (' + general + ' days).', 'Leer gilt die Einstellung für alle Einträge (' + general + ' Tage).')}</span>
+    </div>`);
+}
+
+/** A routine on set days, or due on the date itself, is only up on its day; there is nothing to warn about ahead. */
+export function routineSoonOption(entry) {
+  const interval = !['weekdays', 'monthdays', 'monthweekday'].includes(cadenceOf(entry));
+  const shown = interval && (entry?.repeat === 'afterCompletion' || (entry?.due ?? 'end') !== 'start');
+  return soonOption(entry).replace('<details class="option"', '<details class="option" data-cadence-part="soon"' + (shown ? '' : ' hidden'));
 }
 
 export function pauseRow(pause) {

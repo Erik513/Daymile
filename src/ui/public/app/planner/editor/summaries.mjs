@@ -9,6 +9,7 @@ import { fitnessSourceLabel } from '../goal-card.mjs';
 /** Short current value of each option, shown while it is folded. */
 const SUMMARIES = {
   daywindow: () => form.elements.dayWindow?.selectedOptions[0]?.textContent ?? '',
+  soon: () => form.elements.soonDays?.value ? form.elements.soonDays.value + ' ' + t('days before', 'Tage vorher') : t('Automatic', 'Automatisch'),
   times: () => list(form.querySelectorAll('[name="timeOfDay"]'), (input) => input.value) || t('Off', 'Aus'),
   measurement: () => form.elements.trackQuantity?.checked ?
     [form.elements.targetAmount.value, form.elements.measurementUnit.value].filter(Boolean).join(' ') : t('Off', 'Aus'),

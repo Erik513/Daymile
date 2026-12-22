@@ -11,7 +11,7 @@ import { addDays } from '../shared/calendar.mjs';
 import { categoriesForEntry, categoryIdsOf, deleteCategory, saveCategory, setCategories } from './categories.mjs';
 import { endCalendar, entryToday } from './day-window.mjs';
 import { duplicateEntry, ENTRY_KINDS, entryFields, updateTaskCompletion } from './entries.mjs';
-import { checkLimit, feedLinkedGoals, linkFitness, linkRoutine, linkSteps, setDayWindow, syncStepRoutine } from './entry-links.mjs';
+import { checkLimit, feedLinkedGoals, linkFitness, linkRoutine, linkSteps, setDayWindow, setSoonDays, syncStepRoutine } from './entry-links.mjs';
 import { conflict, entryGone, invalid, PlannerError } from '../shared/errors.mjs';
 import { adoptExample } from './examples.mjs';
 import { feedStepGoals, fitnessCommands, writeSteps } from '../fitness/fitness.mjs';
@@ -81,7 +81,10 @@ function save(state, entries, entry, command, { today, calendar }) {
     linkFitness(state, next, command.fields, entry);
   }
   if (command.kind === 'routine') linkSteps(state, next, command.fields, entry);
-  if (['task', 'routine'].includes(command.kind)) setDayWindow(next, command.fields, entry);
+  if (['task', 'routine'].includes(command.kind)) {
+    setDayWindow(next, command.fields, entry);
+    setSoonDays(next, command.fields, entry);
+  }
   if (entry) entries[entries.indexOf(entry)] = next;
   else entries.push(next);
   if (command.kind === 'goal' && next.fitnessSource?.type === 'steps') feedStepGoals(state, today);
