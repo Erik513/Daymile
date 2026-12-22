@@ -150,7 +150,7 @@ panels.addEventListener('change', (event) => {
 panels.addEventListener('click', (event) => {
   const target = event.target.closest('button');
   if (!target) return;
-  const { preference, value, categoryColor, categoryEdit, categoryDelete, useDeviceZone, templateDelete, autoRestore, autoDownload } = target.dataset;
+  const { preference, value, categoryColor, categoryEdit, categoryDelete, useDeviceZone, autoRestore, autoDownload } = target.dataset;
   if (preference && value !== undefined) {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
     return;
@@ -193,19 +193,6 @@ panels.addEventListener('click', (event) => {
     downloadBackup();
     notify(t('Backup downloaded', 'Sicherung heruntergeladen'));
     renderSettings();
-    return;
-  }
-  if (templateDelete) {
-    const template = store.data.templates.find(({ id }) => id === templateDelete);
-    if (!template) return;
-    confirmAction({
-      command: { action: 'deleteTemplate', id: template.id },
-      title: t('Delete template?', 'Vorlage löschen?'),
-      text: t('“' + template.name + '” will be deleted. Entries made from it stay as they are.',
-        '„' + template.name + '“ wird gelöscht. Damit angelegte Einträge bleiben unverändert.'),
-      confirmLabel: t('Delete', 'Löschen'),
-      done: t('Template deleted', 'Vorlage gelöscht')
-    });
     return;
   }
   if ('shareBackup' in target.dataset) {

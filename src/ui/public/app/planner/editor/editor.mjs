@@ -10,7 +10,7 @@ import { latestWeight, stepsProgress } from '../../../../../model/fitness/fitnes
 import { decimalInputValue, formatWeight } from '../../core/format.mjs';
 import { displayEntry, t } from '../../core/i18n.mjs';
 import { change, store } from '../../core/store.mjs';
-import { checklistRow, fieldsFor, templateValues, updateStepMoves } from './entry-fields.mjs';
+import { checklistRow, fieldsFor, updateStepMoves } from './entry-fields.mjs';
 import { milestoneRow } from './goal-fields.mjs';
 import { dialog, errorText, fieldsContainer, form, state, toggleFields } from './parts.mjs';
 import { readFields } from './read-fields.mjs';
@@ -21,10 +21,10 @@ import { deleteWithUndo, notify, showError } from '../../ui/dialogs.mjs';
 
 /**
  * Opens the editor. `entry` edits an existing entry; without one the editor creates a new entry,
- * optionally starting from `prefill` (values of a template or from Fitness) and `templateId`.
+ * optionally starting from `prefill` (values from Fitness).
  */
-export function openEditor(kind, entry, prefill, templateId) {
-  state.editing = { kind, entry, templateId };
+export function openEditor(kind, entry, prefill) {
+  state.editing = { kind, entry };
   const titles = { task: t('Edit task', 'Aufgabe bearbeiten'), routine: t('Edit routine', 'Routine bearbeiten'), goal: t('Edit goal', 'Ziel bearbeiten'), event: t('Edit event', 'Termin bearbeiten') };
   dialog.querySelector('#editor-title').textContent = entry ? titles[kind] : addLabel(kind);
   dialog.dataset.kind = kind;
@@ -103,11 +103,6 @@ dialog.addEventListener('input', (event) => {
 form.addEventListener('invalid', (event) => { event.target.closest('details')?.setAttribute('open', ''); }, true);
 
 dialog.addEventListener('change', (event) => {
-  if (event.target.id === 'template-picker') {
-    const template = (store.data.templates ?? []).find(({ id }) => id === event.target.value);
-    openEditor(state.editing.kind, undefined, template && templateValues(template), template?.id);
-    return;
-  }
   changeHandlers[event.target.name]?.(event.target);
   updateSummaries();
   updateStepMoves();

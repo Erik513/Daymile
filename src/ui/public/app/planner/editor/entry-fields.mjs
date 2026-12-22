@@ -1,4 +1,4 @@
-/** Fields that several kinds of entry have: title, categories, steps, notes and templates; and which fields a kind shows. */
+/** Fields that several kinds of entry have: title, categories, steps and notes; and which fields a kind shows. */
 import { flag, html, raw } from '../../core/format.mjs';
 import { t } from '../../core/i18n.mjs';
 import { icon } from '../../core/icons.mjs';
@@ -62,29 +62,11 @@ function stepsField(entry, kind) {
   </fieldset>`;
 }
 
-/** New entries can start from a saved template. */
-function templatePicker(kind) {
-  const templates = (store.data.templates ?? []).filter((template) => template.kind === kind);
-  if (state.editing.entry || !templates.length) return '';
-  const options = templates.map((template) => html`<option value="${template.id}"${flag('selected', template.id === state.editing.templateId)}>${template.name}</option>`).join('');
-  return html`<label class="field template-picker">${raw(icon('bookmark'))}<span>${t('Start from a template', 'Mit einer Vorlage starten')}</span>
-    <select id="template-picker"><option value="">${t('Empty', 'Leer')}</option>${raw(options)}</select></label>`;
-}
-
-/** The starting values of a template: its settings, dated from today. */
-export function templateValues(template) {
-  const values = structuredClone(template.entry);
-  const existing = new Set(store.data.categories.map(({ id }) => id));
-  values.categoryIds = (values.categoryIds ?? []).filter((id) => existing.has(id));
-  if (template.kind === 'routine') values.start = store.data.today;
-  return values;
-}
-
 const notesOption = (entry) => optionRow('notes', 'note', t('Notes', 'Notizen'),
   html`<textarea name="notes" maxlength="1000" rows="3" aria-label="${t('Notes', 'Notizen')}">${entry?.notes ?? ''}</textarea>`);
 
 export function fieldsFor(kind, entry) {
-  const head = templatePicker(kind) + titleField(kind, entry);
+  const head = titleField(kind, entry);
   const category = categoryField(entry);
   if (kind === 'routine') {
     return head + cadenceFields(entry) + routineDateFields(entry) + stepsField(entry, kind) + category +

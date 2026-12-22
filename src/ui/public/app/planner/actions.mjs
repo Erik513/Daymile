@@ -176,8 +176,7 @@ function render() {
   const sections = noteSection + importance + history + correctSection(kind, entry, store.data.today) + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : (kind === 'event' ? singleDateSection(entry) : '') + postponeSection(kind, entry));
   const unfolded = new Set([...body.querySelectorAll('details.action-fold[open]')].map((fold) => fold.dataset.fold));
   const row = (quick, symbol, label, title = '') => html`<button type="button" class="action-row" data-quick="${quick}" title="${title}">${raw(icon(symbol))}<span>${label}</span></button>`;
-  body.innerHTML = sections + row('duplicate', 'copy', t('Duplicate', 'Duplizieren')) +
-    (kind === 'event' ? '' : row('template', 'bookmark', t('Save as template', 'Als Vorlage speichern'), t('Save its settings as a template for new entries', 'Seine Einstellungen als Vorlage für neue Einträge speichern')));
+  body.innerHTML = sections + row('duplicate', 'copy', t('Duplicate', 'Duplizieren'));
   fold(unfolded, Boolean(notes));
   // Delete on the left, the editor on the right, as in every window.
   footer.innerHTML = html`<button type="button" class="button secondary danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
@@ -362,8 +361,6 @@ dialog.addEventListener('click', (event) => {
       });
   } else if (quick === 'duplicate') {
     duplicate(entry);
-  } else if (quick === 'template') {
-    send({ action: 'saveTemplate', name: displayEntry(entry).title.slice(0, 60) }, t('Saved as a template. Pick it when you create a new entry.', 'Als Vorlage gespeichert. Wähle sie beim Anlegen eines neuen Eintrags.'));
   } else if (quick === 'skip') {
     const skip = button.dataset.skip === 'true';
     send({ action: 'skip', occurrence: button.dataset.occurrence, skip }, skip ? t('Date skipped', 'Termin ausgelassen') : t('Date restored', 'Termin wiederhergestellt'));

@@ -127,7 +127,7 @@ describeApp('Planning in the browser', () => {
     }
   });
 
-  test('the weekly review, the amount chart, templates and the search work together', async () => {
+  test('the weekly review, the amount chart and the search work together', async () => {
     await addTask('UI-Test erledigt', true);
     // A goal whose value changed during the week shows up in the review.
     await page.eval(`const w = JSON.parse(localStorage.getItem('daymile-workspace')); const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -155,15 +155,7 @@ describeApp('Planning in the browser', () => {
     await page.waitFor(`[...document.querySelectorAll('.row')].some((row) => row.textContent.includes('Schritte'))`);
     await page.eval(`[...document.querySelectorAll('.row')].find((row) => row.textContent.includes('Schritte')).querySelector('[data-action="menu"]').click();`);
     await page.waitFor(`document.querySelector('#actions').open && document.querySelector('#actions .amount-chart')`);
-    // Save it as a template and start a new routine from it.
-    await click('#actions [data-quick="template"]');
-    await page.waitFor(`JSON.parse(localStorage.getItem('daymile-workspace')).content.templates?.length === 1`);
-    // On the routines page "+ New" adds a routine straight away.
-    await click('.toolbar [data-action="new"][data-kind="routine"]');
-    await page.waitFor(`document.querySelector('#editor').open && document.querySelector('#template-picker')`);
-    await page.eval(`const picker = document.querySelector('#template-picker'); picker.value = picker.options[1].value; picker.dispatchEvent(new Event('change', { bubbles: true }));`);
-    await page.waitFor(`document.querySelector('#editor form').elements.title.value === 'Schritte' && document.querySelector('#editor form').elements.trackQuantity.checked`);
-    await page.eval(`document.querySelector('#editor').close();`);
+    await page.eval(`document.querySelector('#actions').close();`);
     // Search across everything.
     await click('#search-button');
     await page.waitFor(`document.querySelector('#search-dialog').open`);

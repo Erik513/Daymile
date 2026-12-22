@@ -126,9 +126,6 @@ const isFitness = (value) => value === undefined || (value && typeof value === '
     isDate(date) && Array.isArray(ids) && ids.every((id) => typeof id === 'string')))) &&
   (value.plans === undefined || (Array.isArray(value.plans) && value.plans.every(isPlan))));
 
-const isTemplate = (value) => hasId(value) && typeof value.name === 'string' && ['task', 'routine', 'goal'].includes(value.kind) &&
-  isEntryOfKind(value.kind, value.entry);
-
 export const NOTE_COLORS = Object.freeze(['red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet']);
 
 export const NOTE_LINK_KINDS = Object.freeze({ task: 'tasks', routine: 'routines', goal: 'goals', event: 'events' });
@@ -158,8 +155,7 @@ export function isWorkspaceContent(content) {
     (content.events === undefined || (Array.isArray(content.events) && content.events.every(isEvent))) &&
     isFitness(content.fitness) &&
     (content.notes === undefined || (Array.isArray(content.notes) && content.notes.every(isNote))) &&
-    (content.noteFolders === undefined || (Array.isArray(content.noteFolders) && content.noteFolders.every(isNoteFolder))) &&
-    (content.templates === undefined || (Array.isArray(content.templates) && content.templates.every(isTemplate)));
+    (content.noteFolders === undefined || (Array.isArray(content.noteFolders) && content.noteFolders.every(isNoteFolder)));
 }
 
 export { isDate, isTime };

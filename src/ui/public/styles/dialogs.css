@@ -317,7 +317,6 @@ textarea.auto-grow { display: block; width: 100%; min-height: 3rem; }
 .auto-backup-list { display: grid; margin-top: .4rem; }
 .auto-backup-list li:first-child { border-top: 0; }
 .auto-backup-actions { display: flex; gap: var(--space-3); }
-.template-list .category-name { flex: 1; }
 .auto-backup-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); padding: .5rem 0; border-top: 1px solid var(--border); }
 
 /* On a phone every dialog is anchored to the top: when its content grows or shrinks (another way to keep an article,

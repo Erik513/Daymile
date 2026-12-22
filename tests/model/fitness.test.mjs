@@ -119,28 +119,6 @@ test('a goal cannot follow both a routine and a fitness value', async () => {
     title: 'Beides', date: '', progress: 0, target: 10, linkedRoutineId: data.routines[0].id, fitnessSource: { type: 'bodyweight' } } }), /either a routine or a fitness/);
 });
 
-test('templates keep an entry\'s settings without its progress or dates', async () => {
-  const { change } = await fixture();
-  let data = await change({ action: 'save', kind: 'routine', fields: {
-    title: 'Wasser trinken', start: '2026-12-01', end: '2027-01-01', every: 1, unit: 'days', measurement: { target: 2, step: 0.25, unit: 'l' } } });
-  const [routine] = data.routines;
-  await change({ action: 'adjustRoutine', kind: 'routine', id: routine.id, occurrence: routine.schedule.current, amount: 0.5, direction: 1 });
-  data = await change({ action: 'saveTemplate', kind: 'routine', id: routine.id, name: 'Wasser' });
-  const [template] = data.templates;
-  assert.equal(template.name, 'Wasser');
-  assert.equal(template.entry.title, 'Wasser trinken');
-  assert.equal(template.entry.end, undefined);
-  assert.equal(template.entry.measurement.amount, 0);
-  assert.equal(template.entry.measurement.target, 2000);
-  assert.notEqual(template.entry.id, routine.id);
-  // Templates survive a backup.
-  const restored = contentFromSnapshot(JSON.parse(JSON.stringify(data)));
-  assert.equal(restored.templates.length, 1);
-  data = await change({ action: 'deleteTemplate', id: template.id });
-  assert.deepEqual(data.templates, []);
-  await assert.rejects(change({ action: 'deleteTemplate', id: template.id }), /already been removed/);
-});
-
 test('fitness data survives a backup', async () => {
   const { change } = await fixture();
   await change({ action: 'savePlan', plan });

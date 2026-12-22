@@ -23,7 +23,7 @@ export const EXTREME_DATA = `(() => {
       const points = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, title: i % 2 ? 'C'.repeat(200) : long, done: i % 3 === 0 }));
       const notes = Array.from({ length: 6 }, (_, i) => ({ id: 'n' + i, title: i % 3 === 2 ? '' : i % 2 ? 'N'.repeat(120) : long, text: i % 3 === 1 ? '' : 'T'.repeat(150) + '\\n' + long.repeat(40),
         items: i % 2 ? points(30) : [], folderId: 'f0', ...(i < 2 ? { pinned: true } : {}), changedAt: new Date().toISOString() }));
-      workspace.content = { ...workspace.content, notes, noteFolders, categories, tasks, routines, goals, templates: [], fitness: { weights, steps, sessions: { [today]: ['d1'] }, days, plans } };
+      workspace.content = { ...workspace.content, notes, noteFolders, categories, tasks, routines, goals, fitness: { weights, steps, sessions: { [today]: ['d1'] }, days, plans } };
       workspace.revision += 5000;
       localStorage.setItem('daymile-workspace', JSON.stringify(workspace));
       const item = (i, title, quantity) => ({ id: 'i' + i + title.length, title, done: i % 2 === 0, ...(quantity ? { quantity } : {}) });

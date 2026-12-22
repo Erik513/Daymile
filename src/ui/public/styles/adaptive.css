@@ -60,7 +60,6 @@
 .pull-refresh.loading svg { animation: pull-spin .8s linear infinite; }
 @keyframes pull-spin { to { transform: rotate(360deg); } }
 .sub-section { padding-top: .6rem; border-top: 1px dashed var(--border); }
-.template-picker { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3) var(--space-4); padding: .55rem .75rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-sunken); }
 .search-row { display: block; padding: 0; }
 .wd-edit-facts [data-direction="down"] { color: var(--green); }
 .wd-edit-facts [data-direction="up"] { color: var(--amber); }

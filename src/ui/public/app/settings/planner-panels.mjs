@@ -1,4 +1,4 @@
-/** The section Plan: planner day, categories and templates. */
+/** The section Plan: planner day and categories. */
 import { flag, html, raw, timeZoneLabel } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
@@ -38,8 +38,7 @@ export function plannerPanel() {
   </form>`;
   // Changes save right away, like the device settings.
   return settingsGroup('time', t('Day and time', 'Tag und Zeit'), form, { first: true }) + pages +
-    settingsGroup('categories', t('Categories', 'Kategorien'), categoriesPanel(), { count: store.data.categories.length }) +
-    settingsGroup('templates', t('Templates', 'Vorlagen'), templatesPanel(), { count: (store.data.templates ?? []).length });
+    settingsGroup('categories', t('Categories', 'Kategorien'), categoriesPanel(), { count: store.data.categories.length });
 }
 
 function categoriesPanel() {
@@ -62,19 +61,4 @@ function categoriesPanel() {
     </form>
     ${raw(list ? '<ul class="category-list">' + list + '</ul>' :
       html`<p class="hint">${t('Create categories to group tasks, routines, goals and events.', 'Lege Kategorien an, um Aufgaben, Routinen, Ziele und Termine zu gruppieren.')}</p>`)}`;
-}
-
-const KIND_NAMES = () => ({ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), goal: t('Goal', 'Ziel') });
-
-function templatesPanel() {
-  if (!store.data) return html`<p class="hint">${t('Connect your workspace to manage templates.', 'Verbinde deinen Arbeitsbereich, um Vorlagen zu verwalten.')}</p>`;
-  const names = KIND_NAMES();
-  const list = (store.data.templates ?? []).map((template) => html`<li>
-      <span class="kind-icon ${template.kind}">${raw(icon(template.kind))}</span><span class="category-name">${template.name}</span>
-      <span class="count">${names[template.kind]}</span>
-      <button type="button" class="icon-button danger" data-template-delete="${template.id}" aria-label="${t('Delete template ', 'Vorlage löschen: ') + template.name}">${raw(icon('remove'))}</button>
-    </li>`).join('');
-  return html`<p class="hint">${t('Templates start new tasks, routines and goals with the same settings. Save one from the ⋯ menu of an entry; pick it when you create a new entry.',
-    'Vorlagen starten neue Aufgaben, Routinen und Ziele mit denselben Einstellungen. Speichere sie im ⋯-Menü eines Eintrags und wähle sie beim Anlegen eines neuen Eintrags.')}</p>` +
-    (list ? '<ul class="category-list template-list">' + list + '</ul>' : html`<p class="hint">${t('No templates yet.', 'Noch keine Vorlagen.')}</p>`);
 }

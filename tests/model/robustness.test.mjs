@@ -32,7 +32,6 @@ async function setup() {
   data = await change({ action: 'save', kind: 'goal', fields: { title: 'Ziel', date: '', direction: 'decrease', target: 70, progress: 80, startValue: 80, milestones: [{ target: 75, days: 1 }] } });
   data = await change({ action: 'savePlan', plan: { name: 'Plan', days: [{ name: 'A', weekdays: [1], exercises: [{ name: 'Kniebeuge', sets: 3, reps: 8, unit: 'reps', weight: 50 }] }] } });
   data = await change({ action: 'logWeight', weight: 80.5 });
-  data = await change({ action: 'saveTemplate', kind: 'task', id: data.tasks[0].id, name: 'Vorlage' });
   return { planner, change, data, saved: storage.getItem(STORAGE_KEY) };
 }
 
@@ -44,7 +43,6 @@ function bases(data) {
   const [plan] = data.fitness.plans;
   const [day] = plan.days;
   const [exercise] = day.exercises;
-  const [template] = data.templates;
   const [category] = data.categories;
   const task$ = { kind: 'task', id: task.id };
   const routine$ = { kind: 'routine', id: routine.id };
@@ -89,9 +87,7 @@ function bases(data) {
     deletePlan: { action: 'deletePlan', id: plan.id },
     logSession: { action: 'logSession', planId: plan.id, dayId: day.id, done: true },
     setExerciseValue: { action: 'setExerciseValue', planId: plan.id, dayId: day.id, exerciseId: exercise.id, weight: 55, reps: 9 },
-    importWeights: { action: 'importWeights', weights: { '2026-11-01': 79 }, marks: { '2026-11-01': { trained: 1 } } },
-    saveTemplate: { action: 'saveTemplate', kind: 'task', id: task.id, name: 'Neu' },
-    deleteTemplate: { action: 'deleteTemplate', id: template.id }
+    importWeights: { action: 'importWeights', weights: { '2026-11-01': 79 }, marks: { '2026-11-01': { trained: 1 } } }
   };
 }
 

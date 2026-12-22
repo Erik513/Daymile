@@ -33,7 +33,7 @@ Open **Settings** at the bottom of the sidebar (top right on phones). Changes ap
 | --- | --- | --- |
 | General | this browser | Language (English/Deutsch, defaults to the browser language), start page, first day of the week, which areas are shown and which stand third and fourth, theme (System, Light, Dark), accent colour, comfortable or compact density |
 | Today | this browser | How many goals, upcoming routines and completed entries show, confetti, daily summary and app icon counter |
-| Plan | this browser’s planner | Time zone, when the planner day starts, the “Due soon” threshold, automatic deletion of completed tasks, which lists are shown, categories, templates |
+| Plan | this browser’s planner | Time zone, when the planner day starts, the “Due soon” threshold, automatic deletion of completed tasks, which lists are shown, categories |
 | Household | this browser | Show the area; manage households, categories and storage locations |
 | Fitness | planner / this browser | Show the area, when a fitness day ends, whether steps and weight are required each day, tracking alcohol |
 | Trips | this browser | Show the area; your trips |
@@ -193,7 +193,6 @@ Open an entry’s ⋯ menu for quick changes:
 - See the **History** of a routine (its last 14 dates as done, partly done or missed, with streak, completion rate and average amount) or a goal (its value over time against the target). Daymile records from the moment a routine is created or first used after this update. The **Week** view starts with the weekly review (below).
 - **Weekly review:** switch **Today** to **Week** to see what happened in this or an earlier week (up to twelve weeks back): finished tasks, routine dates kept (with a strip of each routine’s dates, the strongest routine and the one that needs attention), changes of your goals, trainings and body weight.
 - **Amounts over time:** a routine that tracks an amount shows bars per date in its history (last 7 or 30 dates) with the target as a dashed line, plus total, average, best value and how often the target was reached. Expanded measured routines show a small chart of the last seven dates.
-- **Templates:** choose **Save as template** in the ⋯ menu of a task, routine or goal. When you create a new entry, **Start from a template** fills the editor with its settings (without progress and dates; routines start today). Manage them under **Settings → Plan → Templates**.
 - **Search everything:** the magnifier in the sidebar (top right on phones), <kbd>/</kbd> or <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> searches titles, notes, categories and training plans of all areas. The lists also have an **Important** filter next to the category filter.
 - **Trip reminder:** when a trip from the Trips area starts within two weeks (or is running), **Today** shows its destination, the countdown and how many to-do, shopping and packing items are still open.
 - **On a computer:** pages have a comfortable reading width; **Today** and **Trips** stand in two columns, entry windows open at the right edge, and the sidebar names the keyboard shortcuts.

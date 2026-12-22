@@ -25,7 +25,6 @@ import { recordRoutineLog, routineTargetOn } from './routines/history.mjs';
 import { currentOccurrence } from './routines/schedule.mjs';
 import { keepExceptions, monthRule, moveEventDate, skipEventDate } from './events.mjs';
 import { fitnessCalendar, saveSettings } from './settings.mjs';
-import { templateCommands } from './templates.mjs';
 
 /** Puts a deleted entry back (undo). `entry` is the stored entry, `index` its old position. */
 function restoreEntry(state, { kind, entry, index, linkedGoals = [] }) {
@@ -62,7 +61,6 @@ const workspaceCommands = {
     fitnessCommands.importWeights(state, command, context);
     for (const date of Object.keys(command.steps ?? {}).sort()) syncStepRoutine(state, date, context.today);
   },
-  ...templateCommands,
   ...noteCommands,
   clearExamples(state) {
     for (const collection of Object.values(ENTRY_KINDS)) {

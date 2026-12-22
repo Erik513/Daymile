@@ -83,7 +83,6 @@ export function buildSnapshot(workspace, now) {
     fitnessToday: fitnessCalendar(content, calendar).today(now),
     ...settings,
     categories: content.categories ?? [],
-    templates: content.templates ?? [],
     fitness: fitnessOf(content),
     notes: content.notes ?? [],
     noteFolders: content.noteFolders ?? [],
@@ -129,10 +128,9 @@ export function contentFromSnapshot(snapshot) {
       !isDate(snapshot.today) || !isWorkspaceContent(snapshot)) {
     throw new Error('This file is not a Daymile workspace snapshot.');
   }
-  const { dayStart, timeZone, dueSoonDays, taskRetentionDays, fitnessDayEnd, categories, templates, fitness, notes, noteFolders } = snapshot;
+  const { dayStart, timeZone, dueSoonDays, taskRetentionDays, fitnessDayEnd, categories, fitness, notes, noteFolders } = snapshot;
   const content = {
     dayStart, timeZone, dueSoonDays, taskRetentionDays, fitnessDayEnd, categories: categories ?? [],
-    ...(templates?.length ? { templates } : {}),
     ...(fitness ? { fitness } : {}),
     ...(notes?.length ? { notes } : {}),
     ...(noteFolders?.length ? { noteFolders } : {}),
