@@ -66,8 +66,6 @@
   border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
 .save-note .icon { width: .9rem; height: .9rem; }
 
-@media (max-width: 52rem) {
-}
 
 @media (max-width: 24rem) {
   .install-button > span:not(.icon-slot) { display: none; }
@@ -96,14 +94,6 @@
 .trip-pair .picker-input { margin-top: 0; }
 
 /* Packing list: name and quantity are fields in the row; the tools sit on a line of their own under it. */
-.row.packing-row { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--space-3); align-items: center; }
-.packing-fields { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem; gap: var(--space-3); min-width: 0; }
-.packing-fields input { width: 100%; min-width: 0; }
-.packing-tools { grid-column: 2; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); min-width: 0; }
-.packing-tools .select-field { flex: 1 1 auto; min-width: 0; max-width: 12rem; margin-right: auto; }
-.packing-tools .select-field.compact select { width: 100%; max-width: none; min-width: 0; padding-left: .7rem; text-overflow: ellipsis; }
-@media (max-width: 22rem) { .packing-fields { grid-template-columns: minmax(0, 1fr) 3.5rem; } }
-.packing-tools .icon-button:disabled { opacity: .3; }
 .packing-tasks { display: flex; flex-wrap: wrap; gap: var(--space-4); padding-bottom: .6rem; }
 .packing-tasks .button span { display: inline; }
 .trip-category > summary { cursor: pointer; list-style: none; }
@@ -112,12 +102,7 @@
 .trip-category[open] > summary::after { transform: rotate(-135deg); }
 .trip-group .trip-group-name { min-width: 0; overflow-wrap: anywhere; }
 .trip-group .icon-button { width: 1.8rem; height: 1.8rem; margin-left: auto; opacity: .7; }
-.packing-row input, .packing-row select { min-height: 2.2rem; padding-block: .25rem; }
 
-@media (min-width: 40rem) {
-  .row.packing-row { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .packing-tools { grid-column: 3; }
-}
 
 /* Phones: station names are long, so start and destination each take a whole row. */
 @media (max-width: 30rem) {
@@ -143,3 +128,24 @@
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .date-button .icon { flex: none; width: 1rem; height: 1rem; color: var(--text-subtle); }
 .date-button span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The reading view of a trip: facts and a way to follow. */
+.trip-facts { display: grid; margin: 0; }
+.trip-facts > div { display: flex; align-items: center; gap: var(--space-4); min-height: 2.75rem; border-top: 1px solid var(--border); }
+.trip-facts > div:first-child { border-top: 0; }
+.trip-facts dt { flex: none; width: 6.5rem; color: var(--text-muted); font-size: var(--size-s); }
+.trip-facts dd { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.trip-read-text { display: grid; flex: 1; align-content: center; gap: var(--space-1); min-width: 0; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.trip-way .row { display: flex; align-items: center; gap: var(--space-4); }
+.trip-way .row > .icon-button, .trip-way .row > .check { flex: none; }
+.trip-way .is-done .entry-title { color: var(--text-subtle); text-decoration: line-through; }
+.trip-amount { flex: none; min-width: 2.75rem; min-height: 2.25rem; padding: 0 .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: 650 var(--size-m)/1 var(--font-body); cursor: pointer; }
+/* On a phone "Edit" and "Done" are their symbol, so title and countdown stay on one line. */
+@media (max-width: 30rem) {
+  .trip-card .card-actions [data-action="trip-card-edit"] span { display: none; }
+  .trip-card .card-actions [data-action="trip-card-edit"] { width: var(--control-height, 2.5rem); padding-inline: 0; justify-content: center; }
+}
+.trip-list .row.trip-row { min-height: 3rem; padding-block: .25rem; }
+.trip-card > .card-head { flex-wrap: nowrap; }
+.trip-card > .card-head .card-title { flex: 1; min-width: 0; }
+.trip-card > .card-head .card-actions { flex: none; flex-wrap: nowrap; }

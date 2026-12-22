@@ -11,7 +11,6 @@ import { keepAwake } from '../ui/wake-lock.mjs';
 import { areaOf, areaTarget, BOTTOM_BAR_SLOTS, navigationAreas, pageInfo, PLAN_PAGES, saveView, view, visiblePages } from './areas.mjs';
 import { eventsSoon, pageProgress, renderPage } from '../planner/views.mjs';
 import { backupNotice } from '../settings/backup.mjs';
-import { isQuietTripRender } from '../trips/forms.mjs';
 import { fitTextareas } from '../ui/autogrow.mjs';
 import { fitNotes } from '../notes/notes.mjs';
 import { TRIP_PAGES } from '../trips/trips.mjs';
@@ -141,7 +140,6 @@ export function render() {
   if (PLAN_PAGES.includes(key)) view.lastPlan = key;
   if (HOUSEHOLD_PAGES.includes(key)) view.lastHousehold = key;
   if (TRIP_PAGES.includes(key)) view.lastTrip = key;
-  if (isQuietTripRender() && TRIP_PAGES.includes(key) && key === renderedPage) return;
   saveView();
   const place = placeOf(key);
   const direction = shownPlace ? Math.sign(place.map((value, index) => value - shownPlace[index]).find(Boolean) ?? 0) : 0;

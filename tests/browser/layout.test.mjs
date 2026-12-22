@@ -70,6 +70,7 @@ describe('Layout without horizontal scrollbars', { skip: !browserPath() && 'no C
         pageState('shopping list', '#shopping'),
         pageState('stock', '#stock'),
         pageState('trip', '#trips'),
+        pageState('trip fields', '#trips', `document.querySelectorAll('#view-content [data-action="trip-card-edit"][aria-pressed="false"]').forEach((button) => document.querySelector('#view-content [data-action="trip-card-edit"][data-card="' + button.dataset.card + '"]').click());`),
         pageState('trip lists', '#trip-lists'),
         pageState('packing list', '#trip-packing'),
         dialogState('trips menu', '#trips', `document.querySelector('[data-action="trips-menu"]').click();`, '#trips-menu'),

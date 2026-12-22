@@ -112,8 +112,6 @@
 /* Only logo and name link to Today (the bar around them is just space on phones). */
 .brand > * { pointer-events: auto; }
 img, svg, a { -webkit-user-drag: none; }
-.packing-tools .icon-button { width: 2rem; height: 2rem; }
-.packing-row { padding-block: .45rem; }
 .qr-box svg { display: block; width: 100%; max-width: 18rem; height: auto; background: #fff; border-radius: var(--radius-sm); }
 .days-chip[data-late="true"] { background: var(--red-soft); color: var(--red); }
 

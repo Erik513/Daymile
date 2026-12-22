@@ -13,6 +13,10 @@ describeApp('Trips in the browser', () => {
       await page.waitFor(`document.querySelector('[data-action="trips-menu"]')?.textContent.includes('Lissabon')`);
       assert.equal(await text('#page-title'), 'Trips');
       assert.equal(await text('[id^="trip-summary-outbound"]'), '08:00 – about 09:30 (1 h 30 min)');
+      // The trip is read first; "Edit" shows the fields.
+      assert.equal(await page.eval(`return document.querySelector('[data-trip-input="leg"]');`), null);
+      await page.eval(`document.querySelector('[data-action="trip-card-edit"][data-card="outbound"]').click();`);
+      await page.waitFor(`document.querySelector('[data-trip-input="leg"]')`);
       // A field saves when it is left; the times are calculated again at once, the focus stays in the next field.
       await page.eval(`const field = document.querySelector('[data-trip-input="leg"][data-name="duration"]'); const next = document.querySelector('[data-trip-input="leg"][data-name="mode"]');
         field.focus(); field.value = '200'; next.focus(); field.dispatchEvent(new Event('change', { bubbles: true }));`);
@@ -58,7 +62,9 @@ describeApp('Trips in the browser', () => {
   test('a trip that starts soon is announced on Today, and safety copies are kept', async () => {
     await page.eval(`location.hash = '#trips';`);
     await page.waitFor(`document.querySelector('[data-action="trip-dates"]')`);
-    await page.eval(`document.querySelector('[data-action="trip-dates"]').click();`);
+    await page.eval(`document.querySelector('[data-action="trip-card-edit"][data-card="outbound"][aria-pressed="false"]')?.click();`);
+    await page.waitFor(`document.querySelector('[data-action="trip-dates"][data-journey="outbound"]')`);
+    await page.eval(`document.querySelector('[data-action="trip-dates"][data-journey="outbound"]').click();`);
     await page.eval(`const picker = document.querySelector('#date-dialog [data-date-picker]');
       const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
       if (!picker.querySelector('[data-day="' + day + '"]')) picker.querySelector('[data-month-step="1"]').click();

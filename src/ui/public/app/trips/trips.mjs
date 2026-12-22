@@ -10,13 +10,13 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { editDialog, openEdit, renderEditDialog } from './edit-dialog.mjs';
 import { listsPage, packingPage } from './lists.mjs';
-import { findItem, itemTitle, JOURNEY_TITLES, LIST_TITLES, tripName, withUndo } from './names.mjs';
-import { routePage } from './route.mjs';
+import { findItem, JOURNEY_TITLES, LIST_TITLES, tripName, withUndo } from './names.mjs';
+import { routePage, toggleEditing } from './route.mjs';
 import { openTripsMenu, renderTripsMenu } from './trips-menu.mjs';
-import { activeTrip, changeTrips, trips } from './trips-store.mjs';
+import { activeTrip, changeTrips, redrawTrips, trips } from './trips-store.mjs';
 import { areaBar, restoreButton, segmented } from '../ui/blocks.mjs';
 import { openDateDialog } from '../ui/date-dialog.mjs';
-import { confirmAction, notify } from '../ui/dialogs.mjs';
+import { notify } from '../ui/dialogs.mjs';
 
 /** The pages of the trips area, in the order of its switch. */
 export const TRIP_PAGES = ['trips', 'trip-lists', 'trip-packing'];
@@ -104,23 +104,17 @@ export const tripsActions = {
   'trips-menu': openTripsMenu,
   'trip-check': onTrip(({ list, id }, trip) => ({ action: 'checkItem', list, itemId: id, done: !findItem(trip, list, id)?.item.done })),
   'trip-item-edit': ({ list, id }) => openEdit({ type: 'item', list, id }),
+  'trip-card-edit'({ card }) {
+    const trip = activeTrip();
+    if (!trip) return;
+    toggleEditing(trip.id, card);
+    redrawTrips();
+  },
   'trip-category-edit': ({ id }) => openEdit({ type: 'category', id }),
   'trip-category-new': () => openEdit({ type: 'category' }),
   'trip-suggestions'() {
     const trip = activeTrip();
     if (trip) return withUndo(trip, { action: 'addSuggestions', tripId: trip.id }, t('Example entries inserted', 'Beispieleinträge eingefügt'));
-  },
-  'trip-item-move': onTrip(({ id, direction }) => ({ action: 'moveItem', list: 'packing', itemId: id, direction: Number(direction) })),
-  'trip-item-delete'({ id }) {
-    const trip = activeTrip();
-    const found = trip && findItem(trip, 'packing', id);
-    if (!found) return;
-    const name = itemTitle(found.item);
-    confirmAction({
-      title: t('Delete entry?', 'Eintrag löschen?'), text: t('“' + name + '” is taken off the packing list.', '„' + name + '“ wird von der Packliste genommen.'),
-      confirmLabel: t('Delete', 'Löschen'),
-      apply: async () => { await withUndo(trip, { action: 'removeItem', tripId: trip.id, list: 'packing', itemId: id }, t('“' + name + '” deleted', '„' + name + '“ gelöscht')); return true; }
-    });
   },
   'trip-clear'({ list }) {
     const trip = activeTrip();

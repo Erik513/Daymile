@@ -104,7 +104,7 @@ export function notesPage(data) {
   if (noteView.folder && noteView.folder !== 'none' && !folderName(data, noteView.folder)) noteView.folder = '';
   const folders = data.noteFolders;
   // The folders stand as chips below the toolbar.
-  const chip = (value, label) => html`<button type="button" class="filter-chip" data-action="note-folder" data-folder="${value}" aria-pressed="${value === noteView.folder}">${label}</button>`;
+  const chip = (value, label) => html`<button type="button" class="filter-chip" data-action="note-folder" data-folder="${value}" aria-pressed="${String(value === noteView.folder)}">${label}</button>`;
   const chips = folders.length ? '<div class="folder-chips" role="group" aria-label="' + t('Folder', 'Ordner') + '">' + chip('', t('All', 'Alle')) +
     folders.map(({ id, name }) => chip(id, name)).join('') + chip('none', t('Without folder', 'Ohne Ordner')) + '</div>' : '';
   const choice = (id, label, list, labels, active) => selectField({ label, active, control: html`<select id="${id}">${raw(list.map((value) =>

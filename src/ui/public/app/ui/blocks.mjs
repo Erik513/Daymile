@@ -51,7 +51,7 @@ export function listToolbar({ key, search = '', filters = '', count = 0, add = '
   const open = openFilters.has(key);
   const label = t('Filter and order', 'Filtern und sortieren');
   return html`<div class="toolbar list-toolbar">${raw(before)}
-    <div class="list-toolbar-main">${raw(search)}${raw(filters ? html`<button type="button" class="icon-button filter-button${raw(count ? ' is-active' : '')}" data-filters="${key}" aria-expanded="${open}" aria-label="${label + (count ? ' (' + count + ')' : '')}" title="${label}">${raw(icon('filter'))}${raw(count ? html`<span class="filter-count">${count}</span>` : '')}</button>` : '')}${raw(add)}</div>
+    <div class="list-toolbar-main">${raw(search)}${raw(filters ? html`<button type="button" class="icon-button filter-button${raw(count ? ' is-active' : '')}" data-filters="${key}" aria-expanded="${String(open)}" aria-label="${label + (count ? ' (' + count + ')' : '')}" title="${label}">${raw(icon('filter'))}${raw(count ? html`<span class="filter-count">${count}</span>` : '')}</button>` : '')}${raw(add)}</div>
     ${raw(filters ? html`<div class="list-filters"${flag('hidden', !open)}>${raw(filters)}</div>` : '')}
   </div>`;
 }

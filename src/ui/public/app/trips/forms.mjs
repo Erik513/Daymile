@@ -19,13 +19,8 @@ const COMMANDS = {
   field: (tripId, { name }, value) => ({ action: 'setField', tripId, field: name, value }),
   meet: (tripId, { journey, name }, value) => ({ action: 'updateMeet', tripId, journey, fields: { [name]: value } }),
   leg: (tripId, { journey, leg, name }, value) => ({ action: 'updateLeg', tripId, journey, legId: leg, fields: { [name]: value } }),
-  item: (tripId, { journey, leg, name }, value) => ({ action: 'updateItem', tripId, list: journey, itemId: leg, fields: { [name]: value } }),
   stop: (tripId, { journey, leg, name }, value) => ({ action: 'updateStop', tripId, journey, legId: leg, fields: { [name]: value } })
 };
-
-let quietRender = false;
-/** True once for the draw that follows a change already visible in the page. */
-export const isQuietTripRender = () => quietRender;
 
 /** Saves a trip field that was changed; returns false if `element` is not one. */
 export function saveTripField(element) {
@@ -55,13 +50,10 @@ export function saveTripField(element) {
     }
     element.removeAttribute('aria-invalid');
   }
-  // A name or quantity typed in the list is already on screen: no redraw (it would swallow the tap that left the field).
-  quietRender = kind === 'item' && element.dataset.name !== 'categoryId';
   changeTrips(COMMANDS[kind](trip.id, dataset, value), true)
     // Fields save themselves when left, so say so (ticks show it on their own).
     .then((saved) => { if (saved && element.type !== 'checkbox') notify(t('Saved', 'Gespeichert')); })
-    .catch((error) => { quietRender = false; notify(error.message, 'error'); redrawTrips(); })
-    .finally(() => { quietRender = false; });
+    .catch((error) => { notify(error.message, 'error'); redrawTrips(); });
   return true;
 }
 

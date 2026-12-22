@@ -1,20 +1,23 @@
 /** The lists of a trip: to-dos, shopping and the packing list by category. */
 import { flag, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
+import { preferences } from '../core/preferences.mjs';
 import { icon } from '../core/icons.mjs';
 import { categoryName, itemTitle, LIST_TITLES } from './names.mjs';
-import { checkButton, input, isOpen } from './parts.mjs';
+import { checkButton, isOpen } from './parts.mjs';
 import { cardHead, countBadge, emptyState } from '../ui/blocks.mjs';
 
 /* ----- Lists: to-dos, shopping, packing ----- */
 
+/** A tap on the line ticks it (as on the shopping list, unless switched off); the amount or ⋯ opens the entry. */
 function itemRow(list, item) {
   const title = itemTitle(item);
+  const target = html`data-list="${list}" data-id="${item.id}"`;
+  const tap = preferences().shoppingTapTicks ? 'data-action="trip-check"' : 'data-action="trip-item-edit" aria-haspopup="dialog"';
   return html`<li class="row trip-row${raw(item.done ? ' is-done' : '')}">
-    ${raw(checkButton('trip-check', item.done, title, html`data-list="${list}" data-id="${item.id}"`))}
-    <div class="row-body"><button type="button" class="entry-title opens" data-action="trip-item-edit" data-list="${list}" data-id="${item.id}" aria-haspopup="dialog"><span>${title}</span></button></div>
-    <span class="shopping-amount">${item.quantity ?? ''}</span>
-    <button type="button" class="icon-button" data-action="trip-item-edit" data-list="${list}" data-id="${item.id}" aria-haspopup="dialog" aria-label="${t('Edit ', 'Bearbeiten: ') + title}">${raw(icon('more'))}</button>
+    ${raw(checkButton('trip-check', item.done, title, target))}
+    <div class="row-body"><button type="button" class="entry-title opens" ${raw(tap)} ${raw(target)}><span>${title}</span></button></div>
+    <button type="button" class="${item.quantity ? 'trip-amount' : 'icon-button'}" data-action="trip-item-edit" ${raw(target)} aria-haspopup="dialog" aria-label="${t('Edit ', 'Bearbeiten: ') + title}">${raw(item.quantity ? html`${item.quantity}` : icon('more'))}</button>
   </li>`;
 }
 
@@ -50,26 +53,6 @@ export const listsPage = (trip) => simpleList(trip, 'todos') + simpleList(trip, 
 /** The category the quick input of the packing list adds to. */
 export const packing = { categoryId: '' };
 
-/** A packing entry edited right in the list: name and quantity are fields, the buttons move it or delete it. */
-function packingRow(trip, category, item, index) {
-  const title = itemTitle(item);
-  const base = { kind: 'item', journey: 'packing', leg: item.id };
-  const move = (direction, symbol, label, disabled) => html`<button type="button" class="icon-button" data-action="trip-item-move" data-id="${item.id}" data-direction="${direction}" aria-label="${label + title}"${flag('disabled', disabled)}>${raw(icon(symbol))}</button>`;
-  return html`<li class="row trip-row packing-row${raw(item.done ? ' is-done' : '')}">
-    ${raw(checkButton('trip-check', item.done, title, html`data-list="packing" data-id="${item.id}"`))}
-    <div class="packing-fields">
-      ${raw(input({ ...base, name: 'title', value: title, label: t('Name of the entry', 'Name des Eintrags'), extra: ' maxlength="200" enterkeyhint="done"' }))}
-      ${raw(input({ ...base, name: 'quantity', value: item.quantity ?? '', label: t('Quantity of ', 'Anzahl von ') + title, placeholder: t('Qty', 'Anz.'), extra: ' maxlength="12" enterkeyhint="done"' }))}
-    </div>
-    <div class="packing-tools">
-      <label class="select-field compact"><span class="sr-only">${t('Category of ', 'Kategorie von ') + title}</span><select data-trip-input="item" data-name="categoryId" data-journey="packing" data-leg="${item.id}" aria-label="${t('Move to category: ', 'In Kategorie verschieben: ') + title}">${raw(trip.packing.map((other) =>
-        html`<option value="${other.id}"${flag('selected', other === category)}>${categoryName(other)}</option>`).join(''))}</select></label>
-      ${raw(move(-1, 'up', t('Move up: ', 'Nach oben: '), index === 0))}${raw(move(1, 'down', t('Move down: ', 'Nach unten: '), index === category.items.length - 1))}
-      <button type="button" class="icon-button danger" data-action="trip-item-delete" data-id="${item.id}" aria-label="${t('Delete ', 'Löschen: ') + title}">${raw(icon('remove'))}</button>
-    </div>
-  </li>`;
-}
-
 export function packingPage(trip) {
   const items = trip.packing.flatMap((category) => category.items);
   const empty = !items.length;
@@ -80,16 +63,16 @@ export function packingPage(trip) {
   const groups = trip.packing.map((category) => html`<details class="trip-category" data-trip-fold="cat-${category.id}"${flag('open', isOpen('cat-' + category.id))}>
       <summary class="shopping-group trip-group"><span class="trip-group-name">${categoryName(category)}</span><span class="count">${counted(category.items)}</span>
         <button type="button" class="icon-button" data-action="trip-category-edit" data-id="${category.id}" aria-haspopup="dialog" aria-label="${t('Rename or delete category ', 'Kategorie umbenennen oder löschen: ') + categoryName(category)}">${raw(icon('edit'))}</button></summary>
-      ${raw(category.items.length ? '<ul class="rows">' + category.items.map((item, index) => packingRow(trip, category, item, index)).join('') + '</ul>' : html`<p class="hint trip-empty">${t('Nothing in here yet.', 'Hier ist noch nichts drin.')}</p>`)}</details>`).join('');
+      ${raw(category.items.length ? '<ul class="rows">' + category.items.map((item) => itemRow('packing', item)).join('') + '</ul>' : html`<p class="hint trip-empty">${t('Nothing in here yet.', 'Hier ist noch nichts drin.')}</p>`)}</details>`).join('');
   return html`<section class="card list-card trip-list trip-packing">
     ${raw(cardHead({ tone: 'trip', iconName: 'suitcase', title: LIST_TITLES().packing, note: countBadge(counted(items)), tools: html`
       <div class="card-actions">${raw(clearButton('packing', items.length))}</div>` }))}
+    ${raw(trip.packing.length ? addForm('packing', t('e.g. swimwear', 'z. B. Badesachen'), select) : '')}
+    ${raw(empty ? html`<p class="hint trip-empty">${t('“Insert examples” adds typical things to pack, sorted into categories. You can change or delete every one afterwards, and take the whole insert back.', '„Beispiele einfügen“ ergänzt typische Dinge zum Einpacken, nach Kategorien sortiert. Du kannst jeden danach ändern oder löschen und das ganze Einfügen rückgängig machen.')}</p>` : '')}
+    ${raw(trip.packing.length ? groups : emptyState('suitcase', t('No categories yet. Add one or insert the examples.', 'Noch keine Kategorien. Lege eine an oder füge die Beispiele ein.')))}
     <div class="packing-tasks">
       <button type="button" class="button ${empty ? 'primary' : 'secondary'} small" data-action="trip-suggestions">${raw(icon('sparkle'))}<span>${t('Insert examples', 'Beispiele einfügen')}</span></button>
       <button type="button" class="button secondary small" data-action="trip-category-new">${raw(icon('plus'))}<span>${t('Category', 'Kategorie')}</span></button>
     </div>
-    ${raw(trip.packing.length ? addForm('packing', t('e.g. swimwear', 'z. B. Badesachen'), select) : '')}
-    ${raw(empty ? html`<p class="hint trip-empty">${t('“Insert examples” adds typical things to pack, sorted into categories. You can change or delete every one afterwards, and take the whole insert back.', '„Beispiele einfügen“ ergänzt typische Dinge zum Einpacken, nach Kategorien sortiert. Du kannst jeden danach ändern oder löschen und das ganze Einfügen rückgängig machen.')}</p>` : '')}
-    ${raw(trip.packing.length ? groups : emptyState('suitcase', t('No categories yet. Add one or insert the examples.', 'Noch keine Kategorien. Lege eine an oder füge die Beispiele ein.')))}
   </section>`;
 }
