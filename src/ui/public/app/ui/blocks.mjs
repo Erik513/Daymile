@@ -64,7 +64,9 @@ document.addEventListener('click', (event) => {
   if (open) openFilters.add(key);
   else openFilters.delete(key);
   button.setAttribute('aria-expanded', String(open));
-  button.closest('.list-toolbar').querySelector('.list-filters').hidden = !open;
+  const panel = button.closest('.list-toolbar').querySelector('.list-filters');
+  panel.hidden = !open;
+  panel.classList.toggle('is-unfolding', open);
 });
 
 /** The field that filters the list below it. */

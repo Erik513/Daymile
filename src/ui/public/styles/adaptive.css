@@ -43,7 +43,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after, details::details-content { animation: none !important; transition: none !important; }
+  *, *::before, *::after, details::details-content, dialog::backdrop { animation: none !important; transition: none !important; }
 }
 
 .pull-refresh {

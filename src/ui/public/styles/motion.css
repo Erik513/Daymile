@@ -21,3 +21,33 @@ details::details-content { height: 0; overflow: clip; overflow-clip-margin: .4re
 details[open]::details-content { height: auto; opacity: 1; transition: height .2s ease, opacity .2s ease; }
 /* A menu is not a section that folds: it is there at once. */
 .wd-menu::details-content, .wd-menu[open]::details-content { height: auto; opacity: 1; transition: none; }
+
+/* Windows and messages leave as softly as they come; what is leaving takes no more taps. */
+dialog { transition: opacity .16s ease, translate .16s ease, overlay .16s allow-discrete, display .16s allow-discrete; }
+dialog:not([open]) { opacity: 0; translate: 0 .75rem; pointer-events: none; }
+dialog::backdrop { transition: background-color .16s ease, backdrop-filter .16s ease, overlay .16s allow-discrete, display .16s allow-discrete; }
+dialog:not([open])::backdrop { background-color: transparent; backdrop-filter: none; }
+dialog[open]::backdrop { animation: fade-in .16s ease-out; }
+@keyframes fade-in { from { opacity: 0; } }
+.toast { transition: opacity .2s ease, translate .2s ease, display .2s allow-discrete; }
+.toast[hidden] { opacity: 0; translate: 0 .75rem; }
+
+/* On a computer the windows at the side leave to the side. */
+@media (min-width: 52.01rem) {
+  dialog:is(#editor, #actions, #note-editor, #trip-edit, #day-editor, #household-item, #household-article):not([open]) { translate: 2rem 0; }
+}
+
+/* On a phone a window that stands at the bottom slides up from there, and back down. */
+@media (max-width: 30rem) {
+  dialog.sheet:not(.settings):not(.wide-sheet) { transition-duration: .22s; }
+  dialog.sheet:not(.settings):not(.wide-sheet)[open] { animation: sheet-up .24s ease-out; }
+  dialog.sheet:not(.settings):not(.wide-sheet):not([open]) { opacity: 1; translate: 0 100%; }
+}
+@keyframes sheet-up { from { translate: 0 100%; } }
+
+/* What is pressed gives way under the finger. */
+.button:active:not(:disabled), .icon-button:active:not(:disabled), .check:active .check-box, .nav-more:active, #navigation a:active { scale: .95; }
+
+/* The filters unfold instead of jumping in. */
+.list-filters.is-unfolding { animation: unfold .18s ease-out; }
+@keyframes unfold { from { opacity: 0; translate: 0 -.4rem; } }
