@@ -4,6 +4,8 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { PREFERENCE_OPTIONS, preferences } from '../core/preferences.mjs';
 import { store } from '../core/store.mjs';
+import { household } from '../household/household-store.mjs';
+import { basicsState } from '../household/household-stock.mjs';
 import { pageInfo, visiblePages } from '../shell/areas.mjs';
 import { appBadgeSupported } from '../planner/reminders.mjs';
 import { navigationGroup, preferenceSegments, preferenceSelect, preferenceSwitch, settingRow, settingsGroup } from './parts.mjs';
@@ -65,10 +67,24 @@ export function fitnessPanel() {
         preferenceSwitch('fitnessAlcohol')));
 }
 
+/** People, categories, storage locations, households (each in its own window) and the basic stock. */
+function manageRows() {
+  const data = household.data;
+  if (!data) return '';
+  const row = (section, title, text) => settingRow(title, text, html`<button type="button" class="button secondary" data-open-household="${section}" aria-label="${t('Edit ', 'Bearbeiten: ') + title}">${t('Edit', 'Bearbeiten')}</button>`);
+  const { unused, missing } = basicsState(data);
+  const basics = html`<div class="settings-buttons">${raw(missing ? html`<button type="button" class="button secondary" data-basics="stock-add-basics">${t('Add', 'Ergänzen')}</button>` : '')}${raw(unused ?
+    html`<button type="button" class="button secondary" data-basics="stock-remove-unused">${t('Remove unused', 'Ungenutzte entfernen')} (${unused})</button>` : '')}</div>`;
+  return row('categories', t('Categories', 'Kategorien'), t('In the order of your shop.', 'In der Reihenfolge deines Ladens.')) +
+    row('locations', t('Storage locations', 'Lagerorte'), t('Where things are kept at home.', 'Wo zu Hause etwas liegt.')) +
+    row('people', t('People', 'Personen'), t('Who things are for.', 'Für wen Dinge sind.')) +
+    row('households', t('Households', 'Haushalte'), t('Switch, rename or add one, e.g. a holiday flat.', 'Wechseln, umbenennen oder anlegen, z. B. eine Ferienwohnung.')) +
+    settingRow(t('Basic stock', 'Grundausstattung'), t('The usual articles of a household.', 'Die üblichen Artikel eines Haushalts.'), basics);
+}
+
 export function householdPanel() {
   return areaSwitch('household', 'pageHousehold') +
-    settingRow(t('Manage household', 'Haushalt verwalten'), t('Households, people, categories and storage locations.', 'Haushalte, Personen, Kategorien und Lagerorte.'),
-      html`<button type="button" class="button secondary" data-open-household>${raw(icon('home'))}${t('Open', 'Öffnen')}</button>`) +
+    settingsGroup('manage', t('Manage', 'Verwalten'), manageRows(), { first: true }) +
     settingsGroup('shopping', t('Shopping list', 'Einkaufsliste'),
       settingRow(t('Tap ticks off', 'Antippen hakt ab'), t('A tap on an entry puts it in the cart; off: it opens the entry.', 'Ein Tipp auf einen Eintrag legt ihn in den Wagen; aus: er öffnet den Eintrag.'),
         preferenceSwitch('shoppingTapTicks')) +
@@ -77,7 +93,7 @@ export function householdPanel() {
       settingRow(t('Keep the screen on', 'Bildschirm wach halten'), t('While the list is open and something is still to buy.', 'Solange die Liste offen ist und noch etwas zu kaufen ist.'),
         preferenceSwitch('shoppingWakeLock')) +
       settingRow(t('Fold the cart', '„Im Wagen“ eingeklappt'), t('Ticked entries stay out of the way.', 'Abgehaktes ist aus dem Weg.'),
-        preferenceSwitch('shoppingCartClosed')), { first: true });
+        preferenceSwitch('shoppingCartClosed')));
 }
 
 export const notesPanel = () => areaSwitch('notes', 'pageNotes') +

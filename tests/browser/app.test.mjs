@@ -43,8 +43,11 @@ describeApp('The app in the browser', () => {
       }).map((select) => select.selectedOptions[0].textContent);`);
     assert.deepEqual(cut, []);
     await page.eval(`location.hash = '#stock';`);
-    await page.waitFor(`document.querySelector('.stock-mode button')`);
-    const heights = await page.eval(`return [...document.querySelectorAll('.stock-mode button')].map((button) => Math.round(button.getBoundingClientRect().height));`);
+    // A new household is empty: with the basic stock the switch of what to show appears.
+    await page.waitFor(`document.querySelector('.stock-show button, .stock-start button')`);
+    await page.eval(`document.querySelector('.stock-start button')?.click();`);
+    await page.waitFor(`document.querySelector('.stock-show button')`);
+    const heights = await page.eval(`return [...document.querySelectorAll('.stock-show button')].map((button) => Math.round(button.getBoundingClientRect().height));`);
     assert.ok(heights.every((height) => height < 40), 'a switch label broke onto two lines: ' + heights);
     await page.metrics(1280, 900);
   });

@@ -8,6 +8,8 @@ import { icon } from '../core/icons.mjs';
 import { PREFERENCE_OPTIONS, resetPreferences, setPreference } from '../core/preferences.mjs';
 import { change, restoreBackup, store } from '../core/store.mjs';
 import { openHouseholdMenu } from '../household/household-manage.mjs';
+import { stockActions } from '../household/household-stock.mjs';
+import { onHouseholdChange } from '../household/household-store.mjs';
 import { noteActions } from '../notes/notes.mjs';
 import { pageInfo } from '../shell/areas.mjs';
 import { removeExamples } from '../planner/examples.mjs';
@@ -50,6 +52,8 @@ function renderPanel() {
   panels.innerHTML = html`<h3 class="panel-title">${section.title}</h3>` + panelRenderers[shown.section]();
   if (shown.section === 'data') fillAutoBackups();
 }
+
+onHouseholdChange(() => renderSettings());
 
 /** Re-renders the visible settings, keeping unsaved planner form input and never replacing a field in use. */
 export function renderSettings() {
@@ -133,11 +137,13 @@ panels.addEventListener('click', (event) => {
     setPreference(preference, PREFERENCE_OPTIONS[preference].find((option) => String(option) === value));
     return;
   }
-  if ('openHousehold' in target.dataset) {
-    // The household is managed in its own area: go there and open its menu.
-    dialog.close();
-    if (!location.hash.match(/^#(shopping|stock)$/)) location.hash = '#stock';
-    openHouseholdMenu();
+  if (target.dataset.openHousehold) {
+    // Its window opens on top of the settings; closing it leads back here.
+    openHouseholdMenu(target.dataset.openHousehold);
+    return;
+  }
+  if (target.dataset.basics) {
+    stockActions[target.dataset.basics]().catch((error) => notify(error.message, 'error'));
     return;
   }
   if ('openNoteFolders' in target.dataset) {

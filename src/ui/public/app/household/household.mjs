@@ -15,10 +15,9 @@ import { amountLabel, articleName, groupName, stockLabel } from './household-for
 import { openItemDialog, renderItemDialog } from './household-item.mjs';
 import { openHouseholdMenu, renderHouseholdMenu } from './household-manage.mjs';
 import { chosenPeople, hasPeople, isShown, personChips, personFilter, personFilterBar, personSummary, personTags } from './household-people.mjs';
-import { stockActions, stockModeSwitch, stockPage } from './household-stock.mjs';
+import { stockActions, stockPage } from './household-stock.mjs';
 import { resetSuggestions, suggestionStrip } from './household-suggest.mjs';
 import { areaBar, emptyState, restoreButton, segmented } from '../ui/blocks.mjs';
-export { stockProgress } from './household-stock.mjs';
 
 /** The pages of the household area, in the order of its switch. */
 export const HOUSEHOLD_PAGES = ['shopping', 'stock'];
@@ -153,9 +152,9 @@ document.querySelector('#view-content')?.addEventListener('toggle', (event) => {
  */
 function householdSwitch(active, data) {
   const titles = { shopping: t('Shopping list', 'Einkaufsliste'), stock: t('Stock', 'Vorrat') };
-  // On the shopping list the household is only named when there is more than one to choose from (else: settings).
-  const picker = active !== 'shopping' || household.list.length > 1 ? html`<button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Manage household', 'Haushalt verwalten')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button>` : '';
-  const line = picker + personFilterBar(data) + (active === 'stock' ? stockModeSwitch() : '');
+  // The household is only named when there is more than one to choose from (else: settings).
+  const picker = household.list.length > 1 ? html`<button type="button" class="button secondary household-picker" data-action="household-menu" aria-haspopup="dialog" title="${t('Manage household', 'Haushalt verwalten')}">${raw(icon('home'))}<span>${householdName(data.name)}</span>${raw(icon('chevron'))}</button>` : '';
+  const line = picker + personFilterBar(data);
   return areaBar(segmented({ label: t('Household', 'Haushalt'), action: 'plan-page', key: 'page', active, className: 'plan-switch',
     options: HOUSEHOLD_PAGES.map((key) => [key, titles[key]]) }) + (line ? html`<div class="household-line">${raw(line)}</div>` : ''), 'household-bar');
 }
@@ -178,7 +177,7 @@ export const SHOPPING_HOLD_MS = 2500;
 
 export const householdActions = {
   ...stockActions,
-  'household-menu': () => openHouseholdMenu(),
+  'household-menu': () => openHouseholdMenu('households'),
   'shopping-check': ({ id }) => {
     const entry = shoppingEntryById(id);
     if (!entry) return;

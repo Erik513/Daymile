@@ -74,27 +74,13 @@ button.shopping-amount .icon { width: 1.1rem; height: 1.1rem; }
 .select-field.compact.is-active select { border-color: var(--accent); color: var(--accent-text); }
 
 /* Search and the three filters in one row of fixed slots, so none of them wraps on its own. */
-.stock-toolbar { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-.stock-more-filters > summary { display: flex; align-items: center; gap: .4rem; width: max-content; cursor: pointer; color: var(--muted); font-size: var(--size-s); font-weight: 600; padding: .4rem .2rem; list-style: none; }
-.stock-more-filters > summary::-webkit-details-marker { display: none; }
-.stock-more-filters > summary .icon { width: 1rem; height: 1rem; }
-.stock-more-filters[open] > summary > .icon:last-child { transform: rotate(180deg); }
-.stock-more-filters .stock-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.stock-toolbar .search-field { max-width: none; }
-.stock-toolbar .select-field.compact select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
 
 @media (max-width: 52rem) {
   /* Phones and tablets: the search and the state filter in one slim row; the other filters are folded away. */
-  .stock-toolbar { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); padding-bottom: .2rem; }
-  .stock-toolbar .search-field { max-width: none; }
-  .stock-toolbar .select-field.compact { width: 100%; min-width: 0; }
-  .stock-toolbar .select-field.compact select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
 }
 
 @media (max-width: 22rem) {
   /* The smallest phones: tighter filters, so "Kategorie" still fits; the head buttons keep only their icons. */
-  .stock-toolbar { gap: var(--space-3); }
-  .stock-toolbar .select-field.compact select { padding: .4rem 1.45rem .4rem .5rem; background-position: right .3rem center; font-size: var(--size-m); }
   .stock-list .card-actions .button span { display: none; }
 }
 .stock-list .stock-group:first-of-type > .shopping-group { margin-top: .4rem; }
@@ -107,31 +93,37 @@ button.shopping-amount .icon { width: 1.1rem; height: 1.1rem; }
 .stock-group:not([open]) > summary { margin-bottom: 0; }
 
 /* Name | control (always the same width) | menu: every row has the same columns and height. */
-.stock-list { --stock-control: 10.5rem; }
-.row.stock-row { grid-template-columns: minmax(0, 1fr) var(--stock-control) auto; min-height: 3rem; padding-inline: .55rem .2rem; border: 1px solid var(--border); border-radius: var(--radius); }
 
 /* Tiles like on the shopping list, coloured the same way: red = empty, yellow = half of what it should be or less,
    light blue = not kept in stock (only bought); more than half and full stay plain (the line below the name says how full). */
-.stock-list .rows { gap: var(--space-2); }
 
 /* In the article editor: what is there and what should be, side by side at every width. */
 .article-amounts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: var(--space-5); }
-.rows .row.stock-row:first-child { border-top: 1px solid var(--border); }
-.row.stock-row[data-stock="empty"] { background: var(--red-soft); border-color: transparent; }
-.row.stock-row[data-stock="low"] { background: var(--amber-soft); border-color: transparent; }
-.row.stock-row[data-stock="extra"] { background: var(--blue-soft); border-color: transparent; }
-.row.stock-row:is([data-stock="empty"], [data-stock="low"]) .stock-state,
-.row.stock-row:is([data-stock="empty"], [data-stock="low"]) div.stock-control:not(.segmented),
-.row.stock-row:is([data-stock="empty"], [data-stock="low"]) .stock-levels { background: var(--surface); }
+/* Flat lines like on the shopping list: the name, then one control of the same size for both kinds. */
+.stock-list, .stock-missing { --stock-control: 8.25rem; }
+.row.stock-row { grid-template-columns: minmax(0, 1fr) var(--stock-control); min-height: 3.25rem; padding-block: .1rem; }
+.row.stock-row.list-only { grid-template-columns: minmax(0, 1fr); }
+.stock-missing { padding-block: .35rem; }
+.stock-missing .shopping-group { margin-top: .25rem; }
 .stock-control { justify-self: end; width: var(--stock-control); }
+.stock-level { display: flex; align-items: center; justify-content: center; min-height: var(--control-height); border: 0; border-radius: var(--radius); font: inherit; font-size: var(--size-m); font-weight: 650; cursor: pointer; background: var(--green-soft); color: var(--green); }
+.stock-level[data-state="low"] { background: var(--orange-soft); color: var(--orange); }
+.stock-level[data-state="empty"] { background: var(--red-soft); color: var(--red); }
+
+.stock-toolbar { display: flex; align-items: center; gap: var(--space-3); }
+.stock-toolbar .search-field { flex: 1; max-width: none; min-width: 0; }
+.stock-filter-button { flex: none; width: var(--control-height); height: var(--control-height); border: 1px solid var(--border-strong); background: var(--surface); }
+.stock-filter-button.is-active, .stock-filter-button[aria-expanded="true"] { color: var(--accent-text); border-color: var(--accent); }
+.stock-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.stock-selects .select-field.compact, .stock-selects select { width: 100%; max-width: none; min-width: 0; text-overflow: ellipsis; }
+.stock-show button { justify-content: center; white-space: nowrap; }
+.stock-start { display: flex; justify-content: center; padding-bottom: var(--space-4); }
 
 /* Same frame as the level choice (a segmented control), so both kinds of rows look alike. */
 div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(var(--control-height) - 6px) minmax(0, 1fr) calc(var(--control-height) - 6px); align-items: center;
   gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--surface-hover); }
 .stock-step:hover:not(:disabled) { background: var(--surface); box-shadow: var(--shadow-sm); }
 .stock-value { text-align: center; font-size: var(--size-m); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stock-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.stock-levels button { justify-content: center; min-width: 0; padding-inline: .3rem; font-size: var(--size-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* How full, below the name: red empty, orange half or less (on the list), yellow more than half, green full; without a target nothing. */
 .stock-state { justify-self: start; display: inline-flex; padding: 0 .45rem; border-radius: 999px;
@@ -141,28 +133,15 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .stock-state[data-state="mid"] { background: var(--amber-soft); color: var(--amber); }
 .stock-state[data-state="full"] { background: var(--green-soft); color: var(--green); }
 .stock-state.is-empty { visibility: hidden; }
-.stock-levels [data-level="ok"][aria-pressed="true"] { background: var(--green-soft); color: var(--green); }
-.stock-levels [data-level="low"][aria-pressed="true"] { background: var(--orange-soft); color: var(--orange); }
-.stock-levels [data-level="empty"][aria-pressed="true"] { background: var(--red-soft); color: var(--red); }
-.row.stock-row.list-only { grid-template-columns: minmax(0, 1fr) auto; }
 .list-only-hint { margin: 0 0 .4rem; }
 
 @media (max-width: 30rem) {
-  .stock-list { --stock-control: 8.75rem; }
-  .stock-levels button { font-size: var(--size-xs); padding-inline: .15rem; }
 }
 
 @media (max-width: 22.5rem) {
   /* Very narrow: the control moves below the name, full width, on every row alike. */
-  .row.stock-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-4); }
-  .row.stock-row > .stock-control { grid-column: 1 / -1; grid-row: 2; width: 100%; }
 }
 
-/* "Set targets": the same − / + frame; articles kept by level have no target, a quiet note takes the place. */
-.target-control .stock-value { color: var(--accent-text); }
-.stock-no-target { display: grid; place-items: center; min-height: var(--control-height); color: var(--text-subtle); font-size: var(--size-s); }
-.stock-count-hint { margin: 0; }
-.stock-tidy { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .group-lock { display: inline-flex; color: var(--text-muted); }
 
 /* The household bar: which page (shopping list or stock) and which household is open. */
@@ -193,8 +172,6 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 /* Stock: have / should have as a switch in the fixed bar; "+" per storage location sits before the fold arrow. */
 .household-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-width: 0; }
 .household-line .household-picker { min-width: 0; flex: 0 1 auto; }
-.stock-mode { flex: none; }
-.stock-mode button { min-height: 2rem; padding-inline: .7rem; font-size: var(--size-s); }
 .stock-group > summary > .group-add { margin-left: auto; width: 1.8rem; height: 1.8rem; color: var(--accent-text); text-transform: none; }
 
 @media (max-width: 22rem) {
@@ -242,3 +219,10 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 /* The note of an article under its name, one line ("the lactose-free one"). */
 .shopping-note { display: block; overflow: hidden; color: var(--text-muted); font-size: var(--size-s); text-overflow: ellipsis; white-space: nowrap; }
 .row-main .shopping-title:has(+ .shopping-note) { min-height: 0; }
+.settings-buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+/* Search, filters and "what to show" belong together, closer than the cards below. */
+.stock-filter { display: grid; gap: var(--space-3); }
+.stock-filter > * { margin: 0; }
+.stock-filter .stock-toolbar .search-field { order: -1; }
+.stock-selects > * { justify-self: stretch; margin: 0; }
+.stock-filter > .toolbar { padding: 0; }

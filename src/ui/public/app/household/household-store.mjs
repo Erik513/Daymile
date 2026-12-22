@@ -17,8 +17,8 @@ const repositoryOf = (key) => browserRepository(globalThis.localStorage, { key, 
 const writeIndex = () => storedIndex.write({ active: activeKey, keys });
 
 let { keys, active: activeKey } = storedIndex.read();
-/** A new household starts with the basic stock; the first one (on first use) is called "Zuhause". */
-let service = householdService(repositoryOf(activeKey), undefined, { basics: true });
+/** A new household starts empty (the basic stock is offered in the stock); the first one is called "Zuhause". */
+let service = householdService(repositoryOf(activeKey));
 
 export const household = {
   data: undefined,
@@ -62,7 +62,7 @@ async function readList() {
   }));
 }
 
-/** Loads the open household (creating it with the usual categories, locations and basic stock on first use). */
+/** Loads the open household (creating it with the usual categories and locations on first use). */
 export async function refreshHousehold() {
   if (household.pending) return;
   try {
@@ -104,7 +104,7 @@ async function settle() {
 
 function open(key, options = {}) {
   activeKey = key;
-  service = householdService(repositoryOf(key), undefined, { basics: true, ...options });
+  service = householdService(repositoryOf(key), undefined, options);
   household.data = undefined;
   writeIndex();
 }
@@ -117,7 +117,7 @@ export async function switchHousehold(key) {
   await refreshHousehold();
 }
 
-/** Creates a household (with the basic stock) and opens it. */
+/** Creates a household and opens it. */
 export async function createHousehold(name) {
   const trimmed = String(name ?? '').trim();
   if (!trimmed) throw new Error(t('Enter a name.', 'Gib einen Namen ein.'));

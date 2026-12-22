@@ -84,7 +84,7 @@ Closing the editor with unsaved changes asks first, and deleting can be undone. 
 **Household** is a shopping list and a stock of what is at home. It is stored apart from the planner (`daymile-household`), so that it can be shared later, and is part of the backup. Several households can be kept side by side.
 
 - **Shopping list:** one field takes “2 milk” or “500 g mince”; a known article keeps its category and unit. Ticked entries go into the cart, **Finish shopping** adds them to the stock and can be taken back. A tap on a line ticks it, the amount opens it; known and often bought articles are suggested while you type, and the screen stays on in the shop (all switchable under **Settings → Household**).
-- **Stock:** grouped by storage location. Articles are kept by level (*In stock*, *Low*, *Empty*) or counted with a target amount. *Low*, *Empty* or half the target and less put an article on the shopping list.
+- **Stock:** what is missing or low stands on top, the storage locations fold below. Each line has one control: the level (*Full*, *Low*, *Empty*, one tap goes on to the next) or − / + for counted articles. *Low*, *Empty* or half the target and less put an article on the shopping list. A new household starts empty and offers the usual basic stock; categories, locations, people and households are managed under **Settings → Household**.
 
 Details (in German): [docs/haushalt.md](docs/haushalt.md).
 

@@ -144,9 +144,3 @@
 @media (max-width: 52rem) {
   :root { --gutter: 1rem; }
 }
-
-@media (max-width: 30rem) {
-  /* Three in a row leave no room for the filter icon; a set filter still shows by its accent border. */
-  .stock-toolbar .select-field.compact > .icon { display: none; }
-  .stock-toolbar .select-field.compact select { width: 100%; max-width: none; min-width: 0; padding-left: .7rem; text-overflow: ellipsis; }
-}

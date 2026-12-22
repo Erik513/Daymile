@@ -6,7 +6,7 @@ import { placed } from '../core/hold.mjs';
 import { t } from '../core/i18n.mjs';
 import { fitnessPage, fitnessToday, fitnessWeek } from '../fitness/fitness.mjs';
 import { byImportance } from '../../../../model/today.mjs';
-import { HOUSEHOLD_PAGES, householdPage, shoppingProgress, stockProgress } from '../household/household.mjs';
+import { HOUSEHOLD_PAGES, householdPage, shoppingProgress } from '../household/household.mjs';
 import { notesPage } from '../notes/notes.mjs';
 import { pageInfo, PLAN_PAGES, view, visiblePages } from '../shell/areas.mjs';
 import { manualOrder, matchesFilters, nothingYet, toolbar, withReorder } from './entry-parts.mjs';
@@ -102,7 +102,6 @@ export const renderPage = (key, data) => (PLAN_PAGES.includes(key) ? planSwitch(
 /** `{ done, total }` for the page header progress. */
 export function pageProgress(key, data) {
   if (key === 'trips' || TRIP_PAGES.includes(key)) return tripsProgress();
-  if (key === 'stock') return stockProgress();
   if (key === 'household' || HOUSEHOLD_PAGES.includes(key)) return shoppingProgress();
   // Events are not done and notes have nothing to finish: they have no progress.
   if (key === 'events' || key === 'notes') return { done: 0, total: 0 };

@@ -81,12 +81,11 @@ function renderHeader(key) {
     status = html`<p class="header-status" aria-hidden="true">${message}</p>`;
     progress = html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>`;
   }
-  // The shopping list needs no ring: the list itself shows what is left, and every line counts on a phone.
-  if (store.data && !['today', 'events', 'notes', 'shopping'].includes(key)) {
+  // The household pages need no ring: the lists themselves show what is missing, and every line counts on a phone.
+  if (store.data && !['today', 'events', 'notes', 'shopping', 'stock'].includes(key)) {
     const { done, total, articles } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
-    const message = key === 'stock' ? (!total ? (articles ? t('No targets set yet', 'Noch kein Soll festgelegt') : t('Nothing in stock yet', 'Noch nichts im Vorrat')) : done === total ? t('Everything in stock', 'Alles vorrätig') : t((total - done) + ' running low', (total - done) + ' knapp')) :
-      key === 'fitness' && fitnessToday(store.data).total ? fitnessMessage(fitnessToday(store.data).missing) :
+    const message = key === 'fitness' && fitnessToday(store.data).total ? fitnessMessage(fitnessToday(store.data).missing) :
       !total ? (TRIP_PAGES.includes(key) ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
       done === total ? t('All done', 'Alles erledigt') :
       key === 'fitness' ? t(done + ' of ' + total + ' trainings this week', done + ' von ' + total + ' Trainings diese Woche') :

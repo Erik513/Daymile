@@ -1,10 +1,10 @@
 /**
- * The household menu, opened from the household button on the shopping list and the stock: switch,
- * add, rename and delete households, and keep the categories (in the order of the shop, which sorts
- * the shopping list) and storage locations of the open one. Groups that fold, as in the settings.
+ * Managing the household, one thing per window: the households (switch, add, rename, delete), the people,
+ * the categories (in the order of the shop, which sorts the shopping list) and the storage locations.
+ * Opened from the settings, and the households also from the household button.
  */
 import { confirmAction, notify, showError } from '../ui/dialogs.mjs';
-import { flag, foldingGroup, html, raw } from '../core/format.mjs';
+import { flag, html, raw } from '../core/format.mjs';
 import { groupName } from './household-format.mjs';
 import { changeHousehold, createHousehold, deleteHousehold, household, householdName, switchHousehold } from './household-store.mjs';
 import { memberName } from './household-people.mjs';
@@ -13,8 +13,8 @@ import { icon } from '../core/icons.mjs';
 
 const menu = document.querySelector('#household-menu');
 const body = menu.querySelector('.dialog-body');
-/** Which groups are open; untouched, only the households. */
-const groupState = new Map();
+const SECTIONS = () => ({ households: t('Households', 'Haushalte'), people: t('People', 'Personen'), categories: LISTS().categories.title, locations: LISTS().locations.title });
+let section = 'households';
 
 /** The group being renamed: `{ list, id }`. */
 let editing;
@@ -109,35 +109,30 @@ function householdsSection(data) {
     </form>
     <form autocomplete="off" class="panel stack" data-household-new-form>
       <label class="field">${t('New household', 'Neuer Haushalt')}<input name="name" required maxlength="40" autocomplete="off" placeholder="${t('e.g. Holiday flat', 'z. B. Ferienwohnung')}"></label>
-      <p class="hint">${t('It starts with the usual basic stock, all at 0. Remove what you do not need in the stock under “Target”.',
-        'Er startet mit der üblichen Grundausstattung, alles auf 0. Was du nicht brauchst, entfernst du im Vorrat unter „Soll“.')}</p>
+      <p class="hint">${t('It starts empty; the basic stock can be added in the stock.', 'Er startet leer; die Grundausstattung kannst du im Vorrat hinzufügen.')}</p>
       <p class="form-error" role="alert" hidden></p>
       <div class="form-footer"><button type="submit" class="button primary">${raw(icon('plus'))}<span>${t('Add household', 'Haushalt anlegen')}</span></button></div>
     </form>`;
 }
 
-const group = (key, title, content, count) => foldingGroup('household/' + key, title, content, { count, open: groupState.get('household/' + key) ?? key === 'households' });
-
 function render() {
-  for (const details of body.querySelectorAll('[data-group]')) groupState.set(details.dataset.group, details.open);
   const data = household.data;
+  menu.querySelector('#household-menu-title').textContent = SECTIONS()[section];
   if (!data) {
     body.innerHTML = html`<p class="hint">${household.loadError ?? t('The household is loading …', 'Der Haushalt wird geladen …')}</p>`;
     return;
   }
-  const text = LISTS();
-  body.innerHTML = group('households', t('Households', 'Haushalte'), householdsSection(data), household.list.length) +
-    group('people', t('People', 'Personen'), peopleSection(data), data.members.length) +
-    group('categories', text.categories.title, groupSection(data, 'categories'), data.categories.length) +
-    group('locations', text.locations.title, groupSection(data, 'locations'), data.locations.length);
+  const content = section === 'households' ? householdsSection(data) : section === 'people' ? peopleSection(data) : groupSection(data, section);
+  body.innerHTML = html`<div class="stack" data-section-content="${section}">${raw(content)}</div>`;
 }
 
-export function openHouseholdMenu(openGroup) {
-  if (typeof openGroup === 'string') groupState.set('household/' + openGroup, true);
+export function openHouseholdMenu(which = 'households') {
+  section = which;
   editing = undefined;
   editingPerson = undefined;
   render();
-  menu.showModal();
+  if (!menu.open) menu.showModal();
+  body.scrollTop = 0;
 }
 
 /** Keeps the menu in step with the data (another tab, an undo), never while a name is being typed. */

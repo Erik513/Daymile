@@ -127,9 +127,9 @@ img, svg, a { -webkit-user-drag: none; }
 
 @media (max-width: 30rem) {
   /* Category and order show their choice in full: no icons beside them, "Important" is its flag alone. */
-  .toolbar:not(.stock-toolbar) > .select-field.compact { flex: 1 1 8.5rem; }
-  .toolbar:not(.stock-toolbar) > .select-field.compact > .icon { display: none; }
-  .toolbar:not(.stock-toolbar) > .select-field.compact select { padding-left: .6rem; padding-right: 1.6rem; }
+  .toolbar:not(.stock-toolbar):not(.stock-selects) > .select-field.compact { flex: 1 1 8.5rem; }
+  .toolbar:not(.stock-toolbar):not(.stock-selects) > .select-field.compact > .icon { display: none; }
+  .toolbar:not(.stock-toolbar):not(.stock-selects) > .select-field.compact select { padding-left: .6rem; padding-right: 1.6rem; }
   .grid-auto.tight select { padding-left: .6rem; padding-right: 1.7rem; }
   .toolbar > .filter-chip { padding-inline: .7rem; }
   .toolbar > .filter-chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -137,6 +137,5 @@ img, svg, a { -webkit-user-drag: none; }
 
 /* A switch keeps its words on one line; where there is no room beside its neighbour it takes a line of its own. */
 .household-line { flex-wrap: wrap; }
-.stock-mode { margin-left: auto; }
-.stock-mode button, .segmented.small button { white-space: nowrap; }
+.segmented.small button { white-space: nowrap; }
 .amount-head { flex-wrap: wrap; }
