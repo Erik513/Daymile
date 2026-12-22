@@ -18,9 +18,9 @@ const stepTicks = (high) => axisTicks(0, Math.max(high, 1) * 1.12);
 /** One dot per day with the 7-day average as a line and the target as a dashed line. */
 function dailyChart(width, { data: state, points, average, marks }) {
   if (points.length < 2) return empty(t('Needs steps from at least two days.', 'Braucht Schritte von mindestens zwei Tagen.'));
-  // The target of a day is the milestone that was active then; `target` is today's.
+  // The target of a day is the milestone that was active then; `target` is the one at the end of the days shown.
   const targetOn = (date) => stepsTargetOn(state, date);
-  const target = targetOn(state.today);
+  const target = targetOn(points.at(-1).date);
   const frame = chartFrame(width, 300, laneHeight());
   const { ticks, min, max } = stepTicks(Math.max(target, ...points.map(({ value }) => value)));
   const y = verticalScale(frame, min, max);
@@ -34,7 +34,7 @@ function dailyChart(width, { data: state, points, average, marks }) {
   const line = points.map(({ date }) => x(date).toFixed(1) + ',' + y(average.get(date)).toFixed(1)).join(' ');
   const levels = Array.from({ length: span }, (_, index) => [MARGIN.left + slot * index, MARGIN.left + slot * (index + 1), y(targetOn(addDays(first, index)))]);
   // The line starts where the target did.
-  const targetSteps = target && targetOn(points.at(-1).date) ? `<polyline class="target-line" points="${levels.filter((_, index) => targetOn(addDays(first, index))).map(([from, to, level]) => from.toFixed(1) + ',' + level.toFixed(1) + ' ' + to.toFixed(1) + ',' + level.toFixed(1)).join(' ')}"/>` +
+  const targetSteps = target ? `<polyline class="target-line" points="${levels.filter((_, index) => targetOn(addDays(first, index))).map(([from, to, level]) => from.toFixed(1) + ',' + level.toFixed(1) + ' ' + to.toFixed(1) + ',' + level.toFixed(1)).join(' ')}"/>` +
     `<text class="chart-label target-label" x="${frame.width - MARGIN.right}" y="${(levels.at(-1)[2] - 4).toFixed(1)}" text-anchor="end">${escapeHtml(t('Target ', 'Ziel ') + count(target))}</text>` : '';
   const labels = points.filter((_, index) => index % Math.max(1, Math.round(points.length / 8)) === 0).map(({ date }) => ({ x: x(date), label: shortDay(date) }));
   return html`<svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${t('Steps per day', 'Schritte pro Tag')}">
@@ -58,14 +58,7 @@ export const stepsView = {
   addInput: () => html`<input name="steps" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off">`,
   editInput: (value, date) => html`<input class="wd-input" name="steps" form="wd-row-form" type="text" inputmode="numeric" pattern="[0-9]{1,6}" value="${value ?? ''}"${raw(value === undefined ? '' : ' required')} placeholder="–" aria-label="${t('Steps on ', 'Schritte am ') + formatDate(date)}">`,
   digits: () => 0,
-  valueCell(value, digits, date, data) {
-    const target = stepsTargetOn(data, date);
-    // The slot of the tick is there without a tick too, so the figures of the column stand below each other.
-    const reached = Boolean(target && value >= target);
-    return html`<strong>${count(value)}</strong><span class="steps-reached"${raw(reached ? ' title="' + t('Target reached', 'Ziel erreicht') + '"' : ' aria-hidden="true"')}>${reached ? '✓' : ''}</span>`;
-  },
-  /** A day without steps, with the same slot behind the dash. */
-  emptyCell: '–<span class="steps-reached" aria-hidden="true"></span>',
+  valueCell: (value) => '<strong>' + count(value) + '</strong>',
   deltaCell: (delta) => signedDecimal(delta, 0),
   averageCell: (average) => count(average),
   /** On how many days the target was reached (each against its level then), and all steps together. */

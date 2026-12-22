@@ -69,12 +69,12 @@ export function markToolbar(counts) {
 }
 
 /** Trainings, alcohol days and sick days per week as grouped bars. */
-function activityChart(width, { marks, first, data }) {
+function activityChart(width, { marks, first, last }) {
   const shown = markOrder().filter((mark) => overlay[mark]);
   if (!marks.size || !shown.length) return empty(t('Nothing marked in this range. Mark today on the Fitness page, or fill in the table below.', 'In diesem Zeitraum ist nichts markiert. Markiere heute auf der Fitness-Seite, oder trage es unten in der Tabelle ein.'));
   const weekStart = preferences().weekStart;
   const weeks = [];
-  for (let from = weekStartOf(first, weekStart); from <= data.today; from = addDays(from, 7)) {
+  for (let from = weekStartOf(first, weekStart); from <= last; from = addDays(from, 7)) {
     const entries = [...marks].filter(([date]) => date >= from && date < addDays(from, 7));
     weeks.push({ from, ...markCounts(entries.map(([, set]) => set)) });
   }

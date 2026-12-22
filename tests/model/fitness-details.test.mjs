@@ -2,7 +2,7 @@
 import { everyDate } from '../../src/model/fitness/details.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { detailsDataset, figureStats, listedDates, markCounts } from '../../src/model/fitness/details.mjs';
+import { calendarPeriod, detailsDataset, figureStats, listedDates, markCounts } from '../../src/model/fitness/details.mjs';
 
 const ORDER = ['sick', 'trained'];
 const fitness = {
@@ -49,4 +49,14 @@ test('without entries there are no statistics', () => {
 test('the day tables list every day, also those without an entry', () => {
   const fitness = { weights: {}, steps: { '2026-12-19': 100 }, days: {} };
   assert.deepEqual(everyDate(fitness, fitness.steps, ['sick', 'trained'], '2026-12-22'), ['2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22']);
+});
+
+test('a calendar month or year can be shown, the current one up to today', () => {
+  assert.deepEqual(calendarPeriod('2026-10', '2026-12-22'), { from: '2026-10-01', to: '2026-10-31' });
+  assert.deepEqual(calendarPeriod('2026-12', '2026-12-22'), { from: '2026-12-01', to: '2026-12-22' });
+  assert.deepEqual(calendarPeriod('2025', '2026-12-22'), { from: '2025-01-01', to: '2025-12-31' });
+  const data = { today: '2026-12-22', fitness: { weights: {}, steps: {}, days: {}, sessions: {} } };
+  const values = { '2026-09-30': 1, '2026-10-01': 2, '2026-10-31': 3, '2026-11-01': 4 };
+  const set = detailsDataset({ data, values, period: calendarPeriod('2026-10', data.today), order: ORDER });
+  assert.deepEqual([set.points.map(({ value }) => value), set.span, set.last], [[2, 3], 31, '2026-10-31']);
 });

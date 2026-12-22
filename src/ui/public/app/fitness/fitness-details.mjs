@@ -6,8 +6,10 @@
  */
 import { fitnessCsv, fitnessJson } from '../../../../model/fitness/export.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
-import { detailsDataset, figureStats, everyDate, listedDates as modelListedDates } from '../../../../model/fitness/details.mjs';
+import { calendarPeriod, detailsDataset, figureStats, everyDate, listedDates as modelListedDates } from '../../../../model/fitness/details.mjs';
 import { monthlySummary } from '../../../../model/fitness/weight-stats.mjs';
+import { addDays, addMonths } from '../../../../model/calendar.mjs';
+import { dateFields } from '../ui/date-dialog.mjs';
 import { downloadTextFile } from '../ui/download.mjs';
 import { changeChart, dayActions, dayLabel, editActions, monthChart, monthName, rangeLabel, RANGES, shortDay, weekdayChart } from './chart-parts.mjs';
 import { activityCard, checkedMarks, markCounts, markEditors, markedText, marksIn, markToolbar, toggleOverlay } from './details-marks.mjs';
@@ -37,7 +39,13 @@ const VIEWS = [weightView, stepsView];
 const MONTH_KEYS = { weight: 'weightDetailsMonths', steps: 'stepsDetailsMonths' };
 
 let view = VIEWS.find(({ key }) => key === remembered('detailsView', 'weight')) ?? weightView;
+/** A number of days (0 = all), 'month', 'year' or 'custom'. */
 let range = remembered('detailsRange', 180);
+/** For a chosen calendar month or year: which one (the current one until stepped). */
+const chosen = {};
+let custom = remembered('detailsPeriod', null);
+/** The chosen two days; the last 30 until they are changed in the calendar. */
+const customPeriod = (today) => custom ?? { from: addDays(today, -29), to: today };
 /** Whether the group of figures is unfolded (it starts folded so the charts come first). */
 let statsOpen = remembered('detailsFigures', false);
 let editing;
@@ -46,10 +54,35 @@ let editing;
 
 const listedDates = (fitness) => modelListedDates(fitness, view.values(fitness), markOrder());
 
-/** The data of the shown view for the chosen range (see model/fitness/details.mjs). */
+const keyLength = { month: 7, year: 4 };
+/** The shown month or year, between that of the first entry and today's. */
+function periodKey(kind) {
+  const { fitness, today } = fitnessData(store.data);
+  const length = keyLength[kind];
+  const latest = today.slice(0, length);
+  const earliest = (listedDates(fitness)[0] ?? today).slice(0, length);
+  const key = chosen[kind] ?? latest;
+  return { key: key > latest ? latest : key < earliest ? earliest : key, earliest, latest };
+}
+
+/** The first and last day to show, or null for the last so many days (`range` is then their number). */
+function period(today) {
+  if (keyLength[range]) return calendarPeriod(periodKey(range).key, today);
+  return range === 'custom' ? customPeriod(today) : null;
+}
+
+function periodLabel() {
+  if (range === 'month') return monthName(periodKey(range).key);
+  if (range === 'year') return periodKey(range).key;
+  if (range !== 'custom') return rangeLabel(range);
+  const { from, to } = customPeriod(fitnessData(store.data).today);
+  return shortDay(from) + ' – ' + shortDay(to);
+}
+
+/** The data of the shown view for the chosen days (see model/fitness/details.mjs). */
 function dataset() {
   const data = fitnessData(store.data);
-  return detailsDataset({ data, values: view.values(data.fitness), range, order: markOrder() });
+  return detailsDataset({ data, values: view.values(data.fitness), range: Number(range) || 0, period: period(data.today), order: markOrder() });
 }
 
 /* ----- Figures ----- */
@@ -66,16 +99,16 @@ function figureCells(context) {
   const cells = [];
   let headline = t('no entries in this range', 'keine Einträge in diesem Zeitraum');
   if (stats) {
-    const days = range ? rangeLabel(range) : t('all entries', 'alle Einträge');
+    const days = range ? periodLabel() : t('all entries', 'alle Einträge');
     const perWeek = trend === null ? '' : signed(trend) + unit + ' / ' + t('week', 'Woche');
     headline = [number(stats.last.value) + unit, signed(stats.change) + unit, perWeek].filter(Boolean).join(' · ');
     cells.push(
-      cell(t('Current', 'Aktuell'), number(stats.last.value) + unit, formatDate(stats.last.date)),
+      cell(context.last === context.data.today ? t('Current', 'Aktuell') : t('Last', 'Zuletzt'), number(stats.last.value) + unit, formatDate(stats.last.date)),
       cell(t('Change', 'Veränderung'), signed(stats.change) + unit, t('since ', 'seit ') + shortDay(stats.first.date) + ' (' + days + ') · ' + t('overall ', 'gesamt ') + signed(overallChange) + unit, view.tone(stats.change)),
       cell(t('Average', 'Durchschnitt'), number(stats.average) + unit, t('median ', 'Median ') + number(stats.median) + ' · ± ' + number(stats.deviation)),
       cell(t('Range', 'Spanne'), number(stats.min.value) + ' – ' + number(stats.max.value) + unit, t('low ', 'tief ') + shortDay(stats.min.date) + ' · ' + t('high ', 'hoch ') + shortDay(stats.max.date)),
-      cell(t('Trend', 'Trend'), perWeek || '–', trend === null ? t('needs 5 entries in 4 weeks', 'braucht 5 Einträge in 4 Wochen') : t('last 4 weeks', 'letzte 4 Wochen'), trend === null ? '' : view.tone(trend)),
-      cell(t('Logged', 'Eingetragen'), String(stats.count), Math.round(stats.coverage * 100) + ' % ' + t('of ', 'von ') + stats.span + ' ' + t('days', 'Tagen') + ' · ' + t('streak ', 'Serie ') + streak)
+      cell(t('Trend', 'Trend'), perWeek || '–', trend === null ? t('needs 5 entries in 4 weeks', 'braucht 5 Einträge in 4 Wochen') : context.last === context.data.today ? t('last 4 weeks', 'letzte 4 Wochen') : t('4 weeks to ', '4 Wochen bis ') + shortDay(context.last), trend === null ? '' : view.tone(trend)),
+      cell(t('Logged', 'Eingetragen'), String(stats.count), Math.round(stats.coverage * 100) + ' % ' + t('of ', 'von ') + stats.span + ' ' + t('days', 'Tagen') + (streak === null ? '' : ' · ' + t('streak ', 'Serie ') + streak))
     );
     for (const [label, value, note, tone] of view.goalCells(context, stats, trend)) cells.push(cell(label, value, note, tone));
   }
@@ -92,7 +125,7 @@ function figureCells(context) {
 function renderFigures() {
   const { headline, cells } = figureCells(dataset());
   figures.innerHTML = html`<details class="wd-stats" data-wd-stats${flag('open', statsOpen)}>
-    <summary><span class="wd-stats-title">${raw(icon('gauge'))}${t('Figures', 'Kennzahlen')} · ${rangeLabel(range)}</span><span class="wd-stats-headline">${headline}</span></summary>
+    <summary><span class="wd-stats-title">${raw(icon('gauge'))}${t('Figures', 'Kennzahlen')} · ${periodLabel()}</span><span class="wd-stats-headline">${headline}</span></summary>
     <div class="stat-grid">${raw(cells.join(''))}</div></details>`;
 }
 
@@ -203,10 +236,29 @@ function renderTables() {
 
 /* ----- Switches, tools and the form for a new day ----- */
 
+/** Which days the figures and charts show: the last so many, a month, a year, or from a day to a day. */
+function rangeControls(today) {
+  const option = (value, label) => html`<option value="${value}"${flag('selected', String(range) === String(value))}>${label}</option>`;
+  const options = RANGES.map((days) => option(days, days ? t('Last ', 'Letzte: ') + rangeLabel(days) : rangeLabel(days))).join('') +
+    option('month', t('One month', 'Ein Monat')) + option('year', t('One year', 'Ein Jahr')) + option('custom', t('From – to', 'Von – bis'));
+  let more = '';
+  if (keyLength[range]) {
+    const { key, earliest, latest } = periodKey(range);
+    const step = (by, label, off) => html`<button type="button" class="icon-button" data-period-step="${by}" aria-label="${label}"${flag('disabled', off)}>${raw(icon('chevron'))}</button>`;
+    more = html`<div class="period-step">${raw(step(-1, t('Earlier', 'Früher'), key <= earliest))}<strong>${periodLabel()}</strong>${raw(step(1, t('Later', 'Später'), key >= latest))}</div>`;
+  } else if (range === 'custom') {
+    const side = (label) => ({ label, required: true, empty: t('Choose', 'Wählen') });
+    const { from, to } = customPeriod(today);
+    more = dateFields({ title: t('Period', 'Zeitraum'), names: ['periodFrom', 'periodTo'], start: from, end: to,
+      sides: [side(t('From', 'Von')), side(t('To', 'Bis'))] });
+  }
+  return html`<select name="detailsRange" aria-label="${t('Range', 'Zeitraum')}">${raw(options)}</select>${raw(more)}`;
+}
+
 function renderControls() {
   const { fitness, today } = fitnessData(store.data);
   viewSwitch.innerHTML = VIEWS.map((each) => html`<button type="button" data-wd-view="${each.key}" aria-pressed="${each === view}">${each.name()}</button>`).join('');
-  rangeSwitch.innerHTML = RANGES.map((days) => html`<button type="button" data-wd-range="${days}" aria-pressed="${range === days}">${rangeLabel(days)}</button>`).join('');
+  rangeSwitch.innerHTML = rangeControls(today);
   controls.innerHTML = html`<div class="wd-tools">
       <button type="button" class="button ghost small" data-action="fitness-weight-import">${raw(icon('upload'))}${t('Import', 'Importieren')}</button>
       <button type="button" class="button ghost small" data-wd-export="csv" title="${t('A table for spreadsheets that Daymile can import again', 'Eine Tabelle für Tabellenkalkulationen, die Daymile wieder importieren kann')}">${raw(icon('download'))}CSV</button>
@@ -289,7 +341,7 @@ function deleteDay(date) {
 dialog.addEventListener('click', (event) => {
   const target = event.target.closest('button');
   if (!target) return;
-  const { wdView, wdRange, wdOverlay, wdEdit, wdDelete, wdExport } = target.dataset;
+  const { wdView, periodStep, wdOverlay, wdEdit, wdDelete, wdExport } = target.dataset;
   if (wdView) {
     const before = VIEWS.indexOf(view);
     view = VIEWS.find(({ key }) => key === wdView);
@@ -299,9 +351,9 @@ dialog.addEventListener('click', (event) => {
     // The other statistics start at their top.
     if (VIEWS.indexOf(view) !== before) body.scrollTop = 0;
     if (VIEWS.indexOf(view) !== before) enter(body, Math.sign(VIEWS.indexOf(view) - before));
-  } else if (wdRange !== undefined) {
-    range = Number(wdRange);
-    remember('detailsRange', range);
+  } else if (periodStep) {
+    const { key } = periodKey(range);
+    chosen[range] = addMonths(key + (range === 'year' ? '-01-01' : '-01'), Number(periodStep) * (range === 'year' ? 12 : 1)).slice(0, keyLength[range]);
     renderAll();
   } else if (wdOverlay) {
     toggleOverlay(wdOverlay);
@@ -317,6 +369,24 @@ dialog.addEventListener('click', (event) => {
     renderTables();
   } else if (wdDelete) {
     deleteDay(wdDelete);
+  }
+});
+
+dialog.addEventListener('change', (event) => {
+  const { name } = event.target;
+  if (name === 'detailsRange') {
+    const { value } = event.target;
+    range = Number.isNaN(Number(value)) ? value : Number(value);
+    remember('detailsRange', range);
+    renderAll();
+  } else if (name === 'periodFrom' || name === 'periodTo') {
+    // The calendar fills both fields one after the other; read them once it is done.
+    const fields = event.target.closest('[data-date-fields]');
+    queueMicrotask(() => {
+      custom = { from: fields.querySelector('[name="periodFrom"]').value, to: fields.querySelector('[name="periodTo"]').value };
+      remember('detailsPeriod', custom);
+      renderAll();
+    });
   }
 });
 
