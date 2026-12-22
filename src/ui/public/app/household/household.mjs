@@ -132,12 +132,12 @@ function shoppingPage(data) {
   // The finish button counts everything ticked, also entries that still keep their place above.
   const count = data.counts.inCart;
   const hidden = count > cart.length + waiting.filter((entry) => entry.checkedAt).length;
-  const cartSection = !count ? '' : html`<details class="card today-section disclosure-card shopping-cart" data-tone="done" data-fold="cart"${flag('open', cartOpen())}>
+  const cartSection = !count && !cart.length ? '' : html`<details class="card today-section disclosure-card shopping-cart" data-tone="done" data-fold="cart"${flag('open', cartOpen())}>
     <summary class="section-title"><span class="tone-dot"></span><h2>${t('In the cart', 'Im Wagen')}</h2><span class="count">${count}</span></summary>
     ${raw(cart.length ? '<ul class="rows">' + cart.map((entry) => itemRow(data, entry)).join('') + '</ul>' : '')}
   </details>
-  <div class="shopping-finish"><button type="button" class="button primary" data-action="shopping-finish">${raw(icon('check'))}<span>${t('Finish shopping', 'Einkauf abschließen')} (${count})</span></button>
-    ${raw(hidden ? html`<p class="hint">${t('Also clears those of other people, which the filter hides.', 'Entfernt auch die anderer Personen, die der Filter ausblendet.')}</p>` : '')}</div>`;
+  ${raw(!count ? '' : html`<div class="shopping-finish"><button type="button" class="button primary" data-action="shopping-finish">${raw(icon('check'))}<span>${t('Finish shopping', 'Einkauf abschließen')} (${count})</span></button>
+    ${raw(hidden ? html`<p class="hint">${t('Also clears those of other people, which the filter hides.', 'Entfernt auch die anderer Personen, die der Filter ausblendet.')}</p>` : '')}</div>`)}`;
   return add + list + cartSection;
 }
 

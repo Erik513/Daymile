@@ -184,16 +184,16 @@ const actions = {
   'undo-milestone': async ({ kind, id }, entry) => {
     if (entry && await change({ action: 'undoMilestone', kind, id })) notify(t('Level taken back', 'Stufe zurückgenommen'));
   },
-  toggle: ({ kind, id }, entry) => {
+  toggle: async ({ kind, id }, entry) => {
     // A task or routine with steps is done only once every step is.
     const steps = entry?.checklist ?? [];
     const open = steps.filter((step) => kind === 'routine' ? !entry.schedule.checklistDone?.includes(step.id) : !step.done).length;
     const isDone = kind === 'task' ? Boolean(entry?.completedOn) : Boolean(entry?.schedule.done);
     if (entry && !isDone && open) return notify(t('Finish the steps first (' + open + ' open).', 'Erst die Teilschritte erledigen (' + open + ' offen).'), 'error');
-    return entry && change({
-    action: 'complete', kind, id, occurrence: entry.schedule?.current,
-    done: kind === 'task' ? !entry.completedOn : !entry.schedule.done
-  });
+    if (!entry || !await change({ action: 'complete', kind, id, occurrence: entry.schedule?.current, done: !isDone })) return;
+    // A tick taken away, perhaps by mistake, can be brought back for a few seconds.
+    if (isDone) notifyUndo(t('Marked as not done', 'Wieder als offen markiert'),
+      () => change({ action: 'complete', kind, id, occurrence: entryOf(kind, id)?.schedule?.current, completedOn: entry.completedOn, done: true }, true));
   }
 };
 

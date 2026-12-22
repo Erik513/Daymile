@@ -114,7 +114,9 @@ const entryCommands = {
   },
   complete: {
     task(entry, command, { today }) {
-      entry.completedOn = command.done ? (entry.completedOn ?? today) : null;
+      // `completedOn` brings back the day of a tick that was taken away by mistake.
+      const before = /^\d{4}-\d{2}-\d{2}$/.test(command.completedOn) && command.completedOn <= today ? command.completedOn : today;
+      entry.completedOn = command.done ? (entry.completedOn ?? before) : null;
     },
     routine(entry, command, { today }) {
       const schedule = currentOccurrence(entry, today, command.occurrence,

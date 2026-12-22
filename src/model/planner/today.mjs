@@ -21,14 +21,17 @@ export function groupToday(data, placed = (kind, entry) => entry, { keepPlace = 
   const { today } = data;
   const items = [];
   for (const task of data.tasks) {
-    const at = placed('task', task);
+    const held = placed('task', task);
+    // Taking the tick away puts the entry back among the open ones at once: held as done, it would be in neither list.
+    const at = held.completedOn && !task.completedOn ? task : held;
     const own = todayOf(data, task);
     items.push({ kind: 'task', entry: task, at, done: Boolean(task.completedOn), doneToday: task.completedOn === own, placedDone: Boolean(at.completedOn),
       due: at.date || '9999-12-31', time: (at.onDay && !at.start && at.startTime) || at.dueTime || '99:99', dueToday: at.date === own, newDay: own > today });
   }
   for (const routine of data.routines) {
     if (followsFitness('routine', routine)) continue;
-    const at = placed('routine', routine);
+    const held = placed('routine', routine);
+    const at = held.schedule.done && !routine.schedule.done ? routine : held;
     const { schedule } = at;
     if (!schedule.current || schedule.paused || schedule.skipped || schedule.ended) continue;
     const own = todayOf(data, routine);
