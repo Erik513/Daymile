@@ -113,3 +113,41 @@ export const dayLabel = (date) => html`<span class="wd-weekday">${weekdayOf(date
 export const dayActions = (date, deletable = true) => html`<button type="button" class="icon-button" data-wd-edit="${date}" aria-label="${t('Correct the day ', 'Tag korrigieren: ') + formatDate(date)}" title="${t('Correct', 'Korrigieren')}">${raw(icon('edit'))}</button><button type="button" class="icon-button danger" data-wd-delete="${date}"${flag('disabled', !deletable)} aria-label="${t('Delete the day ', 'Tag löschen: ') + formatDate(date)}" title="${t('Delete', 'Löschen')}">${raw(icon('remove'))}</button>`;
 /** Save and cancel of a day being corrected. */
 export const editActions = () => html`<span class="wd-actions"><button type="submit" form="wd-row-form" class="icon-button solid" aria-label="${t('Save', 'Speichern')}">${raw(icon('check'))}</button><button type="button" class="icon-button" data-wd-cancel aria-label="${t('Cancel', 'Abbrechen')}">${raw(icon('close'))}</button></span>`;
+
+/**
+ * Exact values of a chart: holding, tapping or pointing at it shows the entry nearest to the finger, with a line and a
+ * dot. `at(index)` gives its place in the chart ({x, y}), `text(index)` what the box says.
+ */
+export function attachReader(wrap, { width, height, count, at, text }) {
+  const svg = wrap.querySelector('svg');
+  const tip = wrap.querySelector('.chart-tip');
+  const cursor = svg.querySelector('.chart-cursor');
+  const dot = svg.querySelector('.chart-cursor-dot');
+  const hide = () => {
+    tip.hidden = true;
+    cursor.style.display = dot.style.display = 'none';
+  };
+  const show = (event) => {
+    const rect = svg.getBoundingClientRect();
+    const pointer = (event.clientX - rect.left) * (width / rect.width);
+    let index = 0;
+    for (let candidate = 1; candidate < count; candidate++) if (Math.abs(at(candidate).x - pointer) < Math.abs(at(index).x - pointer)) index = candidate;
+    const { x, y } = at(index);
+    cursor.setAttribute('x1', x);
+    cursor.setAttribute('x2', x);
+    dot.setAttribute('cx', x);
+    dot.setAttribute('cy', y);
+    cursor.style.display = dot.style.display = '';
+    tip.innerHTML = text(index);
+    tip.hidden = false;
+    const tipWidth = tip.offsetWidth;
+    tip.style.left = Math.min(Math.max(4, x * (rect.width / width) - tipWidth / 2), rect.width - tipWidth - 4) + 'px';
+    tip.style.top = Math.max(0, y * (rect.height / height) - tip.offsetHeight - 14) + 'px';
+  };
+  wrap.addEventListener('pointermove', show);
+  wrap.addEventListener('pointerdown', show);
+  wrap.addEventListener('pointerleave', hide);
+}
+
+/** The line and the dot that attachReader moves, inside the chart's svg. */
+export const readerMarks = (frame) => `<line class="chart-cursor" y1="${MARGIN.top}" y2="${MARGIN.top + frame.innerHeight}" style="display:none"/><circle class="chart-cursor-dot" r="5" style="display:none"/>`;

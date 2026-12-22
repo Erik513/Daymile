@@ -4,8 +4,8 @@
  */
 import { addDays, daysBetween } from '../../../../model/shared/calendar.mjs';
 import { axisTicks } from '../../../../model/fitness/weight-stats.mjs';
-import { chartFrame, empty, MARGIN, shortDay, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
-import { laneHeight, laneTicks, sickBands, sickLegend } from './details-marks.mjs';
+import { attachReader, chartFrame, empty, MARGIN, readerMarks, shortDay, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
+import { laneHeight, laneTicks, markedText, sickBands, sickLegend } from './details-marks.mjs';
 import { stepsTargetOn } from '../../../../model/fitness/last-days.mjs';
 import { escapeHtml, formatDate, formatDecimal, html, raw, signedDecimal, trendOf } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
@@ -14,6 +14,9 @@ const count = (value) => formatDecimal(Math.round(value));
 
 /** Ticks from zero up to a little above the highest value or target. */
 const stepTicks = (high) => axisTicks(0, Math.max(high, 1) * 1.12);
+
+/** The geometry of the main chart, kept for the tooltip. */
+let mainGeometry;
 
 /** One dot per day with the 7-day average as a line and the target as a dashed line. */
 function dailyChart(width, { data: state, points, average, marks }) {
@@ -29,17 +32,35 @@ function dailyChart(width, { data: state, points, average, marks }) {
   const slot = frame.innerWidth / span;
   const x = (date) => MARGIN.left + slot * (daysBetween(first, date) + 0.5);
   const radius = Math.min(4, Math.max(1.6, slot * 0.35));
-  const dots = points.map(({ date, value }) => `<g class="day-dot" data-reached="${value >= targetOn(date)}"><title>${escapeHtml(formatDate(date) + ': ' + count(value) + (targetOn(date) ? ' (' + Math.round(value / targetOn(date) * 100) + ' % ' + t('of ', 'von ') + count(targetOn(date)) + ')' : ''))}</title>` +
-    `<circle cx="${x(date).toFixed(1)}" cy="${y(value).toFixed(1)}" r="${radius.toFixed(1)}"/></g>`).join('');
+  const dots = points.map(({ date, value }) => `<g class="day-dot" data-reached="${value >= targetOn(date)}"><circle cx="${x(date).toFixed(1)}" cy="${y(value).toFixed(1)}" r="${radius.toFixed(1)}"/></g>`).join('');
+  mainGeometry = { frame, x, y, targetOn };
   const line = points.map(({ date }) => x(date).toFixed(1) + ',' + y(average.get(date)).toFixed(1)).join(' ');
   const levels = Array.from({ length: span }, (_, index) => [MARGIN.left + slot * index, MARGIN.left + slot * (index + 1), y(targetOn(addDays(first, index)))]);
   // The line starts where the target did.
   const targetSteps = target ? `<polyline class="target-line" points="${levels.filter((_, index) => targetOn(addDays(first, index))).map(([from, to, level]) => from.toFixed(1) + ',' + level.toFixed(1) + ' ' + to.toFixed(1) + ',' + level.toFixed(1)).join(' ')}"/>` +
     `<text class="chart-label target-label" x="${frame.width - MARGIN.right}" y="${(levels.at(-1)[2] - 4).toFixed(1)}" text-anchor="end">${escapeHtml(t('Target ', 'Ziel ') + count(target))}</text>` : '';
   const labels = points.filter((_, index) => index % Math.max(1, Math.round(points.length / 8)) === 0).map(({ date }) => ({ x: x(date), label: shortDay(date) }));
-  return html`<svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${t('Steps per day', 'Schritte pro Tag')}">
-    ${raw(yAxis(frame, ticks, y))}${raw(sickBands(frame, x, Math.max(1.5, slot), marks, points))}${raw(xLabels(frame, labels, 56))}${raw(dots)}<polyline class="avg-line" points="${line}"/>${raw(targetSteps)}${raw(laneTicks(frame, x, Math.max(1.5, slot), marks, points))}</svg>
+  return html`<div class="chart-wrap" data-chart="main"><svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${t('Steps per day', 'Schritte pro Tag')}">
+    ${raw(yAxis(frame, ticks, y))}${raw(sickBands(frame, x, Math.max(1.5, slot), marks, points))}${raw(xLabels(frame, labels, 56))}${raw(dots)}<polyline class="avg-line" points="${line}"/>${raw(targetSteps)}${raw(laneTicks(frame, x, Math.max(1.5, slot), marks, points))}${raw(readerMarks(frame))}</svg><div class="chart-tip" hidden></div></div>
     <div class="chart-legend"><span><i class="swatch day-dots"></i>${t('Steps', 'Schritte')}</span><span><i class="swatch day-average"></i>${t('7-day average', '7-Tage-Durchschnitt')}</span>${raw(target ? '<span><i class="swatch target"></i>' + escapeHtml(t('Goal', 'Ziel')) + '</span>' : '')}${raw(sickLegend())}</div>`;
+}
+
+/** Exact values of the main chart, on holding or pointing at it. */
+function attachTooltip(charts, width, { points, average, marks }) {
+  const wrap = charts.querySelector('[data-chart="main"]');
+  if (!wrap || points.length < 2 || !mainGeometry) return;
+  const { frame, x, y, targetOn } = mainGeometry;
+  attachReader(wrap, {
+    width, height: frame.height, count: points.length,
+    at: (index) => ({ x: x(points[index].date), y: y(points[index].value) }),
+    text(index) {
+      const { date, value } = points[index];
+      const target = targetOn(date);
+      const set = marks.get(date);
+      const marked = set ? markedText(set) : '';
+      return html`<strong>${formatDate(date)}</strong><span>${count(value)} ${t('steps', 'Schritte')}</span><span class="hint">Ø 7 ${t('days', 'Tage')}: ${count(average.get(date))}</span>${raw(target ? html`<span class="hint">${Math.round(value / target * 100)} % ${t('of ', 'von ')}${count(target)}</span>` : '')}${raw(marked ? html`<span class="hint">${marked}</span>` : '')}`;
+    }
+  });
 }
 
 export const stepsView = {
@@ -74,9 +95,10 @@ export const stepsView = {
     }
     return cells;
   },
-  mainHint: (alcohol) => alcohol ? t('One dot per day, the average of the last 7 days, your target, and trainings, alcohol and sick days. Dots below the target are paler.', 'Ein Punkt pro Tag, der Durchschnitt der letzten 7 Tage, dein Ziel sowie Trainings, Alkohol- und Krankheitstage. Punkte unter dem Ziel sind heller.') :
-    t('One dot per day, the average of the last 7 days, your target, and trainings and sick days. Dots below the target are paler.', 'Ein Punkt pro Tag, der Durchschnitt der letzten 7 Tage, dein Ziel sowie Trainings und Krankheitstage. Punkte unter dem Ziel sind heller.'),
+  mainHint: (alcohol) => alcohol ? t('One dot per day, the average of the last 7 days, your target, and trainings, alcohol and sick days. Dots below the target are paler. Hold or point at the chart for exact values.', 'Ein Punkt pro Tag, der Durchschnitt der letzten 7 Tage, dein Ziel sowie Trainings, Alkohol- und Krankheitstage. Punkte unter dem Ziel sind heller. Für genaue Werte das Diagramm gedrückt halten oder mit der Maus darüberfahren.') :
+    t('One dot per day, the average of the last 7 days, your target, and trainings and sick days. Dots below the target are paler. Hold or point at the chart for exact values.', 'Ein Punkt pro Tag, der Durchschnitt der letzten 7 Tage, dein Ziel sowie Trainings und Krankheitstage. Punkte unter dem Ziel sind heller. Für genaue Werte das Diagramm gedrückt halten oder mit der Maus darüberfahren.'),
   weekHint: () => t('Average of a week compared with the week before. Green: more steps, amber: fewer.', 'Durchschnitt einer Woche gegenüber der Woche davor. Grün: mehr Schritte, gelb: weniger.'),
   drawMain: dailyChart,
-  drawn() {}
+  /** The main chart gets its tooltip. */
+  drawn: (slot, width, context) => attachTooltip(slot, width, context)
 };

@@ -6,7 +6,7 @@
  */
 import { dayNumber } from '../../../../model/shared/calendar.mjs';
 import { projectedDate } from '../../../../model/fitness/weight-stats.mjs';
-import { chartFrame, clamp, empty, MARGIN, paddedTicks, shortDay, shortMonth, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
+import { attachReader, chartFrame, clamp, empty, MARGIN, paddedTicks, readerMarks, shortDay, shortMonth, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
 import { laneHeight, laneTicks, markedText, sickBands, sickLegend } from './details-marks.mjs';
 import { escapeHtml, fixedDecimal, formatDate, html, parseDecimal, raw, signedDecimal, trendOf, formatWeight, WEIGHT_PATTERN } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
@@ -63,57 +63,34 @@ function mainChart(width, { data: state, points, average, marks }) {
 
   // Marks inside the weighed period: sick days as bands behind the data, trainings and alcohol as ticks below.
   const dayWidth = Math.max(1.5, frame.innerWidth / (days + 1));
-  const plotBottom = MARGIN.top + frame.innerHeight;
 
   return html`<div class="chart-wrap" data-chart="main"><svg class="chart" width="${width}" height="${frame.height}" viewBox="0 0 ${width} ${frame.height}" role="img" aria-label="${t('Body weight over time', 'Körpergewicht im Verlauf')}">
     ${raw(yAxis(frame, ticks, y, formatWeight))}${raw(sickBands(frame, x, dayWidth, marks, points))}${raw(xLabels(frame, labels, 56))}${raw(goalLines)}${raw(notes)}
     <polyline class="chart-raw${points.length > 150 ? ' faint' : ''}" points="${line(points)}"/>${raw(dots)}
     <polyline class="chart-average" points="${line(averageLine)}"/>
     ${raw(mark(lowest, false))}${raw(highest === lowest ? '' : mark(highest, true))}${raw(last.value === lowest.value || last.value === highest.value ? '' : mark(last, true))}${raw(laneTicks(frame, x, dayWidth, marks, points))}
-    <line class="chart-cursor" y1="${MARGIN.top}" y2="${plotBottom}" style="display:none"/><circle class="chart-cursor-dot" r="5" style="display:none"/>
+    ${raw(readerMarks(frame))}
   </svg><div class="chart-tip" hidden></div></div>
   <div class="chart-legend"><span><i class="swatch raw"></i>${t('Weight', 'Körpergewicht')}</span><span><i class="swatch average"></i>${t('7-day average', '7-Tage-Durchschnitt')}</span>${raw(targets.length ? '<span><i class="swatch target"></i>' + escapeHtml(t('Goal', 'Ziel')) + '</span>' : '')}${raw(sickLegend())}</div>`;
 }
 
-/** Tooltip and cursor for the main chart; the data is looked up by the pointer position. */
+/** Exact values of the main chart, on holding or pointing at it. */
 function attachTooltip(charts, width, { points, average, marks }) {
   const wrap = charts.querySelector('[data-chart="main"]');
   if (!wrap || points.length < 2 || !mainGeometry) return;
-  const svg = wrap.querySelector('svg');
-  const tip = wrap.querySelector('.chart-tip');
-  const cursor = svg.querySelector('.chart-cursor');
-  const dot = svg.querySelector('.chart-cursor-dot');
   const { frame, first, days, min, max } = mainGeometry;
   const y = verticalScale(frame, min, max);
-  const hide = () => {
-    tip.hidden = true;
-    cursor.style.display = dot.style.display = 'none';
-  };
-  const show = (event) => {
-    const rect = svg.getBoundingClientRect();
-    const pointer = (event.clientX - rect.left) * (width / rect.width);
-    const day = first + (pointer - MARGIN.left) / frame.innerWidth * days;
-    let index = 0;
-    points.forEach((point, candidate) => { if (Math.abs(dayNumber(point.date) - day) < Math.abs(dayNumber(points[index].date) - day)) index = candidate; });
-    const point = points[index];
-    const x = clamp(MARGIN.left + (dayNumber(point.date) - first) / days * frame.innerWidth, MARGIN.left, MARGIN.left + frame.innerWidth);
-    cursor.setAttribute('x1', x);
-    cursor.setAttribute('x2', x);
-    dot.setAttribute('cx', x);
-    dot.setAttribute('cy', y(point.value));
-    cursor.style.display = dot.style.display = '';
-    const previous = points[index - 1];
-    const set = marks.get(point.date);
-    const marked = set ? markedText(set) : '';
-    tip.innerHTML = html`<strong>${formatDate(point.date)}</strong><span>${kg(point.value)}</span><span class="hint">Ø 7 ${t('days', 'Tage')}: ${kg(average.get(point.date))}</span>${raw(previous ? html`<span class="hint">${signedDecimal(point.value - previous.value, 2, true)} kg ${t('to the entry before', 'zum Eintrag davor')}</span>` : '')}${raw(marked ? html`<span class="hint">${marked}</span>` : '')}`;
-    tip.hidden = false;
-    const tipWidth = tip.offsetWidth;
-    tip.style.left = Math.min(Math.max(4, x * (rect.width / width) - tipWidth / 2), rect.width - tipWidth - 4) + 'px';
-    tip.style.top = Math.max(0, y(point.value) * (rect.height / frame.height) - tip.offsetHeight - 14) + 'px';
-  };
-  wrap.addEventListener('pointermove', show);
-  wrap.addEventListener('pointerdown', show);
-  wrap.addEventListener('pointerleave', hide);
+  attachReader(wrap, {
+    width, height: frame.height, count: points.length,
+    at: (index) => ({ x: clamp(MARGIN.left + (dayNumber(points[index].date) - first) / days * frame.innerWidth, MARGIN.left, MARGIN.left + frame.innerWidth), y: y(points[index].value) }),
+    text(index) {
+      const point = points[index];
+      const previous = points[index - 1];
+      const set = marks.get(point.date);
+      const marked = set ? markedText(set) : '';
+      return html`<strong>${formatDate(point.date)}</strong><span>${kg(point.value)}</span><span class="hint">Ø 7 ${t('days', 'Tage')}: ${kg(average.get(point.date))}</span>${raw(previous ? html`<span class="hint">${signedDecimal(point.value - previous.value, 2, true)} kg ${t('to the entry before', 'zum Eintrag davor')}</span>` : '')}${raw(marked ? html`<span class="hint">${marked}</span>` : '')}`;
+    }
+  });
 }
 
 export const weightView = {
