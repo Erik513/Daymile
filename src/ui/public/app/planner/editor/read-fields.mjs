@@ -28,10 +28,11 @@ export function readFields(kind) {
   }
   fields.important = formData.has('important');
   if (kind === 'task') {
-    const mode = fields.onDay;
-    fields.onDay = Boolean(mode);
-    fields.start = mode === 'range' ? fields.fromDate : '';
-    fields.startTime = mode ? fields.fromTime : '';
+    const range = Boolean(fields.fromDate) && fields.fromDate < fields.date;
+    fields.onDay = range || (Boolean(fields.date) && !formData.has('early'));
+    fields.start = range ? fields.fromDate : '';
+    fields.startTime = fields.onDay ? fields.fromTime ?? '' : '';
+    delete fields.early;
     delete fields.fromTime;
     delete fields.fromDate;
   }

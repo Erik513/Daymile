@@ -92,7 +92,7 @@ export function fieldsFor(kind, entry) {
   }
   if (kind === 'event') return head + eventDateFields(entry) + category + optionList([notesOption(entry)]);
   if (kind === 'task') {
-    return head + dueFields(kind, entry) + stepsField(entry, kind) + category +
+    return head + dueFields(entry) + stepsField(entry, kind) + category +
       optionList([measurementOption(entry?.measurement), dayWindowOption(entry), notesOption(entry)].filter(Boolean));
   }
   return head + goalPeriodFields(entry) + goalValueFields(entry) + category +

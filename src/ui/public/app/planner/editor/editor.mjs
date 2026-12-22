@@ -14,7 +14,7 @@ import { checklistRow, fieldsFor, templateValues, updateStepMoves } from './entr
 import { milestoneRow } from './goal-fields.mjs';
 import { dialog, errorText, fieldsContainer, form, state, toggleFields } from './parts.mjs';
 import { readFields } from './read-fields.mjs';
-import { applyCadence, applyEventRepeat, countTimesPerWeek, applyEventWeekday, applyMonthlyChoice, applyDueMode, pauseRow, timeRow, updateEventUnit, updateEveryUnit } from './schedule-fields.mjs';
+import { applyCadence, applyEventRepeat, countTimesPerWeek, applyEventWeekday, applyMonthlyChoice, applyDates, pauseRow, timeRow, updateEventUnit, updateEveryUnit } from './schedule-fields.mjs';
 import { updateSummaries } from './summaries.mjs';
 import { addLabel } from '../entry-parts.mjs';
 import { deleteWithUndo, notify, showError } from '../../ui/dialogs.mjs';
@@ -33,6 +33,7 @@ export function openEditor(kind, entry, prefill, templateId) {
   fieldsContainer.innerHTML = fieldsFor(kind, displayEntry(entry) ?? prefill);
   updateSummaries();
   updateStepMoves();
+  applyDates();
   if (!dialog.open) dialog.showModal();
   // Only a new entry opens the keyboard; editing an existing one does not.
   if (entry) document.activeElement?.blur?.();
@@ -84,8 +85,9 @@ const changeHandlers = {
     applyMonthlyChoice();
     if (state.editing.kind === 'event') applyEventWeekday();
     if (form.elements.endDate) form.elements.endDate.min = target.value;
+    applyDates();
   },
-  onDay(target) { applyDueMode(target.value); },
+  early: () => applyDates(),
   allDay(target) { toggleFields(dialog.querySelector('#event-times'), !target.checked); }
 };
 
