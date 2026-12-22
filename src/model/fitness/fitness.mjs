@@ -157,8 +157,8 @@ export const fitnessCommands = {
     feedWeightGoals(state, today);
   },
 
-  /** Adds many weights at once (an import). Values of the same day are replaced. */
-  importWeights(state, { weights, marks, steps }, { today }) {
+  /** Adds many weights at once (an import). Values of the same day are replaced, or with `keep` stay as they are. */
+  importWeights(state, { weights, marks, steps, keep }, { today }) {
     const entries = weights && typeof weights === 'object' && !Array.isArray(weights) ? Object.entries(weights) : [];
     const markEntries = marks && typeof marks === 'object' && !Array.isArray(marks) ? Object.entries(marks) : [];
     const stepEntries = steps && typeof steps === 'object' && !Array.isArray(steps) ? Object.entries(steps) : [];
@@ -167,21 +167,23 @@ export const fitnessCommands = {
     }
     const fitness = own(state);
     const next = { ...fitness.weights };
+    const stays = (values, date) => keep === true && Object.hasOwn(values ?? {}, date);
     for (const [date, weight] of entries) {
       pastDate(date, today);
-      next[date] = weightValue(weight);
+      if (!stays(fitness.weights, date)) next[date] = weightValue(weight);
     }
     const nextDays = { ...fitness.days };
     for (const [date, entry] of markEntries) {
       pastDate(date, today);
       const set = validMarks(entry);
+      if (stays(fitness.days, date)) continue;
       if (Object.keys(set).length) nextDays[date] = set;
       else delete nextDays[date];
     }
     const nextSteps = { ...fitness.steps };
     for (const [date, count] of stepEntries) {
       pastDate(date, today);
-      nextSteps[date] = stepsValue(count);
+      if (!stays(fitness.steps, date)) nextSteps[date] = stepsValue(count);
     }
     const dayDates = Object.keys(nextDays).sort();
     fitness.days = Object.fromEntries(dayDates.slice(Math.max(0, dayDates.length - WEIGHT_LIMIT)).map((date) => [date, nextDays[date]]));

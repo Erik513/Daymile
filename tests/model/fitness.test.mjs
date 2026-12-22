@@ -390,3 +390,11 @@ test('an exercise can be counted in minutes or meters', () => {
   assert.deepEqual([run.unit, run.reps, swim.reps], ['minutes', 45, 1500]);
   assert.throws(() => exerciseFields({ name: 'Run', sets: 1, reps: 601, unit: 'minutes' }, undefined, '2026-12-19'));
 });
+
+test('an import can keep the values a day already has', async () => {
+  const { change } = await fixture();
+  await change({ action: 'importWeights', steps: { '2026-11-27': 5000 } });
+  const file = { action: 'importWeights', steps: { '2026-11-27': 100, '2026-11-28': 200 } };
+  assert.deepEqual((await change({ ...file, keep: true })).fitness.steps, { '2026-11-27': 5000, '2026-11-28': 200 });
+  assert.deepEqual((await change(file)).fitness.steps, { '2026-11-27': 100, '2026-11-28': 200 });
+});

@@ -1,4 +1,5 @@
 /** What is typed, chosen or sent on the pages: filters, the fields of Today, amounts and forms. */
+import { toggle } from '../ui/blocks.mjs';
 import { parseWeights } from '../../../../model/fitness/weight-import.mjs';
 import { formatDate, parseDecimal } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
@@ -24,20 +25,29 @@ async function importWeightFile(input) {
     const { weights, steps, marks, skipped } = parseWeights(await file.text(), store.data.fitnessToday ?? store.data.today);
     const dates = [...new Set([...Object.keys(weights), ...Object.keys(steps), ...Object.keys(marks)])].sort();
     if (!dates.length) throw new Error(t('Nothing found to import. Use one line per day, e.g. 2026-12-01;82,4', 'Nichts zum Importieren gefunden. Nutze eine Zeile pro Tag, z. B. 2026-12-01;82,4'));
-    const replaced = Object.keys(weights).filter((date) => Object.hasOwn(store.data.fitness.weights, date)).length +
-      Object.keys(steps).filter((date) => Object.hasOwn(store.data.fitness.steps, date)).length;
+    const have = store.data.fitness;
+    const existing = [[weights, have.weights], [steps, have.steps], [marks, have.days ?? {}]];
+    const known = existing.reduce((sum, [from, to]) => sum + Object.keys(from).filter((date) => Object.hasOwn(to, date)).length, 0);
+    // Days that bring something even when the existing values stay.
+    const added = new Set(existing.flatMap(([from, to]) => Object.keys(from).filter((date) => !Object.hasOwn(to, date)))).size;
     const kinds = [[Object.keys(weights).length, t('weights', 'Körpergewichte')], [Object.keys(steps).length, t('days with steps', 'Tage mit Schritten')],
       [Object.keys(marks).length, t('days with marks', 'Tage mit Markierungen')]].filter(([count]) => count).map(([count, label]) => count + ' ' + label).join(', ');
     const period = formatDate(dates[0]) + ' – ' + formatDate(dates.at(-1));
     const question = t('Import ' + kinds + ' (' + period + ')?', kinds + ' (' + period + ') importieren?') +
-      (replaced ? t(' ' + replaced + ' existing values of the same days are replaced.', ' ' + replaced + ' vorhandene Werte derselben Tage werden ersetzt.') : '') +
+      (known ? t(' Values that exist already: ', ' Schon vorhandene Werte: ') + known + '.' : '') +
       (skipped ? t(' ' + skipped + ' lines are skipped.', ' ' + skipped + ' Zeilen werden übersprungen.') : '');
     confirmAction({
-      command: { action: 'importWeights', weights, steps, marks },
       title: t('Import data?', 'Daten importieren?'),
       text: question,
+      option: known ? toggle({ attributes: 'data-keep-existing', checked: true, text: t('Keep existing values', 'Vorhandene Werte behalten') }) : '',
       confirmLabel: t('Import', 'Importieren'),
-      done: t(dates.length + ' days imported', dates.length + ' Tage importiert')
+      async apply() {
+        const keep = Boolean(document.querySelector('#confirm-option [data-keep-existing]')?.checked);
+        if (!await change({ action: 'importWeights', weights, steps, marks, keep })) return false;
+        const count = keep ? added : dates.length;
+        notify(t('Days imported: ', 'Importierte Tage: ') + count);
+        return true;
+      }
     });
   } catch (error) {
     notify(error.message, 'error');

@@ -77,8 +77,9 @@ export function showError(element, error) {
   element.scrollIntoView({ block: 'nearest' });
 }
 
-/** Asks before `command` runs in the planner (or `apply()`, e.g. for the household). */
-export function confirmAction({ command, apply = () => change(command), title, text, confirmLabel, closeAfter, done }) {
+/** Asks before `command` runs in the planner (or `apply()`, e.g. for the household). `option` is a choice shown below the text. */
+export function confirmAction({ command, apply = () => change(command), title, text, option = '', confirmLabel, closeAfter, done }) {
+  confirmation.querySelector('#confirm-option').innerHTML = option;
   confirmation.querySelector('#confirm-title').textContent = title;
   confirmation.querySelector('#confirm-text').textContent = text;
   const errorText = confirmation.querySelector('#confirm-error');
