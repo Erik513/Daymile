@@ -1,6 +1,7 @@
 /** The calendar in its own sheet, and the pair of date buttons that open it in a form. */
 import { datePicker, datesComplete, paintDates, pickedDates } from './date-picker.mjs';
 import { formatDate, html, raw } from '../core/format.mjs';
+import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 
 const dialog = document.querySelector('#date-dialog');
@@ -34,6 +35,9 @@ dialog.querySelector('form').addEventListener('submit', (event) => {
 export const dateButton = (label, text, attributes) => html`<button type="button" class="date-button" ${raw(attributes)} aria-label="${label + ': ' + text}">
   ${raw(icon('calendar'))}<span>${text}</span></button>`;
 
+/** A labelled column around a date button. */
+export const dateColumn = (label, content, className = '') => html`<div class="field${raw(className ? ' ' + className : '')}"><span>${label}</span>${raw(content)}</div>`;
+
 const shown = (value, side) => value ? formatDate(value) : side.empty;
 
 /**
@@ -41,12 +45,17 @@ const shown = (value, side) => value ? formatDate(value) : side.empty;
  * named by `names`; `sides` and `min` as for `datePicker`.
  */
 export function dateFields({ title, names, start = '', end = '', sides, min = '', className = 'grid-pair' }) {
-  const side = (which, value, index) => html`<div class="field"><span>${sides[index].label}</span>
-    <input type="hidden" name="${names[index]}" data-role="${which}" value="${value}">
-    ${raw(dateButton(sides[index].label, shown(value, sides[index]), html`data-date-open="${which}"`))}</div>`;
+  const side = (which, value, index) => dateColumn(sides[index].label, html`<input type="hidden" name="${names[index]}" data-role="${which}" value="${value}">` +
+    dateButton(sides[index].label, shown(value, sides[index]), html`data-date-open="${which}"`));
   return html`<div class="${className}" data-date-fields data-title="${title}" data-min="${min}" data-sides="${JSON.stringify(sides)}">
     ${raw(side('start', start, 0) + side('end', end, 1))}</div>`;
 }
+
+/** From and to of a pause: both needed. */
+export const pauseDates = ({ names, start, end, min }) => {
+  const side = (label) => ({ label, required: true, empty: t('Choose', 'Wählen') });
+  return dateFields({ title: t('Pause', 'Pause'), names, start, end, min, className: 'date-pair', sides: [side(t('From', 'Von')), side(t('To', 'Bis'))] });
+};
 
 document.addEventListener('click', (event) => {
   const button = event.target.closest?.('[data-date-open]');

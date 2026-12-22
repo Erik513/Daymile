@@ -8,7 +8,7 @@ import { preferences } from '../../core/preferences.mjs';
 import { store } from '../../core/store.mjs';
 import { dialog, form, optional, optionRow, toggleFields } from './parts.mjs';
 import { toggle } from '../../ui/blocks.mjs';
-import { dateFields } from '../../ui/date-dialog.mjs';
+import { dateFields, pauseDates } from '../../ui/date-dialog.mjs';
 import { datePicker, paintDates } from '../../ui/date-picker.mjs';
 
 export const INTERVAL_CADENCES = ['days', 'weeks', 'months', 'years'];
@@ -160,10 +160,7 @@ export function timesOption(entry) {
 
 export function pauseRow(pause) {
   return html`<div class="pause-row">
-    ${raw(dateFields({
-      title: t('Pause', 'Pause'), names: ['pauseFrom', 'pauseTo'], start: pause?.from ?? store.data.today, end: pause?.to ?? '', className: 'date-pair',
-      sides: [{ label: t('From', 'Von'), required: true, empty: t('Choose', 'Wählen') }, { label: t('To', 'Bis'), required: true, empty: t('Choose', 'Wählen') }]
-    }))}
+    ${raw(pauseDates({ names: ['pauseFrom', 'pauseTo'], start: pause?.from ?? store.data.today, end: pause?.to ?? '' }))}
     <button type="button" class="icon-button" data-remove-pause aria-label="${t('Remove pause', 'Pause entfernen')}">${raw(icon('remove'))}</button>
   </div>`;
 }

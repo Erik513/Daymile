@@ -3,7 +3,7 @@ import { daysBetween } from '../../../../model/calendar.mjs';
 import { TRAVEL_MODES } from '../../../../model/trips/defaults.mjs';
 import { arrivals, clockOf, journeySummary, meetEnd, stopUntil } from '../../../../model/trips/journey.mjs';
 import { flag, formatDate, html, raw } from '../core/format.mjs';
-import { dateButton } from '../ui/date-dialog.mjs';
+import { dateButton, dateColumn } from '../ui/date-dialog.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { JOURNEY_TITLES } from './names.mjs';
@@ -37,14 +37,16 @@ function infoCard(trip, today) {
       <div class="field wide"><label for="trip-field-address">${t('Address', 'Adresse')}</label>
         <div class="trip-with-button">${raw(f('address', t('Address', 'Adresse')))}${raw(trip.address ? mapLink(mapsSearch(trip.address), t('Show on the map', 'Auf der Karte zeigen')) : '')}</div></div>
       <div class="grid-pair wide">${raw([['start', t('Check-in', 'Check-in'), trip.checkin], ['end', t('Check-out', 'Check-out'), trip.checkout]]
-        .map(([side, label, value]) => html`<div class="field"><span>${label}</span>${raw(dateButton(label, value ? formatDate(value) : t('Choose', 'Wählen'),
-          html`data-action="trip-stay-dates" data-side="${side}"`))}</div>`).join(''))}</div>
+        .map(([side, label, value]) => dateColumn(label, tripDate(label, value, html`data-action="trip-stay-dates" data-side="${side}"`))).join(''))}</div>
       <div class="grid-pair wide">${raw(field(t('Check-in from', 'Check-in ab'), f('checkinTime', t('Check-in time', 'Check-in-Uhrzeit'), { type: 'time' })))}
         ${raw(field(t('Check-out by', 'Check-out bis'), f('checkoutTime', t('Check-out time', 'Check-out-Uhrzeit'), { type: 'time' })))}</div>
       <p class="form-error wide" id="trip-stay-warning" data-live role="status"${flag('hidden', !stayWarning)}>${stayWarning ? t('Check-out is before check-in.', 'Der Check-out liegt vor dem Check-in.') : ''}</p>
       ${raw(field(t('Notes', 'Notizen'), f('notes', t('Notes', 'Notizen'), { type: 'textarea' }), 'wide'))}
     </div>`);
 }
+
+/** A date of the trip as a button; these save right away, so they have no fields of their own. */
+const tripDate = (label, value, attributes) => dateButton(label, value ? formatDate(value) : t('Choose', 'Wählen'), attributes);
 
 /** "08:15 – about 15:00 (6 h 45 min)", or the travel time when departures are missing. */
 function summaryText(journey) {
@@ -132,8 +134,8 @@ function journeyCard(trip, name) {
   const head = html`<div class="card-title"><span class="tile-icon trip">${raw(icon(name === 'outbound' ? 'right' : 'left'))}</span><h2>${JOURNEY_TITLES()[name]}</h2></div>
       <div class="card-actions">${raw(reverse)}</div>`;
   return foldCard(name, 'trip-card trip-journey', head, html`<p class="row-text trip-summary" id="trip-summary-${name}" data-live>${summaryText(journey)}</p>
-    <div class="trip-fields"><div class="field wide"><span>${t('Date', 'Datum')}</span>${raw(dateButton(t('Date of the ', 'Datum der ') + JOURNEY_TITLES()[name],
-        journey.date ? formatDate(journey.date) : t('Choose', 'Wählen'), html`data-action="trip-dates" data-journey="${name}"`))}</div>
+    <div class="trip-fields">${raw(dateColumn(t('Date', 'Datum'),
+        tripDate(t('Date of the ', 'Datum der ') + JOURNEY_TITLES()[name], journey.date, html`data-action="trip-dates" data-journey="${name}"`), 'wide'))}
       <p class="form-error" id="trip-${name}-warning" data-live role="status"${flag('hidden', !backwards)}>${backwards ? t('The return is before the outbound journey.', 'Die Rückfahrt liegt vor der Hinfahrt.') : ''}</p></div>
     ${raw(empty)}
     ${raw(journey.meet ? meetBlock(trip, name, journey.meet) : '')}
