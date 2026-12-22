@@ -10,11 +10,11 @@
   .sidebar { display: contents; }
   .brand { pointer-events: none; grid-area: top; padding: calc(.7rem + env(safe-area-inset-top, 0px)) var(--gutter) .2rem; background: var(--surface-sunken); }
   .sidebar-actions { grid-area: top; justify-self: end; align-self: end; display: flex; align-items: center; gap: var(--space-3); margin: 0 var(--gutter) 0 0; }
-  #navigation { grid-area: nav; padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); background: var(--surface); grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  #navigation a { position: relative; flex-direction: column; gap: var(--space-1); height: auto; min-height: 3.1rem; padding: .3rem; font-size: var(--size-xs); justify-content: center; }
+  #navigation { grid-area: nav; padding: .3rem .5rem calc(.3rem + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); background: var(--surface); grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  #navigation a { position: relative; flex-direction: column; gap: var(--space-1); height: auto; min-height: 3.4rem; padding: .35rem .3rem .2rem; font-size: var(--size-xs); justify-content: center; }
   #navigation .nav-more[aria-current="page"] { background: none; }
-  #navigation::before { top: .35rem; bottom: calc(.35rem + env(safe-area-inset-bottom, 0px)); left: .5rem; right: auto; height: auto; width: calc((100% - 1rem) / var(--nav-count, 4)); border-radius: var(--radius); translate: calc(var(--nav-at, 0) * 100%) 0; }
-  .nav-count { position: absolute; top: .1rem; left: calc(50% + .35rem); min-width: 1.1rem; line-height: 1.1rem; font-size: var(--size-2xs); background: var(--accent); color: var(--on-accent); }
+  #navigation::before { top: .3rem; bottom: calc(.3rem + env(safe-area-inset-bottom, 0px)); left: .5rem; right: auto; height: auto; width: calc((100% - 1rem) / var(--nav-count, 4)); border-radius: var(--radius); translate: calc(var(--nav-at, 0) * 100%) 0; }
+  .nav-count { position: absolute; top: .3rem; left: calc(50% + .35rem); min-width: 1.1rem; line-height: 1.1rem; font-size: var(--size-2xs); background: var(--accent); color: var(--on-accent); }
   [aria-current="page"] .nav-count { background: var(--accent); color: var(--on-accent); }
   /* The bar below says where one is, so the heading only stays for screen readers. */
   .page-header { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
