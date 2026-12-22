@@ -1,7 +1,7 @@
 /** The rows of tasks, routines and events, with their progress and the details that fold out. */
-import { addDays, daysBetween } from '../../../../model/calendar.mjs';
-import { eventOccurrences } from '../../../../model/events.mjs';
-import { todayOf } from '../../../../model/today.mjs';
+import { addDays, daysBetween } from '../../../../model/shared/calendar.mjs';
+import { eventOccurrences } from '../../../../model/planner/events.mjs';
+import { todayOf } from '../../../../model/planner/today.mjs';
 import { DECIMAL_PATTERN, flag, formatAmount, formatDate, formatDecimal, html, intervalLabel, raw, weekdayName, weekdayOf, ordinal } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';

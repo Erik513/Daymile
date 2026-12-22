@@ -1,6 +1,6 @@
 /** When an entry is due: rhythm, times of day, pauses, dates and the day window. */
-import { isoWeekday } from '../../../../../model/calendar.mjs';
-import { isLastWeekday } from '../../../../../model/events.mjs';
+import { isoWeekday } from '../../../../../model/shared/calendar.mjs';
+import { isLastWeekday } from '../../../../../model/planner/events.mjs';
 import { flag, html, orderedWeekdays, raw, unitLabel, weekdayName } from '../../core/format.mjs';
 import { t } from '../../core/i18n.mjs';
 import { icon } from '../../core/icons.mjs';

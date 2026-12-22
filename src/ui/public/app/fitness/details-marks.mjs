@@ -1,5 +1,5 @@
 /** The marks of a day (training, alcohol, sick) in the detail view; the same for body weight and steps. */
-import { addDays } from '../../../../model/calendar.mjs';
+import { addDays } from '../../../../model/shared/calendar.mjs';
 import { weekStartOf } from '../../../../model/fitness/fitness.mjs';
 import { markCounts as modelMarkCounts, marksIn as modelMarksIn } from '../../../../model/fitness/details.mjs';
 import { axisTicks } from '../../../../model/fitness/weight-stats.mjs';

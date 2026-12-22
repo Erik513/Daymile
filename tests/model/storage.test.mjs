@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserRepository, STORAGE_KEY } from '../../src/data/browser-repository.mjs';
-import { plannerService } from '../../src/model/planner.mjs';
-import { contentFromSnapshot } from '../../src/model/snapshot.mjs';
+import { plannerService } from '../../src/model/planner/planner.mjs';
+import { contentFromSnapshot } from '../../src/model/planner/snapshot.mjs';
 import { memoryStorage } from '../helpers/memory-storage.mjs';
 
 test('the browser repository keeps revisions and rejects stale writes', async () => {

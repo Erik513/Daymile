@@ -1,9 +1,9 @@
 /** What an entry follows: a routine, Fitness or the steps; the limit of entries, the day an entry ends and how progress is passed on to linked goals. */
-import * as field from './fields.mjs';
+import * as field from '../shared/fields.mjs';
 import { DAY_WINDOWS } from './day-window.mjs';
 import { MAX_ENTRIES_PER_KIND } from './entries.mjs';
-import { PlannerError } from './errors.mjs';
-import { validatedSource } from './fitness/validation.mjs';
+import { PlannerError } from '../shared/errors.mjs';
+import { validatedSource } from '../fitness/validation.mjs';
 import { openWeightGoal, setGoalProgress } from './goals.mjs';
 import { writeLog } from './history.mjs';
 import { recountMilestones, updateRoutineCompletion } from './routines/completion.mjs';

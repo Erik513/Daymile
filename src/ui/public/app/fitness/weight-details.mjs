@@ -4,7 +4,7 @@
  *
  * Every chart keeps its data inside its axes: the axes are padded and each position is clamped to the plot.
  */
-import { dayNumber } from '../../../../model/calendar.mjs';
+import { dayNumber } from '../../../../model/shared/calendar.mjs';
 import { projectedDate } from '../../../../model/fitness/weight-stats.mjs';
 import { chartFrame, clamp, empty, MARGIN, paddedTicks, shortDay, shortMonth, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
 import { laneHeight, laneTicks, markedText, sickBands, sickLegend } from './details-marks.mjs';

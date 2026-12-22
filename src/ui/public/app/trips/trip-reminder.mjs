@@ -1,5 +1,5 @@
 /** A reminder on Today for an upcoming or running trip (the next one, if there are several). */
-import { daysBetween } from '../../../../model/calendar.mjs';
+import { daysBetween } from '../../../../model/shared/calendar.mjs';
 import { formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';

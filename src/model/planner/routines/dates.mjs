@@ -1,5 +1,5 @@
 /** On which dates a routine falls: intervals, weekdays and days of the month, pauses and the date before. */
-import { addDays, addMonths, daysBetween, isoWeekday, monthsBetween } from '../calendar.mjs';
+import { addDays, addMonths, daysBetween, isoWeekday, monthsBetween } from '../../shared/calendar.mjs';
 
 export const ROUTINE_UNITS = ['days', 'weeks', 'months', 'years'];
 export const REPEAT_MODES = ['fixed', 'afterCompletion'];

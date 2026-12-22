@@ -4,19 +4,19 @@
  * It loads a workspace from a repository, applies commands with optimistic
  * concurrency (retrying on revision conflicts) and returns UI snapshots.
  */
-import { DEFAULT_TIME_ZONE, plannerCalendar } from './calendar.mjs';
+import { DEFAULT_TIME_ZONE, plannerCalendar } from '../shared/calendar.mjs';
 import { applyChange } from './commands.mjs';
-import { conflict } from './errors.mjs';
+import { conflict } from '../shared/errors.mjs';
 import { exampleContent } from './examples.mjs';
-import { saveWithRetry } from './retry.mjs';
+import { saveWithRetry } from '../shared/retry.mjs';
 import { calendarOf, removeExpiredTasks } from './settings.mjs';
 import { buildSnapshot } from './snapshot.mjs';
 
-export { PlannerError } from './errors.mjs';
+export { PlannerError } from '../shared/errors.mjs';
 export { MAX_MILESTONES } from './milestones.mjs';
 
 /**
- * @param {import('../data/repository.mjs').WorkspaceRepository} repository
+ * @param {import('../../data/repository.mjs').WorkspaceRepository} repository
  * @param {() => Date} now
  */
 export function plannerService(repository, now = () => new Date()) {

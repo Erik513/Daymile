@@ -1,9 +1,9 @@
 /** Categories group tasks, routines and goals. */
-import { newId } from './ids.mjs';
-import { CATEGORY_COLORS } from '../data/workspace-schema.mjs';
+import { newId } from '../shared/ids.mjs';
+import { CATEGORY_COLORS } from '../../data/workspace-schema.mjs';
 import { ENTRY_KINDS } from './entries.mjs';
-import { notFound, PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
+import { notFound, PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
 
 export { CATEGORY_COLORS };
 const MAX_CATEGORIES = 100;

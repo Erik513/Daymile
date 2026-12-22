@@ -3,9 +3,9 @@
  * e.g. "Start the washing machine" before "Hang up the laundry". Ticking them never finishes the
  * entry; that stays its own tick.
  */
-import { newId } from './ids.mjs';
-import { PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
+import { newId } from '../shared/ids.mjs';
+import { PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
 
 export const MAX_STEPS = 30;
 

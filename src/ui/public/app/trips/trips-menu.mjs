@@ -1,5 +1,5 @@
 /** The list of trips: open, add, delete, export, import and share them. */
-import { newId } from '../../../../model/ids.mjs';
+import { newId } from '../../../../model/shared/ids.mjs';
 import { tripFromLegacy } from '../../../../model/trips/legacy.mjs';
 import { flag, formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';

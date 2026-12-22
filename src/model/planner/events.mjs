@@ -11,9 +11,9 @@
  * Tuesday; 'lastWeekday': the last one). Single dates of a repeating event can be cancelled (`skips: [date]`) or moved
  * (`moves: [{ from, to }]`); `from` is always the date the rule gives.
  */
-import { addDays, addMonths, daysBetween, isoWeekday, monthsBetween } from './calendar.mjs';
-import { PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
+import { addDays, addMonths, daysBetween, isoWeekday, monthsBetween } from '../shared/calendar.mjs';
+import { PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
 
 const RECURRENCES = ['weekly', 'monthly', 'yearly'];
 /** How many months one step of a recurrence is (weekly counts in days). */

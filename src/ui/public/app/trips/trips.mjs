@@ -4,7 +4,7 @@
  * switch, like the household; the bar also shows which trip is open (a tap opens the list of trips).
  * Fields save when they are left; the times on the way are recalculated at once.
  */
-import { newId } from '../../../../model/ids.mjs';
+import { newId } from '../../../../model/shared/ids.mjs';
 import { html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';

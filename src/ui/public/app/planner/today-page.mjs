@@ -1,6 +1,6 @@
 /** The page Today: what is due now, the week ahead and the welcome card. */
 import { followsFitness } from '../../../../model/fitness/fitness.mjs';
-import { byImportance, groupToday } from '../../../../model/today.mjs';
+import { byImportance, groupToday } from '../../../../model/planner/today.mjs';
 import { flag, formatDate, html, intervalLabel, raw, weekdayOf } from '../core/format.mjs';
 import { placed } from '../core/hold.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
@@ -20,7 +20,7 @@ import { areaBar, segmented } from '../ui/blocks.mjs';
 
 /* ----- Pages ----- */
 
-/** The groups of the page (see model/today.mjs); a just-changed entry keeps its place for a while (core/hold.mjs). */
+/** The groups of the page (see model/planner/today.mjs); a just-changed entry keeps its place for a while (core/hold.mjs). */
 export const todayEntries = (data) => groupToday(data, placed,
   { keepPlace: preferences().showCompletedToday && !preferences().sinkCompleted });
 

@@ -2,7 +2,7 @@
  * Example articles for a new household, so the shopping list and the stock are not empty on the
  * first visit. They are marked `sample` and go away with "Remove examples"; an edited one is kept.
  */
-import { newId } from '../ids.mjs';
+import { newId } from '../shared/ids.mjs';
 
 /** Adds the examples to a new household (from `newHousehold()`); `stamp` is the time as ISO text. */
 export function withExamples(household, stamp) {

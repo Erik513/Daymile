@@ -9,7 +9,7 @@
  *
  * The start decides which date is "today" for the entry, the end decides when it is overdue.
  */
-import { plannerCalendar } from './calendar.mjs';
+import { plannerCalendar } from '../shared/calendar.mjs';
 import { routineSchedule } from './routines/schedule.mjs';
 
 export const DAY_WINDOWS = ['planner', 'calendar', 'evening', 'night'];

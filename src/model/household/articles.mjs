@@ -1,10 +1,10 @@
 /** The rules for articles, categories and locations: limits, stock at a location, low stock and the fields an article is saved with. */
-import * as field from '../fields.mjs';
+import * as field from '../shared/fields.mjs';
 import { LEVELS, STOCK_MODES, UNITS } from '../../data/household-schema.mjs';
-import { conflict, invalid, notFound, PlannerError } from '../errors.mjs';
+import { conflict, invalid, notFound, PlannerError } from '../shared/errors.mjs';
 import { convert, sameName } from './units.mjs';
 import { personIds, setPersons } from './members.mjs';
-import { newId } from '../ids.mjs';
+import { newId } from '../shared/ids.mjs';
 
 export const ARTICLE_NAME_MAX = 80;
 const GROUP_NAME_MAX = 40;

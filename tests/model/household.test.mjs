@@ -6,7 +6,7 @@ import { applyHouseholdChange } from '../../src/model/household/commands.mjs';
 import { householdService } from '../../src/model/household/service.mjs';
 import { householdContentFromSnapshot } from '../../src/model/household/snapshot.mjs';
 import { parseItemInput } from '../../src/model/household/units.mjs';
-import { plannerService } from '../../src/model/planner.mjs';
+import { plannerService } from '../../src/model/planner/planner.mjs';
 import { memoryStorage } from '../helpers/memory-storage.mjs';
 
 const HOUSEHOLD_KEY = 'daymile-household';

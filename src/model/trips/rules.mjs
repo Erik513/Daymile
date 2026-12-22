@@ -1,7 +1,7 @@
 /** The rules for changing a trip: limits, finding a part of it, the fields of a leg, meeting point or stop, and how later times follow an edited one. */
-import * as field from '../fields.mjs';
+import * as field from '../shared/fields.mjs';
 import { JOURNEYS, TRIP_LISTS } from '../../data/trips-schema.mjs';
-import { invalid, notFound, PlannerError } from '../errors.mjs';
+import { invalid, notFound, PlannerError } from '../shared/errors.mjs';
 import { ENGLISH_NAMES } from './defaults.mjs';
 import { arrivals, nextDeparture, roundedUp } from './journey.mjs';
 

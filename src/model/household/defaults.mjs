@@ -3,7 +3,7 @@
  * supermarket and the usual storage locations. Names are stored in German; `key` marks
  * an untouched default, so the UI can show it in English (renaming removes the key).
  */
-import { newId } from '../ids.mjs';
+import { newId } from '../shared/ids.mjs';
 
 const DEFAULT_CATEGORIES = Object.freeze([
   ['produce', 'Obst & Gemüse'], ['bakery', 'Brot & Backwaren'], ['chilled', 'Kühlregal'], ['meat', 'Fleisch & Fisch'],

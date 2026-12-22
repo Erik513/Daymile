@@ -3,7 +3,7 @@
  * (stock 0, no target), so you only enter how much you have and can remove what you do not
  * need. `key` marks an untouched basic article, so the UI can show it in English.
  */
-import { newId } from '../ids.mjs';
+import { newId } from '../shared/ids.mjs';
 import { sameName } from './units.mjs';
 
 /** [key, German name, English name, category key, location key, unit] */

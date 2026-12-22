@@ -211,8 +211,8 @@ const withFile = (name, source) => new Map([...readSources(), [name, source]]);
 const added = (sources) => violationsIn(sources).filter((line) => !KNOWN.has(line));
 
 test('the check finds a data file that imports from the model', () => {
-  const found = added(withFile('data/oops.mjs', "import { plannerService } from '../model/planner.mjs';\n"));
-  assert.deepEqual(found, ['data/oops.mjs imports model/planner.mjs: data may only import from data']);
+  const found = added(withFile('data/oops.mjs', "import { plannerService } from '../model/planner/planner.mjs';\n"));
+  assert.deepEqual(found, ['data/oops.mjs imports model/planner/planner.mjs: data may only import from data']);
 });
 
 test('the check finds a model file that imports from the user interface, also as a re-export and as import()', () => {

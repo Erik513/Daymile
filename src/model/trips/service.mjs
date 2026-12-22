@@ -3,8 +3,8 @@
  * trip of the former stand-alone planner if there was one), applies commands with optimistic
  * concurrency (retrying on revision conflicts) and returns UI snapshots.
  */
-import { conflict } from '../errors.mjs';
-import { saveWithRetry } from '../retry.mjs';
+import { conflict } from '../shared/errors.mjs';
+import { saveWithRetry } from '../shared/retry.mjs';
 import { applyTripsChange } from './commands.mjs';
 import { newTrips } from './defaults.mjs';
 import { tripFromLegacy } from './legacy.mjs';

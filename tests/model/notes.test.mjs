@@ -1,9 +1,9 @@
 /** Notes and their folders: saving, ticking, pinning, undo and what a backup keeps. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyChange } from '../../src/model/commands.mjs';
-import { contentFromSnapshot, buildSnapshot } from '../../src/model/snapshot.mjs';
-import { NOTE_LIMITS } from '../../src/model/notes.mjs';
+import { applyChange } from '../../src/model/planner/commands.mjs';
+import { contentFromSnapshot, buildSnapshot } from '../../src/model/planner/snapshot.mjs';
+import { NOTE_LIMITS } from '../../src/model/notes/notes.mjs';
 
 const now = new Date('2026-12-10T12:00:00Z');
 const empty = () => ({ tasks: [], routines: [], goals: [], categories: [] });

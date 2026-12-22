@@ -9,8 +9,8 @@ import { remember, remembered } from '../core/remember.mjs';
 import { change, store } from '../core/store.mjs';
 import { emptyState, listToolbar, searchField, selectField, toggle } from '../ui/blocks.mjs';
 import { confirmAction, notify, notifyUndo, showError } from '../ui/dialogs.mjs';
-import { addDays } from '../../../../model/calendar.mjs';
-import { NOTE_COLORS, NOTE_LIMITS, NOTE_LINK_KINDS } from '../../../../model/notes.mjs';
+import { addDays } from '../../../../model/shared/calendar.mjs';
+import { NOTE_COLORS, NOTE_LIMITS, NOTE_LINK_KINDS } from '../../../../model/notes/notes.mjs';
 import { markupFromEditor, noteTextHtml, plainLine, withoutSign } from './note-text.mjs';
 import { syncDateInput } from '../ui/date-dialog.mjs';
 

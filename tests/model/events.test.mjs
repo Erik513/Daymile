@@ -1,7 +1,7 @@
 /** Events and how they repeat. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { eventOccurrences } from '../../src/model/events.mjs';
+import { eventOccurrences } from '../../src/model/planner/events.mjs';
 import { eventSetup, plannerOn } from '../helpers/planner.mjs';
 
 test('an event is all day or from–to, over one or several days, and shows on every day it takes place', async () => {

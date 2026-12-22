@@ -1,6 +1,6 @@
 /** Ticking a routine off: the whole date, its times of day or its steps, and the streaks of its levels. */
-import * as field from '../fields.mjs';
-import { addDays } from '../calendar.mjs';
+import * as field from '../../shared/fields.mjs';
+import { addDays } from '../../shared/calendar.mjs';
 import { activeMilestone, recordMilestone } from '../milestones.mjs';
 import { isDayBased, isPaused, isRelative, previousOccurrence, skipped, weekdayOccurrence } from './dates.mjs';
 import { changed, currentOccurrence, occurrenceTarget, routineMilestone, routineSchedule } from './schedule.mjs';

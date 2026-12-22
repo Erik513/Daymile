@@ -2,7 +2,7 @@
  * Units of the household and the quick input of the shopping list
  * ("2 Milch", "500 g Hack", "1,5 l Wasser").
  */
-import { QUANTITY_SCALE } from '../fields.mjs';
+import { QUANTITY_SCALE } from '../shared/fields.mjs';
 
 /** How many of the base unit one unit is: only grams/kilograms and millilitres/litres convert. */
 const BASE = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], l: ['ml', 1000] };

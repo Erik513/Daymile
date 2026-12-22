@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserRepository, STORAGE_KEY } from '../../src/data/browser-repository.mjs';
-import { plannerService } from '../../src/model/planner.mjs';
+import { plannerService } from '../../src/model/planner/planner.mjs';
 import { memoryStorage } from '../helpers/memory-storage.mjs';
 
 const GARBAGE = [undefined, null, '', ' ', 'abc', '<img src=x onerror=alert(1)>', '9'.repeat(400), 0, -1, 1e308, -1e308, NaN, Infinity, 0.0001, 1e-9, 7.77777, true, false,

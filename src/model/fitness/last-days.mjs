@@ -1,6 +1,6 @@
 /** The last seven days of Fitness at a glance: one row per day and the sums on top. Pure; the UI formats and draws. */
-import { addDays } from '../calendar.mjs';
-import { routineTargetOn } from '../routines/history.mjs';
+import { addDays } from '../shared/calendar.mjs';
+import { routineTargetOn } from '../planner/routines/history.mjs';
 import { marksOf } from './fitness.mjs';
 
 /** The routine that follows the steps, if there is one. */

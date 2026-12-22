@@ -1,5 +1,5 @@
 /** What is typed on the trip pages: fields save when left, quick inputs add to a list. */
-import { newId } from '../../../../model/ids.mjs';
+import { newId } from '../../../../model/shared/ids.mjs';
 import { parseDuration, toMinutes } from '../../../../model/trips/journey.mjs';
 import { t } from '../core/i18n.mjs';
 import { packing } from './lists.mjs';

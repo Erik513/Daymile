@@ -1,11 +1,11 @@
 /** Page rendering. Every function returns an HTML string built from the current snapshot. */
-import { addDays } from '../../../../model/calendar.mjs';
+import { addDays } from '../../../../model/shared/calendar.mjs';
 import { followsFitness } from '../../../../model/fitness/fitness.mjs';
 import { html, raw } from '../core/format.mjs';
 import { placed } from '../core/hold.mjs';
 import { t } from '../core/i18n.mjs';
 import { fitnessPage, fitnessToday, fitnessWeek } from '../fitness/fitness.mjs';
-import { byImportance } from '../../../../model/today.mjs';
+import { byImportance } from '../../../../model/planner/today.mjs';
 import { HOUSEHOLD_PAGES, householdPage, shoppingProgress } from '../household/household.mjs';
 import { notesPage } from '../notes/notes.mjs';
 import { pageInfo, PLAN_PAGES, view, visiblePages } from '../shell/areas.mjs';

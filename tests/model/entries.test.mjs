@@ -1,7 +1,7 @@
 /** What every entry shares: categories, copies, order, restore, limits and saving. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PlannerError } from '../../src/model/planner.mjs';
+import { PlannerError } from '../../src/model/planner/planner.mjs';
 import { plannerOn, taskSetup, settingsPlanner, eventSetup } from '../helpers/planner.mjs';
 
 test('two open tabs can save concurrently and share the result', async () => {

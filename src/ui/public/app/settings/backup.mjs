@@ -2,9 +2,9 @@
  * Backups and the reminder to make one. The planner lives only in this
  * browser, so Daymile nudges you to download a copy every few days.
  */
-import { addDays } from '../../../../model/calendar.mjs';
+import { addDays } from '../../../../model/shared/calendar.mjs';
 import { householdContentFromSnapshot } from '../../../../model/household/snapshot.mjs';
-import { contentFromSnapshot } from '../../../../model/snapshot.mjs';
+import { contentFromSnapshot } from '../../../../model/planner/snapshot.mjs';
 import { tripsContentFromSnapshot } from '../../../../model/trips/snapshot.mjs';
 import { formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';

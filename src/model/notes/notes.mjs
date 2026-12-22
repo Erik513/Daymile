@@ -2,10 +2,10 @@
  * Notes: a title, free text and a list of points to tick off, sorted into folders of their own; finished ones go to the archive.
  * They are personal, so they live in the planner workspace and are part of its backup.
  */
-import { NOTE_COLORS, NOTE_LINK_KINDS } from '../data/workspace-schema.mjs';
-import { entryGone, invalid, notFound, PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
-import { newId } from './ids.mjs';
+import { NOTE_COLORS, NOTE_LINK_KINDS } from '../../data/workspace-schema.mjs';
+import { entryGone, invalid, notFound, PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
+import { newId } from '../shared/ids.mjs';
 
 export { NOTE_COLORS, NOTE_LINK_KINDS };
 export const NOTE_LIMITS = Object.freeze({ notes: 1000, title: 120, text: 20_000, items: 100, item: 200, folders: 50, folder: 40 });

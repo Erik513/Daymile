@@ -4,10 +4,10 @@
  * are handled in app.mjs (they need the editors, which this module must not import).
  */
 import { remember, remembered } from '../core/remember.mjs';
-import { openWeightGoal } from '../../../../model/goals.mjs';
+import { openWeightGoal } from '../../../../model/planner/goals.mjs';
 import { exerciseMetric, exerciseValue } from '../../../../model/fitness/limits.mjs';
 import { latestWeight, marksOf, stepsProgress, trainedDates, weekStartOf } from '../../../../model/fitness/fitness.mjs';
-import { addDays, dayNumber, isoWeekday } from '../../../../model/calendar.mjs';
+import { addDays, dayNumber, isoWeekday } from '../../../../model/shared/calendar.mjs';
 import { EXERCISE_UNITS } from '../../../../model/fitness/limits.mjs';
 import { unitName, unitSign } from './units.mjs';
 import { lastDays, stepsRoutine } from '../../../../model/fitness/last-days.mjs';

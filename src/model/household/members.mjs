@@ -4,10 +4,10 @@
  * everyone and, on top of that, especially for the listed people. Everything is by id, so a
  * later database can link a member to an account without touching the articles.
  */
-import * as field from '../fields.mjs';
-import { conflict, invalid, notFound } from '../errors.mjs';
+import * as field from '../shared/fields.mjs';
+import { conflict, invalid, notFound } from '../shared/errors.mjs';
 import { sameName } from './units.mjs';
-import { newId } from '../ids.mjs';
+import { newId } from '../shared/ids.mjs';
 
 export const MEMBER_NAME_MAX = 40;
 

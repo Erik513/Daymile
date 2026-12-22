@@ -80,7 +80,7 @@ test('undoing an earlier routine milestone also resets later ones and follows sc
 
 test('levels: a daily amount is raised and lowered by hand, today already counts with the new one', async () => {
   const { create, run, setDay, routine } = await routineSetup('2026-11-02');
-  const { routineTargetOn } = await import('../../src/model/routines/history.mjs');
+  const { routineTargetOn } = await import('../../src/model/planner/routines/history.mjs');
   // Lowest level first: 6000, later 8000, the final target 10000. New levels are switched by hand (days 0).
   await create({ title: 'Walk', start: '2026-11-01', every: 1, unit: 'days',
     measurement: { target: 10000, step: 500, unit: 'steps' }, milestones: [{ target: 6000, days: 0 }, { target: 8000, days: 0 }] });

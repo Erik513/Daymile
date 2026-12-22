@@ -1,6 +1,6 @@
 /** Amount tracking ("Track an amount") shared by tasks and routines. */
-import { PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
+import { PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
 
 /** Returns the validated `{ target, step, unit }`, the previous config, or `null` when tracking is off. */
 export function measurementConfig(input, previous) {

@@ -1,7 +1,7 @@
 /** When a day ends: cutoff, time zone and clock changes. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { plannerService } from '../../src/model/planner.mjs';
+import { plannerService } from '../../src/model/planner/planner.mjs';
 import { plannerOn, settingsPlanner } from '../helpers/planner.mjs';
 
 test('a shared cutoff counts post-midnight completions toward the previous day', async () => {

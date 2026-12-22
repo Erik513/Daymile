@@ -14,15 +14,15 @@
  * - Ticking an entry only puts it in the cart; "finish shopping" adds what was bought
  *   to the stock and clears the ticked entries. It can be taken back right after.
  */
-import * as field from '../fields.mjs';
+import * as field from '../shared/fields.mjs';
 import { isHouseholdRecord, LEVELS, UNITS } from '../../data/household-schema.mjs';
-import { conflict, invalid } from '../errors.mjs';
+import { conflict, invalid } from '../shared/errors.mjs';
 import { ARTICLE_NAME_MAX, articleFields, articleOf, checkUnit, dropSecond, entryOf, gone, GROUP_LISTS, groupId, HOUSEHOLD_NAME_MAX, oneOf, optionalAmount, setStockAt, stockAt, syncLow, touch, validGroupName } from './articles.mjs';
 import { addBasics, BASICS, isUnusedBasic } from './basics.mjs';
 import { guessCategoryKey } from './guess-category.mjs';
 import { memberCommands, personIds, setPersons, takeMentions, assignPersons } from './members.mjs';
 import { convert, parseItemInput, sameName } from './units.mjs';
-import { newId } from '../ids.mjs';
+import { newId } from '../shared/ids.mjs';
 
 const listOf = (command) => {
   if (!GROUP_LISTS.includes(command.list)) throw invalid();

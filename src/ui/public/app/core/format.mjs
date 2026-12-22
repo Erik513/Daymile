@@ -1,5 +1,5 @@
 /** HTML escaping, number and date formatting. */
-import { isoWeekday } from '../../../../model/calendar.mjs';
+import { isoWeekday } from '../../../../model/shared/calendar.mjs';
 import { locale, t } from './i18n.mjs';
 import { icon } from './icons.mjs';
 

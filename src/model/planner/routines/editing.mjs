@@ -1,7 +1,7 @@
 /** The fields of a routine as the editor sends them. */
-import * as field from '../fields.mjs';
-import { addDays, daysBetween } from '../calendar.mjs';
-import { PlannerError } from '../errors.mjs';
+import * as field from '../../shared/fields.mjs';
+import { addDays, daysBetween } from '../../shared/calendar.mjs';
+import { PlannerError } from '../../shared/errors.mjs';
 import { measurementConfig } from '../measurement.mjs';
 import { arrangeLevels, configureMilestones, setCurrentLevel } from '../milestones.mjs';
 import { syncTimesCompletion, updateRoutineCompletion } from './completion.mjs';

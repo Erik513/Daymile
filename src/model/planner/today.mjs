@@ -1,5 +1,5 @@
 /** The grouping of the page Today: what is due now, soon, later and done, by urgency. Pure; the UI passes in the holds. */
-import { followsFitness } from './fitness/fitness.mjs';
+import { followsFitness } from '../fitness/fitness.mjs';
 
 /** "Today" for an entry: the snapshot gives every task and routine its own day (see day-window.mjs). */
 export const todayOf = (data, entry) => entry?.today ?? data.today;

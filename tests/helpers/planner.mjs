@@ -1,6 +1,6 @@
 /** A planner on an in-memory storage, with a day the test can set. */
 import { browserRepository } from '../../src/data/browser-repository.mjs';
-import { plannerService } from '../../src/model/planner.mjs';
+import { plannerService } from '../../src/model/planner/planner.mjs';
 import { memoryStorage } from './memory-storage.mjs';
 
 /** `day` is a date (noon UTC) or a full instant. */

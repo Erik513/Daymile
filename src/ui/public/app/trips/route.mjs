@@ -1,5 +1,5 @@
 /** The trip itself: where you stay, how you get there and back. */
-import { daysBetween } from '../../../../model/calendar.mjs';
+import { daysBetween } from '../../../../model/shared/calendar.mjs';
 import { TRAVEL_MODES } from '../../../../model/trips/defaults.mjs';
 import { arrivals, clockOf, journeySummary, meetEnd, stopUntil } from '../../../../model/trips/journey.mjs';
 import { flag, formatDate, html, raw } from '../core/format.mjs';

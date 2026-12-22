@@ -3,10 +3,10 @@
  * is the current target. A level with `days` > 0 is reached by itself after that many consecutive planner
  * days (goals) or scheduled occurrences (routines); one with `days` 0 only by hand (`shiftLevel`).
  */
-import { addDays } from './calendar.mjs';
-import { MAX_MILESTONES } from '../data/workspace-schema.mjs';
-import { PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
+import { addDays } from '../shared/calendar.mjs';
+import { MAX_MILESTONES } from '../../data/workspace-schema.mjs';
+import { PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
 
 export { MAX_MILESTONES };
 

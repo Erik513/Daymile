@@ -3,7 +3,7 @@
  * ("+ Suggestions"). Names are stored in German; `key` marks an untouched default, so the UI
  * can show it in English (renaming removes the key), the same way the household does.
  */
-import { newId } from '../ids.mjs';
+import { newId } from '../shared/ids.mjs';
 
 export const TRIPS_VERSION = 1;
 

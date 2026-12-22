@@ -1,6 +1,6 @@
 /** What the buttons of the pages do (`data-action`). */
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
-import { openWeightGoal } from '../../../../model/goals.mjs';
+import { openWeightGoal } from '../../../../model/planner/goals.mjs';
 import { html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';

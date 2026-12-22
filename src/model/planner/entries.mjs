@@ -1,7 +1,7 @@
 /** Validation of the fields shared by every entry and of task-specific fields. */
-import { newId } from './ids.mjs';
-import { PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
+import { newId } from '../shared/ids.mjs';
+import { PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
 import { goalValues } from './goals.mjs';
 import { measurementConfig } from './measurement.mjs';
 import { routineFields } from './routines/editing.mjs';

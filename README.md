@@ -143,19 +143,19 @@ The code is split into three layers. Each layer only depends on the one below it
 | Layer | Location | Responsibility |
 | --- | --- | --- |
 | UI | `src/ui/public/` | Browser app: pages, entry editor, quick actions, settings |
-| Model | `src/model/` | Planner rules: validation, calendar and time zones, routine schedules, goals, milestones, fitness, templates, commands |
-| Data | `src/data/` | Browser storage (localStorage) behind a small repository contract |
+| Model | `src/model/` | Rules, one folder per area (`planner`, `notes`, `fitness`, `household`, `trips`) and `shared` for what they all use |
+| Data | `src/data/` | Browser storage (localStorage) behind a small repository contract; `documents.mjs` names every stored document |
 
 **Data** – `repository.mjs` documents the contract (`find`, `create`, `update`, `import`). Every write passes the revision it read, so concurrent edits are detected and retried by the model. `browser-repository.mjs` keeps the workspace as one JSON document in localStorage, which also protects against two open tabs overwriting each other. `workspace-schema.mjs` validates stored documents and backups.
 
-**Model** – `planner.mjs` is the entry point (`plannerService(repository).read/change`). `commands.mjs` maps each command to a handler (what an entry follows and how its progress is passed on: `entry-links.mjs`), `snapshot.mjs` derives what the UI shows (today, status, schedules, progress). Calendar math lives in `calendar.mjs`; entry rules in `entries.mjs`, `routines/` (dates, schedule, completion, editing, history, skipping and pausing), `goals.mjs`, `milestones.mjs`, `measurement.mjs`, `categories.mjs` and `settings.mjs`; fitness data, its limits and checks (`limits.mjs`, `validation.mjs`), statistics, import and export in `fitness/`, shopping and stock in `household/`, trips in `trips/`, notes in `notes.mjs`.
+**Model** – `planner/planner.mjs` is the entry point (`plannerService(repository).read/change`). `commands.mjs` maps each command to a handler (what an entry follows and how its progress is passed on: `entry-links.mjs`), `snapshot.mjs` derives what the UI shows (today, status, schedules, progress). Calendar math lives in `shared/calendar.mjs`; the planner rules in `planner/`: `entries.mjs`, `routines/` (dates, schedule, completion, editing, history, skipping and pausing), `goals.mjs`, `milestones.mjs`, `measurement.mjs`, `categories.mjs` and `settings.mjs`; fitness data, its limits and checks (`limits.mjs`, `validation.mjs`), statistics, import and export in `fitness/`, shopping and stock in `household/`, trips in `trips/`, notes in `notes/`.
 
 **UI** – `public/app.mjs` starts the app: keyboard, header buttons and what redraws when data changes. The modules behind it are sorted by area in `public/app/`:
 
 | Folder | Contents |
 | --- | --- |
 | `shell/` | Drawing the shown page with its navigation, what the buttons do, what is typed and sent |
-| `core/` | Store (runs the model against browser storage), formatting, i18n, icons, device preferences |
+| `core/` | One store for every document (runs the model against browser storage), formatting, i18n, icons, device preferences |
 | `ui/` | Parts every area uses: building blocks (card head, empty list, switches, filters), motion between views, dialogs and toasts, confetti, pull-to-refresh |
 | `planner/` | Pages for Today, tasks, routines, goals and events, the entry editor (`editor/`), quick actions, history, search |
 | `fitness/` | Fitness page, training plans, statistics and charts |
@@ -168,7 +168,7 @@ The styles are in `public/styles/`, one file per area; `index.html` lists them i
 
 ### Commands
 
-The UI changes data only through commands: `service.change(userId, { action, … })`. The planner, the household and the trips each have their own service (`model/planner.mjs`, `model/household/service.mjs`, `model/trips/service.mjs`); the available actions are listed in the `commands.mjs` next to it. An invalid command is refused with a message in both languages and changes nothing.
+The UI changes data only through commands: `service.change(userId, { action, … })`. The planner, the household and the trips each have their own service (`model/planner/planner.mjs`, `model/household/service.mjs`, `model/trips/service.mjs`); the available actions are listed in the `commands.mjs` next to it. An invalid command is refused with a message in both languages and changes nothing.
 
 ## Planner rules
 

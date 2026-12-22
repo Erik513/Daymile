@@ -1,7 +1,7 @@
 /** Goals move a value toward a target, optionally through milestones. */
-import { addDays } from './calendar.mjs';
-import { PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
+import { addDays } from '../shared/calendar.mjs';
+import { PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
 import { writeLog } from './history.mjs';
 import { activeMilestone, arrangeLevels, configureMilestones, currentLevelTarget, recordMilestone, setCurrentLevel, shiftLevel, undoLastMilestone } from './milestones.mjs';
 

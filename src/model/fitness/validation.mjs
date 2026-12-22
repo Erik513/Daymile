@@ -1,9 +1,9 @@
 /** Checks what Fitness commands receive: the source of a goal, weights, exercises, days, plans, marks and steps. */
-import * as field from '../fields.mjs';
-import { notFound, PlannerError } from '../errors.mjs';
+import * as field from '../shared/fields.mjs';
+import { notFound, PlannerError } from '../shared/errors.mjs';
 import { allExercises, EXERCISE_UNITS, exerciseMetric, exerciseValue, MARKS, MAX_BODY_WEIGHT, MAX_DAYS, MAX_EXERCISES, MAX_STEPS, MAX_TRAININGS, MIN_BODY_WEIGHT, WEIGHT_LIMIT } from './limits.mjs';
-import { writeLog } from '../history.mjs';
-import { newId } from '../ids.mjs';
+import { writeLog } from '../planner/history.mjs';
+import { newId } from '../shared/ids.mjs';
 
 /** Validates a goal's `fitnessSource` input (null or '' for none); returns the value to store or undefined. */
 export function validatedSource(state, input) {

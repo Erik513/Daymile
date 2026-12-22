@@ -1,8 +1,8 @@
 /** Workspace settings that apply on every device. */
-import { isTimeZone } from '../data/workspace-schema.mjs';
-import { addDays, DEFAULT_DAY_START, DEFAULT_TIME_ZONE, plannerCalendar } from './calendar.mjs';
-import { PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
+import { isTimeZone } from '../../data/workspace-schema.mjs';
+import { addDays, DEFAULT_DAY_START, DEFAULT_TIME_ZONE, plannerCalendar } from '../shared/calendar.mjs';
+import { PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
 
 const MAX_TASK_RETENTION_DAYS = 3650;
 

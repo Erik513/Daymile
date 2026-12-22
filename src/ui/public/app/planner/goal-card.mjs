@@ -1,5 +1,5 @@
 /** The card of a goal. */
-import { MAX_AMOUNT } from '../../../../model/fields.mjs';
+import { MAX_AMOUNT } from '../../../../model/shared/fields.mjs';
 import { flag, formatDate, formatDecimal, html, raw, formatWeight } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';

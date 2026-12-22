@@ -5,20 +5,20 @@
  * Workspace commands: { action, ...payload }
  * Entry commands:     { action, kind: 'task' | 'routine' | 'goal', id?, ...payload }
  */
-import * as field from './fields.mjs';
-import { isEntryOfKind } from '../data/workspace-schema.mjs';
-import { addDays } from './calendar.mjs';
+import * as field from '../shared/fields.mjs';
+import { isEntryOfKind } from '../../data/workspace-schema.mjs';
+import { addDays } from '../shared/calendar.mjs';
 import { categoriesForEntry, categoryIdsOf, deleteCategory, saveCategory, setCategories } from './categories.mjs';
 import { endCalendar, entryToday } from './day-window.mjs';
 import { duplicateEntry, ENTRY_KINDS, entryFields, updateTaskCompletion } from './entries.mjs';
 import { checkLimit, feedLinkedGoals, linkFitness, linkRoutine, linkSteps, setDayWindow, syncStepRoutine } from './entry-links.mjs';
-import { conflict, entryGone, invalid, PlannerError } from './errors.mjs';
+import { conflict, entryGone, invalid, PlannerError } from '../shared/errors.mjs';
 import { adoptExample } from './examples.mjs';
-import { feedStepGoals, fitnessCommands, writeSteps } from './fitness/fitness.mjs';
+import { feedStepGoals, fitnessCommands, writeSteps } from '../fitness/fitness.mjs';
 import { setGoalProgress, shiftGoalLevel, undoGoalMilestone } from './goals.mjs';
 import { writeLog } from './history.mjs';
 import { adjustedAmount } from './measurement.mjs';
-import { noteCommands } from './notes.mjs';
+import { noteCommands } from '../notes/notes.mjs';
 import { pauseRoutine, postponeOccurrence, resumeRoutine, shiftRoutineLevel, skipOccurrence, undoRoutineMilestone } from './routines/adjust.mjs';
 import { completeAllTimes, markRoutineDone, markRoutineOpen, recountMilestones, toggleRoutineStep, toggleRoutineTime, updateRoutineCompletion } from './routines/completion.mjs';
 import { recordRoutineLog, routineTargetOn } from './routines/history.mjs';

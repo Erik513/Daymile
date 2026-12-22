@@ -2,7 +2,7 @@
  * Steps in the detail view: how their values are written, their chart over time (a dot per day, the 7-day
  * average and the target) and the target figures. Everything else is the same as for the body weight (fitness-details.mjs).
  */
-import { addDays, daysBetween } from '../../../../model/calendar.mjs';
+import { addDays, daysBetween } from '../../../../model/shared/calendar.mjs';
 import { axisTicks } from '../../../../model/fitness/weight-stats.mjs';
 import { chartFrame, empty, MARGIN, shortDay, verticalScale, xLabels, yAxis } from './chart-parts.mjs';
 import { laneHeight, laneTicks, sickBands, sickLegend } from './details-marks.mjs';

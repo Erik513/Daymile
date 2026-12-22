@@ -1,7 +1,7 @@
 /** Changes to a running routine: skip, postpone, pause, resume and switch levels. */
-import * as field from '../fields.mjs';
-import { addDays, daysBetween, isoWeekday } from '../calendar.mjs';
-import { conflict, PlannerError } from '../errors.mjs';
+import * as field from '../../shared/fields.mjs';
+import { addDays, daysBetween, isoWeekday } from '../../shared/calendar.mjs';
+import { conflict, PlannerError } from '../../shared/errors.mjs';
 import { shiftLevel, undoLastMilestone } from '../milestones.mjs';
 import { updateRoutineCompletion } from './completion.mjs';
 import { isDayBased, isPaused, isRelative, MAX_ADJUSTMENTS, nextWeekdayOccurrence, pauseAt, previousOccurrence, weekdayOccurrence } from './dates.mjs';

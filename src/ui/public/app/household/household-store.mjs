@@ -4,7 +4,7 @@
  * localStorage; one of them is open at a time. Views subscribe with `onHouseholdChange`.
  */
 import { HOUSEHOLD_KEY } from '../../../../data/household-index.mjs';
-import { newId } from '../../../../model/ids.mjs';
+import { newId } from '../../../../model/shared/ids.mjs';
 import { householdService } from '../../../../model/household/service.mjs';
 import { documentStore } from '../core/document-store.mjs';
 import { householdDocuments } from '../core/documents.mjs';

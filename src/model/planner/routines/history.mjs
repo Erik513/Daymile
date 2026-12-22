@@ -1,6 +1,6 @@
 /** What happened on past dates of a routine. */
-import * as field from '../fields.mjs';
-import { addDays } from '../calendar.mjs';
+import * as field from '../../shared/fields.mjs';
+import { addDays } from '../../shared/calendar.mjs';
 import { writeLog } from '../history.mjs';
 import { isRelative, previousOccurrence } from './dates.mjs';
 import { routineSchedule } from './schedule.mjs';

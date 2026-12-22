@@ -20,9 +20,9 @@
  *
  * This module works out what is due today; the other files here are about one thing each.
  */
-import * as field from '../fields.mjs';
-import { addDays } from '../calendar.mjs';
-import { conflict, PlannerError } from '../errors.mjs';
+import * as field from '../../shared/fields.mjs';
+import { addDays } from '../../shared/calendar.mjs';
+import { conflict, PlannerError } from '../../shared/errors.mjs';
 import { activeMilestone } from '../milestones.mjs';
 import { advance, afterPauses, dueAtStart, isDayBased, isPaused, isRelative, lastWeekdayOccurrence, movedTo, nextWeekdayOccurrence, pauseAt, pausedDays, periodIndex, periodStart, previousOccurrence, skipped, weekdayOccurrence } from './dates.mjs';
 

@@ -1,5 +1,5 @@
 /** The window of one list entry or packing category: rename, move, delete. */
-import { newId } from '../../../../model/ids.mjs';
+import { newId } from '../../../../model/shared/ids.mjs';
 import { flag, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';

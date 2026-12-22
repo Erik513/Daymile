@@ -3,11 +3,11 @@
  * The stored entry is a normal entry of its kind (so it validates the same way);
  * the UI turns it into the starting values of the editor.
  */
-import { isEntryOfKind } from '../data/workspace-schema.mjs';
+import { isEntryOfKind } from '../../data/workspace-schema.mjs';
 import { duplicateEntry, ENTRY_KINDS } from './entries.mjs';
-import { entryGone, notFound, PlannerError } from './errors.mjs';
-import * as field from './fields.mjs';
-import { newId } from './ids.mjs';
+import { entryGone, notFound, PlannerError } from '../shared/errors.mjs';
+import * as field from '../shared/fields.mjs';
+import { newId } from '../shared/ids.mjs';
 
 const MAX_TEMPLATES = 50;
 

@@ -8,7 +8,7 @@ import { fitnessCsv, fitnessJson } from '../../../../model/fitness/export.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
 import { calendarPeriod, detailsDataset, figureStats, everyDate, listedDates as modelListedDates } from '../../../../model/fitness/details.mjs';
 import { monthlySummary } from '../../../../model/fitness/weight-stats.mjs';
-import { addDays, addMonths } from '../../../../model/calendar.mjs';
+import { addDays, addMonths } from '../../../../model/shared/calendar.mjs';
 import { dateFields } from '../ui/date-dialog.mjs';
 import { downloadTextFile } from '../ui/download.mjs';
 import { changeChart, dayActions, dayLabel, editActions, monthChart, monthName, rangeLabel, RANGES, shortDay, weekdayChart } from './chart-parts.mjs';

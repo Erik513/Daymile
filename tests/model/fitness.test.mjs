@@ -2,8 +2,8 @@ import { exerciseFields } from '../../src/model/fitness/validation.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserRepository } from '../../src/data/browser-repository.mjs';
-import { plannerService } from '../../src/model/planner.mjs';
-import { contentFromSnapshot } from '../../src/model/snapshot.mjs';
+import { plannerService } from '../../src/model/planner/planner.mjs';
+import { contentFromSnapshot } from '../../src/model/planner/snapshot.mjs';
 import { memoryStorage } from '../helpers/memory-storage.mjs';
 
 async function fixture() {
@@ -347,7 +347,7 @@ test('steps are logged per day and feed the routine and the goals that follow th
 });
 
 test('the target of a day follows the milestone that was active on it', async () => {
-  const { routineTargetOn } = await import('../../src/model/routines/history.mjs');
+  const { routineTargetOn } = await import('../../src/model/planner/routines/history.mjs');
   const { change } = await fixture();
   let data = await change({ action: 'save', kind: 'routine', fields: { title: 'Schritte', start: '2026-12-01', every: 1, unit: 'days',
     measurement: { target: 10000, step: 500, unit: 'Schritte' }, milestones: [{ target: 6000, days: 1 }, { target: 8000, days: 1 }] } });

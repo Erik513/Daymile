@@ -1,5 +1,5 @@
 /** One day of Fitness at a time: weight, steps and marks together, for a forgotten or wrong day. */
-import { addDays } from '../../../../model/calendar.mjs';
+import { addDays } from '../../../../model/shared/calendar.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
 import { checkedMarks, markEditors } from './details-marks.mjs';
 import { fitnessData } from './fitness.mjs';

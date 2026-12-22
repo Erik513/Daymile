@@ -2,16 +2,16 @@
  * Read models: the snapshot the UI renders, and the reverse conversion of a
  * downloaded snapshot (backup) into storable workspace content.
  */
-import { isDate, isWorkspaceContent } from '../data/workspace-schema.mjs';
+import { isDate, isWorkspaceContent } from '../../data/workspace-schema.mjs';
 import { activeGoalMilestone, goalRatio, goalReached, goalTarget } from './goals.mjs';
-import { addDays } from './calendar.mjs';
+import { addDays } from '../shared/calendar.mjs';
 import { categoryIdsOf } from './categories.mjs';
 import { routineSchedule } from './routines/schedule.mjs';
-import { fitnessOf } from './fitness/fitness.mjs';
+import { fitnessOf } from '../fitness/fitness.mjs';
 import { calendarOf, fitnessCalendar, settingsOf } from './settings.mjs';
 import { endCalendar, entryToday } from './day-window.mjs';
 import { eventOn, nextOccurrence } from './events.mjs';
-import { plannerCalendar } from './calendar.mjs';
+import { plannerCalendar } from '../shared/calendar.mjs';
 
 /**
  * Overdue once the deadline has passed; "due soon" from the start of the planner day `days` days before the

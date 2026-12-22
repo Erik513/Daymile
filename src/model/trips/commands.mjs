@@ -12,10 +12,10 @@
  *   between the same legs (without times, which differ on the way back).
  * - "Suggestions" adds the usual packing categories and items that are missing, never twice.
  */
-import * as field from '../fields.mjs';
+import * as field from '../shared/fields.mjs';
 import { isTrip, TRIP_DATE_FIELDS, TRIP_TEXT_FIELDS, TRIP_TIME_FIELDS } from '../../data/trips-schema.mjs';
-import { invalid, PlannerError } from '../errors.mjs';
-import { newId } from '../ids.mjs';
+import { invalid, PlannerError } from '../shared/errors.mjs';
+import { newId } from '../shared/ids.mjs';
 import { ENGLISH_NAMES, newTrip, PACKING_SUGGESTIONS } from './defaults.mjs';
 import { arrivals, nextDeparture, nextStart, roundedUp } from './journey.mjs';
 import { assign, categoryName, categoryOf, done, follow, followingTimes, gone, isDefault, itemCount, itemOf, itemTitle, journeyOf, LEG_RULES, legOf, listOf, MAX_ITEMS, MAX_LEGS, MAX_TRIPS, MEET_RULES, move, NOTES_MAX, quantity, sameName, STOP_RULES, text, TEXT_MAX, time, tripOf } from './rules.mjs';

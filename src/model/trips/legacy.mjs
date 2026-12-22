@@ -4,7 +4,7 @@
  * Anything that cannot be read is left out instead of stopping the takeover.
  */
 import { isDate } from '../../data/checks.mjs';
-import { newId } from '../ids.mjs';
+import { newId } from '../shared/ids.mjs';
 import { newTrip, PACKING_SUGGESTIONS } from './defaults.mjs';
 import { parseDuration, toMinutes } from './journey.mjs';
 

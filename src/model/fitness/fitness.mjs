@@ -12,13 +12,13 @@
  * Goals can take their progress from the body weight or from one exercise
  * (`goal.fitnessSource`); they follow every value logged here.
  */
-import * as field from '../fields.mjs';
-import { addDays, isoWeekday } from '../calendar.mjs';
-import { entryGone, notFound, PlannerError } from '../errors.mjs';
+import * as field from '../shared/fields.mjs';
+import { addDays, isoWeekday } from '../shared/calendar.mjs';
+import { entryGone, notFound, PlannerError } from '../shared/errors.mjs';
 import { allExercises, exerciseMetric, exerciseValue, MARKS, MAX_PLANS, WEIGHT_LIMIT } from './limits.mjs';
 import { exerciseFields, findPlan, pastDate, planFields, stepsValue, validMark, validMarks, weightValue, writeMarks } from './validation.mjs';
-import { setGoalProgress } from '../goals.mjs';
-import { writeLog } from '../history.mjs';
+import { setGoalProgress } from '../planner/goals.mjs';
+import { writeLog } from '../planner/history.mjs';
 
 const emptyFitness = () => ({ weights: {}, steps: {}, sessions: {}, days: {}, plans: [] });
 

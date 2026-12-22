@@ -2,7 +2,7 @@
  * Statistics over the logged body weights. Pure functions on `{ 'YYYY-MM-DD': kg }`;
  * the UI turns them into numbers, charts and tables.
  */
-import { addDays, dayNumber, daysBetween, isoWeekday } from '../calendar.mjs';
+import { addDays, dayNumber, daysBetween, isoWeekday } from '../shared/calendar.mjs';
 import { weekStartOf } from './fitness.mjs';
 
 /** The weights as `[{ date, value }]`, oldest first. */

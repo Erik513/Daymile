@@ -6,13 +6,13 @@
  * applies commands with optimistic concurrency (retrying on revision conflicts)
  * and returns UI snapshots.
  */
-import { conflict } from '../errors.mjs';
+import { conflict } from '../shared/errors.mjs';
 import { applyHouseholdChange } from './commands.mjs';
 import { newHousehold } from './defaults.mjs';
 import { addBasics } from './basics.mjs';
 import { upgradeHousehold } from './upgrade.mjs';
 import { withExamples } from './examples.mjs';
-import { saveWithRetry } from '../retry.mjs';
+import { saveWithRetry } from '../shared/retry.mjs';
 import { buildHouseholdSnapshot } from './snapshot.mjs';
 
 /**

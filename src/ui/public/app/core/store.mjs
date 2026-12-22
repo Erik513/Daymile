@@ -2,8 +2,8 @@
  * Client-side state of the planner. The planner model runs in the browser and stores the
  * workspace in this browser, so every device has its own data (see document-store.mjs).
  */
-import { ENTRY_KINDS } from '../../../../model/entries.mjs';
-import { plannerService } from '../../../../model/planner.mjs';
+import { ENTRY_KINDS } from '../../../../model/planner/entries.mjs';
+import { plannerService } from '../../../../model/planner/planner.mjs';
 import { documentStore } from './document-store.mjs';
 import { plannerDocument } from './documents.mjs';
 import { holdEntry } from './hold.mjs';

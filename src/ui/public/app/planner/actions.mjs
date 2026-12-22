@@ -2,8 +2,8 @@
  * Quick actions for one entry: postpone, skip, pause/resume, edit and delete.
  * Opened from the ⋯ button of every task, routine and goal.
  */
-import { addDays, daysBetween } from '../../../../model/calendar.mjs';
-import { eventOccurrences } from '../../../../model/events.mjs';
+import { addDays, daysBetween } from '../../../../model/shared/calendar.mjs';
+import { eventOccurrences } from '../../../../model/planner/events.mjs';
 import { flag, formatDate, html, raw, weekdayOf, parseDecimal } from '../core/format.mjs';
 import { displayEntry, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';

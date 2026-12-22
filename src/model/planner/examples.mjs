@@ -2,8 +2,8 @@
  * Built-in example entries for a new workspace. They are stored in German;
  * the UI shows English titles for untouched examples (see `ui/public/i18n.mjs`).
  */
-import { newId } from './ids.mjs';
-import { addDays } from './calendar.mjs';
+import { newId } from '../shared/ids.mjs';
+import { addDays } from '../shared/calendar.mjs';
 
 export function exampleContent(today) {
   const sample = (fields) => ({ id: newId(), sample: true, notes: '', ...fields });

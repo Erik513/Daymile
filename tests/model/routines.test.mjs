@@ -1,8 +1,8 @@
 /** Routines: how they repeat, move, pause and keep their history. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { plannerService } from '../../src/model/planner.mjs';
-import { addMonths } from '../../src/model/calendar.mjs';
+import { plannerService } from '../../src/model/planner/planner.mjs';
+import { addMonths } from '../../src/model/shared/calendar.mjs';
 import { plannerOn, routineSetup } from '../helpers/planner.mjs';
 
 test('an interval stays due through daylight saving time and opens again after fourteen calendar days', async () => {
@@ -518,7 +518,7 @@ test('routines keep a history of their occurrences', async () => {
   setDay('2026-12-02');
   await run('adjustRoutine', { amount: 1, direction: 1 });
   setDay('2026-12-04');
-  const { routineHistory } = await import('../../src/model/routines/history.mjs');
+  const { routineHistory } = await import('../../src/model/planner/routines/history.mjs');
   const stored = (await planner.read('me')).routines[0];
   const history = routineHistory(stored, '2026-12-04', 6);
   assert.deepEqual(history.map(({ date, state }) => [date, state]), [
@@ -535,7 +535,7 @@ test('weekday routines record ticks and skip days without a date', async () => {
   setDay('2026-12-03');
   await run('complete', { done: true });
   await run('complete', { done: false });
-  const { routineHistory } = await import('../../src/model/routines/history.mjs');
+  const { routineHistory } = await import('../../src/model/planner/routines/history.mjs');
   const history = routineHistory(await routine(), '2026-12-03', 3);
   assert.deepEqual(history.map(({ date, state }) => [date, state]), [['2026-12-03', 'open'], ['2026-12-01', 'done']]);
   // Dates before the start are no occurrences: a routine that has not begun has no history (and nothing red).

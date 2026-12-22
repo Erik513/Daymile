@@ -1,7 +1,7 @@
 /** What an entry measures: amounts, levels, the routine or fitness value a goal follows, and its period. */
 import { dateFields } from '../../ui/date-dialog.mjs';
 import { unitName } from '../../fitness/units.mjs';
-import { openWeightGoal } from '../../../../../model/goals.mjs';
+import { openWeightGoal } from '../../../../../model/planner/goals.mjs';
 import { flag, formatWeight, html, raw } from '../../core/format.mjs';
 import { displayEntry, t } from '../../core/i18n.mjs';
 import { icon } from '../../core/icons.mjs';

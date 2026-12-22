@@ -1,6 +1,6 @@
 /** The figures of the weekly review: what happened in one week (tasks, routines, goals, trainings, weight). Pure. */
-import { addDays } from './calendar.mjs';
-import { followsFitness, loggedDates, marksOf, trainingCount, weekStartOf } from './fitness/fitness.mjs';
+import { addDays } from '../shared/calendar.mjs';
+import { followsFitness, loggedDates, marksOf, trainingCount, weekStartOf } from '../fitness/fitness.mjs';
 import { routineHistory } from './routines/history.mjs';
 
 const inRange = (date, from, to) => Boolean(date) && date >= from && date <= to;

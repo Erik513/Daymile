@@ -1,9 +1,9 @@
 /** Tasks: steps, amounts, status, corrections and the agenda. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { plannerService } from '../../src/model/planner.mjs';
-import { applyChange } from '../../src/model/commands.mjs';
-import { groupToday } from '../../src/model/today.mjs';
+import { plannerService } from '../../src/model/planner/planner.mjs';
+import { applyChange } from '../../src/model/planner/commands.mjs';
+import { groupToday } from '../../src/model/planner/today.mjs';
 import { plannerOn, routineSetup, taskSetup } from '../helpers/planner.mjs';
 
 test('measured tasks keep amounts across days and derive completion and status from the target', async () => {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserRepository } from '../../src/data/browser-repository.mjs';
-import { plannerService } from '../../src/model/planner.mjs';
+import { plannerService } from '../../src/model/planner/planner.mjs';
 import { loadUi } from '../helpers/ui-modules.mjs';
 import { memoryStorage } from '../helpers/memory-storage.mjs';
 

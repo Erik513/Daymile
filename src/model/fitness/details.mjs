@@ -2,7 +2,7 @@
  * The figures behind the detail view of body weight and steps: the days of a range, the marks in it and the statistics.
  * Pure; the UI passes in `order` (the marks it shows, e.g. ['sick', 'trained']) and formats the numbers.
  */
-import { addDays, addMonths, daysBetween } from '../calendar.mjs';
+import { addDays, addMonths, daysBetween } from '../shared/calendar.mjs';
 import { loggedDates, marksOf } from './fitness.mjs';
 import { loggingStreak, movingAverage, summary, weeklyTrend, weightSeries } from './weight-stats.mjs';
 

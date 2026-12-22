@@ -1,7 +1,7 @@
 /** History views: recent routine dates, amounts over time, goal progress and the weekly review. */
-import { routineHistory } from '../../../../model/routines/history.mjs';
-import { weekFigures } from '../../../../model/week-review.mjs';
-import { addDays } from '../../../../model/calendar.mjs';
+import { routineHistory } from '../../../../model/planner/routines/history.mjs';
+import { weekFigures } from '../../../../model/planner/week-review.mjs';
+import { addDays } from '../../../../model/shared/calendar.mjs';
 import { flag, formatAmount, formatDate, formatDecimal, html, raw, signedDecimal, statChip, formatWeight } from '../core/format.mjs';
 import { locale, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';

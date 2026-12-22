@@ -3,7 +3,7 @@
  * later day makes it a period. The choice is kept in two hidden fields named by the caller; for one day only the
  * `main` one is filled. A tap is announced by a `change` event on the main field.
  */
-import { addDays, addMonths, isoWeekday } from '../../../../model/calendar.mjs';
+import { addDays, addMonths, isoWeekday } from '../../../../model/shared/calendar.mjs';
 import { flag, formatDate, html, orderedWeekdays, raw, weekdayName } from '../core/format.mjs';
 import { locale, t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';

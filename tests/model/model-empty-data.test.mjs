@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { detailsDataset, figureStats } from '../../src/model/fitness/details.mjs';
 import { lastDays } from '../../src/model/fitness/last-days.mjs';
-import { groupToday } from '../../src/model/today.mjs';
+import { groupToday } from '../../src/model/planner/today.mjs';
 import { tripToOpen } from '../../src/model/trips/active.mjs';
-import { weekFigures } from '../../src/model/week-review.mjs';
+import { weekFigures } from '../../src/model/planner/week-review.mjs';
 
 const fitness = () => ({ weights: {}, steps: {}, marks: {} });
 const data = (today) => ({ today, tasks: [], routines: [], goals: [], fitness: fitness() });
