@@ -171,11 +171,10 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .action-more .danger { margin-right: 0; }
 
 /* Pause: from, to and the button in one row; on phones the button goes below. */
-.pause-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-5); }
+.pause-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-5); }
 
 @media (max-width: 30rem) {
-  .pause-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); }
-  .pause-fields .button { grid-column: 1 / -1; }
+  .pause-fields { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 
   /* Narrow phones: the icon above the word, so "Duplizieren" fits its column. */
   .action-more .button { flex-direction: column; gap: var(--space-1); padding: .35rem .25rem; font-size: var(--size-s); }
@@ -205,11 +204,11 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   #routine-repeat .choice-cards { grid-template-columns: 1fr 1fr; }
 }
 .pause-rows { display: grid; gap: var(--space-5); }
-.pause-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: var(--space-5); }
+.pause-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-5); }
 
 @media (max-width: 30rem) {
-  .pause-row { grid-template-columns: 1fr 1fr; }
-  .pause-row .icon-button { grid-column: 2; justify-self: end; }
+  .pause-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .pause-row .icon-button { justify-self: end; }
 }
 
 /* ----- Install guide ----- */

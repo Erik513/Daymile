@@ -167,7 +167,7 @@ dialog.addEventListener('click', (event) => {
   if (event.target.closest('[data-add-pause]')) {
     const rows = dialog.querySelector('.pause-rows');
     rows.insertAdjacentHTML('beforeend', pauseRow());
-    rows.lastElementChild.querySelector('[name="pauseTo"]').focus();
+    rows.lastElementChild.querySelector('[data-date-open="end"]').focus();
     return;
   }
   const removePause = event.target.closest('[data-remove-pause]');

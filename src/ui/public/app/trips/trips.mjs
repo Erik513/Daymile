@@ -10,7 +10,7 @@ import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { editDialog, openEdit, renderEditDialog } from './edit-dialog.mjs';
 import { listsPage, packingPage } from './lists.mjs';
-import { findItem, itemTitle, LIST_TITLES, tripName, withUndo } from './names.mjs';
+import { findItem, itemTitle, JOURNEY_TITLES, LIST_TITLES, tripName, withUndo } from './names.mjs';
 import { routePage } from './route.mjs';
 import { openTripsMenu, renderTripsMenu } from './trips-menu.mjs';
 import { activeTrip, changeTrips, trips } from './trips-store.mjs';
@@ -126,20 +126,24 @@ export const tripsActions = {
     const trip = activeTrip();
     if (trip) return withUndo(trip, { action: 'clearList', tripId: trip.id, list }, t(LIST_TITLES()[list] + ' emptied', LIST_TITLES()[list] + ' geleert'));
   },
-  'trip-dates'() {
+  'trip-dates'({ journey }) {
     const trip = activeTrip();
     if (!trip) return;
+    const side = (name) => ({ label: JOURNEY_TITLES()[name], empty: t('open', 'offen') });
     openDateDialog({
-      title: t('Outbound and return', 'Hin- und Rückfahrt'), start: trip.outbound.date, end: trip.return.date, sameDay: true, trip: true,
+      title: t('Outbound and return', 'Hin- und Rückfahrt'), sides: [side('outbound'), side('return')], active: journey === 'return' ? 'end' : 'start',
+      start: trip.outbound.date, end: trip.return.date,
       onSave: (start, end) => saveDates([['outbound', trip.outbound.date, start], ['return', trip.return.date, end]]
-        .map(([journey, before, date]) => before !== date && { action: 'setJourneyDate', tripId: trip.id, journey, date }))
+        .map(([name, before, date]) => before !== date && { action: 'setJourneyDate', tripId: trip.id, journey: name, date }))
     });
   },
-  'trip-stay-dates'() {
+  'trip-stay-dates'({ side }) {
     const trip = activeTrip();
     if (!trip) return;
     openDateDialog({
-      title: t('Check-in and check-out', 'Check-in und Check-out'), start: trip.checkin, end: trip.checkout,
+      title: t('Check-in and check-out', 'Check-in und Check-out'), active: side,
+      sides: [{ label: t('Check-in', 'Check-in'), empty: t('open', 'offen') }, { label: t('Check-out', 'Check-out'), empty: t('open', 'offen') }],
+      start: trip.checkin, end: trip.checkout,
       onSave: (start, end) => saveDates([['checkin', trip.checkin, start], ['checkout', trip.checkout, end]]
         .map(([name, before, value]) => before !== value && { action: 'setField', tripId: trip.id, field: name, value }))
     });

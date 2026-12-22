@@ -1,4 +1,5 @@
 /** What an entry measures: amounts, levels, the routine or fitness value a goal follows, and its period. */
+import { dateFields } from '../../ui/date-dialog.mjs';
 import { unitName } from '../../fitness/units.mjs';
 import { openWeightGoal } from '../../../../../model/goals.mjs';
 import { flag, formatWeight, html, raw } from '../../core/format.mjs';
@@ -130,10 +131,10 @@ export function goalValueFields(entry) {
  */
 export function goalPeriodFields(entry) {
   const start = entry ? entry.start ?? '' : store.data.today;
-  return html`<div class="grid-pair">
-      <label class="field">${t('Start', 'Start')}<input name="start" type="date" value="${start}"></label>
-      <label class="field">${t('Target date', 'Zieldatum')}${raw(optional())}<input name="date" type="date" min="${start}" value="${entry?.date ?? ''}"></label>
-    </div>`;
+  return dateFields({
+    title: t('Start and target date', 'Start und Zieldatum'), names: ['start', 'date'], start, end: entry?.date ?? '',
+    sides: [{ label: t('Start', 'Start'), empty: t('No start', 'Ohne Start') }, { label: t('Target date', 'Zieldatum'), empty: t('No target date', 'Ohne Zieldatum') }]
+  });
 }
 
 export function goalTimesOption(entry) {

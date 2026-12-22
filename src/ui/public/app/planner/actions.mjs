@@ -11,6 +11,7 @@ import { change, entryOf, KIND_LIST, store } from '../core/store.mjs';
 import { deferWhileEditing, deleteWithUndo, notify, showError } from '../ui/dialogs.mjs';
 import { openEditor } from './editor/editor.mjs';
 import { correctSection, goalHistorySection, routineHistorySection, setAmountRange } from './history.mjs';
+import { dateFields } from '../ui/date-dialog.mjs';
 import { toggle } from '../ui/blocks.mjs';
 
 const dialog = document.querySelector('#actions');
@@ -145,8 +146,10 @@ function pauseSection(entry) {
     <h3>${raw(icon('clock'))}${t('Pause, e.g. for a vacation', 'Pausieren, z. B. im Urlaub')}</h3>
     <p class="hint">${t('Nothing is due during the pause and streaks continue afterwards.', 'In der Pause ist nichts fällig, Serien laufen danach weiter.')}</p>
     <div class="pause-fields">
-      <label class="field">${t('From', 'Von')}<input type="date" name="from" required value="${today}" min="${today}"></label>
-      <label class="field">${t('To', 'Bis')}<input type="date" name="to" required value="${addDays(today, 6)}" min="${today}"></label>
+      ${raw(dateFields({
+        title: t('Pause', 'Pause'), names: ['from', 'to'], start: today, end: addDays(today, 6), min: today, className: 'date-pair',
+        sides: [{ label: t('From', 'Von'), required: true, empty: t('Choose', 'Wählen') }, { label: t('To', 'Bis'), required: true, empty: t('Choose', 'Wählen') }]
+      }))}
       <button type="submit" class="button secondary">${t('Pause', 'Pausieren')}</button>
     </div>
   </form>`;

@@ -24,18 +24,22 @@ function monthDays(month) {
 }
 
 /**
- * `names` are the fields of the first and last day. `main` ('start' or 'end') holds a single day, `required` leaves out
- * "No date", `sameDay` lets the second tap choose the first day again, `trip` words the days as there and back.
+ * `names` are the fields of the first and last day. Either a day or period (`main`, 'start' or 'end', holds a single
+ * day; `required` leaves out "No date"), or two dates with their own `sides` ({ label, required, empty }): a tap sets
+ * the `active` one ('start' or 'end'). Days before `min` cannot be chosen.
  */
-export function datePicker({ start = '', end = '', names, main = 'start', required = false, sameDay = false, trip = false }) {
-  const month = (start || end || store.data.today).slice(0, 7);
+export function datePicker({ start = '', end = '', names, main = 'start', required = false, sides, active = 'start', min = '' }) {
+  const month = ((active === 'end' ? end || start : start || end) || store.data.today).slice(0, 7);
   const arrow = (step, label) => html`<button type="button" class="icon-button date-step" data-month-step="${step}" aria-label="${label}">${raw(icon('chevron'))}</button>`;
-  return html`<div class="date-picker" data-date-picker data-month="${month}" data-main="${main}"${flag('data-same-day', sameDay)}${flag('data-trip', trip)}${flag('data-required', required)}>
+  const side = (which, { label }) => html`<button type="button" data-side="${which}"><small>${label}</small><span></span></button>`;
+  return html`<div class="date-picker" data-date-picker data-month="${month}" data-main="${main}" data-min="${min}"${flag('data-required', required)}
+      data-active="${sides ? active : ''}" data-sides="${sides ? JSON.stringify(sides) : ''}">
     <input type="hidden" name="${names[0]}" data-role="start" value="${start}"><input type="hidden" name="${names[1]}" data-role="end" value="${end}">
+    ${raw(sides ? html`<div class="segmented date-sides">${raw(side('start', sides[0]) + side('end', sides[1]))}</div>` : '')}
     <div class="date-head">${raw(arrow(-1, t('Previous month', 'Voriger Monat')))}<strong data-month-title>${monthTitle(month)}</strong>${raw(arrow(1, t('Next month', 'Nächster Monat')))}</div>
     <div class="date-grid date-weekdays" aria-hidden="true">${raw(orderedWeekdays(preferences().weekStart).map((day) => html`<span>${weekdayName(day, 'short')}</span>`).join(''))}</div>
     <div class="date-grid" data-month-days>${raw(monthDays(month))}</div>
-    <div class="date-chosen"><span data-chosen></span><button type="button" class="link small" data-date-clear>${t('No date', 'Ohne Datum')}</button></div>
+    <div class="date-chosen"><span data-chosen></span><button type="button" class="link small" data-date-clear>${sides ? t('Clear', 'Leeren') : t('No date', 'Ohne Datum')}</button></div>
   </div>`;
 }
 
@@ -43,6 +47,14 @@ export const pickedDates = (picker) => ({
   start: picker.querySelector('[data-role="start"]').value,
   end: picker.querySelector('[data-role="end"]').value
 });
+
+const sidesOf = (picker) => picker.dataset.sides ? JSON.parse(picker.dataset.sides) : null;
+
+/** Whether each of the two dates that must be there is chosen. */
+export function datesComplete(picker) {
+  const dates = pickedDates(picker);
+  return (sidesOf(picker) ?? []).every((side, index) => !side.required || (index ? dates.end : dates.start));
+}
 
 /** Marks the chosen days and says them in words. */
 export function paintDates(picker) {
@@ -55,38 +67,69 @@ export function paintDates(picker) {
     button.classList.toggle('is-chosen', chosen);
     button.classList.toggle('is-between', day > first && day < last);
     button.classList.toggle('is-today', day === store.data.today);
+    button.disabled = Boolean(picker.dataset.min) && day < picker.dataset.min;
     button.setAttribute('aria-pressed', String(chosen));
   }
-  const open = t('open', 'offen');
-  const words = 'trip' in picker.dataset
-    ? t('There: ', 'Hin: ') + (start ? formatDate(start) : open) + t(' · Back: ', ' · Rück: ') + (end ? formatDate(end) : open)
-    : !first ? t('No date', 'Ohne Datum') : start && end && start !== end ? formatDate(first) + ' – ' + formatDate(last) : formatDate(first);
+  const sides = sidesOf(picker);
+  const clear = picker.querySelector('[data-date-clear]');
+  if (sides) {
+    const { active } = picker.dataset;
+    for (const [index, button] of picker.querySelectorAll('[data-side]').entries()) {
+      const value = index ? end : start;
+      button.setAttribute('aria-pressed', String(button.dataset.side === active));
+      button.querySelector('span').textContent = value ? formatDate(value) : sides[index].empty;
+    }
+    const side = active === 'end' ? sides[1] : sides[0];
+    clear.hidden = side.required || !(active === 'end' ? end : start);
+    return;
+  }
+  const words = !first ? t('No date', 'Ohne Datum') : start && end && start !== end ? formatDate(first) + ' – ' + formatDate(last) : formatDate(first);
   const more = picker.dataset.picking ? t(' · now tap the last day for a period', ' · für Zeitraum letzten Tag antippen') : '';
   picker.querySelector('[data-chosen]').textContent = words + more;
-  picker.querySelector('[data-date-clear]').hidden = 'required' in picker.dataset || !first;
+  clear.hidden = 'required' in picker.dataset || !first;
+}
+
+/** Shows the month of `date` (only when it is another one). */
+function showMonth(picker, month) {
+  picker.dataset.month = month;
+  picker.querySelector('[data-month-title]').textContent = monthTitle(month);
+  picker.querySelector('[data-month-days]').innerHTML = monthDays(month);
 }
 
 document.addEventListener('click', (event) => {
-  const button = event.target.closest?.('[data-day], [data-month-step], [data-date-clear]');
+  const button = event.target.closest?.('[data-day], [data-month-step], [data-date-clear], [data-side]');
   const picker = button?.closest('[data-date-picker]');
   if (!picker) return;
-  if (button.dataset.monthStep) {
-    picker.dataset.month = addMonths(picker.dataset.month + '-01', Number(button.dataset.monthStep)).slice(0, 7);
-    picker.querySelector('[data-month-title]').textContent = monthTitle(picker.dataset.month);
-    picker.querySelector('[data-month-days]').innerHTML = monthDays(picker.dataset.month);
+  const start = picker.querySelector('[data-role="start"]');
+  const end = picker.querySelector('[data-role="end"]');
+  const { day, monthStep, side } = button.dataset;
+  if (monthStep) {
+    showMonth(picker, addMonths(picker.dataset.month + '-01', Number(monthStep)).slice(0, 7));
     paintDates(picker);
     return;
   }
-  const start = picker.querySelector('[data-role="start"]');
-  const end = picker.querySelector('[data-role="end"]');
+  if (side) {
+    picker.dataset.active = side;
+    const value = (side === 'end' ? end : start).value;
+    if (value) showMonth(picker, value.slice(0, 7));
+    paintDates(picker);
+    return;
+  }
   const [main, other] = picker.dataset.main === 'end' ? [end, start] : [start, end];
-  const { day } = button.dataset;
-  if (!day) {
+  let changed = main;
+  if (picker.dataset.sides) {
+    const atEnd = picker.dataset.active === 'end';
+    const [field, rest] = atEnd ? [end, start] : [start, end];
+    field.value = day ?? '';
+    // The last day is never before the first: the other one gives way.
+    if (start.value && end.value && start.value > end.value) rest.value = '';
+    if (day && !atEnd) picker.dataset.active = 'end';
+    changed = field;
+  } else if (!day) {
     start.value = end.value = '';
     delete picker.dataset.picking;
-  } else if (picker.dataset.picking && (day > main.value || ('sameDay' in picker.dataset && day === main.value))) {
-    const from = main.value;
-    start.value = from;
+  } else if (picker.dataset.picking && day > main.value) {
+    start.value = main.value;
     end.value = day;
     delete picker.dataset.picking;
   } else {
@@ -96,5 +139,5 @@ document.addEventListener('click', (event) => {
     picker.dataset.picking = 'true';
   }
   paintDates(picker);
-  main.dispatchEvent(new Event('change', { bubbles: true }));
+  changed.dispatchEvent(new Event('change', { bubbles: true }));
 });
