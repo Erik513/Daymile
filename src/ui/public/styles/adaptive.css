@@ -144,6 +144,8 @@ img, svg, a { -webkit-user-drag: none; }
   .list-toolbar > .segmented { justify-self: stretch; }
   .list-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .list-filters > * { max-width: none; }
+  /* "My own order" and "By due date" need the whole row on a small phone, whatever the font. */
+  .list-filters > .select-field:has(.sort-mode) { grid-column: 1 / -1; }
 }
 
 /* A phone: windows rise from the lower edge, where the thumb is. */
