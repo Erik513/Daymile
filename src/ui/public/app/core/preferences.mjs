@@ -23,6 +23,10 @@ export const PREFERENCE_OPTIONS = Object.freeze({
   appBadge: [true, false],
   dailySummary: [true, false],
   backupReminder: [30, 14, 7, 0],
+  shoppingTapTicks: [true, false],
+  shoppingSuggestions: [true, false],
+  shoppingWakeLock: [true, false],
+  shoppingCartClosed: [true, false],
   pageTasks: [true, false],
   pageRoutines: [true, false],
   pageGoals: [true, false],
@@ -46,6 +50,7 @@ function defaults() {
     weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true, sinkCompleted: true, fitnessNeedSteps: true, fitnessNeedWeight: true, fitnessAlcohol: false, celebrate: true, welcomeSeen: false,
     appBadge: true, dailySummary: true, backupReminder: 30,
     pageTasks: true, pageRoutines: true, pageGoals: true, pageEvents: true, pageFitness: false, pageHousehold: true, pageTrips: false, pageNotes: true,
+    shoppingTapTicks: true, shoppingSuggestions: true, shoppingWakeLock: true, shoppingCartClosed: true,
     navThird: 'household', navFourth: 'notes',
     sortTasks: 'due', sortRoutines: 'due', sortGoals: 'due'
   };

@@ -67,8 +67,17 @@ export function fitnessPanel() {
 
 export function householdPanel() {
   return areaSwitch('household', 'pageHousehold') +
-    settingRow(t('Manage household', 'Haushalt verwalten'), t('Households, categories and storage locations.', 'Haushalte, Kategorien und Lagerorte.'),
-      html`<button type="button" class="button secondary" data-open-household>${raw(icon('home'))}${t('Open', 'Öffnen')}</button>`);
+    settingRow(t('Manage household', 'Haushalt verwalten'), t('Households, people, categories and storage locations.', 'Haushalte, Personen, Kategorien und Lagerorte.'),
+      html`<button type="button" class="button secondary" data-open-household>${raw(icon('home'))}${t('Open', 'Öffnen')}</button>`) +
+    settingsGroup('shopping', t('Shopping list', 'Einkaufsliste'),
+      settingRow(t('Tap ticks off', 'Antippen hakt ab'), t('A tap on an entry puts it in the cart; off: it opens the entry.', 'Ein Tipp auf einen Eintrag legt ihn in den Wagen; aus: er öffnet den Eintrag.'),
+        preferenceSwitch('shoppingTapTicks')) +
+      settingRow(t('Suggestions', 'Vorschläge'), t('Known and often bought articles while you type.', 'Bekannte und oft gekaufte Artikel beim Tippen.'),
+        preferenceSwitch('shoppingSuggestions')) +
+      settingRow(t('Keep the screen on', 'Bildschirm wach halten'), t('While the list is open and something is still to buy.', 'Solange die Liste offen ist und noch etwas zu kaufen ist.'),
+        preferenceSwitch('shoppingWakeLock')) +
+      settingRow(t('Fold the cart', '„Im Wagen“ eingeklappt'), t('Ticked entries stay out of the way.', 'Abgehaktes ist aus dem Weg.'),
+        preferenceSwitch('shoppingCartClosed')), { first: true });
 }
 
 export const notesPanel = () => areaSwitch('notes', 'pageNotes') +

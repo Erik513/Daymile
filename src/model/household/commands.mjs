@@ -131,8 +131,10 @@ const commands = {
     const touched = [];
     for (const entry of bought) {
       const article = articleOf(content, entry.articleId);
-      if (article.stockMode === 'none') continue;
       if (!before.articles.some(({ id }) => id === article.id)) before.articles.push(structuredClone(article));
+      // Counted for the suggestions of the shopping list.
+      article.bought = (article.bought ?? 0) + 1;
+      if (article.stockMode === 'none') continue;
       if (article.stockMode === 'level') article.level = 'ok';
       else {
         const added = entry.quantity ? convert(entry.quantity, entry.unit, article.unit) : field.QUANTITY_SCALE;

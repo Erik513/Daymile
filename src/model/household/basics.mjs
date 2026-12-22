@@ -96,7 +96,7 @@ export function addBasics(household, stamp) {
 }
 
 /** A basic article nobody has changed since it was added, and not on the list. */
-export const isUnusedBasic = (household, article) => Boolean(article.key && article.fresh) &&
+export const isUnusedBasic = (household, article) => Boolean(article.key && article.fresh) && !article.bought &&
   !household.shopping.some((entry) => entry.articleId === article.id);
 
 /**

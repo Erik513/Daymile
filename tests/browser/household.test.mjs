@@ -27,7 +27,7 @@ describeApp('Household in the browser', () => {
       const order = () => page.eval(`return [...document.querySelectorAll('.shopping-list .entry-title')].map((title) => title.textContent);`);
       const before = await order();
       await page.eval(`document.querySelector('.shopping-list [data-action="shopping-check"]').click();`);
-      await page.waitFor(`document.querySelector('.shopping-cart [data-action="shopping-finish"]')`);
+      await page.waitFor(`document.querySelector('.shopping-finish [data-action="shopping-finish"]')`);
       assert.deepEqual(await order(), before, 'the ticked entry did not jump');
       // A moment later it is in the cart, without a reload.
       await page.waitFor(`document.querySelector('.shopping-cart .shopping-row')`, 6000);
@@ -35,6 +35,35 @@ describeApp('Household in the browser', () => {
       await page.waitFor(`!document.querySelector('.shopping-cart') && document.querySelectorAll('.shopping-row').length === 2`);
       await page.eval(`document.querySelector('#toast .toast-action').click();`);
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 3 && document.querySelector('.shopping-cart')`);
+      // In the shop: the whole line ticks, and ticks off again; the cart is folded and the finish button stays in reach.
+      const tap = () => page.eval(`[...document.querySelectorAll('.shopping-row .row-main')].find((button) => button.textContent.includes('Hack')).click();`);
+      const inCart = () => page.eval(`return JSON.parse(localStorage.getItem('daymile-household')).content.shopping.filter((entry) => entry.checkedAt).length;`);
+      const ticked = await inCart();
+      await tap();
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.shopping.filter((entry) => entry.checkedAt).length !== ${ticked}`);
+      await tap();
+      await page.waitFor(`JSON.parse(localStorage.getItem('daymile-household')).content.shopping.filter((entry) => entry.checkedAt).length === ${ticked}`);
+      assert.equal(await page.eval(`return document.querySelector('.shopping-cart').open;`), false);
+      assert.equal(await page.eval(`return getComputedStyle(document.querySelector('.shopping-finish')).position;`), 'sticky');
+      // The amount opens the entry; − and + change it step by step.
+      await page.eval(`[...document.querySelectorAll('.shopping-row')].find((row) => row.textContent.includes('Hack')).querySelector('[data-action="shopping-menu"]').click();`);
+      await page.waitFor(`document.querySelector('#household-item').open`);
+      await page.eval(`document.querySelector('#household-item [data-item-step="1"]').click(); document.querySelector('#household-item-form').requestSubmit();`);
+      await page.waitFor(`!document.querySelector('#household-item').open && [...document.querySelectorAll('.shopping-amount')].some((cell) => cell.textContent.includes('600'))`);
+      // Bought things are suggested again: with an empty field the often bought ones, while typing the matching ones.
+      await page.eval(`document.querySelector('[data-action="shopping-finish"]').click();`);
+      await page.waitFor(`!document.querySelector('.shopping-cart')`);
+      const chips = () => page.eval(`return [...document.querySelectorAll('#shopping-suggest .suggest-chip')].map((chip) => chip.textContent.trim());`);
+      const type = (value) => page.eval(`const input = document.querySelector('#shopping-input'); input.value = ${JSON.stringify(value)}; input.dispatchEvent(new Event('input', { bubbles: true }));`);
+      await type('');
+      const often = await chips();
+      assert.equal(often.length, 1, 'the bought one: ' + often);
+      const bought = often[0];
+      await type('3 ' + bought.slice(0, 2));
+      assert.deepEqual(await chips(), [bought]);
+      await page.eval(`document.querySelector('#shopping-suggest .suggest-chip').click();`);
+      await page.waitFor(`[...document.querySelectorAll('.shopping-row')].some((row) => row.querySelector('.entry-title').textContent === ${JSON.stringify(bought)} && row.textContent.includes('3'))`);
+      assert.equal(await page.eval(`return document.querySelector('#shopping-input').value;`), '');
     } finally {
       await page.eval(`const original = ${JSON.stringify(original)};
         if (original === null) localStorage.removeItem('daymile-household'); else localStorage.setItem('daymile-household', original);
@@ -226,8 +255,12 @@ describeApp('Household in the browser', () => {
     try {
       await emptyHousehold(page, '#shopping');
       await page.waitFor(`document.querySelector('#shopping-input')`);
+      assert.equal(await page.eval(`return document.querySelector('.household-picker');`), null, 'one household is not named on the list');
       assert.equal(await page.eval(`return document.querySelector('.person-filter') === null && document.querySelector('.shopping-for') === null;`), true, 'with one person nothing about persons shows');
-      await page.eval(`document.querySelector('[data-action="household-menu"]').click();`);
+      // With one household it is managed from the settings.
+      await page.eval(`document.querySelector('#settings-button').click();`);
+      await page.waitFor(`document.querySelector('#settings [data-open-household]')`);
+      await page.eval(`document.querySelector('#settings [data-open-household]').click();`);
       await page.waitFor(`document.querySelector('[data-household-person-form]')`);
       await page.eval(`const group = document.querySelector('[data-group="household/people"]'); group.open = true;
         const form = document.querySelector('[data-household-person-form]'); form.elements.name.value = 'Anna'; form.requestSubmit();`);
@@ -253,7 +286,7 @@ describeApp('Household in the browser', () => {
       await page.eval(`const select = document.querySelector('[data-person-filter]'); select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true }));`);
       await page.waitFor(`document.querySelectorAll('.shopping-row').length === 3`);
       // The dialog of an entry: both people, then back to everyone, saved with one button.
-      await page.eval(`[...document.querySelectorAll('.row-main')].find((button) => button.textContent.includes('Brot')).click();`);
+      await page.eval(`[...document.querySelectorAll('.shopping-row')].find((row) => row.textContent.includes('Brot')).querySelector('[data-action="shopping-menu"]').click();`);
       await page.waitFor(`document.querySelector('#household-item [data-persons]')`);
       await page.eval(`const boxes = [...document.querySelectorAll('#household-item [data-persons] input')]; boxes[2].click();
         document.querySelector('#household-item-form').requestSubmit();`);

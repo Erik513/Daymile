@@ -6,6 +6,8 @@ import { preferences } from '../core/preferences.mjs';
 import { store } from '../core/store.mjs';
 import { FITNESS_TABS, fitnessToday } from '../fitness/fitness.mjs';
 import { HOUSEHOLD_PAGES } from '../household/household.mjs';
+import { household } from '../household/household-store.mjs';
+import { keepAwake } from '../ui/wake-lock.mjs';
 import { areaOf, areaTarget, BOTTOM_BAR_SLOTS, navigationAreas, pageInfo, PLAN_PAGES, saveView, view, visiblePages } from './areas.mjs';
 import { eventsSoon, pageProgress, renderPage } from '../planner/views.mjs';
 import { backupNotice } from '../settings/backup.mjs';
@@ -79,11 +81,11 @@ function renderHeader(key) {
     status = html`<p class="header-status" aria-hidden="true">${message}</p>`;
     progress = html`<div class="header-progress is-text"><span class="header-progress-text">${message}</span></div>`;
   }
-  if (store.data && !['today', 'events', 'notes'].includes(key)) {
+  // The shopping list needs no ring: the list itself shows what is left, and every line counts on a phone.
+  if (store.data && !['today', 'events', 'notes', 'shopping'].includes(key)) {
     const { done, total, articles } = pageProgress(key, store.data);
     const ratio = total ? done / total : 0;
-    const message = key === 'shopping' ? (!total ? t('List is empty', 'Liste ist leer') : t(done + ' of ' + total + ' in the cart', done + ' von ' + total + ' im Wagen')) :
-      key === 'stock' ? (!total ? (articles ? t('No targets set yet', 'Noch kein Soll festgelegt') : t('Nothing in stock yet', 'Noch nichts im Vorrat')) : done === total ? t('Everything in stock', 'Alles vorrätig') : t((total - done) + ' running low', (total - done) + ' knapp')) :
+    const message = key === 'stock' ? (!total ? (articles ? t('No targets set yet', 'Noch kein Soll festgelegt') : t('Nothing in stock yet', 'Noch nichts im Vorrat')) : done === total ? t('Everything in stock', 'Alles vorrätig') : t((total - done) + ' running low', (total - done) + ' knapp')) :
       key === 'fitness' && fitnessToday(store.data).total ? fitnessMessage(fitnessToday(store.data).missing) :
       !total ? (TRIP_PAGES.includes(key) ? t('Nothing planned yet', 'Noch nichts geplant') : key === 'fitness' ? t('No plan yet', 'Noch kein Plan') : t('No entries yet', 'Noch keine Einträge')) :
       done === total ? t('All done', 'Alles erledigt') :
@@ -195,6 +197,7 @@ export function render() {
   if (direction) enter(viewContent, direction);
   else settle(viewContent);
   shownPlace = place;
+  keepAwake(key === 'shopping' && preferences().shoppingWakeLock && Boolean(household.data?.counts.open));
 }
 
 /**

@@ -12,6 +12,9 @@ export const UNIT_NAMES = () => ({
   ml: t('Millilitres (ml)', 'Milliliter (ml)'), l: t('Litres (l)', 'Liter (l)')
 });
 
+/** How much one tap on − / + changes an amount, by unit. */
+export const UNIT_STEPS = Object.freeze({ piece: 1, pack: 1, g: 100, ml: 100, kg: 0.5, l: 0.5 });
+
 /** English names of the untouched default categories and locations (they are stored in German). */
 const GROUP_NAMES_EN = {
   produce: 'Fruit & vegetables', bakery: 'Bread & bakery', chilled: 'Chilled', meat: 'Meat & fish', frozen: 'Frozen',

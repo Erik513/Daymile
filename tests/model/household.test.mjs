@@ -330,3 +330,16 @@ test('several things typed at once become several entries', async () => {
   assert.deepEqual(data.shopping.map((entry) => [data.articles.find(({ id }) => id === entry.articleId).name, entry.quantity ?? null]),
     [['Milch', 2000], ['Eier', null], ['Mehl 405', null], ['Saft', 1500]]);
 });
+
+test('how often something was bought is counted, kept by the editor and taken back with the finish', async () => {
+  const { change } = setup();
+  let data = await change({ action: 'addItem', text: 'Kerzen' });
+  await change({ action: 'checkItem', id: entryFor(data, 'Kerzen').id, checked: true });
+  data = await change({ action: 'finishShopping' });
+  assert.equal(article(data, 'Kerzen').bought, 1, 'also for an article that is not kept in stock');
+  data = await change({ action: 'undoFinishShopping' });
+  assert.equal(article(data, 'Kerzen').bought, undefined);
+  data = await change({ action: 'finishShopping' });
+  data = await change({ action: 'saveArticle', id: article(data, 'Kerzen').id, fields: { notes: 'weiß' } });
+  assert.equal(article(data, 'Kerzen').bought, 1);
+});

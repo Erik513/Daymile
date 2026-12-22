@@ -167,6 +167,8 @@ export function articleFields(content, input, article, stamp) {
       article?.stockMode === 'amount' && article.minStock != null ? convert(article.minStock, article.unit, next.unit) ?? article.minStock : null;
     if (minimum !== null) next.minStock = minimum;
   }
+  // How often it was bought stays with the article (suggestions of the shopping list).
+  if (article?.bought) next.bought = article.bought;
   if (stockMode === 'level') next.level = oneOf(value('level') ?? 'ok', LEVELS);
   return next;
 }

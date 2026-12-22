@@ -7,7 +7,7 @@ import { notify, notifyUndo, showError } from '../ui/dialogs.mjs';
 import { DECIMAL_PATTERN, flag, formatDecimal, html, parseDecimal, raw } from '../core/format.mjs';
 import { BASICS, isUnusedBasic } from '../../../../model/household/basics.mjs';
 import { stockAt, targetStock } from '../../../../model/household/articles.mjs';
-import { articleName, groupName, groupOptions, stockLabel, UNIT_NAMES } from './household-format.mjs';
+import { articleName, groupName, groupOptions, stockLabel, UNIT_NAMES, UNIT_STEPS } from './household-format.mjs';
 import { articleById, changeHousehold, household, redrawHousehold } from './household-store.mjs';
 import { chosenPeople, hasPeople, isShown, personChips, personFilter, personTags } from './household-people.mjs';
 import { t } from '../core/i18n.mjs';
@@ -28,9 +28,6 @@ let introSeen = remembered('stockIntroSeen', false);
  * Have and should have are never changed in the same view, and both only in steps.
  */
 let targeting = false;
-
-/** How much one tap on − / + changes the stock, by unit. */
-const STEP = { piece: 1, pack: 1, g: 100, ml: 100, kg: 0.5, l: 0.5 };
 
 const LEVEL_LABELS = () => ({ ok: t('Full', 'Da'), low: t('Low', 'Knapp'), empty: t('Empty', 'Leer') });
 
@@ -349,7 +346,7 @@ dialog.querySelector('#delete-article').addEventListener('click', async () => {
 /** − / + of what you have (`adjustStock`) or should have (`adjustTarget`), one step of the article's unit. */
 const adjustBy = (action) => ({ id, direction, location }) => {
   const article = articleById(id);
-  return article && changeHousehold({ action, id, locationId: location, delta: STEP[article.unit] * Number(direction) }, true);
+  return article && changeHousehold({ action, id, locationId: location, delta: UNIT_STEPS[article.unit] * Number(direction) }, true);
 };
 
 export const stockActions = {

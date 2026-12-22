@@ -42,7 +42,7 @@ const isArticle = (article) => hasId(article) && isText(article.name) && article
   (article.level === undefined || LEVELS.includes(article.level)) &&
   (article.notes === undefined || isText(article.notes)) && isInstant(article.changedAt) &&
   (article.sample === undefined || article.sample === true) && (article.key === undefined || isText(article.key)) &&
-  (article.fresh === undefined || article.fresh === true) && optionalPersons(article.forIds) && optionalForAll(article.forAll);
+  (article.fresh === undefined || article.fresh === true) && optional(isAmount)(article.bought) && optionalPersons(article.forIds) && optionalForAll(article.forAll);
 
 const isShoppingEntry = (entry) => hasId(entry) && isText(entry.articleId) && entry.articleId.length > 0 &&
   optional(isAmount)(entry.quantity) && (entry.unit === undefined || entry.unit === null || UNITS.includes(entry.unit)) &&

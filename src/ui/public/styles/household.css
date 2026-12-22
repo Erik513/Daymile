@@ -8,28 +8,45 @@
 .shopping-add { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-5); padding: .75rem; }
 .shopping-add > input { min-height: var(--control-height, 2.5rem); }
 .shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) auto; }
-.shopping-list .card-title .count { margin-left: .1rem; }
 
 /* Category headings inside the list: the same small caps as the groups on Fitness */
 .shopping-group { display: flex; align-items: center; gap: var(--space-3); margin: .9rem 0 .1rem; color: var(--text-subtle); font-size: var(--size-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-.shopping-list .shopping-group:first-of-type { margin-top: .4rem; }
+.shopping-list .shopping-group { margin-top: .55rem; }
+.shopping-list .shopping-group:first-of-type { margin-top: .25rem; }
 .shopping-group .count { letter-spacing: 0; }
 
-/* One line per entry, all the same height: name (with a "low" or "empty" badge) on the left, the amount right-aligned before the menu */
-.row.shopping-row { grid-template-columns: auto minmax(0, 1fr) auto auto; min-height: 3rem; padding-inline: .55rem .2rem; border: 1px solid var(--border); border-radius: var(--radius); }
-
-/* Every entry is a tile of the same size; its colour says why it is on the list:
-   red = empty, yellow = running low, light blue = not kept in stock. In the cart the colour goes. */
-.shopping-list .rows, .shopping-cart .rows { gap: var(--space-2); }
-.rows .row.shopping-row:first-child { border-top: 1px solid var(--border); }
-.row.shopping-row[data-stock="empty"]:not(.is-done) { background: var(--red-soft); border-color: transparent; }
-.row.shopping-row[data-stock="low"]:not(.is-done) { background: var(--amber-soft); border-color: transparent; }
-.row.shopping-row[data-stock]:not([data-stock=""]):not(.is-done) .badge { background: var(--surface); }
+/* One flat line per entry, parted by thin lines: tick, name (with a "low" or "empty" badge), then the amount, which opens the entry. */
+.row.shopping-row { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 3rem; padding-block: 0; }
+.shopping-list { padding-block: .35rem; }
 .shopping-title { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 /* A long name wraps: in the shop it has to be readable in full. */
 .shopping-title .entry-title { min-width: 0; overflow-wrap: anywhere; }
 .shopping-amount { justify-self: end; color: var(--text-muted); font-size: var(--size-m); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.shopping-finish { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); padding: .75rem 0 .35rem; border-top: 1px solid var(--border); }
+button.shopping-amount { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 3rem; min-height: 2.75rem; padding: 0 .35rem; border: 0; border-radius: var(--radius-sm); background: none; font: inherit; font-size: var(--size-m); font-weight: 650; color: var(--text-muted); cursor: pointer; }
+button.shopping-amount:hover { background: var(--surface-hover); color: var(--text); }
+button.shopping-amount span { padding: .15rem .5rem; border-radius: 999px; background: var(--surface-hover); }
+button.shopping-amount.is-empty { color: var(--text-subtle); }
+button.shopping-amount .icon { width: 1.1rem; height: 1.1rem; }
+
+/* Stays at the lower edge while there is something in the cart, so it is within reach at any length of the list. */
+.shopping-finish { position: sticky; bottom: 0; z-index: 3; display: grid; justify-items: stretch; gap: var(--space-2); padding: .5rem 0; background: var(--surface-sunken); }
+.shopping-finish .button { justify-content: center; }
+.shopping-finish .hint { margin: 0; }
+
+/* Suggestions below the quick input, while it has the focus. */
+.shopping-suggest { grid-column: 1 / -1; display: none; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.shopping-add.is-typing > .shopping-suggest:not(:empty) { display: flex; }
+.suggest-title { width: 100%; color: var(--text-subtle); font-size: var(--size-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.suggest-chip { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; min-height: 2.25rem; padding: 0 .7rem 0 .55rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--size-m); cursor: pointer; }
+.suggest-chip:hover { background: var(--surface-hover); }
+.suggest-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest-chip .icon { flex: none; width: .9rem; height: .9rem; color: var(--accent-text); }
+
+/* The window of an entry: amount in steps with its unit, then remove and save side by side. */
+.amount-row { display: grid; grid-template-columns: auto minmax(3rem, 1fr) auto minmax(0, 1.3fr); align-items: center; gap: var(--space-3); }
+.amount-row input { text-align: center; min-width: 0; }
+.amount-row select { min-width: 0; }
+.item-footer { display: flex; justify-content: space-between; gap: var(--space-4); width: 100%; }
 
 /* The name of an entry opens it: a whole-row tap target that looks like plain text. */
 .row-main { display: block; width: 100%; min-height: 2.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -40,7 +57,7 @@
 .person-tags { display: inline-flex; flex: none; gap: 2px; }
 .person-tag { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 .3rem; border-radius: 999px; background: var(--accent-soft, var(--surface-hover)); color: var(--accent-text);
   font-size: var(--size-xs); font-weight: 700; line-height: 1; }
-.row.shopping-row[data-stock]:not([data-stock=""]):not(.is-done) .person-tag, .row.stock-row:is([data-stock="empty"], [data-stock="low"], [data-stock="extra"]) .person-tag { background: var(--surface); }
+.row.stock-row:is([data-stock="empty"], [data-stock="low"], [data-stock="extra"]) .person-tag { background: var(--surface); }
 .household-bar > .select-field { flex: none; width: 9.5rem; max-width: 40%; }
 .household-bar .select-field select { width: 100%; text-overflow: ellipsis; }
 .person-chips .chip span { min-width: 3.5rem; }
@@ -48,7 +65,7 @@
 @media (max-width: 30rem) {
   .shopping-add { padding: .6rem; }
   .shopping-add:has(.shopping-for) { grid-template-columns: minmax(0, 1fr) minmax(0, 6.875rem) auto; }
-  .shopping-add .button:not(.shopping-people-link) span { display: none; }
+  .shopping-add > .button span { display: none; }
 }
 
 /* ----- Household: stock ----- */
@@ -180,10 +197,6 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .stock-mode button { min-height: 2rem; padding-inline: .7rem; font-size: var(--size-s); }
 .stock-group > summary > .group-add { margin-left: auto; width: 1.8rem; height: 1.8rem; color: var(--accent-text); text-transform: none; }
 
-@media (max-width: 30rem) {
-  .shopping-finish .button { width: 100%; justify-content: center; }
-}
-
 @media (max-width: 22rem) {
   .stock-list .card-actions .button { width: var(--control-height, 2.5rem); padding-inline: 0; justify-content: center; }
 }
@@ -196,9 +209,7 @@ div.stock-control:not(.segmented) { display: grid; grid-template-columns: calc(v
 .stock-intro { display: flex; align-items: center; gap: var(--space-3); justify-content: space-between; padding: var(--space-3) var(--space-4); background: var(--blue-soft); border-color: transparent; }
 .stock-intro p { margin: 0; font-size: var(--size-s); }
 .stock-intro .button { flex: none; }
-.shopping-people-link { grid-column: 1 / -1; justify-self: start; }
 @media (max-width: 30rem) { .stock-intro { flex-direction: column; align-items: stretch; } }
-@media (max-width: 30rem) { .shopping-add .button.shopping-people-link { width: auto; padding: 0 .6rem; } }
 
 .shopping-for { display: block; min-width: 0; }
 .shopping-for summary { display: flex; align-items: center; gap: .4rem; height: 100%; min-height: var(--control-height, 2.5rem); padding: 0 .6rem; border: 1px solid var(--border-strong);

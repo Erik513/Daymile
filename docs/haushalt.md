@@ -5,6 +5,9 @@ Einkaufsliste und Vorrat als eigener Bereich in Daymile. Diese Datei beschreibt,
 ## Funktionen
 
 - **Einkaufsliste:** Ein Feld erkennt Menge, Einheit und bekannte Artikel („2 Milch“, „500 g Hack“, auch hinten wie „Milch 2“). Abgehaktes liegt „im Wagen“; erst **Einkauf abschließen** bucht es in den Vorrat, das lässt sich rückgängig machen.
+- **Im Laden:** Ein Tipp auf die Zeile hakt ab, die Menge rechts öffnet den Eintrag (− / +, Notiz, für wen; Kategorie und Artikel unter „Mehr“). „Im Wagen“ ist eingeklappt, „Einkauf abschließen“ bleibt unten erreichbar, der Bildschirm bleibt an.
+- **Vorschläge:** Beim Tippen erscheinen passende Artikel, bei leerem Feld die oft gekauften (`bought` am Artikel, gezählt beim Abschließen).
+- **Einstellungen → Haushalt → Einkaufsliste:** Antippen hakt ab, Vorschläge, Bildschirm wach halten, „Im Wagen“ eingeklappt. Personen und Haushalte werden dort unter „Haushalt verwalten“ gepflegt; auf der Liste erscheint die Haushaltswahl erst bei mehr als einem Haushalt.
 - **Vorrat:** nach Lagerort gruppiert, mit Suche und Filtern. Ein Artikel kann an einem zweiten Lagerort liegen.
 - **Führung je Artikel:** nach Füllstand (Da / Knapp / Leer), nach Menge mit Soll, oder gar nicht (nur für die Liste).
 - **Ist und Soll** werden in getrennten Ansichten mit − / + geändert.
