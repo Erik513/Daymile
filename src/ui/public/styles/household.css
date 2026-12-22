@@ -12,7 +12,7 @@
 /* Category headings inside the list: the same small caps as the groups on Fitness */
 .shopping-group { display: flex; align-items: center; gap: var(--space-3); margin: .9rem 0 .1rem; color: var(--text-subtle); font-size: var(--size-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .shopping-list .shopping-group { margin-top: .55rem; }
-.shopping-list .shopping-group:first-of-type { margin-top: .25rem; }
+.shopping-aisles > section:first-child > .shopping-group { margin-top: .25rem; }
 .shopping-group .count { letter-spacing: 0; }
 
 /* One flat line per entry, parted by thin lines: tick, name (with a "low" or "empty" badge), then the amount, which opens the entry. */

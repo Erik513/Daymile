@@ -21,6 +21,7 @@ export const moreMenu = document.querySelector('#more-menu');
 export const newMenu = document.querySelector('#new-menu');
 const navigation = document.querySelector('#navigation');
 const header = document.querySelector('#page-header');
+const brandDate = document.querySelector('.brand-date');
 export const viewScroll = document.querySelector('#view-scroll');
 export const viewContent = document.querySelector('#view-content');
 
@@ -49,6 +50,11 @@ function renderNavigation() {
   const pages = navigationAreas();
   const overflow = pages.length > BOTTOM_BAR_SLOTS ? pages.slice(BOTTOM_BAR_SLOTS - 1) : [];
   const more = overflow.length ? html`<button type="button" class="nav-more"${raw(overflow.includes(active) ? ' aria-current="page"' : '')} data-action="more-menu" aria-haspopup="dialog">${raw(icon('more'))}<span>${t('More', 'Mehr')}</span></button>` : '';
+  // Where the box of the chosen area stands: in the sidebar, and in the bar of a phone (its last place is "More").
+  navigation.style.setProperty('--nav-index', pages.indexOf(active));
+  const places = overflow.length ? BOTTOM_BAR_SLOTS : pages.length;
+  navigation.style.setProperty('--nav-count', places);
+  navigation.style.setProperty('--nav-at', Math.min(pages.indexOf(active), places - 1));
   navigation.innerHTML = pages.map((key) => navLink(key, active, overflow.includes(key) ? 'nav-overflow' : '')).join('') + more;
   moreMenu.querySelector('.more-links').innerHTML = overflow.map((key) => navLink(key, active)).join('');
 }
@@ -73,6 +79,8 @@ function renderHeader(key) {
       t(done + ' of ' + total + ' done', done + ' von ' + total + ' erledigt');
     if (message) status = html`<p class="header-status"><span class="header-progress-text">${message}</span></p>`;
   }
+  // A phone hides the heading; on Today the top bar says which day it is.
+  brandDate.textContent = key === 'today' && store.data ? formatDate(store.data.today) : '';
   header.innerHTML = html`<div class="header-copy"><p class="eyebrow">${date}</p><h1 id="page-title">${title}</h1><p class="header-description">${description}</p>${raw(status)}</div>`;
 }
 

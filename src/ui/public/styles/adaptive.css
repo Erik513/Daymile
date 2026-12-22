@@ -11,13 +11,15 @@
   .brand { pointer-events: none; grid-area: top; padding: calc(.7rem + env(safe-area-inset-top, 0px)) var(--gutter) .2rem; background: var(--surface-sunken); }
   .sidebar-actions { grid-area: top; justify-self: end; align-self: end; display: flex; align-items: center; gap: var(--space-3); margin: 0 var(--gutter) 0 0; }
   #navigation { grid-area: nav; padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); background: var(--surface); grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  #navigation a { position: relative; flex-direction: column; gap: var(--space-1); min-height: 3.1rem; padding: .3rem; font-size: var(--size-xs); justify-content: center; }
-  #navigation a[aria-current="page"] { background: none; }
+  #navigation a { position: relative; flex-direction: column; gap: var(--space-1); height: auto; min-height: 3.1rem; padding: .3rem; font-size: var(--size-xs); justify-content: center; }
+  #navigation .nav-more[aria-current="page"] { background: none; }
+  #navigation::before { top: .35rem; bottom: calc(.35rem + env(safe-area-inset-bottom, 0px)); left: .5rem; right: auto; height: auto; width: calc((100% - 1rem) / var(--nav-count, 4)); border-radius: var(--radius); translate: calc(var(--nav-at, 0) * 100%) 0; }
   .nav-count { position: absolute; top: .1rem; left: calc(50% + .35rem); min-width: 1.1rem; line-height: 1.1rem; font-size: var(--size-2xs); background: var(--accent); color: var(--on-accent); }
   [aria-current="page"] .nav-count { background: var(--accent); color: var(--on-accent); }
-  .page-header { padding-block: .6rem .9rem; flex-wrap: wrap; gap: var(--space-6); }
-  .page-header h1 { font-size: var(--size-3xl); }
-  .header-description { display: none; }
+  /* The bar below says where one is, so the heading only stays for screen readers. */
+  .page-header { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .view-scroll { padding-top: .5rem; }
+  .brand-date:not(:empty) + .brand-name { display: none; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   .stats { gap: var(--space-5); }
   .setting-row { grid-template-columns: minmax(0, 1fr); }
@@ -30,10 +32,6 @@
 
 @media (max-width: 30rem) {
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
-  /* The same height on every page (with or without a status line), so the controls below never sit lower or higher. */
-  .page-header { min-height: 3.7rem; align-content: center; padding-block: .25rem .45rem; }
-  .page-header .eyebrow { display: none; }
-  .page-header h1 { margin-top: 0; font-size: var(--size-2xl); }
   .brand { padding-top: calc(.4rem + env(safe-area-inset-top, 0px)); padding-bottom: .05rem; }
   .area-bar { padding-top: 0; padding-bottom: .35rem; }
   .amount-form { margin-left: 0; }
@@ -160,12 +158,13 @@ img, svg, a { -webkit-user-drag: none; }
 .list-filters > .segmented button { flex: 1; justify-content: center; }
 
 .shortcuts { display: none; }
+.brand-date { display: none; }
+@media (max-width: 52rem) { .brand-date { display: inline; } }
 
 /* ----- On a computer ----- */
 @media (min-width: 52.01rem) {
-  /* A width that reads well; pages that stand in two columns are wider. */
-  body { --content-width: 52rem; }
-  body:is([data-page="today"], [data-page="routines"], [data-page="events"], [data-page="goals"], [data-page="notes"], [data-page="fitness"], [data-page="trips"], [data-page="trip-lists"]) { --content-width: 72rem; }
+  /* One width for every page, as wide as the window up to a very wide screen; long lists stand in two columns. */
+  body { --content-width: 110rem; }
 
   /* The buttons at the foot of the sidebar are lines like the areas above them. */
   .sidebar-actions { gap: 2px; }
@@ -197,6 +196,14 @@ img, svg, a { -webkit-user-drag: none; }
   .shortcuts kbd { padding: 0 .3rem; border: 1px solid var(--border); border-radius: var(--radius-xs); font: inherit; }
 }
 @media (min-width: 75rem) {
+  body:is([data-page="tasks"], [data-page="events"], [data-page="stock"], [data-page="chores"]) .view-content .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-8); align-items: start; }
+  body:is([data-page="tasks"], [data-page="events"], [data-page="stock"], [data-page="chores"]) .view-content .rows .row:nth-child(2) { border-top: 0; }
+  body[data-page="fitness"] .view-content { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  body[data-page="fitness"] .view-content > .area-bar { grid-column: 1 / -1; }
+  /* The aisles of the shopping list stand in columns, each kept together. */
+  .shopping-aisles { columns: 24rem; column-gap: var(--space-9); }
+  .shopping-aisles > section { break-inside: avoid; }
+  .shopping-aisles > section > .shopping-group { margin-top: .25rem; }
   .today-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-8); align-items: start; }
   .today-columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); align-content: start; min-width: 0; }
 }

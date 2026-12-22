@@ -84,8 +84,8 @@ function groupedRows(data, entries) {
     category,
     rows: entries.filter((entry) => (articleOf(data, entry).categoryId || '') === category.id)
   })).filter(({ rows }) => rows.length);
-  return groups.map(({ category, rows }) => html`<h3 class="shopping-group">${groupName(category)}<span class="count">${rows.length}</span></h3>
-    <ul class="rows">${raw(rows.map((entry) => itemRow(data, entry)).join(''))}</ul>`).join('');
+  return '<div class="shopping-aisles">' + groups.map(({ category, rows }) => html`<section><h3 class="shopping-group">${groupName(category)}<span class="count">${rows.length}</span></h3>
+    <ul class="rows">${raw(rows.map((entry) => itemRow(data, entry)).join(''))}</ul></section>`).join('') + '</div>';
 }
 
 /** "For whom" next to the quick input: a button that opens the chips; a filtered view starts with its person. */
