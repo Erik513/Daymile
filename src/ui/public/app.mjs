@@ -77,7 +77,7 @@ document.addEventListener('keydown', (event) => {
 document.querySelector('#settings-button').addEventListener('click', () => {
   // The settings open at the section of the current area (Fitness → Fitness settings).
   const area = areaOf(currentPage());
-  openSettings({ plan: 'planner', fitness: 'fitness', household: 'household', notes: 'notes', trips: 'trips', today: 'today' }[area]);
+  openSettings({ plan: 'planner', fitness: 'fitness', household: 'household', notes: 'notes', trips: 'trips' }[area]);
 });
 document.querySelector('#reload-button').addEventListener('click', (event) => {
   event.currentTarget.classList.add('loading');

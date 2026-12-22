@@ -17,7 +17,19 @@ import { openTrip, trips } from '../trips/trips-store.mjs';
 const dialog = document.querySelector('#search-dialog');
 const input = dialog.querySelector('#global-search');
 const results = dialog.querySelector('#search-results');
-const MAX_RESULTS = 40;
+/** How many hits of one area show before "Show all". */
+const PER_GROUP = 5;
+/** The areas that were asked for all their hits; a new search folds them again. */
+const unfolded = new Set();
+
+/** The hits by area: the area with the best hit first. */
+const groups = () => [
+  { key: 'plan', title: t('Plan', 'Planen'), kinds: ['task', 'routine', 'goal', 'event'] },
+  { key: 'notes', title: t('Notes', 'Notizen'), kinds: ['note'] },
+  { key: 'household', title: t('Household', 'Haushalt'), kinds: ['article'] },
+  { key: 'trips', title: t('Trips', 'Reisen'), kinds: ['trip'] },
+  { key: 'fitness', title: 'Fitness', kinds: ['fitness'] }
+];
 
 const fold = (text) => String(text ?? '').toLocaleLowerCase();
 
@@ -61,7 +73,7 @@ function findMatches(data, query) {
     const items = [...trip.todos, ...trip.shopping, ...trip.packing.flatMap((category) => category.items)].map(itemTitle);
     consider('trip', trip, tripName(trip), [trip.lodging, trip.address, trip.notes, ...journeys, ...items].filter(Boolean).join(' '), '');
   }
-  return found.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title)).slice(0, MAX_RESULTS);
+  return found.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title));
 }
 
 /** Where an article is: in stock (amount or level), on the list, or both. */
@@ -99,12 +111,21 @@ function render() {
     return;
   }
   const matches = findMatches(data, query);
-  results.innerHTML = matches.length ? '<ul class="rows">' + matches.map((match) => html`<li class="row search-row">
+  const row = (match) => html`<li class="row search-row">
       <button type="button" class="search-hit" data-search-kind="${match.kind}" data-search-id="${match.entry.id}">
         <span class="kind-icon ${kindSymbol(match.kind)}" title="${kindName(match.kind)}">${raw(icon(kindSymbol(match.kind)))}</span>
         <span class="search-copy"><span class="entry-title">${match.title}</span>
           <span class="row-meta">${raw(['fitness', 'article', 'note', 'trip'].includes(match.kind) ? '' : searchBadge(data, match.entry, match.kind))}<span class="row-text">${meta(data, match)}</span></span></span>
-      </button></li>`).join('') + '</ul>' :
+      </button></li>`;
+  // `matches` is sorted, so the first hit of a group is its best one.
+  const found = groups().map((group) => ({ ...group, hits: matches.filter(({ kind }) => group.kinds.includes(kind)) }))
+    .filter(({ hits }) => hits.length).sort((a, b) => a.hits[0].rank - b.hits[0].rank);
+  results.innerHTML = found.length ? found.map(({ key, title, hits }) => {
+    const all = unfolded.has(key) || hits.length <= PER_GROUP;
+    return html`<section class="search-group"><h3 class="shopping-group">${title}<span class="count">${hits.length}</span></h3>
+      <ul class="rows">${raw((all ? hits : hits.slice(0, PER_GROUP)).map(row).join(''))}</ul>
+      ${raw(all ? '' : html`<button type="button" class="link small" data-search-all="${key}">${t('Show all ' + hits.length, 'Alle ' + hits.length + ' zeigen')}</button>`)}</section>`;
+  }).join('') :
     emptyState('empty', t('Nothing found for “' + query + '”.', 'Nichts gefunden für „' + query + '“.'));
 }
 
@@ -144,17 +165,27 @@ function open(kind, id) {
 
 export function openSearch() {
   if (!dialog.open) dialog.showModal();
+  unfolded.clear();
   input.select();
   render();
 }
 
-input.addEventListener('input', render);
+input.addEventListener('input', () => {
+  unfolded.clear();
+  render();
+});
 input.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter') return;
   const first = results.querySelector('.search-hit');
   if (first) open(first.dataset.searchKind, first.dataset.searchId);
 });
 results.addEventListener('click', (event) => {
+  const more = event.target.closest('[data-search-all]');
+  if (more) {
+    unfolded.add(more.dataset.searchAll);
+    render();
+    return;
+  }
   const hit = event.target.closest('.search-hit');
   if (hit) open(hit.dataset.searchKind, hit.dataset.searchId);
 });

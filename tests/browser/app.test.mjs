@@ -363,4 +363,28 @@ describeApp('The app in the browser', () => {
       await page.eval(`location.hash = '#today';`);
     }
   });
+
+  test('on a phone the settings are a list that leads to one page each and back', async () => {
+    await page.metrics(360, 780);
+    await page.eval(`location.hash = '#today';`);
+    await click('#settings-button');
+    const shown = () => page.eval(`return ['.settings-nav', '.settings-panels', '.settings-back'].map((part) => document.querySelector(part).offsetParent !== null);`);
+    assert.deepEqual(await shown(), [true, false, false]);
+    await click('.settings-nav [data-section="notes"]');
+    assert.deepEqual(await shown(), [false, true, true]);
+    await click('.settings-back');
+    assert.deepEqual(await shown(), [true, false, false]);
+    await page.eval(`document.querySelector('#settings').close();`);
+    await page.metrics(1280, 800);
+  });
+
+  test('search shows five hits of an area and the rest on request', async () => {
+    await click('#search-button');
+    const count = () => page.eval(`return document.querySelectorAll('#search-results .search-group:first-child .search-hit').length;`);
+    await page.eval(`const input = document.querySelector('#global-search'); input.value = 'e'; input.dispatchEvent(new Event('input'));`);
+    assert.equal(await count(), 5);
+    await click('[data-search-all]');
+    assert.ok(await count() > 5);
+    await page.eval(`document.querySelector('#search-dialog').close();`);
+  });
 });

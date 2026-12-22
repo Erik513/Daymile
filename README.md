@@ -27,7 +27,7 @@ The daily progress counts tasks and routines due on the current planner day. A f
 
 ## Settings
 
-Open **Settings** at the bottom of the sidebar (top right on phones). Changes apply at once.
+Open **Settings** at the bottom of the sidebar (top right on phones). Changes apply at once. On phones they are a list of the sections, each leading to its own page; search results are grouped by area, five each until you ask for all.
 
 | Section | Stored | What you can change |
 | --- | --- | --- |

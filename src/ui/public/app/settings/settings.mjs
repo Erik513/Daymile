@@ -25,7 +25,8 @@ import { openTripsMenu } from '../trips/trips-menu.mjs';
 import { confirmAction, deferWhileEditing, notify, showError } from '../ui/dialogs.mjs';
 import { enter } from '../ui/motion.mjs';
 
-/** One section for what applies everywhere, one per area (each with its own settings), then data and about. */
+/** One section for what applies everywhere, one for Today, one per area (under "Areas"), then data and about. */
+const AREA_SECTIONS = ['planner', 'household', 'notes', 'fitness', 'trips'];
 const sections = () => [
   { key: 'general', icon: 'globe', title: t('General', 'Allgemein') },
   { key: 'today', icon: 'today', title: t('Today', 'Heute') },
@@ -41,7 +42,8 @@ const sections = () => [
 const panelRenderers = { general: generalPanel, today: todayPanel, planner: plannerPanel, fitness: fitnessPanel, household: householdPanel, notes: notesPanel, trips: tripsPanel, data: dataPanel, about: aboutPanel };
 
 function renderNav() {
-  nav.innerHTML = sections().map(({ key, icon: name, title }) => html`<button type="button" role="tab" data-section="${key}" aria-selected="${key === shown.section}"${raw(key === shown.section ? '' : ' tabindex="-1"')}>${raw(icon(name))}<span>${title}</span></button>`).join('');
+  nav.innerHTML = sections().map(({ key, icon: name, title }) => (key === AREA_SECTIONS[0] ? html`<span class="settings-nav-group" role="presentation">${t('Areas', 'Bereiche')}</span>` : '') +
+    html`<button type="button" role="tab" data-section="${key}" aria-selected="${String(key === shown.section)}"${raw(AREA_SECTIONS.includes(key) ? ' class="is-area"' : '')}${raw(key === shown.section ? '' : ' tabindex="-1"')}>${raw(icon(name))}<span>${title}</span></button>`).join('');
 }
 
 function renderPanel() {
@@ -52,6 +54,8 @@ function renderPanel() {
   panels.innerHTML = html`<h3 class="panel-title">${section.title}</h3>` + panelRenderers[shown.section]();
   if (shown.section === 'data') fillAutoBackups();
 }
+
+dialog.querySelector('.settings-back').innerHTML = icon('left');
 
 onHouseholdChange(() => renderSettings());
 
@@ -72,8 +76,10 @@ const renderWhenIdle = deferWhileEditing(panels, () => {
   if (focusKey) panels.querySelector(`[data-preference="${focusKey}"]`)?.focus();
 });
 
-export function openSettings(section = shown.section) {
-  shown.section = section;
+/** On a phone the settings are a list of the sections that leads to one page each; `section` opens that page at once. */
+export function openSettings(section) {
+  dialog.dataset.view = section ? 'panel' : 'list';
+  if (section) shown.section = section;
   shown.categoryId = undefined;
   if (!dialog.open) dialog.showModal();
   renderNav();
@@ -85,6 +91,7 @@ function selectSection(key) {
   const order = sections().map((section) => section.key);
   const direction = Math.sign(order.indexOf(key) - order.indexOf(shown.section));
   shown.section = key;
+  dialog.dataset.view = 'panel';
   shown.categoryId = undefined;
   renderNav();
   renderPanel();
@@ -93,6 +100,11 @@ function selectSection(key) {
   panels.closest('.dialog-body')?.scrollTo(0, 0);
   if (direction) enter(panels, direction);
 }
+
+dialog.querySelector('.settings-back').addEventListener('click', () => {
+  dialog.dataset.view = 'list';
+  nav.querySelector('[aria-selected="true"]')?.focus();
+});
 
 nav.addEventListener('click', (event) => {
   const button = event.target.closest('[data-section]');

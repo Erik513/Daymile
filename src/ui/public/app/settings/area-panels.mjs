@@ -33,9 +33,6 @@ export function generalPanel() {
         preferenceSegments('density', { comfortable: t('Comfortable', 'Bequem'), compact: t('Compact', 'Kompakt') })));
 }
 
-/** The switch that shows or hides an area (its pages and its link in the navigation). */
-const areaSwitch = (key, preference) => settingRow(t('Show this area', 'Bereich anzeigen'), pageInfo(key).description, preferenceSwitch(preference));
-
 /** The blocks of Today: switch each on or off and move it up or down. */
 function blockRows() {
   const names = {
@@ -81,8 +78,7 @@ export function fitnessPanel() {
     ${raw(settingRow(t('Fitness day ends', 'Fitness-Tag endet'), t('When weight, steps and marks count for the next day. Step counters start again at midnight.', 'Ab wann Körpergewicht, Schritte und Markierungen zum nächsten Tag zählen. Schrittzähler beginnen um Mitternacht neu.'),
       html`<select id="setting-fitnessDayEnd" name="fitnessDayEnd"><option value="midnight"${flag('selected', store.data.fitnessDayEnd !== 'planner')}>${t('At midnight', 'Um Mitternacht')}</option><option value="planner"${flag('selected', store.data.fitnessDayEnd === 'planner')}>${t('With the planner day', 'Mit dem Planertag')} (${store.data.dayStart})</option></select>`, 'setting-fitnessDayEnd'))}
     <p class="form-status" role="status" hidden></p></form>` : '';
-  return areaSwitch('fitness', 'pageFitness') +
-    settingsGroup('daily', t('Every day', 'Jeden Tag'),
+  return settingsGroup('daily', t('Every day', 'Jeden Tag'),
       html`<p class="hint">${t('What you want to enter every day. A missing one shows as a number on Fitness in the navigation.', 'Was du jeden Tag eintragen willst. Fehlt etwas, zeigt Fitness in der Navigation eine Zahl.')}</p>` +
       settingRow(t('Steps required', 'Schritte sind Pflicht'), '', preferenceSwitch('fitnessNeedSteps')) +
       settingRow(t('Weight required', 'Körpergewicht ist Pflicht'), '', preferenceSwitch('fitnessNeedWeight')) +
@@ -108,8 +104,7 @@ function manageRows() {
 }
 
 export function householdPanel() {
-  return areaSwitch('household', 'pageHousehold') +
-    settingsGroup('manage', t('Manage', 'Verwalten'), manageRows(), { first: true }) +
+  return settingsGroup('manage', t('Manage', 'Verwalten'), manageRows(), { first: true }) +
     settingsGroup('shopping', t('Shopping list', 'Einkaufsliste'),
       settingRow(t('Tap ticks off', 'Antippen hakt ab'), t('A tap on an entry puts it in the cart; off: it opens the entry.', 'Ein Tipp auf einen Eintrag legt ihn in den Wagen; aus: er öffnet den Eintrag.'),
         preferenceSwitch('shoppingTapTicks')) +
@@ -121,10 +116,8 @@ export function householdPanel() {
         preferenceSwitch('shoppingCartClosed')));
 }
 
-export const notesPanel = () => areaSwitch('notes', 'pageNotes') +
-  settingRow(t('Folders', 'Ordner'), t('Add, rename or delete the folders of your notes.', 'Ordner deiner Notizen anlegen, umbenennen oder löschen.'),
+export const notesPanel = () => settingRow(t('Folders', 'Ordner'), t('Add, rename or delete the folders of your notes.', 'Ordner deiner Notizen anlegen, umbenennen oder löschen.'),
     html`<button type="button" class="button secondary" data-open-note-folders>${raw(icon('list'))}${t('Open', 'Öffnen')}</button>`);
 
-export const tripsPanel = () => areaSwitch('trips', 'pageTrips') +
-  settingRow(t('Your trips', 'Deine Reisen'), t('Open another trip, plan a new one or delete one.', 'Eine andere Reise öffnen, eine neue anlegen oder eine löschen.'),
+export const tripsPanel = () => settingRow(t('Your trips', 'Deine Reisen'), t('Open another trip, plan a new one or delete one.', 'Eine andere Reise öffnen, eine neue anlegen oder eine löschen.'),
     html`<button type="button" class="button secondary" data-open-trips>${raw(icon('trip'))}${t('Open', 'Öffnen')}</button>`);
