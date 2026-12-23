@@ -67,7 +67,7 @@ Keyboard: <kbd>n</kbd> new entry (a training plan on Fitness, the quick input in
 
 An event takes place on its date: all day or with a time, over several days if needed, with a place, and repeating weekly, monthly or yearly (birthdays). **Plan → Events** lists the next seven days and later ones; the events of today also appear on **Today**. Events are not ticked off.
 
-**Other calendars.** *Settings → Data → Calendar* writes all events to a calendar file (.ics) and reads one back: what is already there is not added twice, past events only when you ask, and a repetition Daymile does not have (e.g. every second day) is read as its first date. A single event goes to the phone's calendar with **Add to calendar** in its ⋯ menu. This is a file each time, not a sync.
+**Other calendars.** *Settings → Data → Calendar* writes all events to a calendar file (.ics) and reads one back: what is already there is not added twice, past events only when you ask, and a repetition Daymile does not have (e.g. every second day) is read as its first date. A single event goes to the phone's calendar with **Add to calendar** in its ⋯ menu. This is a file each time, not a sync. The same two are in the ⋯ menu next to **New** on the Events page. *Settings → Data* also imports and exports fitness data and trips, which their areas offer too.
 
 ## Notes
 

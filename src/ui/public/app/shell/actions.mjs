@@ -1,4 +1,5 @@
 /** What the buttons of the pages do (`data-action`). */
+import { exportCalendar } from '../planner/calendar-exchange.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
 import { openWeightGoal } from '../../../../model/planner/goals.mjs';
 import { html, raw } from '../core/format.mjs';
@@ -115,6 +116,8 @@ const actions = {
     return change({ action: 'setMark', mark, value: mark === 'trained' ? (current >= 3 ? 0 : current + 1) : !current }, true);
   },
   'fitness-weight-import': () => document.querySelector('#weight-import-file').click(),
+  'calendar-import': () => document.querySelector('#calendar-file').click(),
+  'calendar-export': () => exportCalendar(store.data.events),
   'fitness-tab': ({ tab }) => { view.fitnessTab = tab; render(); },
   'fitness-details': () => openFitnessDetails(),
   'fitness-day-add': () => openDayEditor(),
@@ -209,3 +212,8 @@ export function setupActions() {
     });
   });
 }
+
+// The small menu of a page closes with the next tap anywhere else, also on one of its rows.
+document.addEventListener('click', (event) => {
+  for (const menu of document.querySelectorAll('.toolbar .wd-menu[open]')) if (!menu.querySelector('summary').contains(event.target)) menu.open = false;
+});

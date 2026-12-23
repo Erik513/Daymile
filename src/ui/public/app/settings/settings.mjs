@@ -13,7 +13,9 @@ import { onHouseholdChange } from '../household/household-store.mjs';
 import { noteActions } from '../notes/notes.mjs';
 import { pageInfo } from '../shell/areas.mjs';
 import { removeExamples } from '../planner/examples.mjs';
-import { exportCalendar, importCalendar } from '../planner/calendar-exchange.mjs';
+import { exportCalendar } from '../planner/calendar-exchange.mjs';
+import { exportFitness } from '../fitness/fitness-details.mjs';
+import { trips } from '../trips/trips-store.mjs';
 import { fitnessPanel, generalPanel, householdPanel, notesPanel, todayPanel, tripsPanel } from './area-panels.mjs';
 import { readAutoBackup } from './autobackup.mjs';
 import { downloadBackup, restoreBackup, shareBackup } from './backup.mjs';
@@ -22,7 +24,7 @@ import { openInstallGuide } from './install-guide.mjs';
 import { onInstallChange } from './install.mjs';
 import { dialog, groupState, nav, panels, placeArea, shown } from './parts.mjs';
 import { plannerPanel } from './planner-panels.mjs';
-import { openTripsMenu } from '../trips/trips-menu.mjs';
+import { exportTrip, openTripsMenu } from '../trips/trips-menu.mjs';
 import { confirmAction, deferWhileEditing, notify, showError } from '../ui/dialogs.mjs';
 import { enter } from '../ui/motion.mjs';
 
@@ -218,7 +220,11 @@ panels.addEventListener('click', (event) => {
   }
   if ('install' in target.dataset) return openInstallGuide();
   if ('calendarExport' in target.dataset) return exportCalendar(store.data.events);
-  if ('calendarImport' in target.dataset) return panels.querySelector('#calendar-file').click();
+  if ('calendarImport' in target.dataset) return document.querySelector('#calendar-file').click();
+  if ('fitnessImport' in target.dataset) return document.querySelector('#weight-import-file').click();
+  if (target.dataset.fitnessExport) return exportFitness(target.dataset.fitnessExport);
+  if ('tripFileImport' in target.dataset) return document.querySelector('#trip-import-file').click();
+  if ('tripFileExport' in target.dataset) return exportTrip(trips.data.trips.find(({ id }) => id === panels.querySelector('#export-trip').value));
   if ('restore' in target.dataset) return panels.querySelector('#restore-file').click();
   if (useDeviceZone) {
     const select = panels.querySelector('#setting-timeZone');
@@ -327,13 +333,6 @@ async function saveCategoryForm(form) {
     showError(errorText, error);
   }
 }
-
-panels.addEventListener('change', (event) => {
-  if (event.target.id !== 'calendar-file') return;
-  const [file] = event.target.files;
-  event.target.value = '';
-  if (file) importCalendar(file);
-});
 
 panels.addEventListener('change', (event) => {
   if (event.target.id !== 'restore-file') return;

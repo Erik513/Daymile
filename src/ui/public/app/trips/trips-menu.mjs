@@ -10,6 +10,7 @@ import { qrSvg } from './qrcode.mjs';
 import { shareLink, textOfCode } from './share-code.mjs';
 import { activeTrip, changeTrips, openTrip, trips } from './trips-store.mjs';
 import { confirmAction, notify, notifyUndo } from '../ui/dialogs.mjs';
+import { downloadTextFile } from '../ui/download.mjs';
 
 /* ----- The list of trips ----- */
 
@@ -40,7 +41,6 @@ export function renderTripsMenu() {
       <div class="button-row">
         <button type="button" class="button secondary" data-trip-export${flag('disabled', !active)}>${raw(icon('download'))}<span>${t('Export this trip', 'Diese Reise exportieren')}</span></button>
         <button type="button" class="button secondary" data-trip-import-file>${raw(icon('upload'))}<span>${t('Import from file', 'Aus Datei importieren')}</span></button>
-        <input type="file" id="trip-import-file" accept=".json,application/json,text/plain" hidden>
       </div>
       <details class="paste-import"><summary>${t('Paste text instead', 'Stattdessen Text einfügen')}</summary>
         <label class="field"><span class="sr-only">${t('Exported trip', 'Exportierte Reise')}</span><textarea id="trip-import-text" rows="3" maxlength="400000" placeholder="{ … }"></textarea></label>
@@ -59,15 +59,11 @@ export function renderTripsMenu() {
 }
 
 /** The open trip as a file: the same format `importTripText` reads. */
-function exportTrip() {
-  const trip = activeTrip();
+export function exportTrip(trip = activeTrip()) {
   if (!trip) return;
   const { progress, start, end, ...stored } = trip;
-  const link = document.createElement('a');
-  link.download = 'daymile-reise-' + (trip.destination || 'neu').toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') + '.json';
-  link.href = URL.createObjectURL(new Blob([JSON.stringify({ daymile: 'trip', version: 1, trip: stored }, null, 2)], { type: 'application/json' }));
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  downloadTextFile('daymile-reise-' + (trip.destination || 'neu').toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') + '.json',
+    JSON.stringify({ daymile: 'trip', version: 1, trip: stored }, null, 2), 'application/json');
   notify(t('Trip exported', 'Reise exportiert'));
 }
 
@@ -107,6 +103,7 @@ async function importTripText(text) {
   // A trip that was shared or imported must be visible, also while the area is switched off.
   setPreference('pageTrips', true);
   if (menu.open) menu.close();
+  document.querySelector('dialog.settings[open]')?.close();
   location.hash = 'trips';
   notify(t('Trip imported', 'Reise importiert'));
 }
@@ -138,7 +135,7 @@ menu.addEventListener('click', async (event) => {
     try { await navigator.clipboard.writeText(field.value); } catch { document.execCommand?.('copy'); }
     return notify(t('Link copied', 'Link kopiert'));
   }
-  if (event.target.closest('[data-trip-import-file]')) return menu.querySelector('#trip-import-file').click();
+  if (event.target.closest('[data-trip-import-file]')) return document.querySelector('#trip-import-file').click();
   if (event.target.closest('[data-trip-import-text]')) {
     try { await importTripText(menu.querySelector('#trip-import-text').value); } catch (error) { notify(error.message, 'error'); }
     return;
@@ -159,8 +156,7 @@ menu.addEventListener('click', async (event) => {
   }
 });
 
-menu.addEventListener('change', async (event) => {
-  if (event.target.id !== 'trip-import-file') return;
+document.querySelector('#trip-import-file').addEventListener('change', async (event) => {
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;

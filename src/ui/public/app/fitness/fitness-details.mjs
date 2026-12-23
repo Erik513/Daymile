@@ -309,7 +309,7 @@ export function renderFitnessDetails() {
 
 /* ----- Input ----- */
 
-function exportFile(kind) {
+export function exportFitness(kind) {
   const { fitness, today } = fitnessData(store.data);
   if (kind === 'csv') downloadTextFile('daymile-fitness-' + today + '.csv', fitnessCsv(fitness, language() === 'de' ? ',' : '.'), 'text/csv;charset=utf-8');
   else downloadTextFile('daymile-fitness-' + today + '.json', fitnessJson(fitness, today), 'application/json');
@@ -370,7 +370,7 @@ dialog.addEventListener('click', (event) => {
     toggleOverlay(wdOverlay);
     renderCharts();
   } else if (wdExport) {
-    exportFile(wdExport);
+    exportFitness(wdExport);
   } else if (wdEdit) {
     editing = wdEdit;
     renderTables();

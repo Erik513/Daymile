@@ -1,5 +1,6 @@
 /** What is typed, chosen or sent on the pages: filters, the fields of Today, amounts and forms. */
 import { toggle } from '../ui/blocks.mjs';
+import { importCalendar } from '../planner/calendar-exchange.mjs';
 import { parseWeights } from '../../../../model/fitness/weight-import.mjs';
 import { formatDate, parseDecimal } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
@@ -143,6 +144,11 @@ export function setupInputs() {
 
   // Outside the page, as the button for it is in the statistics dialog.
   document.querySelector('#weight-import-file').addEventListener('change', (event) => importWeightFile(event.target));
+  document.querySelector('#calendar-file').addEventListener('change', (event) => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (file) importCalendar(file);
+  });
 
   // The save button of a field in the Today card is on only while the typed value differs from the saved one.
   main.addEventListener('input', (event) => {

@@ -4,6 +4,7 @@ import { followsFitness } from '../../../../model/fitness/fitness.mjs';
 import { html, raw } from '../core/format.mjs';
 import { placed } from '../core/hold.mjs';
 import { t } from '../core/i18n.mjs';
+import { icon } from '../core/icons.mjs';
 import { fitnessPage, fitnessToday, fitnessWeek } from '../fitness/fitness.mjs';
 import { byImportance } from '../../../../model/planner/today.mjs';
 import { HOUSEHOLD_PAGES, householdPage, shoppingProgress } from '../household/household.mjs';
@@ -74,6 +75,13 @@ function goalsPage(data) {
 /** How many events take place in the next 7 days (today included), as in "Next 7 days" of the events page. */
 export const eventsSoon = (data) => data.events.filter((event) => event.next && event.next.start <= addDays(data.today, 6)).length;
 
+/** Events in and out of other calendars, next to "New". */
+function calendarMenu() {
+  const row = (action, symbol, label) => html`<button type="button" class="action-row" data-action="${action}">${raw(icon(symbol))}${label}</button>`;
+  return html`<details class="wd-menu"><summary class="icon-button filter-button" aria-label="${t('Import and export', 'Importieren und exportieren')}" title="${t('Import and export', 'Importieren und exportieren')}">${raw(icon('more'))}</summary>
+    <div class="wd-menu-list">${raw(row('calendar-import', 'upload', t('Import calendar file', 'Kalenderdatei importieren')) + row('calendar-export', 'download', t('Export events', 'Termine exportieren')))}</div></details>`;
+}
+
 function eventsPage(data) {
   const events = data.events.filter(matchesFilters);
   const startOf = (event) => (event.next?.start ?? '') + (event.startTime ?? '');
@@ -88,7 +96,7 @@ function eventsPage(data) {
     .map(([list, title]) => listCard('event', title, '', rows(list)));
   const none = !cards.length && !past.length ? '<div class="card">' + nothingYet(filtered ? t('No events match these filters.', 'Keine Termine entsprechen diesen Filtern.') :
     t('No events yet.', 'Noch keine Termine.'), filtered ? '' : 'event') + '</div>' : '';
-  return toolbar(data, 'event') + columns(cards) + none + (past.length ? todayDisclosure('past-events', t('Past', 'Vergangen'), rows(past)) : '');
+  return toolbar(data, 'event', '', false, calendarMenu()) + columns(cards) + none + (past.length ? todayDisclosure('past-events', t('Past', 'Vergangen'), rows(past)) : '');
 }
 
 /** Switch between the lists of the Plan area (only the areas that are switched on in the settings). */
