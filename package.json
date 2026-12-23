@@ -2,6 +2,8 @@
   "name": "daymile",
   "version": "2.0.0",
   "private": true,
+  "author": "Erik Wink",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"

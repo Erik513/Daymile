@@ -228,3 +228,7 @@ Assign one or more categories (up to 10) when editing a task, routine or goal by
 - **Export / import:** in the list of trips (tap the trip name under the switch), *Export this trip* saves it as a file; *Import from file* (or pasted text) adds it as a new trip. Files of the former stand-alone trip planner can be imported too. *Link & QR code* shows a link and a QR code that add a copy of the trip (without ticks) on another device after a confirmation.
 - **Reading and editing:** the stay, the way there and the way back are shown to read (with ticks and maps). *Edit* shows the fields of one card, *Done* closes them; an empty card opens with its fields.
 - **Lists and packing list:** flat lines; a tap ticks, the amount or ⋯ opens the entry (name, quantity, category, move, delete with undo). Categories fold. *Insert example entries* can be undone.
+
+## License
+
+[MIT](LICENSE), Erik Wink
