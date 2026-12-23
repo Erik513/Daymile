@@ -222,7 +222,7 @@ test('steps travel with the file, and a day is saved with its steps and marks in
   const { fitnessCsv } = await import('../../src/model/fitness/export.mjs');
   const { change } = await fixture();
   const read = parseWeights('Datum;Schritte\n2026-11-27;8.200\n2026-11-28;viele\n', '2026-12-01');
-  assert.deepEqual(read, { weights: {}, steps: { '2026-11-27': 8200 }, marks: {}, skipped: 1 });
+  assert.deepEqual(read, { weights: {}, steps: { '2026-11-27': 8200 }, marks: {}, skipped: 1, problems: [{ line: 3, text: '2026-11-28;viele', reason: 'steps' }] });
   await change({ action: 'importWeights', weights: {}, steps: read.steps, marks: {} });
   let data = await change({ action: 'saveDay', date: '2026-11-28', steps: '9000', marks: { sick: true } });
   assert.deepEqual(data.fitness.steps, { '2026-11-27': 8200, '2026-11-28': 9000 });
@@ -375,4 +375,16 @@ test('an import can keep the values a day already has', async () => {
   const file = { action: 'importWeights', steps: { '2026-11-27': 100, '2026-11-28': 200 } };
   assert.deepEqual((await change({ ...file, keep: true })).fitness.steps, { '2026-11-27': 5000, '2026-11-28': 200 });
   assert.deepEqual((await change(file)).fitness.steps, { '2026-11-27': 100, '2026-11-28': 200 });
+});
+
+test('an import says which line it cannot take and why, and which columns it does not read', async () => {
+  const { parseWeights } = await import('../../src/model/fitness/weight-import.mjs');
+  const table = parseWeights(['Datum;Gewicht;Schritte;Puls', '01.12.2026;82,4;5.000;60', '32.12.2026;82;;', '02.12.2026;8x2;;', '03.12.2026;81;viele;', '09.12.2026;80;;'].join('\n'), '2026-12-05');
+  assert.deepEqual(table.problems.map(({ line, reason }) => [line, reason]), [[3, 'date'], [4, 'weight'], [5, 'steps'], [6, 'future']]);
+  assert.deepEqual(table.ignored, ['Puls']);
+  assert.deepEqual(table.weights, { '2026-12-01': 82.4 });
+  const commas = parseWeights('Date,Weight,Steps\n2026-12-01,"82,4",4000\n2026-12-02,81.9,', '2026-12-05');
+  assert.deepEqual([commas.weights, commas.steps, commas.skipped], [{ '2026-12-01': 82.4, '2026-12-02': 81.9 }, { '2026-12-01': 4000 }, 0]);
+  assert.equal(parseWeights('Zeitpunkt;Masse\n2026-12-01;82', '2026-12-05').unknownHeader, true);
+  assert.equal(parseWeights('2026-12-01;82', '2026-12-05').unknownHeader, undefined);
 });

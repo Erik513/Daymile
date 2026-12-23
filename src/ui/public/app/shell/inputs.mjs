@@ -1,6 +1,7 @@
 /** What is typed, chosen or sent on the pages: filters, the fields of Today, amounts and forms. */
 import { toggle } from '../ui/blocks.mjs';
 import { importCalendar } from '../planner/calendar-exchange.mjs';
+import { askForWeightFile, importNotes } from '../fitness/import-help.mjs';
 import { parseWeights } from '../../../../model/fitness/weight-import.mjs';
 import { formatDate, parseDecimal } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
@@ -23,9 +24,11 @@ async function importWeightFile(input) {
   if (!file) return;
   try {
     if (file.size > 1_000_000) throw new Error(t('This file is too large.', 'Diese Datei ist zu groß.'));
-    const { weights, steps, marks, skipped } = parseWeights(await file.text(), store.data.fitnessToday ?? store.data.today);
+    const read = parseWeights(await file.text(), store.data.fitnessToday ?? store.data.today);
+    const { weights, steps, marks, skipped } = read;
     const dates = [...new Set([...Object.keys(weights), ...Object.keys(steps), ...Object.keys(marks)])].sort();
-    if (!dates.length) throw new Error(t('Nothing found to import. Use one line per day, e.g. 2026-12-01;82,4', 'Nichts zum Importieren gefunden. Nutze eine Zeile pro Tag, z. B. 2026-12-01;82,4'));
+    // Nothing to take: say why, with the rules next to it.
+    if (!dates.length) return askForWeightFile(read);
     const have = store.data.fitness;
     const existing = [[weights, have.weights], [steps, have.steps], [marks, have.days ?? {}]];
     const known = existing.reduce((sum, [from, to]) => sum + Object.keys(from).filter((date) => Object.hasOwn(to, date)).length, 0);
@@ -36,11 +39,11 @@ async function importWeightFile(input) {
     const period = formatDate(dates[0]) + ' – ' + formatDate(dates.at(-1));
     const question = t('Import ' + kinds + ' (' + period + ')?', kinds + ' (' + period + ') importieren?') +
       (known ? t(' Values that exist already: ', ' Schon vorhandene Werte: ') + known + '.' : '') +
-      (skipped ? t(' ' + skipped + ' lines are skipped.', ' ' + skipped + ' Zeilen werden übersprungen.') : '');
+      (skipped ? t(' Lines skipped: ' + skipped + '.', ' Übersprungene Zeilen: ' + skipped + '.') : '');
     confirmAction({
       title: t('Import data?', 'Daten importieren?'),
       text: question,
-      option: known ? toggle({ attributes: 'data-keep-existing', checked: true, text: t('Keep existing values', 'Vorhandene Werte behalten') }) : '',
+      option: importNotes(read) + (known ? toggle({ attributes: 'data-keep-existing', checked: true, text: t('Keep existing values', 'Vorhandene Werte behalten') }) : ''),
       confirmLabel: t('Import', 'Importieren'),
       adds: true,
       async apply() {

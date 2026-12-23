@@ -1,4 +1,5 @@
 /** What the buttons of the pages do (`data-action`). */
+import { askForWeightFile } from '../fitness/import-help.mjs';
 import { exportCalendar } from '../planner/calendar-exchange.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
 import { openWeightGoal } from '../../../../model/planner/goals.mjs';
@@ -115,7 +116,7 @@ const actions = {
     // Trainings count up to three (xxx) and then start over; alcohol and sick are on or off.
     return change({ action: 'setMark', mark, value: mark === 'trained' ? (current >= 3 ? 0 : current + 1) : !current }, true);
   },
-  'fitness-weight-import': () => document.querySelector('#weight-import-file').click(),
+  'fitness-weight-import': () => askForWeightFile(),
   'calendar-import': () => document.querySelector('#calendar-file').click(),
   'calendar-export': () => exportCalendar(store.data.events),
   'fitness-tab': ({ tab }) => { view.fitnessTab = tab; render(); },

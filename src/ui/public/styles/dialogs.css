@@ -329,3 +329,12 @@ textarea.auto-grow { display: block; width: 100%; min-height: 3rem; }
 
 .settings-back { display: none; }
 .settings-nav-group { padding: .9rem .65rem .25rem; color: var(--text-subtle); font-size: var(--size-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+
+/* The rules of an import file and what could not be read from one. */
+.import-notes { display: grid; gap: var(--space-3); justify-items: start; margin-bottom: var(--space-5); text-align: left; }
+.import-notes ul { margin: 0; padding-left: 1.1rem; font-size: var(--size-s); }
+.import-notes code { display: block; overflow-wrap: anywhere; color: var(--text-muted); }
+.import-notes dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-5); margin: 0; font-size: var(--size-s); }
+.import-notes dt { font-weight: 650; }
+.import-notes dd { margin: 0; }
+#confirmation .dialog-frame { max-height: calc(100dvh - 2rem); overflow-y: auto; }

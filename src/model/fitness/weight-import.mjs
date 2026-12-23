@@ -3,7 +3,7 @@
  *
  * Plain lines: a date and a weight, e.g.
  *   2023-04-24;74,30        24.04.2023 74,3        24.4.23<TAB>74.3
- * With a header line (the same file Daymile exports): columns separated by ; or a tab, named
+ * With a header line (the same file Daymile exports): columns separated by ; a tab or a comma, named
  *   Datum;Gewicht;Trainiert;Alkohol;Krank;Schritte      (English names work too)
  * The marks are filled with x, 1, ja or yes; for trainings every x counts (xx = two trainings) or a number. The weight may be empty on days that only have marks.
  *
@@ -53,36 +53,50 @@ function trainings(cell) {
   return isSet(text) ? 1 : 0;
 }
 
-/** Column positions when the first line with content is a header, else null. */
+/** The cells of a line; a comma separates only outside "quotes", which then hold decimal commas. */
+function cellsOf(line, separator) {
+  if (separator !== ',') return line.split(separator).map(unquote);
+  return (line.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g) ?? []).slice(0, -1).map((cell) => unquote(cell.replace(/,$/, '')));
+}
+const unquote = (cell) => cell.trim().replace(/^"(.*)"$/, '$1').replaceAll('""', '"').trim();
+
+/** `{ line, separator, columns, ignored }` when the first line with content is a header, `{ unknown: true }` for a header Daymile cannot read, else null. */
 function headerOf(lines) {
-  const first = lines.find((line) => line.trim());
-  if (!first || !/[;\t]/.test(first)) return null;
-  const names = first.split(/[;\t]/).map((cell) => cell.trim());
+  const line = lines.findIndex((each) => each.trim());
+  const first = lines[line];
+  if (first === undefined) return null;
+  const separator = /;/.test(first) ? ';' : /\t/.test(first) ? '\t' : /,/.test(first) ? ',' : null;
+  // A header names its columns: it has letters and no date.
+  if (!/\p{L}/u.test(first) || validDate(first)) return null;
+  const names = separator ? cellsOf(first, separator) : [first.trim()];
   const columns = {};
   for (const [key, pattern] of Object.entries(COLUMNS)) {
     const index = names.findIndex((name, position) => pattern.test(name) && !Object.values(columns).includes(position));
     if (index >= 0) columns[key] = index;
   }
-  return columns.date !== undefined && Object.keys(columns).length > 1 ? columns : null;
+  if (!separator || columns.date === undefined || Object.keys(columns).length < 2) return { line, unknown: true };
+  return { line, separator, columns, ignored: names.filter((name, position) => name && !Object.values(columns).includes(position)) };
 }
 
 /**
- * Returns `{ weights: { 'YYYY-MM-DD': kg }, steps: { 'YYYY-MM-DD': count }, marks: { 'YYYY-MM-DD': { trained?, alcohol?, sick? } }, skipped }`.
- * `skipped` counts lines that look like entries but have no valid date or weight, or lie after `today`.
+ * Returns `{ weights: { 'YYYY-MM-DD': kg }, steps: { 'YYYY-MM-DD': count }, marks: { 'YYYY-MM-DD': { trained?, alcohol?, sick? } }, skipped, problems, ignored, unknownHeader }`.
+ * `skipped` counts lines that look like entries but are not taken; `problems` says for each which line it is and why:
+ * 'date' (none or not a real one), 'future', 'weight' or 'steps'. `ignored` are the column names that are not read.
  */
 export function parseWeights(text, today) {
-  const lines = String(text).replace(/^﻿/, '').split(/\r?\n/);
-  const columns = headerOf(lines);
+  const lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/);
+  const header = headerOf(lines);
+  const columns = header?.columns;
   const weights = {};
   const marks = {};
   const steps = {};
-  let skipped = 0;
-  const header = columns && lines.findIndex((line) => line.trim());
+  const problems = [];
 
   lines.forEach((line, index) => {
-    if (!/\d/.test(line) || index === header) return;
-    if (columns && /[;	]/.test(line)) {
-      const cells = line.split(/[;\t]/);
+    if (!/\d/.test(line) || index === header?.line) return;
+    const problem = (reason) => problems.push({ line: index + 1, text: line.trim().slice(0, 40), reason });
+    if (columns && line.includes(header.separator)) {
+      const cells = cellsOf(line, header.separator);
       const date = validDate(cells[columns.date] ?? '');
       const weightText = (cells[columns.weight] ?? '').trim();
       const weight = weightText ? weightIn(weightText) : undefined;
@@ -91,9 +105,11 @@ export function parseWeights(text, today) {
       // Thousands may be written with a point or a space.
       const stepsText = (cells[columns.steps] ?? '').replace(/[.\s]/g, '');
       const count = /^\d+$/.test(stepsText) && Number(stepsText) <= MAX_STEPS ? Number(stepsText) : undefined;
-      if (!date || date.iso > today || (weightText && weight === undefined) || (stepsText && count === undefined)) {
-        skipped++;
-      } else if (weight !== undefined || count || Object.keys(set).length) {
+      if (!date) problem('date');
+      else if (date.iso > today) problem('future');
+      else if (weightText && weight === undefined) problem('weight');
+      else if (stepsText && count === undefined) problem('steps');
+      else if (weight !== undefined || count || Object.keys(set).length) {
         if (count) steps[date.iso] = count;
         if (weight !== undefined) weights[date.iso] = weight;
         if (Object.keys(set).length) marks[date.iso] = set;
@@ -102,11 +118,12 @@ export function parseWeights(text, today) {
     }
     const date = validDate(line);
     const weight = date && weightIn(line.slice(date.end));
-    if (!date || weight === undefined || date.iso > today) {
-      skipped++;
-      return;
-    }
-    weights[date.iso] = weight;
+    if (!date) problem('date');
+    else if (date.iso > today) problem('future');
+    else if (weight === undefined) problem('weight');
+    else weights[date.iso] = weight;
   });
-  return { weights, steps, marks, skipped };
+  // What there is nothing to say about is left out.
+  return { weights, steps, marks, skipped: problems.length, ...(problems.length ? { problems } : {}),
+    ...(header?.ignored?.length ? { ignored: header.ignored } : {}), ...(header?.unknown ? { unknownHeader: true } : {}) };
 }

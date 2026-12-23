@@ -15,6 +15,7 @@ import { pageInfo } from '../shell/areas.mjs';
 import { removeExamples } from '../planner/examples.mjs';
 import { exportCalendar } from '../planner/calendar-exchange.mjs';
 import { exportFitness } from '../fitness/fitness-details.mjs';
+import { askForWeightFile } from '../fitness/import-help.mjs';
 import { trips } from '../trips/trips-store.mjs';
 import { fitnessPanel, generalPanel, householdPanel, notesPanel, todayPanel, tripsPanel } from './area-panels.mjs';
 import { readAutoBackup } from './autobackup.mjs';
@@ -221,7 +222,7 @@ panels.addEventListener('click', (event) => {
   if ('install' in target.dataset) return openInstallGuide();
   if ('calendarExport' in target.dataset) return exportCalendar(store.data.events);
   if ('calendarImport' in target.dataset) return document.querySelector('#calendar-file').click();
-  if ('fitnessImport' in target.dataset) return document.querySelector('#weight-import-file').click();
+  if ('fitnessImport' in target.dataset) return askForWeightFile();
   if (target.dataset.fitnessExport) return exportFitness(target.dataset.fitnessExport);
   if ('tripFileImport' in target.dataset) return document.querySelector('#trip-import-file').click();
   if ('tripFileExport' in target.dataset) return exportTrip(trips.data.trips.find(({ id }) => id === panels.querySelector('#export-trip').value));
