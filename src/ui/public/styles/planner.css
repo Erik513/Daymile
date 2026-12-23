@@ -358,3 +358,8 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
 .past-amount input { width: 4.25rem; text-align: right; }
 .check.readonly { cursor: default; }
 .check.readonly:not(.is-done):hover .check-box { border-color: var(--border-strong); background: none; }
+.today-bar { display: flex; align-items: center; gap: var(--space-3); }
+.area-bar.today-bar > .plan-switch { flex: 1; min-width: 0; width: auto; }
+.today-bar .catch-up { flex: none; }
+.today-bar .catch-up[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (min-width: 48rem) { .area-bar.today-bar > .plan-switch { flex: none; } }

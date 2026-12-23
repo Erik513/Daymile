@@ -84,7 +84,8 @@ export const view = {
 
 /** Keeps the view state for the next visit (called after every render). */
 export function saveView() {
-  remember('todayMode', view.todayMode);
+  // Catching up is done and left: the next visit starts on today again.
+  remember('todayMode', view.todayMode === 'past' ? 'day' : view.todayMode);
   remember('fitnessTab', view.fitnessTab);
   remember('lastPlan', view.lastPlan);
   remember('lastHousehold', view.lastHousehold);

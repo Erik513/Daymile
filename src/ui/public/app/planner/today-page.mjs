@@ -134,8 +134,11 @@ function agendaDays(data, offsets) {
 }
 
 function todaySwitch() {
-  return areaBar(segmented({ label: t('View', 'Ansicht'), action: 'today-mode', key: 'mode', active: view.todayMode, className: 'plan-switch today-switch',
-    options: [['past', t('Yesterday', 'Gestern')], ['day', t('Today', 'Heute')], ['tomorrow', t('Tomorrow', 'Morgen')], ['week', t('Week', 'Woche')]] }));
+  // The days that are over are not one of the views but a pencil beside them; a second tap leads back.
+  const past = view.todayMode === 'past';
+  const pencil = html`<button type="button" class="icon-button filter-button catch-up" data-action="today-mode" data-mode="${past ? 'day' : 'past'}" aria-pressed="${past}" aria-label="${t('Catch up', 'Nachtragen')}" title="${t('Catch up', 'Nachtragen')}">${raw(icon('edit'))}</button>`;
+  return areaBar(pencil + segmented({ label: t('View', 'Ansicht'), action: 'today-mode', key: 'mode', active: view.todayMode, className: 'plan-switch today-switch',
+    options: [['day', t('Today', 'Heute')], ['tomorrow', t('Tomorrow', 'Morgen')], ['week', t('Week', 'Woche')]] }), 'today-bar');
 }
 
 /** For someone new: what the entries on the page are, and how to start with an empty planner. */
