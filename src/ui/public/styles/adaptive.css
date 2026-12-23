@@ -18,7 +18,8 @@
   [aria-current="page"] .nav-count { background: var(--accent); color: var(--on-accent); }
   /* The bar below says where one is, so the heading only stays for screen readers. */
   .page-header { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
-  .view-scroll { padding-top: .5rem; }
+  /* On the content, not the scroller: a padded scroller lets the bar stick below its top, with the page showing through above. */
+  .view-content { padding-top: .5rem; }
   .brand-date:not(:empty) + .brand-name { display: none; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   .stats { gap: var(--space-5); }
