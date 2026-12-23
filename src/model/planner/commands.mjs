@@ -248,6 +248,12 @@ const entryCommands = {
   setPast: {
     task(entry, command, { today }) {
       const date = pastDate(command.date, today, true);
+      // With the amount given, the task is done on that day only if it reaches the target.
+      if (entry.measurement && command.value !== undefined) {
+        entry.measurement.amount = field.quantity(command.value, ['The amount', 'Die Menge'], 0);
+        entry.completedOn = entry.measurement.amount >= entry.measurement.target ? date : null;
+        return;
+      }
       entry.completedOn = date;
       if (entry.measurement) entry.measurement.amount = Math.max(entry.measurement.amount, entry.measurement.target);
     },

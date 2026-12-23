@@ -162,9 +162,10 @@ const actions = {
   'past-tick': ({ kind, id }, entry) => {
     const date = addDays(store.data.today, -view.pastBack);
     const row = pastDay(store.data, date)[kind === 'task' ? 'tasks' : 'routines'].find((each) => each[kind].id === id);
-    if (!entry || !row) return;
+    // Amounts are typed, not ticked.
+    if (!entry || !row || entry.measurement) return;
     if (kind === 'task') return change(row.done ? { action: 'complete', kind, id, done: false } : { action: 'setPast', kind, id, date }, true);
-    return change({ action: 'setPast', kind, id, date: row.occurrence, value: entry.measurement ? (row.done ? 0 : row.target / 1000) : !row.done }, true);
+    return change({ action: 'setPast', kind, id, date: row.occurrence, value: !row.done }, true);
   },
   'today-mode': ({ mode }) => {
     view.todayMode = mode;

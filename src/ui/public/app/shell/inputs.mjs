@@ -232,7 +232,9 @@ export function setupInputs() {
 document.addEventListener('change', (event) => {
   const id = event.target.dataset?.pastAmount;
   if (!id) return;
-  const row = pastDay(store.data, addDays(store.data.today, -view.pastBack)).routines.find((each) => each.routine.id === id);
+  const { kind } = event.target.dataset;
+  const date = addDays(store.data.today, -view.pastBack);
+  const row = pastDay(store.data, date)[kind === 'task' ? 'tasks' : 'routines'].find((each) => each[kind].id === id);
   const value = Number(event.target.value.trim().replace(',', '.') || 0);
-  if (row && Number.isFinite(value) && value >= 0) change({ action: 'setPast', kind: 'routine', id, date: row.occurrence, value }, true);
+  if (row && Number.isFinite(value) && value >= 0) change({ action: 'setPast', kind, id, date: row.occurrence ?? date, value }, true);
 });

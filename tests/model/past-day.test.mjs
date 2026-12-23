@@ -30,3 +30,13 @@ test('a day that is over lists what was due then, and ticking it off counts for 
   assert.equal(routineSchedule(after, today).dueOn, '2026-12-12');
   assert.equal(workspace.tasks[0].completedOn, '2026-12-09');
 });
+
+test('an amount added for a past day counts as typed, and finishes the task only with the target reached', () => {
+  const workspace = state();
+  workspace.tasks[0].measurement = { amount: 0, target: 2000, step: 500, unit: 'L' };
+  const set = (value) => applyChange(workspace, { action: 'setPast', kind: 'task', id: 'open', date: '2026-12-09', value }, { today, calendar: {} });
+  set(1.4);
+  assert.deepEqual([workspace.tasks[0].measurement.amount, workspace.tasks[0].completedOn], [1400, null]);
+  set(2);
+  assert.equal(workspace.tasks[0].completedOn, '2026-12-09');
+});
