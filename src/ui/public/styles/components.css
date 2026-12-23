@@ -121,3 +121,8 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 .row:has(.move-buttons) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .goal-head:has(.move-buttons) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .picker-input { position: relative; display: block; margin-top: .35rem; min-width: 0; }
+
+/* What is not to be done yet stands back. */
+.list-card.is-waiting { border-style: dashed; background: transparent; box-shadow: none; }
+.list-card.is-waiting .rows { opacity: .7; }
+.disclosure-empty { padding: 0 0 .75rem; }

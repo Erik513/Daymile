@@ -17,8 +17,8 @@ import { todayDisclosure, todayEntries, todayPage } from './today-page.mjs';
 import { TRIP_PAGES, tripsPage, tripsProgress } from '../trips/trips.mjs';
 import { areaBar, cardHead, segmented } from '../ui/blocks.mjs';
 
-function listCard(kind, title, link, items) {
-  return html`<section class="card list-card">
+function listCard(kind, title, link, items, tone = '') {
+  return html`<section class="card list-card ${tone}">
     ${raw(cardHead({ tone: kind, iconName: kind, title, tools: link }))}
     <ul class="rows">${raw(items.join(''))}</ul>
   </section>`;
@@ -47,14 +47,19 @@ function routinesPage(data) {
   const dueKey = (routine) => routine.schedule.dueOn ?? routine.schedule.next ?? '9999';
   const routines = data.routines.filter((routine) => !followsFitness('routine', routine) && matchesFilters(routine))
     .sort((a, b) => manualOrder('routine') ? 0 : byImportance(a, b) || dueKey(placed('routine', a)).localeCompare(dueKey(placed('routine', b))) || a.title.localeCompare(b.title));
-  const daily = routines.filter(({ every, unit, weekdays }) => !weekdays?.length && every === 1 && unit === 'days');
-  const other = routines.filter((entry) => !daily.includes(entry));
+  // What can be ticked now stands apart from what comes later, and from what rests (paused or ended).
+  const active = routines.filter(({ schedule }) => schedule.current && !schedule.skipped);
+  const resting = routines.filter(({ schedule }) => !active.some((entry) => entry.schedule === schedule) && (schedule.paused || schedule.ended));
+  const waiting = routines.filter((entry) => !active.includes(entry) && !resting.includes(entry));
+  const daily = active.filter(({ every, unit, weekdays }) => !weekdays?.length && every === 1 && unit === 'days');
+  const other = active.filter((entry) => !daily.includes(entry));
   const filtered = view.search || view.categoryFilter || view.importantOnly;
-  const group = (entries, title) => listCard('routine', title, '',
-    withReorder('routine', entries, () => entries.map((entry) => routineRow(data, entry, !entry.schedule.current))));
+  const group = (entries, title, tone = '') => listCard('routine', title, '',
+    withReorder('routine', entries, () => entries.map((entry) => routineRow(data, entry, !entry.schedule.current))), tone);
   // An empty group is not shown; with none at all, one sentence and the button to add.
-  const groups = [[daily, t('Daily', 'Täglich')], [other, t('Weekly & custom', 'Wöchentlich & individuell')]].filter(([entries]) => entries.length);
-  return toolbar(data, 'routine') + (groups.length ? columns(groups.map(([entries, title]) => group(entries, title))) :
+  const groups = [[daily, t('Daily', 'Täglich')], [other, t('Weekly & custom', 'Wöchentlich & individuell')],
+    [waiting, t('Coming up', 'Steht noch an'), 'is-waiting'], [resting, t('Paused & ended', 'Pausiert & beendet'), 'is-waiting']].filter(([entries]) => entries.length);
+  return toolbar(data, 'routine') + (groups.length ? columns(groups.map(([entries, title, tone]) => group(entries, title, tone))) :
     '<div class="card">' + nothingYet(filtered ? t('No routines match these filters.', 'Keine Routinen entsprechen diesen Filtern.') :
       t('No routines yet.', 'Noch keine Routinen.'), filtered ? '' : 'routine') + '</div>');
 }
@@ -94,9 +99,10 @@ function eventsPage(data) {
   const rows = (list) => list.map((event) => eventRow(data, event));
   const cards = [[soon, t('Next 7 days', 'Nächste 7 Tage')], [later, t('Later', 'Später')]].filter(([list]) => list.length)
     .map(([list, title]) => listCard('event', title, '', rows(list)));
-  const none = !cards.length && !past.length ? '<div class="card">' + nothingYet(filtered ? t('No events match these filters.', 'Keine Termine entsprechen diesen Filtern.') :
-    t('No events yet.', 'Noch keine Termine.'), filtered ? '' : 'event') + '</div>' : '';
-  return toolbar(data, 'event', '', false, calendarMenu()) + columns(cards) + none + (past.length ? todayDisclosure('past-events', t('Past', 'Vergangen'), rows(past)) : '');
+  // Coming and past events are always there, also when empty, so both places are known from the start.
+  if (!cards.length) cards.push('<section class="card list-card">' + cardHead({ tone: 'event', iconName: 'event', title: t('Coming up', 'Anstehend'), tools: '' }) +
+    nothingYet(filtered ? t('No events match these filters.', 'Keine Termine entsprechen diesen Filtern.') : t('No events coming up.', 'Keine anstehenden Termine.'), filtered ? '' : 'event') + '</section>');
+  return toolbar(data, 'event', '', false, calendarMenu()) + columns(cards) + todayDisclosure('past-events', t('Past', 'Vergangen'), rows(past), t('No past events.', 'Noch keine vergangenen Termine.'));
 }
 
 /** Switch between the lists of the Plan area (only the areas that are switched on in the settings). */

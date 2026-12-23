@@ -152,6 +152,7 @@ const actions = {
     if (kind === 'goal') return change({ action: 'adjustGoal', kind, id, direction: Number(direction) }, true);
     if (entry.measurement) return adjustMeasurement(entry, kind, entry.measurement.step / 1000, Number(direction));
   },
+  'goal-check': ({ kind, id }, entry) => entry && change({ action: 'setGoalProgress', kind, id, progress: entry.progress >= 1 ? 0 : 1 }, true),
   'more-menu': () => moreMenu.showModal(),
   move: ({ kind, id, target, place }, entry) => entry && target && change({ action: 'reorder', kind, id, targetId: target, place }, true),
   'past-day'({ back }) {
