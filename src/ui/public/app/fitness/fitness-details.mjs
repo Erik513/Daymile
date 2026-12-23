@@ -9,7 +9,7 @@ import { marksOf } from '../../../../model/fitness/fitness.mjs';
 import { calendarPeriod, detailsDataset, figureStats, everyDate, listedDates as modelListedDates } from '../../../../model/fitness/details.mjs';
 import { monthlySummary } from '../../../../model/fitness/weight-stats.mjs';
 import { addDays, addMonths } from '../../../../model/shared/calendar.mjs';
-import { dateFields } from '../ui/date-dialog.mjs';
+import { periodField } from '../ui/date-dialog.mjs';
 import { downloadTextFile } from '../ui/download.mjs';
 import { changeChart, dayActions, dayLabel, editActions, monthChart, monthName, rangeLabel, RANGES, shortDay, weekdayChart } from './chart-parts.mjs';
 import { activityCard, checkedMarks, markCounts, markEditors, markedText, marksIn, markToolbar, toggleOverlay } from './details-marks.mjs';
@@ -254,10 +254,8 @@ function rangeControls(today) {
     const step = (by, label, off) => html`<button type="button" class="icon-button" data-period-step="${by}" aria-label="${label}"${flag('disabled', off)}>${raw(icon('chevron'))}</button>`;
     more = html`<div class="period-step">${raw(step(-1, t('Earlier', 'Früher'), key <= earliest))}<strong>${periodLabel()}</strong>${raw(step(1, t('Later', 'Später'), key >= latest))}</div>`;
   } else if (range === 'custom') {
-    const side = (label) => ({ label, required: true, empty: t('Choose', 'Wählen') });
     const { from, to } = customPeriod(today);
-    more = dateFields({ title: t('Period', 'Zeitraum'), names: ['periodFrom', 'periodTo'], start: from, end: to,
-      sides: [side(t('From', 'Von')), side(t('To', 'Bis'))] });
+    more = periodField({ title: t('Period', 'Zeitraum'), names: ['periodFrom', 'periodTo'], start: from, end: to });
   }
   return html`<select name="detailsRange" aria-label="${t('Range', 'Zeitraum')}">${raw(options)}</select>${raw(more)}`;
 }

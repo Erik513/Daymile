@@ -51,11 +51,39 @@ export function dateFields({ title, names, start = '', end = '', sides, min = ''
     ${raw(side('start', start, 0) + side('end', end, 1))}</div>`;
 }
 
-/** From and to of a pause: both needed. */
-export const pauseDates = ({ names, start, end, min }) => {
-  const side = (label) => ({ label, required: true, empty: t('Choose', 'Wählen') });
-  return dateFields({ title: t('Pause', 'Pause'), names, start, end, min, className: 'date-pair', sides: [side(t('From', 'Von')), side(t('To', 'Bis'))] });
-};
+const periodWords = (start, end) => !start || !end ? t('Choose', 'Wählen') : start === end ? formatDate(start) : formatDate(start) + ' – ' + formatDate(end);
+
+/**
+ * A period that always has both ends, in one field: a button that opens the calendar, where one tap is a single day
+ * and a second tap on a later day makes it a period. Kept in two hidden fields named by `names`.
+ */
+export function periodField({ title, names, start = '', end = '', min = '' }) {
+  return html`<div class="field period-field" data-period data-title="${title}" data-min="${min}"><span>${t('Period', 'Zeitraum')}</span>
+    <input type="hidden" name="${names[0]}" data-role="start" value="${start}"><input type="hidden" name="${names[1]}" data-role="end" value="${end}">
+    ${raw(dateButton(t('Period', 'Zeitraum'), periodWords(start, end), 'data-period-open'))}</div>`;
+}
+
+export const pauseDates = ({ names, start, end, min }) => periodField({ title: t('Pause', 'Pause'), names, start, end, min });
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest?.('[data-period-open]');
+  if (!button) return;
+  const field = button.closest('[data-period]');
+  const inputs = ['start', 'end'].map((which) => field.querySelector('input[data-role="' + which + '"]'));
+  const [from, to] = inputs.map((input) => input.value);
+  openDateDialog({
+    title: field.dataset.title, required: true, min: field.dataset.min, start: from && to ? from : '', end: from && to && to !== from ? to : '',
+    onSave(first, last) {
+      if (!first) return;
+      const dates = [first, last || first];
+      if (dates.every((date, index) => inputs[index].value === date)) return;
+      dates.forEach((date, index) => { inputs[index].value = date; });
+      button.querySelector('span').textContent = periodWords(...dates);
+      button.setAttribute('aria-label', t('Period', 'Zeitraum') + ': ' + periodWords(...dates));
+      inputs[0].dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+});
 
 /**
  * One date of a form. The value is kept in a hidden field (with the usual `min` and `max`), shown on a button that

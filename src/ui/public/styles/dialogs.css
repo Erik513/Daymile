@@ -216,11 +216,6 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .pause-rows { display: grid; gap: var(--space-5); }
 .pause-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-5); }
 
-@media (max-width: 30rem) {
-  .pause-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  .pause-row .icon-button { justify-self: end; }
-}
-
 /* ----- Install guide ----- */
 .install-guide p { color: var(--text-muted); }
 .install-tabs { width: 100%; }
