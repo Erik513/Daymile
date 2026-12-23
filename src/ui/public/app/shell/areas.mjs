@@ -76,6 +76,7 @@ export const view = {
   search: '',
   /** Weeks back shown in the weekly review (0 = this week). */
   reviewOffset: 0,
+  pastBack: 1,
   expanded: remembered('expanded', undefined),
   /** Folded sections on Today the user opened; they stay open when the page re-renders and after a reload. */
   openSections: new Set(remembered('openSections', []))

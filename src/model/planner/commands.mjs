@@ -22,7 +22,8 @@ import { noteCommands } from '../notes/notes.mjs';
 import { pauseRoutine, postponeOccurrence, resumeRoutine, shiftRoutineLevel, skipOccurrence, undoRoutineMilestone } from './routines/adjust.mjs';
 import { completeAllTimes, markRoutineDone, markRoutineOpen, recountMilestones, toggleRoutineStep, toggleRoutineTime, updateRoutineCompletion } from './routines/completion.mjs';
 import { recordRoutineLog, routineTargetOn } from './routines/history.mjs';
-import { currentOccurrence } from './routines/schedule.mjs';
+import { currentOccurrence, routineSchedule } from './routines/schedule.mjs';
+import { isRelative } from './routines/dates.mjs';
 import { eventKey } from './calendar-file.mjs';
 import { keepExceptions, monthRule, moveEventDate, skipEventDate } from './events.mjs';
 import { fitnessCalendar, saveSettings } from './settings.mjs';
@@ -261,6 +262,19 @@ const entryCommands = {
       entry.logSince = entry.logSince && entry.logSince < date ? entry.logSince : date;
       if (!amount && entry.lastDone === date) entry.lastDone = Object.keys(entry.log).filter((day) => entry.log[day] >= routineTargetOn(entry, day)).sort().at(-1) ?? null;
       else if (amount >= target && (!entry.lastDone || entry.lastDone < date)) entry.lastDone = date;
+      // A routine counted from the last completion goes on from that day.
+      if (isRelative(entry)) {
+        entry.completedOn = entry.lastDone;
+        if (entry.lastDone === date) {
+          delete entry.anchor;
+          delete entry.extension;
+        }
+      }
+      // The day may still be the running date of the routine (a period that has not ended).
+      if (routineSchedule(entry, today).current === date) {
+        if (entry.measurement) Object.assign(entry.measurement, { occurrence: date, amount });
+        if (entry.times?.length) entry.timesDone = { occurrence: date, done: amount ? [...entry.times] : [] };
+      }
       if (entry.measurement) {
         feedLinkedGoals(state, entry, amount - before, today);
         recountMilestones(entry, (day) => (entry.log[day] ?? 0) / field.QUANTITY_SCALE, today);

@@ -1,4 +1,5 @@
 /** The page Today: what is due now, the week ahead and the welcome card. */
+import { pastPage } from './past-page.mjs';
 import { followsFitness } from '../../../../model/fitness/fitness.mjs';
 import { byImportance, groupToday } from '../../../../model/planner/today.mjs';
 import { flag, formatDate, html, intervalLabel, raw, weekdayOf } from '../core/format.mjs';
@@ -133,7 +134,7 @@ function agendaDays(data, offsets) {
 
 function todaySwitch() {
   return areaBar(segmented({ label: t('View', 'Ansicht'), action: 'today-mode', key: 'mode', active: view.todayMode, className: 'plan-switch today-switch',
-    options: [['day', t('Day', 'Tag')], ['tomorrow', t('Tomorrow', 'Morgen')], ['week', t('Week', 'Woche')]] }));
+    options: [['past', t('Yesterday', 'Gestern')], ['day', t('Today', 'Heute')], ['tomorrow', t('Tomorrow', 'Morgen')], ['week', t('Week', 'Woche')]] }));
 }
 
 /** For someone new: what the entries on the page are, and how to start with an empty planner. */
@@ -152,6 +153,7 @@ export const wideScreen = matchMedia('(min-width: 75rem)');
 const ASIDE_BLOCKS = ['trip', 'notes', 'training', 'household', 'goals'];
 
 export function todayPage(data) {
+  if (view.todayMode === 'past') return todaySwitch() + pastPage(data, view.pastBack);
   if (view.todayMode === 'week') return todaySwitch() + weekReview(data, view.reviewOffset) + agendaDays(data, [...data.agenda.keys()]);
   if (view.todayMode === 'tomorrow') return todaySwitch() + agendaDays(data, [1]);
   const entries = todayEntries(data);

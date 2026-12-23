@@ -1,4 +1,6 @@
 /** What is typed, chosen or sent on the pages: filters, the fields of Today, amounts and forms. */
+import { addDays } from '../../../../model/shared/calendar.mjs';
+import { pastDay } from '../../../../model/planner/past-day.mjs';
 import { toggle } from '../ui/blocks.mjs';
 import { importCalendar } from '../planner/calendar-exchange.mjs';
 import { askForWeightFile, importNotes } from '../fitness/import-help.mjs';
@@ -225,3 +227,12 @@ export function setupInputs() {
   // A form nobody handled must never reload the page with its values in the address.
   document.addEventListener('submit', (event) => { if (!event.defaultPrevented) event.preventDefault(); });
 }
+
+// The amount of a day that is over, typed in the list "Catch up".
+document.addEventListener('change', (event) => {
+  const id = event.target.dataset?.pastAmount;
+  if (!id) return;
+  const row = pastDay(store.data, addDays(store.data.today, -view.pastBack)).routines.find((each) => each.routine.id === id);
+  const value = Number(event.target.value.trim().replace(',', '.') || 0);
+  if (row && Number.isFinite(value) && value >= 0) change({ action: 'setPast', kind: 'routine', id, date: row.occurrence, value }, true);
+});

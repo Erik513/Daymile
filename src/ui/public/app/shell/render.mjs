@@ -138,9 +138,9 @@ let shownPlace;
 function placeOf(key) {
   const area = areaOf(key);
   const siblings = { plan: PLAN_PAGES, household: HOUSEHOLD_PAGES, trips: TRIP_PAGES }[area] ?? [key];
-  const [views, shown] = key === 'today' ? [['day', 'tomorrow', 'week'], view.todayMode] : key === 'tasks' ? [['open', 'done', 'all'], view.taskFilter] :
+  const [views, shown] = key === 'today' ? [['past', 'day', 'tomorrow', 'week'], view.todayMode] : key === 'tasks' ? [['open', 'done', 'all'], view.taskFilter] :
     key === 'fitness' ? [FITNESS_TABS, view.fitnessTab] : [[], undefined];
-  return [navigationAreas().indexOf(area), siblings.filter((page) => visiblePages().includes(page)).indexOf(key), views.indexOf(shown), key === 'today' ? view.reviewOffset : 0];
+  return [navigationAreas().indexOf(area), siblings.filter((page) => visiblePages().includes(page)).indexOf(key), views.indexOf(shown), key === 'today' ? view.reviewOffset - (view.todayMode === 'past' ? view.pastBack : 0) : 0];
 }
 
 export function render() {

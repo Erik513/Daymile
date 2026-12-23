@@ -1,4 +1,7 @@
 /** What the buttons of the pages do (`data-action`). */
+import { addDays } from '../../../../model/shared/calendar.mjs';
+import { PAST_DAYS } from '../planner/past-page.mjs';
+import { pastDay } from '../../../../model/planner/past-day.mjs';
 import { askForWeightFile } from '../fitness/import-help.mjs';
 import { exportCalendar } from '../planner/calendar-exchange.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
@@ -151,6 +154,17 @@ const actions = {
   },
   'more-menu': () => moreMenu.showModal(),
   move: ({ kind, id, target, place }, entry) => entry && target && change({ action: 'reorder', kind, id, targetId: target, place }, true),
+  'past-day'({ back }) {
+    view.pastBack = Math.min(PAST_DAYS, Math.max(1, Number(back)));
+    render();
+  },
+  'past-tick': ({ kind, id }, entry) => {
+    const date = addDays(store.data.today, -view.pastBack);
+    const row = pastDay(store.data, date)[kind === 'task' ? 'tasks' : 'routines'].find((each) => each[kind].id === id);
+    if (!entry || !row) return;
+    if (kind === 'task') return change(row.done ? { action: 'complete', kind, id, done: false } : { action: 'setPast', kind, id, date }, true);
+    return change({ action: 'setPast', kind, id, date: row.occurrence, value: entry.measurement ? (row.done ? 0 : row.target / 1000) : !row.done }, true);
+  },
   'today-mode': ({ mode }) => {
     view.todayMode = mode;
     render();
