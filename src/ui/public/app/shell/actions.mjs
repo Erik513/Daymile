@@ -6,7 +6,7 @@ import { askForWeightFile } from '../fitness/import-help.mjs';
 import { exportCalendar } from '../planner/calendar-exchange.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
 import { openWeightGoal } from '../../../../model/planner/goals.mjs';
-import { html, raw } from '../core/format.mjs';
+import { formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
 import { setPreference } from '../core/preferences.mjs';
@@ -28,7 +28,7 @@ import { openSettings } from '../settings/settings.mjs';
 import { moreMenu, newMenu, render } from './render.mjs';
 import { openTrip } from '../trips/trips-store.mjs';
 import { tripsActions } from '../trips/trips.mjs';
-import { notify, notifyUndo } from '../ui/dialogs.mjs';
+import { confirmAction, notify, notifyUndo } from '../ui/dialogs.mjs';
 
 /** The dialog that asks what to add: a task, a routine or a goal (the ones that are switched on). */
 function openNewMenu() {
@@ -164,8 +164,13 @@ const actions = {
     const row = pastDay(store.data, date)[kind === 'task' ? 'tasks' : 'routines'].find((each) => each[kind].id === id);
     // Amounts are typed, not ticked.
     if (!entry || !row || entry.measurement) return;
-    if (kind === 'task') return change(row.done ? { action: 'complete', kind, id, done: false } : { action: 'setPast', kind, id, date }, true);
-    return change({ action: 'setPast', kind, id, date: row.occurrence, value: !row.done }, true);
+    const save = () => change(kind === 'task' ? (row.done ? { action: 'complete', kind, id, done: false } : { action: 'setPast', kind, id, date }) :
+      { action: 'setPast', kind, id, date: row.occurrence, value: !row.done }, true);
+    if (!row.done) return save();
+    // A tick was set on purpose: one tap alone does not take it away.
+    confirmAction({ apply: async () => Boolean(await save()), title: t('Remove the tick?', 'Haken entfernen?'),
+      text: t('“' + entry.title + '” then counts as not done on ' + formatDate(date) + '.', '„' + entry.title + '“ gilt dann am ' + formatDate(date) + ' als nicht erledigt.'),
+      confirmLabel: t('Remove', 'Entfernen') });
   },
   'today-mode': ({ mode }) => {
     view.todayMode = mode;
