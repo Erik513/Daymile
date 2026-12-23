@@ -6,7 +6,7 @@
  * Entry commands:     { action, kind: 'task' | 'routine' | 'goal', id?, ...payload }
  */
 import * as field from '../shared/fields.mjs';
-import { isEntryOfKind } from '../../data/workspace-schema.mjs';
+import { isDate, isEntryOfKind } from '../../data/workspace-schema.mjs';
 import { addDays } from '../shared/calendar.mjs';
 import { categoriesForEntry, categoryIdsOf, deleteCategory, saveCategory, setCategories } from './categories.mjs';
 import { endCalendar, entryToday } from './day-window.mjs';
@@ -23,6 +23,7 @@ import { pauseRoutine, postponeOccurrence, resumeRoutine, shiftRoutineLevel, ski
 import { completeAllTimes, markRoutineDone, markRoutineOpen, recountMilestones, toggleRoutineStep, toggleRoutineTime, updateRoutineCompletion } from './routines/completion.mjs';
 import { recordRoutineLog, routineTargetOn } from './routines/history.mjs';
 import { currentOccurrence } from './routines/schedule.mjs';
+import { eventKey } from './calendar-file.mjs';
 import { keepExceptions, monthRule, moveEventDate, skipEventDate } from './events.mjs';
 import { fitnessCalendar, saveSettings } from './settings.mjs';
 
@@ -62,6 +63,25 @@ const workspaceCommands = {
     for (const date of Object.keys(command.steps ?? {}).sort()) syncStepRoutine(state, date, context.today);
   },
   ...noteCommands,
+  importEvents(state, command, { today, calendar }) {
+    if (!Array.isArray(command.events)) throw invalid();
+    state.events ??= [];
+    const known = new Set(state.events.map(eventKey));
+    for (const input of command.events) {
+      if (!input || typeof input !== 'object') throw invalid();
+      const event = entryFields('event', input, undefined, today, calendar);
+      if (known.has(eventKey(event))) continue;
+      checkLimit(state.events);
+      known.add(eventKey(event));
+      if (event.recurrence) {
+        const dates = (list) => Array.isArray(list) ? list : [];
+        event.skips = dates(input.skips).filter((date) => isDate(date));
+        event.moves = dates(input.moves).filter((move) => isDate(move?.from) && isDate(move.to));
+        keepExceptions(event);
+      }
+      state.events.push(event);
+    }
+  },
   clearExamples(state) {
     for (const collection of Object.values(ENTRY_KINDS)) {
       state[collection] = (state[collection] ?? []).filter((entry) => !entry.sample);

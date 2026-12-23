@@ -41,6 +41,7 @@ async function importWeightFile(input) {
       text: question,
       option: known ? toggle({ attributes: 'data-keep-existing', checked: true, text: t('Keep existing values', 'Vorhandene Werte behalten') }) : '',
       confirmLabel: t('Import', 'Importieren'),
+      adds: true,
       async apply() {
         const keep = Boolean(document.querySelector('#confirm-option [data-keep-existing]')?.checked);
         if (!await change({ action: 'importWeights', weights, steps, marks, keep })) return false;

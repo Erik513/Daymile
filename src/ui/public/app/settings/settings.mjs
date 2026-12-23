@@ -13,6 +13,7 @@ import { onHouseholdChange } from '../household/household-store.mjs';
 import { noteActions } from '../notes/notes.mjs';
 import { pageInfo } from '../shell/areas.mjs';
 import { removeExamples } from '../planner/examples.mjs';
+import { exportCalendar, importCalendar } from '../planner/calendar-exchange.mjs';
 import { fitnessPanel, generalPanel, householdPanel, notesPanel, todayPanel, tripsPanel } from './area-panels.mjs';
 import { readAutoBackup } from './autobackup.mjs';
 import { downloadBackup, restoreBackup, shareBackup } from './backup.mjs';
@@ -216,6 +217,8 @@ panels.addEventListener('click', (event) => {
     return;
   }
   if ('install' in target.dataset) return openInstallGuide();
+  if ('calendarExport' in target.dataset) return exportCalendar(store.data.events);
+  if ('calendarImport' in target.dataset) return panels.querySelector('#calendar-file').click();
   if ('restore' in target.dataset) return panels.querySelector('#restore-file').click();
   if (useDeviceZone) {
     const select = panels.querySelector('#setting-timeZone');
@@ -324,6 +327,13 @@ async function saveCategoryForm(form) {
     showError(errorText, error);
   }
 }
+
+panels.addEventListener('change', (event) => {
+  if (event.target.id !== 'calendar-file') return;
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (file) importCalendar(file);
+});
 
 panels.addEventListener('change', (event) => {
   if (event.target.id !== 'restore-file') return;

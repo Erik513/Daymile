@@ -78,7 +78,7 @@ export function showError(element, error) {
 }
 
 /** Asks before `command` runs in the planner (or `apply()`, e.g. for the household). `option` is a choice shown below the text. */
-export function confirmAction({ command, apply = () => change(command), title, text, option = '', confirmLabel, closeAfter, done }) {
+export function confirmAction({ command, apply = () => change(command), title, text, option = '', confirmLabel, closeAfter, done, adds = false }) {
   confirmation.querySelector('#confirm-option').innerHTML = option;
   confirmation.querySelector('#confirm-title').textContent = title;
   confirmation.querySelector('#confirm-text').textContent = text;
@@ -87,6 +87,8 @@ export function confirmAction({ command, apply = () => change(command), title, t
   errorText.hidden = true;
   button.textContent = confirmLabel ?? t('Remove', 'Entfernen');
   button.disabled = false;
+  // Red means something goes away; adding (an import) is not that.
+  button.className = 'button ' + (adds ? 'primary' : 'danger-fill');
   button.onclick = async () => {
     button.disabled = true;
     try {

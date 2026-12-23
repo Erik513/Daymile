@@ -2,6 +2,7 @@
  * Quick actions for one entry: postpone, skip, pause/resume, edit and delete.
  * Opened from the ⋯ button of every task, routine and goal.
  */
+import { exportCalendar } from './calendar-exchange.mjs';
 import { addDays, daysBetween } from '../../../../model/shared/calendar.mjs';
 import { eventOccurrences } from '../../../../model/planner/events.mjs';
 import { flag, formatDate, html, raw, weekdayOf, parseDecimal } from '../core/format.mjs';
@@ -176,7 +177,8 @@ function render() {
   const sections = noteSection + importance + history + correctSection(kind, entry, store.data.today) + (kind === 'routine' ? postponeSection(kind, entry) + skipSection(entry) + pauseSection(entry) : (kind === 'event' ? singleDateSection(entry) : '') + postponeSection(kind, entry));
   const unfolded = new Set([...body.querySelectorAll('details.action-fold[open]')].map((fold) => fold.dataset.fold));
   const row = (quick, symbol, label, title = '') => html`<button type="button" class="action-row" data-quick="${quick}" title="${title}">${raw(icon(symbol))}<span>${label}</span></button>`;
-  body.innerHTML = sections + row('duplicate', 'copy', t('Duplicate', 'Duplizieren'));
+  body.innerHTML = sections + row('duplicate', 'copy', t('Duplicate', 'Duplizieren')) +
+    (kind === 'event' ? row('calendar', 'calendar', t('Add to calendar', 'In den Kalender übernehmen'), t('A calendar file for your phone or computer', 'Eine Kalenderdatei für Handy oder Computer')) : '');
   fold(unfolded, Boolean(notes));
   // Delete on the left, the editor on the right, as in every window.
   footer.innerHTML = html`<button type="button" class="button secondary danger" data-quick="delete">${raw(icon('remove'))}${t('Delete', 'Löschen')}</button>
@@ -359,6 +361,9 @@ dialog.addEventListener('click', (event) => {
       .catch((error) => {
         showError(errorText, error);
       });
+  } else if (quick === 'calendar') {
+    const shown = displayEntry(entry);
+    exportCalendar([shown], shown.title);
   } else if (quick === 'duplicate') {
     duplicate(entry);
   } else if (quick === 'skip') {

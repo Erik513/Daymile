@@ -87,7 +87,8 @@ function bases(data) {
     deletePlan: { action: 'deletePlan', id: plan.id },
     logSession: { action: 'logSession', planId: plan.id, dayId: day.id, done: true },
     setExerciseValue: { action: 'setExerciseValue', planId: plan.id, dayId: day.id, exerciseId: exercise.id, weight: 55, reps: 9 },
-    importWeights: { action: 'importWeights', weights: { '2026-11-01': 79 }, marks: { '2026-11-01': { trained: 1 } } }
+    importWeights: { action: 'importWeights', weights: { '2026-11-01': 79 }, marks: { '2026-11-01': { trained: 1 } } },
+    importEvents: { action: 'importEvents', events: [{ title: 'Termin', date: '2026-12-05', recurrence: 'weekly', skips: ['2026-12-12'], moves: [{ from: '2026-12-19', to: '2026-12-20' }] }] }
   };
 }
 

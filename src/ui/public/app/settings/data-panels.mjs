@@ -43,6 +43,13 @@ export function dataPanel() {
     restore +
     settingRow(t('Backup reminder', 'Sicherungs-Erinnerung'), t('A note on Today when your last backup is this old.', 'Ein Hinweis auf „Heute“, wenn die letzte Sicherung so alt ist.'),
       preferenceSelect('backupReminder', { 30: t('Every 30 days', 'Alle 30 Tage'), 14: t('Every 14 days', 'Alle 14 Tage'), 7: t('Every 7 days', 'Alle 7 Tage'), 0: t('Off', 'Aus') }), 'pref-backupReminder'), { first: true }) +
+    settingsGroup('calendar', t('Calendar', 'Kalender'), settingRow(t('Export events', 'Termine exportieren'),
+      t('All events as a calendar file (.ics) for the calendar of your phone or computer.', 'Alle Termine als Kalenderdatei (.ics) für den Kalender von Handy oder Computer.'),
+      html`<button type="button" class="button secondary" data-calendar-export>${raw(icon('download'))}${t('Download', 'Herunterladen')}</button>`) +
+      settingRow(t('Import events', 'Termine importieren'),
+        t('Adds the events of a calendar file. What you have stays.', 'Fügt die Termine einer Kalenderdatei hinzu. Deine bleiben erhalten.'),
+        html`<button type="button" class="button secondary" data-calendar-import>${raw(icon('upload'))}${t('Choose file', 'Datei wählen')}</button>
+          <input type="file" id="calendar-file" accept=".ics,text/calendar" hidden>`)) +
     settingsGroup('copies', t('Automatic copies', 'Automatische Kopien'), html`<p class="hint">${t('Daymile keeps a copy of the last ' + KEEP_DAYS + ' days in this browser, e.g. to undo a mistake. They disappear when the browser data is cleared, so they do not replace a downloaded backup.',
         'Daymile behält in diesem Browser eine Kopie der letzten ' + KEEP_DAYS + ' Tage, z. B. um einen Fehler rückgängig zu machen. Sie verschwinden, wenn die Browserdaten gelöscht werden, und ersetzen deshalb keine heruntergeladene Sicherung.')}</p>
       <div id="auto-backups"></div>`);
