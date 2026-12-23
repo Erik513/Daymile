@@ -349,10 +349,9 @@ fieldset.field > input[name="newCategoryName"] { margin-top: .45rem; }
 /* Catch up: one row per entry of a day that is over. */
 .past-day { display: grid; gap: var(--space-4); padding: .85rem 1rem 1rem; }
 .past-rows { margin: 0; padding: 0; list-style: none; }
+.past-row .check { flex: none; }
 .past-row { display: flex; align-items: center; gap: var(--space-4); min-height: 3.25rem; border-bottom: 1px solid var(--border); }
 .past-row:last-child { border-bottom: 0; }
-.past-tick { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 2px solid var(--border-strong); border-radius: 50%; background: none; color: #fff; cursor: pointer; }
-.past-tick[aria-pressed="true"] { border-color: var(--green); background: var(--green); }
 .past-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .past-row[data-done="true"] .past-title { color: var(--text-muted); }
 .past-amount { flex: none; display: flex; align-items: center; gap: var(--space-2); font-size: var(--size-s); color: var(--text-muted); }

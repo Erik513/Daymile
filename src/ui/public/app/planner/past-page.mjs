@@ -8,7 +8,7 @@ import { icon } from '../core/icons.mjs';
 /** How far back one can go. */
 export const PAST_DAYS = 7;
 
-const tick = (kind, entry, done) => html`<button type="button" class="past-tick" data-action="past-tick" data-kind="${kind}" data-id="${entry.id}" aria-pressed="${done}" aria-label="${entry.title + ': ' + t('done', 'erledigt')}">${raw(done ? icon('check') : '')}</button>`;
+const tick = (kind, entry, done) => html`<button type="button" class="check${raw(done ? ' is-done' : '')}" data-action="past-tick" data-kind="${kind}" data-id="${entry.id}" aria-pressed="${done}" aria-label="${entry.title + ': ' + t('done', 'erledigt')}"><span class="check-box">${raw(done ? icon('check') : '')}</span></button>`;
 
 function routineItem({ routine, value, target, done }) {
   const unit = routine.measurement?.unit;
