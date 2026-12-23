@@ -145,3 +145,6 @@
 .folder-chips > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-more-fields > summary { display: flex; align-items: center; min-height: var(--control-height); cursor: pointer; font-weight: 650; }
 .note-more-fields[open] { display: grid; gap: var(--space-6); }
+
+/* Share sits next to the close button. */
+#note-share { margin-left: auto; }

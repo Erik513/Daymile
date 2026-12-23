@@ -2,6 +2,7 @@
  * The notes area: the page with its note cards, the editor of a note and the folders.
  * A note has a title, free text and points to tick off; pinned notes stand first.
  */
+import { plainText, shareNote } from './share.mjs';
 import { flag, formatDate, html, raw } from '../core/format.mjs';
 import { t } from '../core/i18n.mjs';
 import { icon } from '../core/icons.mjs';
@@ -243,6 +244,9 @@ export function openNote(id) {
   editor.querySelector('#note-editor-pinned').innerHTML = toggle({ attributes: 'name="pinned"', checked: Boolean(note.pinned), text: t('Pin to the top', 'Oben anheften') });
   editor.querySelector('#note-editor-template').innerHTML = toggle({ attributes: 'name="template"', checked: Boolean(note.template), text: t('Keep as a template', 'Als Vorlage behalten') });
   deleteButton.hidden = !editing;
+  const shareButton = editor.querySelector('#note-share');
+  shareButton.innerHTML = icon('share');
+  shareButton.title = t('Share', 'Teilen');
   copyButton.hidden = !editing;
   errorText.hidden = true;
   // Folder, link, colour and reminder stay folded unless one of them is set.
@@ -408,6 +412,12 @@ async function copyNote(source, asTemplate) {
   if (!await change({ action: 'duplicateNote', id: source.id, ...(source.title || !asTemplate ? { title } : {}) }, true)) return;
   openNote(store.data.notes.at(-1)?.id);
 }
+
+// What is in the window is shared, also before it is saved.
+editor.querySelector('#note-share').addEventListener('click', () => {
+  const { title, items } = readNote();
+  shareNote({ title, text: plainText(textBox), items });
+});
 
 copyButton.addEventListener('click', () => {
   if (!editing) return;
