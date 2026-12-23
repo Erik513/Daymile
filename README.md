@@ -231,4 +231,4 @@ Assign one or more categories (up to 10) when editing a task, routine or goal by
 
 ## License
 
-[MIT](LICENSE), Erik Wink
+[MIT](LICENSE), Copyright (c) 2026 Erik Wink.

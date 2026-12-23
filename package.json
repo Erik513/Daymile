@@ -4,6 +4,7 @@
   "private": true,
   "author": "Erik Wink",
   "license": "MIT",
+  "copyright": "Copyright © 2026 Erik Wink",
   "type": "module",
   "engines": {
     "node": ">=24"
