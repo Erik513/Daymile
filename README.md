@@ -229,6 +229,8 @@ Assign one or more categories (up to 10) when editing a task, routine or goal by
 - **Reading and editing:** the stay, the way there and the way back are shown to read (with ticks and maps). *Edit* shows the fields of one card, *Done* closes them; an empty card opens with its fields.
 - **Lists and packing list:** flat lines; a tap ticks, the amount or ⋯ opens the entry (name, quantity, category, move, delete with undo). Categories fold. *Insert example entries* can be undone.
 
+Ticking something off shows a short ring and, on phones that can, a brief vibration (switch: **Settings → General → Vibration**).
+
 ## License
 
 [MIT](LICENSE), Copyright (c) 2026 Erik Wink.

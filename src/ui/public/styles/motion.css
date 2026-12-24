@@ -51,3 +51,9 @@ dialog[open]::backdrop { animation: fade-in .16s ease-out; }
 /* The filters unfold instead of jumping in. */
 .list-filters.is-unfolding { animation: unfold .18s ease-out; }
 @keyframes unfold { from { opacity: 0; translate: 0 -.4rem; } }
+
+/* Ticked off: a green ring runs out from the spot and the tick draws itself. */
+.tick-ring { position: fixed; z-index: 40; box-sizing: border-box; margin: 0; border: 2px solid var(--green); border-radius: 50%; pointer-events: none; animation: tick-ring .55s ease-out forwards; }
+@keyframes tick-ring { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+.is-ticked .icon path { stroke-dasharray: 24; animation: tick-draw .35s ease-out; }
+@keyframes tick-draw { from { stroke-dashoffset: 24; } }

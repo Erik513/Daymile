@@ -1,4 +1,6 @@
 /** A short confetti burst on a full-screen canvas. No library; skipped when the system asks for reduced motion. */
+import { preferences } from '../core/preferences.mjs';
+
 const COLORS = ['#2563eb', '#16a34a', '#f59e0b', '#db2777', '#7c3aed', '#0d9488', '#ef4444'];
 const DURATION_MS = 2600;
 
@@ -64,5 +66,5 @@ export function celebrate() {
     else canvas.remove();
   };
   requestAnimationFrame(frame);
-  navigator.vibrate?.(60);
+  if (preferences().vibrate) navigator.vibrate?.(60);
 }

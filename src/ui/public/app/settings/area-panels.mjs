@@ -25,7 +25,8 @@ export function generalPanel() {
       settingRow(t('Refresh', 'Aktualisieren'), t('Loads the newest version and data; pulling the page down does the same.', 'Lädt die neueste Version und Daten; die Seite nach unten ziehen tut dasselbe.'),
         html`<button type="button" class="button secondary" data-header-button="reload-button">${t('Refresh', 'Aktualisieren')}</button>`) +
       (document.querySelector('#install-button').hidden ? '' : settingRow(t('Install', 'Installieren'), t('Daymile as an app on this device.', 'Daymile als App auf diesem Gerät.'),
-        html`<button type="button" class="button secondary" data-header-button="install-button">${t('Install', 'Installieren')}</button>`))) +
+        html`<button type="button" class="button secondary" data-header-button="install-button">${t('Install', 'Installieren')}</button>`)) +
+      (navigator.vibrate ? settingRow(t('Vibration', 'Vibration'), t('A short buzz when something is ticked off.', 'Ein kurzes Vibrieren beim Abhaken.'), preferenceSwitch('vibrate')) : '')) +
     settingsGroup('appearance', t('Appearance', 'Darstellung'),
       settingRow(t('Theme', 'Farbschema'), '', preferenceSegments('theme', { system: t('System', 'System'), light: t('Light', 'Hell'), dark: t('Dark', 'Dunkel') })) +
       settingRow(t('Accent color', 'Akzentfarbe'), '', html`<div class="swatches" role="radiogroup">${raw(accents)}</div>`) +

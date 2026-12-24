@@ -29,6 +29,7 @@ export const PREFERENCE_OPTIONS = Object.freeze({
   fitnessNeedWeight: [true, false],
   fitnessAlcohol: [false, true],
   celebrate: [true, false],
+  vibrate: [true, false],
   welcomeSeen: [false, true],
   appBadge: [true, false],
   dailySummary: [true, false],
@@ -57,7 +58,7 @@ const systemLanguage = () => /^de\b/i.test(navigator.language ?? '') ? 'de' : 'e
 function defaults() {
   return {
     language: systemLanguage(), theme: 'system', accent: 'blue', density: 'comfortable', startPage: 'today',
-    weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true, sinkCompleted: true, fitnessNeedSteps: true, fitnessNeedWeight: true, fitnessAlcohol: false, celebrate: true, welcomeSeen: false,
+    weekStart: 1, todayGoals: 2, showUpcoming: true, showCompletedToday: true, sinkCompleted: true, fitnessNeedSteps: true, fitnessNeedWeight: true, fitnessAlcohol: false, celebrate: true, vibrate: true, welcomeSeen: false,
     appBadge: true, dailySummary: true, backupReminder: 30,
     todaySummary: true, todayEvents: true, todaySoon: true, todayTrip: true, todayNotes: true, todayTraining: true, todayHousehold: false, todayOrder: TODAY_BLOCKS,
     pageTasks: true, pageRoutines: true, pageGoals: true, pageEvents: true, pageFitness: false, pageHousehold: true, pageTrips: false, pageNotes: true,

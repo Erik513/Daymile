@@ -3,6 +3,8 @@
  * from its old state to its new one: here the old state is noted before and given to the new element.
  * The looks are in styles/motion.css; "reduce motion" of the device switches all of it off.
  */
+import { preferences } from '../core/preferences.mjs';
+
 const PRESSED = '[aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]';
 
 /** Plays the entrance of `element`'s content; `direction` -1 or 1 says from which side it comes. */
@@ -109,8 +111,36 @@ function glide(bar) {
   });
 }
 
-/** A tick or mark that was just set gives a short pop. */
-function pop(button) {
+/** What is ticked off (not the other marks and switches). */
+const TICKS = '.check, .time-slot, .goal-check';
+
+/**
+ * A short sign of success where something is ticked off: a ring runs out from the spot and the tick draws itself.
+ * The ring is an element of its own, so drawing the page anew or moving the row does not cut it off.
+ */
+function ticked(button) {
+  if (preferences().vibrate) navigator.vibrate?.(20);
+  if (reduced()) return;
+  const spot = (button.querySelector('.check-box') ?? button).getBoundingClientRect();
+  const ring = document.createElement('span');
+  ring.className = 'tick-ring';
+  ring.setAttribute('aria-hidden', 'true');
+  const size = Math.min(spot.width, spot.height);
+  const [left, top] = [spot.left + (spot.width - size) / 2, spot.top + (spot.height - size) / 2];
+  Object.assign(ring.style, { width: size + 'px', height: size + 'px', left: left + 'px', top: top + 'px' });
+  // Inside a window the ring belongs to it, or it would lie behind the window.
+  (button.closest('dialog') ?? document.body).append(ring);
+  const at = ring.getBoundingClientRect();
+  Object.assign(ring.style, { left: 2 * left - at.left + 'px', top: 2 * top - at.top + 'px' });
+  setTimeout(() => ring.remove(), 600);
+  whenTicked(button, (drawn) => {
+    drawn.classList.add('is-ticked');
+    setTimeout(() => drawn.classList.remove('is-ticked'), 600);
+  });
+}
+
+/** Gives `then` the button as it is drawn once it is pressed. */
+function whenTicked(button, then) {
   // The same button again: the same tag with the same data attributes.
   const selector = button.tagName + Object.keys(button.dataset).filter((key) => key !== 'done')
     .map((key) => `[data-${key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase())}="${CSS.escape(button.dataset[key])}"]`).join('');
@@ -118,10 +148,13 @@ function pop(button) {
   whenDrawn(() => {
     const drawn = scope.querySelector(selector);
     if (drawn?.getAttribute('aria-pressed') !== 'true') return false;
-    once(drawn, 'is-popping');
+    then(drawn);
     return true;
   });
 }
+
+/** A mark that was just set gives a short pop. */
+const pop = (button) => whenTicked(button, (drawn) => once(drawn, 'is-popping'));
 
 /** Watches clicks before their handlers draw anything. */
 export function setupMotion() {
@@ -130,6 +163,6 @@ export function setupMotion() {
     if (!button) return;
     const bar = button.closest('.segmented');
     if (bar) glide(bar);
-    else if (button.getAttribute('aria-pressed') === 'false' && Object.keys(button.dataset).length) pop(button);
+    else if (button.getAttribute('aria-pressed') === 'false' && Object.keys(button.dataset).length) (button.matches(TICKS) ? ticked : pop)(button);
   }, true);
 }
