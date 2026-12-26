@@ -1,6 +1,4 @@
 /** What is typed, chosen or sent on the pages: filters, the fields of Today, amounts and forms. */
-import { addDays } from '../../../../model/shared/calendar.mjs';
-import { pastRow } from '../../../../model/planner/past-day.mjs';
 import { toggle } from '../ui/blocks.mjs';
 import { importCalendar } from '../planner/calendar-exchange.mjs';
 import { askForWeightFile, importNotes } from '../fitness/import-help.mjs';
@@ -14,7 +12,7 @@ import { renderPlansView } from '../fitness/plans-view.mjs';
 import { submitHouseholdForm } from '../household/household.mjs';
 import { chooseNoteList, noteView } from '../notes/notes.mjs';
 import { view } from './areas.mjs';
-import { adjustMeasurement } from './actions.mjs';
+import { adjustMeasurement, adjustPast } from './actions.mjs';
 import { main, render, viewContent } from './render.mjs';
 import { saveTripField, submitTripForm } from '../trips/forms.mjs';
 import { confirmAction, notify } from '../ui/dialogs.mjs';
@@ -206,7 +204,8 @@ export function setupInputs() {
     try {
       const saved = kind === 'goal' ?
         await change({ action: 'setGoalProgress', kind, id, progress: Number(input.value.replace(',', '.')) }) :
-        await adjustMeasurement(entry, kind, input.valueAsNumber, Number(button?.value || 1));
+        await (form.hasAttribute('data-past') ? adjustPast(kind, id, input.valueAsNumber * Number(button?.value || 1)) :
+          adjustMeasurement(entry, kind, input.valueAsNumber, Number(button?.value || 1)));
       if (!saved) return;
       if (kind === 'goal') {
         notify(t('Progress saved', 'Stand gespeichert'));
@@ -227,14 +226,3 @@ export function setupInputs() {
   // A form nobody handled must never reload the page with its values in the address.
   document.addEventListener('submit', (event) => { if (!event.defaultPrevented) event.preventDefault(); });
 }
-
-// The amount of a day that is over, typed in the list "Catch up".
-document.addEventListener('change', (event) => {
-  const id = event.target.dataset?.pastAmount;
-  if (!id) return;
-  const { kind } = event.target.dataset;
-  const date = addDays(store.data.today, -view.pastBack);
-  const row = pastRow(store.data, date, kind, id);
-  const value = Number(event.target.value.trim().replace(',', '.') || 0);
-  if (row && Number.isFinite(value) && value >= 0) change({ action: 'setPast', kind, id, date: row.record ?? date, on: date, value }, true);
-});

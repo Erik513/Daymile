@@ -47,6 +47,16 @@ export function adjustMeasurement(entry, kind, amount, direction) {
   return change({ action, kind, id: entry.id, occurrence: entry.schedule?.current, amount, direction }, true);
 }
 
+/** The amount of the day shown in "Catch up", `change` more or less than recorded (in the unit of the entry). */
+export function adjustPast(kind, id, difference) {
+  const date = addDays(store.data.today, -view.pastBack);
+  const row = pastRow(store.data, date, kind, id);
+  if (!row) return false;
+  const recorded = kind === 'task' ? row.task.measurement.amount : row.value;
+  const value = Math.max(0, Math.round(recorded + difference * 1000) / 1000);
+  return change({ action: 'setPast', kind, id, date: row.record ?? date, on: date, value }, true);
+}
+
 /** Finds a training day (and its plan) or one of its exercises from the data attributes of a fitness button. */
 function trainingOf({ plan, day, exercise }) {
   const foundPlan = store.data.fitness.plans.find(({ id }) => id === plan);
@@ -159,10 +169,11 @@ const actions = {
     view.pastBack = Math.min(PAST_DAYS, Math.max(1, Number(back)));
     render();
   },
+  'past-adjust': ({ kind, id, direction }, entry) => entry?.measurement && adjustPast(kind, id, Number(direction) * entry.measurement.step / 1000),
   'past-tick': ({ kind, id }, entry) => {
     const date = addDays(store.data.today, -view.pastBack);
     const row = pastRow(store.data, date, kind, id);
-    // Amounts are typed, not ticked.
+    // Entries with an amount are filled in, not ticked.
     if (!entry || !row || entry.measurement) return;
     const save = () => change(kind === 'task' ? (row.done ? { action: 'complete', kind, id, done: false } : { action: 'setPast', kind, id, date }) :
       { action: 'setPast', kind, id, date: row.record, on: date, value: !row.done }, true);

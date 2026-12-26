@@ -33,13 +33,12 @@ export function miniProgress(value, max, label, name) {
 
 const amountFraction = (entry) => formatDecimal(recordedAmount(entry) / 1000) + '/' + formatAmount(measuredTarget(entry), entry.measurement.unit);
 
-/** Progress editor in one line: quick ± step, then a free amount to add or subtract. */
-function measuredProgress(entry, kind) {
+/** Progress editor in one line: quick ± step, then a free amount to add or subtract; `past`: for a day that is over. */
+export function measuredProgress(entry, kind, { amount = recordedAmount(entry), past = false } = {}) {
   const { id, measurement: { step, unit } } = entry;
-  const amount = recordedAmount(entry);
   const portion = formatAmount(step, unit);
-  const quick = (direction, label, text) => html`<button type="button" class="button secondary small"${actionAttributes('adjust', kind, id)} data-direction="${direction}" aria-label="${label}"${flag('disabled', direction < 0 && amount === 0)}>${text}</button>`;
-  return html`<form autocomplete="off" class="progress-editor" data-progress-form="${kind}" data-id="${id}">
+  const quick = (direction, label, text) => html`<button type="button" class="button secondary small"${actionAttributes(past ? 'past-adjust' : 'adjust', kind, id)} data-direction="${direction}" aria-label="${label}"${flag('disabled', direction < 0 && amount === 0)}>${text}</button>`;
+  return html`<form autocomplete="off" class="progress-editor" data-progress-form="${kind}" data-id="${id}"${flag('data-past', past)}>
     ${raw(quick(-1, t('Subtract ', 'Abziehen ') + portion, '−' + portion))}
     ${raw(quick(1, t('Add ', 'Hinzufügen ') + portion, '+' + portion))}
     <span class="divider" aria-hidden="true"></span>
@@ -94,7 +93,7 @@ export function entryDetails(entry, kind, today) {
 export const sampleBadge = (entry) => entry.sample ? html`<span class="badge" data-status="sample">${t('Example', 'Beispiel')}</span>` : '';
 export const importantFlag = (entry) => entry.important ?
   html`<span class="important-flag" title="${t('Important', 'Wichtig')}">${raw(icon('flag'))}<span class="sr-only">${t('Important', 'Wichtig')}</span></span>` : '';
-const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${{ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), event: t('Event', 'Termin') }[kind]}">${raw(icon(kind))}</span>`;
+export const kindIcon = (kind) => html`<span class="kind-icon ${kind}" title="${{ task: t('Task', 'Aufgabe'), routine: t('Routine', 'Routine'), event: t('Event', 'Termin') }[kind]}">${raw(icon(kind))}</span>`;
 
 /** A filled badge for open entries due today, so they stand out from the rest. */
 /** "Due today"; for an entry already on the new date (between midnight and the planner day change) "Due from midnight". */
