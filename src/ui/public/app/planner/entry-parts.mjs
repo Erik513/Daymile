@@ -103,3 +103,12 @@ function sortSelect(kind) {
   return selectField({ iconName: 'sort', label: t('Order', 'Reihenfolge'), control:
     html`<select class="sort-mode" data-preference-key="${key}">${raw(option('due', t('By due date', 'Nach Fälligkeit')))}${raw(option('manual', t('My own order', 'Eigene Reihenfolge')))}</select>` });
 }
+
+/** A folded card; without rows it is left out, unless `empty` says what to show then. */
+export function todayDisclosure(tone, title, rows, empty = '') {
+  if (!rows.length && !empty) return '';
+  return html`<details class="card today-section disclosure-card" data-tone="${tone}" data-section="${tone}"${flag('open', view.openSections.has(tone))}>
+    <summary class="section-title"><span class="tone-dot"></span><h2>${title}</h2><span class="count">${rows.length}</span></summary>
+    ${raw(rows.length ? '<ul class="rows">' + rows.join('') + '</ul>' : html`<p class="hint disclosure-empty">${empty}</p>`)}
+  </details>`;
+}

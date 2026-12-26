@@ -40,3 +40,25 @@ test('an amount added for a past day counts as typed, and finishes the task only
   set(2);
   assert.equal(workspace.tasks[0].completedOn, '2026-12-09');
 });
+
+test('what was not due yet is listed apart and can be recorded for the day it was done', () => {
+  const view = (workspace) => ({ ...workspace, today, routines: workspace.routines.map((routine) => ({ ...routine, schedule: routineSchedule(routine, today) })) });
+  const workspace = state();
+  workspace.routines[1].every = 2;
+  workspace.routines[2] = { id: 'after', title: 'After', start: '2026-12-01', repeat: 'afterCompletion', every: 2, unit: 'weeks', lastDone: '2026-12-01', completedOn: '2026-12-01' };
+  let day = pastDay(view(workspace), '2026-12-08');
+  assert.deepEqual(day.early.routines.map(({ routine, record, done }) => [routine.id, record, done]), [['week', '2026-12-03', false], ['after', '2026-12-08', false]]);
+  assert.deepEqual(day.early.tasks.map(({ task }) => task.id), ['later']);
+
+  for (const { routine, record } of day.early.routines) {
+    applyChange(workspace, { action: 'setPast', kind: 'routine', id: routine.id, date: record, on: '2026-12-08', value: true }, { today, calendar: {} });
+  }
+  const [, week, after] = workspace.routines;
+  assert.equal(routineSchedule(week, today).done, true);
+  assert.equal(routineSchedule(week, today).completedOn, '2026-12-08');
+  // The two weeks start again with the day after it was done.
+  assert.equal(routineSchedule(after, today).dueOn, '2026-12-22');
+  day = pastDay(view(workspace), '2026-12-08');
+  assert.deepEqual(day.routines.map(({ routine, done }) => [routine.id, done]), [['daily', false], ['after', true]]);
+  assert.deepEqual(day.early.routines.map(({ routine, done }) => [routine.id, done]), [['week', true]]);
+});

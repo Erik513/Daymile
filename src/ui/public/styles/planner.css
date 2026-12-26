@@ -39,7 +39,7 @@
 .today-section { padding: .35rem 1rem .5rem; border-left: 4px solid var(--tone, var(--border)); }
 .today-section[data-tone="now"] { --tone: var(--accent); }
 .today-section[data-tone="soon"] { --tone: var(--amber); }
-.today-section[data-tone="later"] { --tone: var(--border-strong); }
+.today-section[data-tone="later"], .today-section[data-tone="early"] { --tone: var(--border-strong); }
 .today-section[data-tone="next"] { --tone: var(--violet); }
 .today-section[data-tone="done"] { --tone: var(--green); }
 .section-title { display: flex; align-items: center; gap: var(--space-5); padding: .7rem 0 .45rem; }

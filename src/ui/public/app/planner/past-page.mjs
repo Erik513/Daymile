@@ -1,4 +1,5 @@
 /** Catching up: what was to do on one of the last days, to tick off or correct what was forgotten. */
+import { todayDisclosure } from './entry-parts.mjs';
 import { pastDay } from '../../../../model/planner/past-day.mjs';
 import { addDays } from '../../../../model/shared/calendar.mjs';
 import { flag, formatDate, formatDecimal, html, raw } from '../core/format.mjs';
@@ -23,13 +24,17 @@ function item(kind, entry, done, value, target) {
 export function pastPage(data, back) {
   const date = addDays(data.today, -back);
   const { routines, tasks } = pastDay(data, date);
-  const rows = routines.map(({ routine, value, target, done }) => item('routine', routine, done, value, target))
-    .concat(tasks.map(({ task, done }) => item('task', task, done, task.measurement?.amount, task.measurement?.target)));
+  const { early } = pastDay(data, date);
+  const listed = (day) => day.routines.map(({ routine, value, target, done }) => item('routine', routine, done, value, target))
+    .concat(day.tasks.map(({ task, done }) => item('task', task, done, task.measurement?.amount, task.measurement?.target)));
+  const rows = listed({ routines, tasks });
   const nav = (step, symbol, name, disabled) => html`<button type="button" class="icon-button" data-action="past-day" data-back="${back + step}" aria-label="${name}"${flag('disabled', disabled)}>${raw(icon(symbol))}</button>`;
   return html`<section class="card past-day">
     <header class="review-head"><h2>${t('Catch up', 'Nachtragen')}</h2>
       <div class="review-nav">${raw(nav(1, 'left', t('Day before', 'Tag davor'), back >= PAST_DAYS))}<span>${back === 1 ? t('Yesterday', 'Gestern') : formatDate(date)}</span>${raw(nav(-1, 'right', t('Day after', 'Tag danach'), back <= 1))}</div></header>
     ${raw(rows.length ? '<ul class="past-rows">' + rows.join('') + '</ul>' : html`<p class="hint">${t('Nothing was due on this day.', 'An diesem Tag stand nichts an.')}</p>`)}
     <p class="hint">${t('Weight, steps and trainings are added in Fitness.', 'Gewicht, Schritte und Trainings trägst du in Fitness nach.')}</p>
-  </section>`;
+  </section>` +
+    // Done ahead of time: what was open then but not due yet.
+    todayDisclosure('early', t('Not due yet', 'Noch nicht fällig'), listed(early));
 }

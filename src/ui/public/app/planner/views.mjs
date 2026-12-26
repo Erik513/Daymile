@@ -10,10 +10,10 @@ import { byImportance } from '../../../../model/planner/today.mjs';
 import { HOUSEHOLD_PAGES, householdPage, shoppingProgress } from '../household/household.mjs';
 import { notesPage } from '../notes/notes.mjs';
 import { pageInfo, PLAN_PAGES, view, visiblePages } from '../shell/areas.mjs';
-import { manualOrder, matchesFilters, nothingYet, toolbar, withReorder } from './entry-parts.mjs';
+import { manualOrder, matchesFilters, nothingYet, todayDisclosure, toolbar, withReorder } from './entry-parts.mjs';
 import { eventRow, routineRow, taskRow } from './entry-rows.mjs';
 import { goalCard } from './goal-card.mjs';
-import { todayDisclosure, todayEntries, todayPage } from './today-page.mjs';
+import { todayEntries, todayPage } from './today-page.mjs';
 import { TRIP_PAGES, tripsPage, tripsProgress } from '../trips/trips.mjs';
 import { areaBar, cardHead, segmented } from '../ui/blocks.mjs';
 

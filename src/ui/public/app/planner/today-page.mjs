@@ -10,7 +10,7 @@ import { preferences } from '../core/preferences.mjs';
 import { household } from '../household/household-store.mjs';
 import { trainingTodayCard } from '../fitness/fitness.mjs';
 import { view } from '../shell/areas.mjs';
-import { categoryBadge, newButton, nothingYet, statusBadge } from './entry-parts.mjs';
+import { categoryBadge, newButton, nothingYet, statusBadge, todayDisclosure } from './entry-parts.mjs';
 import { byEventTime, editButton, eventRow, importantFlag, routineRow, routineTime, taskRow } from './entry-rows.mjs';
 import { hasExamples } from './examples.mjs';
 import { goalCard } from './goal-card.mjs';
@@ -62,15 +62,6 @@ function todaySection(tone, title, hint, rows, count = rows.length) {
     <header class="section-title"><span class="tone-dot"></span><h2>${title}</h2><span class="count">${count}</span><span class="hint">${hint}</span></header>
     <ul class="rows">${raw(rows.join(''))}</ul>
   </section>`;
-}
-
-/** A folded card; without rows it is left out, unless `empty` says what to show then. */
-export function todayDisclosure(tone, title, rows, empty = '') {
-  if (!rows.length && !empty) return '';
-  return html`<details class="card today-section disclosure-card" data-tone="${tone}" data-section="${tone}"${flag('open', view.openSections.has(tone))}>
-    <summary class="section-title"><span class="tone-dot"></span><h2>${title}</h2><span class="count">${rows.length}</span></summary>
-    ${raw(rows.length ? '<ul class="rows">' + rows.join('') + '</ul>' : html`<p class="hint disclosure-empty">${empty}</p>`)}
-  </details>`;
 }
 
 /* ----- Week ----- */

@@ -1,7 +1,7 @@
 /** What the buttons of the pages do (`data-action`). */
 import { addDays } from '../../../../model/shared/calendar.mjs';
 import { PAST_DAYS } from '../planner/past-page.mjs';
-import { pastDay } from '../../../../model/planner/past-day.mjs';
+import { pastRow } from '../../../../model/planner/past-day.mjs';
 import { askForWeightFile } from '../fitness/import-help.mjs';
 import { exportCalendar } from '../planner/calendar-exchange.mjs';
 import { marksOf } from '../../../../model/fitness/fitness.mjs';
@@ -161,11 +161,11 @@ const actions = {
   },
   'past-tick': ({ kind, id }, entry) => {
     const date = addDays(store.data.today, -view.pastBack);
-    const row = pastDay(store.data, date)[kind === 'task' ? 'tasks' : 'routines'].find((each) => each[kind].id === id);
+    const row = pastRow(store.data, date, kind, id);
     // Amounts are typed, not ticked.
     if (!entry || !row || entry.measurement) return;
     const save = () => change(kind === 'task' ? (row.done ? { action: 'complete', kind, id, done: false } : { action: 'setPast', kind, id, date }) :
-      { action: 'setPast', kind, id, date: row.occurrence, value: !row.done }, true);
+      { action: 'setPast', kind, id, date: row.record, on: date, value: !row.done }, true);
     if (!row.done) return save();
     // A tick was set on purpose: one tap alone does not take it away.
     confirmAction({ apply: async () => Boolean(await save()), title: t('Remove the tick?', 'Haken entfernen?'),

@@ -1,6 +1,6 @@
 /** What is typed, chosen or sent on the pages: filters, the fields of Today, amounts and forms. */
 import { addDays } from '../../../../model/shared/calendar.mjs';
-import { pastDay } from '../../../../model/planner/past-day.mjs';
+import { pastRow } from '../../../../model/planner/past-day.mjs';
 import { toggle } from '../ui/blocks.mjs';
 import { importCalendar } from '../planner/calendar-exchange.mjs';
 import { askForWeightFile, importNotes } from '../fitness/import-help.mjs';
@@ -234,7 +234,7 @@ document.addEventListener('change', (event) => {
   if (!id) return;
   const { kind } = event.target.dataset;
   const date = addDays(store.data.today, -view.pastBack);
-  const row = pastDay(store.data, date)[kind === 'task' ? 'tasks' : 'routines'].find((each) => each[kind].id === id);
+  const row = pastRow(store.data, date, kind, id);
   const value = Number(event.target.value.trim().replace(',', '.') || 0);
-  if (row && Number.isFinite(value) && value >= 0) change({ action: 'setPast', kind, id, date: row.occurrence ?? date, value }, true);
+  if (row && Number.isFinite(value) && value >= 0) change({ action: 'setPast', kind, id, date: row.record ?? date, on: date, value }, true);
 });

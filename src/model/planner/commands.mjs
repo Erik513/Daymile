@@ -278,6 +278,8 @@ const entryCommands = {
       }
       // The day may still be the running date of the routine (a period that has not ended).
       if (routineSchedule(entry, today).current === date) {
+        // A period done before its last day keeps the day it was done on.
+        if (command.on && !isRelative(entry) && amount >= target) entry.completedOn = pastDate(command.on, today);
         if (entry.measurement) Object.assign(entry.measurement, { occurrence: date, amount });
         if (entry.times?.length) entry.timesDone = { occurrence: date, done: amount ? [...entry.times] : [] };
       }
